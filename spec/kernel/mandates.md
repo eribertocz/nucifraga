@@ -28,7 +28,7 @@ cannot grow by themselves.
 - **MND-2.5.** A trigger is a typed condition (PLA-5.3) on a watch or an event of a module, never text. The limits of an argument are written with the same conditions.
 - **MND-2.6.** Each use is reserved as MND-1.8 says before the call, so two replicas can never exceed the limit together. A reserved use with an unknown outcome counts as used.
 - **MND-2.7.** Stopping or pausing is an event of that same stream, so either the stop or the next use wins, never both, as in APR-4.6.
-- **MND-2.8.** **States:** `active`; `paused`, by the brake, from which releasing it returns; or by MND-2.2, a refusal (IDN-4.2, MND-1.4) or its owner, from which its owner resumes it with a signature, never while the brake is on; and `ended`, which has no return: its date or uses, stopped by its owner or an administrator, the owner was cut or removed or withdrew the consent in Nucifraga, or 7 days of refusals (IDN-4.2). On ending, its grant is destroyed.
+- **MND-2.8.** **States:** `active`; `paused`, by the brake, from which releasing it returns; or by MND-2.2, a refusal (IDN-4.2, MND-1.4), a grant that was lost or ended (IDN-3.7, DEL-4.9) or its owner, from which its owner resumes it with a signature, never while the brake is on; if it has no grant, resuming asks for a new one; and `ended`, which has no return: its date or uses, stopped by its owner or an administrator, the passkey that granted it fell (APR-4.21), the owner was cut or removed or withdrew the consent in Nucifraga, or 7 days of refusals (IDN-4.2). On ending, its grant is destroyed.
 
 ## MND-3 Earned autonomy
 

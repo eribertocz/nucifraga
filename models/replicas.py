@@ -130,3 +130,34 @@ def uses(rule):
         out.append((m,n))
     return out
 print('mandate signed anew after one that used its 10:',uses('as written'),uses('since own start'))
+
+# 7 a slow replica (never dead) whose feed is taken over before its work is born. stream: what event 1 is. Client answered?
+def slow(design):
+    # a: 0 announced, 1 tried to write, 'run','stop' ; b: 0 looks, 1 settled, 2 marked ; ev: owner of event 1 (None,'A','taken')
+    def steps(s):
+        a,b,ev,read=s
+        if a==0: yield (('A writes event 1',('look',b,'A',read)) if ev is None else ('A is refused, reads taken',('stop',b,ev,read)))
+        if a=='look':                      # before each step of the work, A reads its own feed and what the stream says
+            yield (('A finds its feed taken over',('stop',b,ev,read)) if b==2 else ('A works',('look',b,ev,read)))
+        if b==0:
+            if design=='ignore': yield 'B reads the stream '+('and takes it' if ev else 'not born: ignores it'),(a,1,ev,bool(ev))
+            else: yield 'B writes taken',(a,1,ev or 'taken',True)
+        if b==1: yield 'B marks the feed of A',(a,2,ev,read)
+    # wrong: born, A stopped, and B does not own it
+    return explore((0,0,None,False),steps,lambda s:s[0]=='stop' and s[1]==2 and s[2]=='A' and not s[3])
+print('slow replica, unborn work ignored    ',slow('ignore')); print('  settled, as STO-1.12               ',slow('settle'))
+
+# 8 a grant stream that continues in the next one and is deleted, with a replica asleep
+def continued(look):
+    # streams: k -> last event number, or 'gone'; A read stream 1 up to 2 and sleeps before writing 3
+    def steps(s):
+        top,gone,a,mine=s                  # top: greatest k; gone: k below this deleted; mine: A's renewing lies in deleted 1
+        if top<3: yield f'stream {top} closes and {top+1} begins',(top+1,gone,a,mine)
+        if gone<top-1: yield f'stream {gone+1} deleted',(top,gone+1,a,mine)
+        if a=='asleep':
+            if gone>=1: yield 'A writes renewing in the deleted one',(top,gone,'wrote',True)
+            elif top>1: yield 'A is refused, reads continued',(top,gone,'ok',mine)
+            else: yield 'A writes renewing 3: valid',(top,gone,'valid',mine)
+        if a=='wrote': yield (('A sees a greater k, deletes it',(top,gone,'ok',False)) if look else ('A calls with an old token',(top,gone,'BAD',True)))
+    return explore((1,0,'asleep',False),steps,lambda s:s[2]=='BAD')
+print('grant stream continued, no look      ',continued(False)); print('  looks for a greater <k>, IDN-3.7   ',continued(True))

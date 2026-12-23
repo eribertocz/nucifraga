@@ -71,10 +71,10 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 **Proposal.** A route of its door for a trial that receives changed files (path, content and the commit they start from) and runs them in a temporary environment, erased at the end: personal columns masked, without network, secrets or publication. It answers what `mergus review` does, plus the engine's plan with rows read and time, and says `trial: true`. It demands `change`. While Mergus has no permissions by table, whoever has it sees in the trial all the tables, masked: the sheet of its configuration says so.
 
 **Accepted when**
-- An error says its code, file, line and column when the engine gives them, the step, and the names that exist and are near; the value that caused it comes in a field of its own, masked if its column is personal. The native message of the engine and, in Python, its traceback with the files of the project come whole in another field, for whoever may see those rows.
+- An error says its code, file, line and column when the engine gives them, the step, and the names that exist and are near; the value that caused it comes in a field of its own, masked if its column is personal. The native message of the engine and, in Python, its traceback with the files of the project come whole in another field. As the trial runs over masked columns, they quote no personal value; their paths are relative to the project.
 - Afterwards the project, Git and what is published are byte for byte the same.
 - Code that opens a file or the network fails.
-- No personal value appears in the answer.
+- No personal value appears in the answer, the native message and the traceback included.
 - It ends at a stated limit of time and rows.
 
 **Without it.** The person sees all the code and authorizes each trial, or runs it.

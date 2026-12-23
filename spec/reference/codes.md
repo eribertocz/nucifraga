@@ -52,6 +52,7 @@ the codes that it can give.
 | `NUC_IDN_FRESH_REQUIRED` | `not_signed_in` | This needs a sign-in of just now | Sign in again |
 | `NUC_IDN_GRANT_ENDED` | `not_signed_in` | The permission to act for you ended | Give it again |
 | `NUC_IDN_LOCAL_ONLY` | `invalid` | That mode works only on this computer. It does not start | Listen on this computer, or use a provider |
+| `NUC_IDN_NOTICE` | `invalid` | The notice of sign-out is not valid | Look at the client of Nucifraga in the provider |
 | `NUC_IDN_NO_DELEGATION` | `unavailable` | The provider does not let Nucifraga act for you | Call the administrator |
 | `NUC_IDN_PROGRAM_NOT_REGISTERED` | `not_allowed` | The administrator did not register that program, or not for this data | Ask the administrator |
 | `NUC_IDN_STATEMENT` | `not_signed_in` | What the host says of you is not valid | Reload the page |

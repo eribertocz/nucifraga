@@ -25,7 +25,7 @@ The code decides it: `NUC_DEL_COMMAND` and `NUC_DEL_COMMAND_LATER`, 2; `NUC_DEL_
 and a verification that finds something, 5; something outside that does not answer, 6; any other, 1.
 
 - **OPS-1.2.** `probe` answers 0 or 1 within 5 seconds. `version` reads no configuration. `probe` connects to `listen_address`, or to the computer itself if it is `0.0.0.0` or `::`, with the name of `server.address`. It accepts whatever certificate is presented there, because it sends nothing and believes only the status: it is the only exception to THR-4.2. A configuration that cannot be read gives 1.
-- **OPS-1.3.** Every command has `--json`: it writes to the standard output one `nucifraga.report`, with the command, the code of exit and its findings, each with code, class, the key or path it speaks of, what happened and what to do. Without it, the same in sentences. `serve` has no report, with `--json` or without: it writes only log lines, and the last one of a failed start has its code.
+- **OPS-1.3.** Every command has `--json`: it writes to the standard output one `nucifraga.report`, with the command, the code of exit and its findings, each with code, class, the key or path it speaks of, what happened and what to do. Without it, the same in sentences. `serve` has no report, with `--json` or without: it writes only log lines, and the last one of a failed start has its code. **The orders of `ornis`** (DEL-4.1, DEL-4.9) are the exception: with `--json` or without, the standard output has only what DEL-4.9 says, and the rest goes to the standard error as log lines.
 
 ## OPS-2 What it measures
 

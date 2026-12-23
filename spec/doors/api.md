@@ -8,7 +8,7 @@ State the only door to the engine. The screens use it as any other client.
 
 ## API-1 Rules
 
-- **API-1.1.** HTTP over TLS, JSON in UTF-8, under `/v1`. Described in OpenAPI 3.1; a test compares it with the routes that exist, in both directions.
+- **API-1.1.** HTTP over TLS, JSON in UTF-8, under `/v1`; only the notice of IDN-2.9 receives a form. Described in OpenAPI 3.1; a test compares it with the routes that exist, in both directions.
 - **API-1.2.** The routes are a closed list. What the screens can do and is not here does not exist.
 - **API-1.3.** Creating a mission takes a key chosen by the client in `Idempotency-Key`: repeating it with the same body returns the same mission, while it is kept (RUN-1.8); with another body, `NUC_API_KEY_REUSED`.
 - **API-1.4.** What changes an existing thing carries its `ETag` in `If-Match`, and is refused if it is another. Stopping, cancelling and braking never ask for it: a stop is not refused because the thing advanced.
@@ -76,7 +76,7 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/proposals/{id}/send` | Send to whoever may approve | Person |
 | `POST /v1/vocabulary/{w}/review` | Approve a word of the company | Author |
 | `POST /v1/conversations/{id}/lock` | Lock, while it has no message | Person, own address |
-| `GET /v1/admin/passkeys`; `POST /{k}/sign`, `/{k}/cancel` | Passkeys that wait | Administrator |
+| `GET /v1/admin/passkeys`; `POST /{k}/sign`, `/{k}/cancel`, `/{k}/withdraw` | Passkeys that wait; withdrawing the lost one of a person (IDN-2.8) | Administrator |
 | `GET`, `POST /v1/admin/administrators`; `POST /{p}/withdraw` | Accept and withdraw administrators | Administrator |
 | `POST /v1/admin/persons/{p}/end-sessions`, `/cut`, `/return`, `/remove` | End their sessions; cut at once; let return; remove (IDN-4.6, IDN-4.7) | Administrator |
 | `POST /v1/admin/forget`, `/keep`; `GET`, `POST /v1/admin/withdraw`; `GET /v1/admin/export`; `POST /v1/admin/clock` | Forget a value; keep because of a claim; what stays outside, and end it (DEL-5.2); what is of the company; confirm the date (FMT-3.7) | Administrator |
@@ -88,7 +88,7 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/secrets/{use}` | Seal a secret for a module (CAP-4.4) | Person, own address |
 
 - **API-2.1.** Scopes for programs: `nucifraga:ask`, `nucifraga:read` and `nucifraga:authority`, which only reads the chain of keys (FMT-6.5). `ask` includes preparing a change, not approving it: there is none for that.
-- **API-2.2.** Only from the own address: approving or rejecting a proposal, saying how an `unknown` ended, going on after the brake, accepting an order to operate that names something `reserved`, granting and resuming mandates, making, confirming or undoing a join, exporting, deleting, permissions, locking, secrets, passkeys and recovery, and everything of `/v1/admin`. From a host they answer `NUC_PCE_OWN_ADDRESS`. Cancelling a proposal and stopping a mission or a mandate can be done from anywhere.
+- **API-2.2.** Only from the own address: approving or rejecting a proposal, saying how an `unknown` ended, going on after the brake, accepting an order to operate that names something `reserved`, granting and resuming mandates, making, confirming or undoing a join, objecting to being removed, exporting, deleting, permissions, locking, secrets, passkeys and recovery, and everything of `/v1/admin`. From a host they answer `NUC_PCE_OWN_ADDRESS`. Cancelling a proposal and stopping a mission or a mandate can be done from anywhere.
 
 ## Codes
 
