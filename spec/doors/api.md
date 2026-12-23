@@ -10,7 +10,7 @@ State the only door to the engine. The screens use it as any other client.
 
 - **API-1.1.** HTTP over TLS, JSON in UTF-8, under `/v1`. Described in OpenAPI 3.1; a test compares it with the routes that exist, in both directions.
 - **API-1.2.** The routes are a closed list. What the screens can do and is not here does not exist.
-- **API-1.3.** Creating a mission takes a key chosen by the client in `Idempotency-Key`: repeating it with the same body in 24 hours returns the same mission; with another body, `NUC_API_KEY_REUSED`.
+- **API-1.3.** Creating a mission takes a key chosen by the client in `Idempotency-Key`: repeating it with the same body returns the same mission, while it is kept (RUN-1.8); with another body, `NUC_API_KEY_REUSED`.
 - **API-1.4.** What changes an existing thing carries its `ETag` in `If-Match`, and is refused if it is another. Stopping, cancelling and braking never ask for it: a stop is not refused because the thing advanced.
 - **API-1.5.** Progress is a stream of numbered events (`text/event-stream`, the number in `id`), with a sign of life every 15 seconds. `after` or `Last-Event-ID` continues where it was. Where streams are cut, the same address with `Prefer: wait=30` answers a list.
 - **API-1.6.** Lists have a declared order, 50 items by default and 200 at most, and an opaque `next` mark that lasts 24 hours.

@@ -110,7 +110,7 @@ outside = false
 price = { currency = "EUR", input_per_million = "0", output_per_million = "0" }
 
 [limits]
-tokens_per_day = 5000000
+tokens_per_day = 5000000                # about 80 of the longest questions; most use far less
 ```
 
 ## Test cases

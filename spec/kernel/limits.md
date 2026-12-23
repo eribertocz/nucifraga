@@ -35,6 +35,7 @@ State the bounds of every mission, so that cost and time are known before and ne
 - **LIM-2.3.** Nucifraga respects the limits each module applies to the person, and keeps at least half of them free for the person's own work [Default]. Rounds, watches and signals together use at most a tenth.
 - **LIM-2.4.** Without another decision, one person can spend at most a fifth of the allowance of the installation in a day [Default].
 - **LIM-2.5.** **By month too.** With a price configured, the administrator sees what was spent in the month and what it will be at this pace, and may set a maximum for the month. It is reached as that of the day.
+- **LIM-2.6.** **With several replicas,** each one writes its consumption in its own stream. Before spending, it reserves a slice of the limit of the installation in `allowance/<day>`: what its next steps need, one hundredth of the limit of the day at least. The allowance of a person is reserved in the same way in `allowance/<day>-<p>`. What a replica that ended had not used is given back when its feed is closed or taken over. So the limit is never exceeded, and near its end up to one slice for each replica may stay unused.
 
 ## LIM-3 Requests
 

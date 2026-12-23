@@ -44,7 +44,7 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
 - **ARC-1.3.** No module depends on Nucifraga. Nucifraga depends on no private part of a module.
 - **ARC-1.4.** Ceyx is optional: without it the doors still work and the pieces are served by the own host (PCE-5).
 - **ARC-1.5.** Mind and kernel are separate crates. The kernel MUST NOT depend, directly or indirectly, on the mind, the model gateway or any connection. The build fails otherwise.
-- **ARC-1.6.** **The permit.** The function of a connection that changes something requires a `Permit`: a value that only `nucifraga-authority` can build, from one approval or mandate, for one exact call, usable once and impossible to copy. A path that changes something without authority does not compile. A test proves it by trying to compile such paths.
+- **ARC-1.6.** **The permit.** The function of a connection that changes something requires a `Permit`: a value that only `nucifraga-authority` can build, from one approval or mandate, for one exact call, usable once and impossible to copy. A path that changes something without authority does not compile. A test proves it by trying to compile such paths. **Two interfaces are not in `nucifraga-ports`,** because their argument is a proof. That of changing is in `nucifraga-authority` and takes a `Permit`. That of asking a model is in `nucifraga-kernel` and takes a `Cleared` request, which only the gate of MOD-5.3 can build. The adapters implement them.
 - **ARC-1.7.** **Isolation of reading.** Whatever parses a file from outside runs in a helper process without network, secrets or storage, with limits of memory and time. Until documents are supported there is no such parser.
 
 ## ARC-2 Components
@@ -52,36 +52,38 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
 | Layer | Crate | Owns |
 |---|---|---|
 | 0 | `nucifraga-contracts` | Types generated from the schemas; canonical JSON |
-| 1 | `nucifraga-ports` | Interfaces: clock, randomness, store, model, connection, identity, secrets, record, knowledge |
-| 2 | `nucifraga-labels` | Labels and their lattice (FLW) |
+| 1 | `nucifraga-labels` | Labels and their lattice (FLW) |
+| 2 | `nucifraga-ports` | Interfaces: clock, randomness, store, connection (looking and preparing), identity, secrets, record, knowledge |
 | 2 | `nucifraga-calculation` | Exact and statistical operators (CAL) |
-| 3 | `nucifraga-kernel` | Plan checking, envelope, levels, limits (PLA, CAP, LIM) |
-| 3 | `nucifraga-authority` | Proposals, approvals, mandates (APR, MND) |
-| 3 | `nucifraga-evidence` | Evidence, answers, verifier (EVD) |
-| 4 | `nucifraga-mind` | Understanding, planning, investigation, writing (UND, INV, BLD) |
-| 4 | `nucifraga-memory` | Decisions, vocabulary, crafts (MEM, CRF) |
-| 4 | `nucifraga-watch` | Watches, advisor and signals (WCH, ADV, NTE) |
-| 4 | `nucifraga-map` | Map and pages of things (MAP, THG) |
-| 5 | `nucifraga-engine` | Missions, leases, scheduling (RUN) |
-| 6 | `nucifraga-models` | Model adapters and the egress gate (MOD) |
-| 6 | `nucifraga-accipiter`, `-ceyx`, `-mergus`, `-menura`, `-ornis` | One connection each (CNX); that of Menura is its library |
-| 6 | `nucifraga-packs` | Knowledge by language (EXP-2) |
-| 6 | `nucifraga-identity`, `-store`, `-audit` | Adapters of their ports |
-| 7 | `nucifraga-api`, `-mcp`, `-pieces` | Doors: translate, never decide |
-| 8 | `nucifraga` | Configuration, wiring and commands |
+| 3 | `nucifraga-kernel` | Plan checking, envelope, levels, limits, the egress gate (PLA, CAP, LIM, MOD-5) |
+| 4 | `nucifraga-authority` | Proposals, approvals, mandates, the protocol of ARC-2.7 (APR, MND) |
+| 4 | `nucifraga-evidence` | Evidence, answers, verifier (EVD) |
+| 5 | `nucifraga-memory` | Decisions, vocabulary, crafts (MEM, CRF) |
+| 5 | `nucifraga-map` | Map and pages of things (MAP, THG) |
+| 6 | `nucifraga-mind` | Understanding, planning, investigation, writing (UND, INV, BLD) |
+| 6 | `nucifraga-watch` | Watches, advisor and signals (WCH, ADV, NTE) |
+| 7 | `nucifraga-engine` | Missions, feeds, scheduling (RUN) |
+| 8 | `nucifraga-models` | Model adapters (MOD) |
+| 8 | `nucifraga-accipiter`, `-ceyx`, `-mergus`, `-menura`, `-ornis` | One connection each (CNX); that of Menura is its library |
+| 8 | `nucifraga-packs` | Knowledge by language (EXP-2) |
+| 8 | `nucifraga-identity`, `-store`, `-audit` | Adapters of their ports |
+| 9 | `nucifraga-api`, `-mcp`, `-pieces` | Doors: translate, never decide |
+| 10 | `nucifraga` | Configuration, wiring and commands |
 
-- **ARC-2.1.** A crate depends only on crates of a lower layer, and never on another of layer 6 or 7. `architecture/order.toml` holds the order and a test enforces it.
-- **ARC-2.2.** Layers 0 to 3 perform no input or output, read no clock and generate no randomness.
-- **ARC-2.3.** Each outside library is named by one crate only, behind a port or a narrow module. Except these, which `architecture/order.toml` lists with the crates that may name them: `serde`, `serde_json` and `zeroize`; `aws-lc-rs`, in `nucifraga-contracts` only for SHA-256, and in `-store`, `-identity` and `-audit`; `tokio` and `tracing`, only from layer 5 up.
-- **ARC-2.4.** A new module, model provider or door is a new crate of layer 6 or 7 plus one line in the wiring. It changes no lower layer.
-- **ARC-2.5.** The kernel is small on purpose: layers 2 and 3 together SHOULD stay under 12,000 lines without tests [Default], so that a person can review all that guarantees safety.
+- **ARC-2.1.** A crate depends only on crates of a lower layer, never on another of its own. `architecture/order.toml` holds the order and a test enforces it.
+- **ARC-2.2.** Layers 0 to 6 perform no input or output, read no clock and generate no randomness.
+- **ARC-2.3.** Each outside library is named by one crate only, behind a port or a narrow module. Except these, which `architecture/order.toml` lists with the crates that may name them: `serde`, `serde_json` and `zeroize`; `aws-lc-rs`, in `nucifraga-contracts` only for SHA-256, and in `-store`, `-identity` and `-audit`; `tokio` and `tracing`, only from layer 7 up.
+- **ARC-2.4.** **A new module, model provider or door** is a new crate of layer 8 or 9 plus one line in the wiring. It changes no lower layer. The crate of a connection brings its own file of capabilities with their schemas, its kinds of things and lines for the map, its keys of configuration and its double. The wiring joins them into the registry, which the kernel receives as a value. The registry stays closed by release, and its hash is in `version`.
+- **ARC-2.5.** **What has to be trusted is small and is a list.** `labels`, `kernel` and `authority`, together under 12,000 lines without tests [Default]; and the modules of `engine`, `store`, `identity` and `audit` that `architecture/order.toml` marks as trusted, under 6,000 [Default]. Any change in them has the two reviews of FLU-1.3. `calculation` and `evidence` guard the truth of figures and are counted apart.
+- **ARC-2.6.** **Below the adapters no code names a module.** A capability says its family (`figures`, `catalog`, `freshness`, `operation`, `screens`, `definitions`), and the table of PLA-2 is applied by families. A test adds an invented sixth module and changes nothing outside its crate and the wiring.
+- **ARC-2.7.** **The protocol is a function.** Taking over, starting, calling, resolving, cancelling and braking are in `nucifraga-authority` as one pure function: from what the stream says and what has just happened, to the next step (write this, call this, ask this, abandon). The engine only carries it out. The models of RUN-3.6 and APR-4.9 are compared, step by step, with that same function.
 
 ## ARC-3 Growing
 
 - **ARC-3.1.** Every replica is equal and holds no state that only it knows. Any replica can continue any mission.
 - **ARC-3.2.** With a local directory there is one replica. With an object store there are one or more. No other server is added to grow.
 - **ARC-3.3.** Work is divided by mission: one owner at a time, taken over by an event of its stream (RUN-2).
-- **ARC-3.4.** Three lanes, each with its own capacity: `interactive`, `background` (deep missions), `watch` (watches, routines and rounds). A full lane never delays another.
+- **ARC-3.4.** Three lanes, each with its own capacity: `interactive`, `background` (deep missions), `watch` (watches, routines and rounds). A full lane never delays another. Of the places of a replica, three fifths are of `interactive`, one of `background` and one of `watch` [Default]. `interactive` may use the free places of the others; never the reverse. Each lane has the same share of the connections to each module and to each model. A replica with a free place takes a mission that waits in another: the oldest of the person who has the fewest running.
 - **ARC-3.5.** One Nucifraga serves one environment of the platform: one Accipiter, at most one Ceyx, and the Mergus projects that feed it.
 
 - **ARC-3.6.** **Conformance kit.** Every connection, model adapter and storage passes the same published suite for its port, with a simulated neighbor that fails in every way the port allows. Passing it is the condition to be added, whoever writes it.

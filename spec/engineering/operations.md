@@ -40,7 +40,11 @@ and a verification that finds something, 5; something outside that does not answ
 | Proposals by state; age of the oldest `unknown` | Does something await a person? |
 | Age of the last seal and of its outside copy | Is the record safe? |
 | Refusals by code; quarantines | Is someone trying something? |
-| Size and slowness of storage | Will it last? |
+| Size, slowness and objects of storage, by kind of stream | Will it last? |
+| Writes refused because another won, by kind of stream; takeovers | Are the replicas in each other's way? |
+| Delay of the last round of feeds | Does each one know what the others do? |
+| Places used, by lane; rounds joined or stopped | Who gives way? |
+| Time from a change to its seal outside | Is the record slowing the work? |
 
 - **OPS-2.2.** It alerts the administrator, inside Nucifraga, and by the lasting notices of Ceyx when they exist (OPEN-4 of `ornis`): record that does not verify; outside copy late 15 minutes; a change in `unknown`; storage not writable or with less than a tenth free; a module or every model down 5 minutes; a certificate or secret that it could not read again; 80 % of the allowance; 3 quarantines in an hour [Default].
 - **OPS-2.3.** A log line has `timestamp`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data. `timestamp`, `level`, `message` and `replica` are always there; the others, only when they exist.
@@ -50,14 +54,14 @@ and a verification that finds something, 5; something outside that does not answ
 ## OPS-3 Recovering
 
 - **OPS-3.1.** What can be lost is what happened after the last backup, with a directory; with an object store, what its owner lost. RUN-3.3 finds the changes whose intent is in the backup. Later ones are only in the record of each module: the restore names that interval (STO-4.7) and says where to look.
-- **OPS-3.2.** To be working again after a restore of 10 GB: 30 minutes [Target]. Each release restores a real backup of the previous one and measures it.
+- **OPS-3.2.** To be working again after a restore of 10 GB in 500,000 objects: 30 minutes [Target]. Each release restores a real backup of the previous one and measures it.
 - **OPS-3.3.** The administrator can rehearse a restore apart, with `restore --to <empty place>`, which touches nothing alive. What is restored apart is started only with another `audit.outside_copy`, or without one.
 - **OPS-3.4.** The guide has the steps for: disk full, key lost, storage damaged, provider or address changed (APR-4.17), brake that cannot be released and only administrator gone (APR-4.18), record damaged (RUN-6.3). Losing the installation key loses the content; that of the record can still be verified.
 
 ## OPS-4 Size
 
 - **OPS-4.1.** The reference load is 200 persons, 50 with a mission at once, 2,000 questions a day and 100 dashboards opened a minute. The release publishes what it consumed with it: memory, storage by day, requests to the object store and tokens [Target].
-- **OPS-4.2.** What an object store is asked for is bounded: events without effect are grouped (STO-1.6), and an idle replica makes at most 10 requests a minute [Target].
+- **OPS-4.2.** What an object store is asked for is bounded: events without effect are grouped (STO-1.6), and an idle replica makes at most 60 requests a minute for each living replica [Target].
 
 ## OPS-5 What it needs from its neighbors
 

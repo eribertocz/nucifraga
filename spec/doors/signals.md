@@ -90,7 +90,7 @@ its **note** is what opens on touching it. The evidence is in `../decisions/0008
 ## NTE-7 Who calculates it
 
 - **NTE-7.1.** Signals are calculated for each person, with their own grant (IDN-3.1) and never with one of the installation. A statement of the host only says who asks. Whoever did not give a grant sees no signals, and the panel invites them once.
-- **NTE-7.2.** A mission of kind `round` calculates them without a model when new data arrives, in the lane `watch` and within LIM-2.3. **A round covers** what the person follows and what they opened in the last 14 days [Default]. What was not calculated beforehand is calculated when asked, and arrives on the next state of the screen: it never makes anyone wait.
+- **NTE-7.2.** A mission of kind `round` calculates them without a model when new data arrives, in the lane `watch` and within LIM-2.3. **A round covers** what the person follows and what they opened in the last 14 days [Default]. What was not calculated beforehand is calculated when asked, and arrives on the next state of the screen: it never makes anyone wait. A person has at most one round that waits: new data joins it. At most 4 a day for each person, begun at different instants over 15 minutes, first those of who usually opens something at that hour [Default]. All rounds together use at most a fifth of the calls that a module received the week before, or 1,000 a day if that is more [Default]. If a module answers that it is full or slow, rounds stop first, then watches.
 - **NTE-7.3.** What is kept is by person, encrypted with their key, tied to the publication and filters, and shown only after IDN-4.4.
 - **NTE-7.4.** The definitions and dependencies, which are not figures, are also read with the person's own permissions.
 

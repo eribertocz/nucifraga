@@ -15,11 +15,13 @@ const follow = (kind, id) => { let prev = hash({ contract: 'nucifraga.stream_sta
 const person = key(`keys/${p}/person-1`, master), talk = follow('conversation', 'c1').es
   .map(e => JSON.parse(open(key(e.body.key, person, `keys/${p}/person-1`), un(e.body.data), 'event', 'conversation', 'c1', String(e.n))).text);
 const seal = follow('seals', '_').es[0].body;
-const list = JSON.parse(read(`blobs/${seal.heads_blob.slice(0, 2)}/${seal.heads_blob}`).subarray(1)); if (seal.seal_before !== null || !seal.at) throw Error('first seal');
-if (hash(list).toString('hex') !== seal.heads) throw Error('other list');
+const blob = (name, want) => { const b = read(`blobs/seals/_/${name}`), d = JSON.parse(b.subarray(1)); if (c.createHash('sha256').update(b).digest('hex') !== name || hash(d).toString('hex') !== want) throw Error('other list'); return d; };
+if (seal.seal_before !== null || !seal.at) throw Error('first seal');
+const list = Object.entries(blob(seal.heads_blob, seal.heads).parts).flatMap(([part, x]) => blob(x.blob, x.hash).heads.map(h => {
+  if (c.createHash('sha256').update(`${h.kind}\0${h.id}`).digest('hex').slice(0, 2) !== part) throw Error('other part'); return h; }));
 const pub = c.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: read('../outside.audit.pub').toString() }, format: 'jwk' });
 const signed = c.verify(null, hash(seal), pub, un(seal.signatures[0].value));
-const heads = () => [seal.authority, ...list.heads].every(h => { try { const f = follow(h.kind, h.id); return f.prev === h.hash && f.es.length === h.n; } catch { return false; } });
+const heads = () => [seal.authority, ...list].every(h => { try { const f = follow(h.kind, h.id); return f.prev === h.hash && f.es.length === h.n; } catch { return false; } });
 console.log('conversation:', talk.join(' / '), '| seal signed:', signed, '| streams as sealed:', heads());
 const f = path.join(root, 'streams/mandate/d1/000000000001'), whole = fs.readFileSync(f);
 fs.writeFileSync(f, canon(JSON.parse(whole).slice(0, 1))); console.log('the end of the mandate is deleted; streams as sealed:', heads()); fs.writeFileSync(f, whole);

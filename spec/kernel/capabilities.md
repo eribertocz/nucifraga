@@ -9,7 +9,7 @@ needs, and how parity with a person is measured instead of claimed.
 
 ## CAP-1 Registry
 
-- **CAP-1.1.** The registry is the closed list of capabilities. It is a file of the release, generated into code; nothing is added while running. An outside tool server is never a source of capabilities.
+- **CAP-1.1.** The registry is the closed list of capabilities. It is joined from the file of each connection (ARC-2.4) and generated into code; nothing is added while running. An outside tool server is never a source of capabilities.
 - **CAP-1.2.** Each entry holds: `name` (`<module>.<object>.<act>`); input and output schemas; `level`; `way`; whether it can be undone and with which capability; how it is rehearsed; its guard (RUN-3.1); its scopes; the labels each argument accepts; its data class (MOD-5); its cost; the neighbor version and contract it needs.
 - **CAP-1.3.** At start and every 5 minutes [Default], Nucifraga reads what each module publishes about itself and enables only the entries whose version and contract match. The others are `awaited`.
 - **CAP-1.4.** Descriptions of capabilities given to a model are constants of the release, never text a module sends.

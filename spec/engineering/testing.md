@@ -29,9 +29,11 @@ State how it is proved that Nucifraga does what this specification says.
 | Whole journeys | From question to verified change, in an installation made by `ornis` |
 | Mutations | Errors are put into the kernel on purpose: the tests must notice |
 
-- **TST-2.1.** Coverage of regions, which the stable compiler gives: 95 % in layers 0 to 3, 85 % in the rest [Default]. In the kernel, no mutation survives without a written reason.
+- **TST-2.1.** Coverage of regions, which the stable compiler gives: 95 % in layers 0 to 4 and in what ARC-2.5 marks as trusted, 85 % in the rest [Default]. In the kernel, no mutation survives without a written reason.
 - **TST-2.2.** A test that fails sometimes is a defect of the first order: it is corrected, never repeated until it passes.
 - **TST-2.3.** Each defect found gains a test that fails without its correction.
+- **TST-2.4.** **The load of the storage gates 0.2,** with three replicas against an object store with an added delay (median 30 ms, 99 % at 150 ms) [Default]: 400 days of invented streams at the reference load (OPS-4.1) and at 10 times it, for start, seal, backup, restore and expiry. If a target fails, `storage.md` is opened again before anything is built on it.
+- **TST-2.5.** **That of the missions gates 0.4,** in the same place: 50 programmed missions for each replica, without a model, one replica stopped every minute, and 1 % of the answers of the storage lost after success. No effect twice, no mission lost, and the targets of PRF-1.8.
 
 ## TST-3 Exams of the mind
 

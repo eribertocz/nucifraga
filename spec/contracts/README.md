@@ -40,7 +40,7 @@ State the documents Nucifraga publishes and the rules they all follow.
 | `nucifraga.stored_event`, `nucifraga.stream_start` | An event as it is stored (FMT-3.3); the start of a stream |
 | `nucifraga.audit_checkpoint`, `nucifraga.outside_seal` | What remains of what expired; a file of the outside copy (FMT-4) |
 | `nucifraga.restore`, `nucifraga.damage` | A restore, and an accepted damage (STO-4.7, RUN-6.3) |
-| `nucifraga.heads`, `nucifraga.configuration` | The heads that a seal names; the configuration accepted (FMT-4.3, FMT-4.6) |
+| `nucifraga.heads`, `nucifraga.heads_index`, `nucifraga.configuration` | The heads that a seal names, and their index; the configuration accepted (FMT-4.3, FMT-4.6) |
 | `nucifraga.backup` | The index of a backup (STO-4.1) |
 | `nucifraga.error` | An error |
 | `nucifraga.report` | What a command answers with `--json` (OPS-1.3) |

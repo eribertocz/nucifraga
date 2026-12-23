@@ -40,12 +40,14 @@ The envelope answers "what may this mission touch?" before any data can influenc
 - **PLA-2.5.** The envelope never holds the authority to change. It allows a `change` to be *proposed*.
 - **PLA-2.6.** **An order to operate is confirmed before looking.** For `operate`, the kernel writes in one sentence the modules and capabilities that the plan asks for ("I will look at the keys of Accipiter and prepare withdrawing one"), and the person accepts it with one touch before the first read. What is `reserved` is always named. If all is `observe`, it is only shown. When a program or an agent asked, the question waits in the "For you" of the person, and the program only knows that it waits. So a model cannot widen the order by itself.
 
+The families are those of ARC-2.6; today each one is of one module, named between brackets.
+
 | Mission kind | Capability families in its envelope |
 |---|---|
-| `answer`, `project` | Accipiter observe |
-| `investigate` | Accipiter observe, Mergus observe |
-| `diagnose` | Mergus observe, Accipiter freshness and catalog |
-| `build` | Those of `investigate`, and Ceyx, Mergus or model `prepare`; `change` through `propose` |
+| `answer`, `project` | Observe of `figures` and `catalog` (Accipiter) |
+| `investigate` | Observe of `figures`, `catalog`, `freshness` (Accipiter) and `operation` (Mergus) |
+| `diagnose` | Observe of `operation` (Mergus), `freshness` and `catalog` (Accipiter) |
+| `build` | Those of `investigate`, and `prepare` of `screens` (Ceyx), `operation` (Mergus) or `definitions` (the semantic model); `change` through `propose` |
 | `operate` | The modules and capabilities named by the order of the person, of any module; `change` and `reserved` through `propose` (CAP-4) |
 | `round` | Observe of the modules of what a round covers (NTE-7.2); nothing else |
 | `guide` | None: published guides only |

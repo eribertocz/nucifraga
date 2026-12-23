@@ -23,14 +23,15 @@ State how a mission lives: its states, how it survives a crash, and how an effec
 | `answering` | Answer being written and verified | `done`, `failed`, `cancelled` |
 | `done`, `failed`, `cancelled`, `expired` | Final | — |
 
-- **RUN-1.4.** Every transition is an event of the mission's stream, written before it takes effect. The state is only ever the result of reading the stream.
+- **RUN-1.4.** Every transition is an event of the mission's stream, written before it takes effect. The state is only ever the result of reading the stream. Transitions in a row that cause nothing outside (no call, nothing shown) are written in one batch.
 - **RUN-1.5.** A mission waiting for a person expires after 7 days [Default].
 - **RUN-1.6.** **Paused** is not a state but a mark that the brake or an upgrade puts on any of them: nothing new starts until it is removed. The kernel ends as `cancelled`, with `NUC_RUN_QUARANTINED`, a mission of THR-7.2.
 - **RUN-1.7.** A final mission does not come back. Correcting or continuing it creates another one, linked to it, that uses again what is still valid.
+- **RUN-1.8.** **The identifier of a mission is calculated,** not drawn: the first 32 digits of the HMAC-SHA-256, with the key `names`, of the person, the program and the key of the client; or of the watch, mandate or round and the instant or load that made it due. As event 1 can be created only once, two replicas cannot begin the same one twice.
 
 ## RUN-2 One owner at a time
 
-- **RUN-2.1.** A replica announces that it is alive in a lease object of the mission, renewed every 10 seconds; after 30 seconds without renewal another replica may take over [Default]. The lease only avoids useless work. No guarantee rests on it, nor on any clock.
+- **RUN-2.1.** The owner of a mission is the replica that its last event of taking over names. A replica shows that it is alive once for all its missions (STO-1.12). When its mark has not changed for 30 seconds, by the clock of whoever looks, another may take over its missions [Default]. This only avoids useless work: no guarantee rests on it, nor on any clock.
 - **RUN-2.2.** Taking over is itself an event of the mission's stream. Because event `n+1` can be created only once (STO-1.2), a replica that was paused and wakes up finds its place taken: its write is refused and it abandons the mission.
 - **RUN-2.3.** A replica acts only on a stream it has read to the end.
 
@@ -59,7 +60,7 @@ No lease or clock prevents that. The module that receives the change must be abl
 
 - **RUN-4.1.** Nodes whose inputs are ready run in parallel, at most 4 per mission [Default]. Results are recorded in node order, so the same inputs give the same stream.
 - **RUN-4.2.** A person can stop a mission at any instant. No new node starts; running reads are cancelled at the module; a `change` already sent is followed to its outcome.
-- **RUN-4.3.** On the stop signal the service accepts no new mission, ends or checkpoints its steps, releases its leases and exits 0 within 30 seconds.
+- **RUN-4.3.** On the stop signal the service accepts no new mission, ends or checkpoints its steps, closes its feed and exits 0 within 30 seconds.
 - **RUN-4.4.** Closing the screen does not stop a mission. A door reads events after a sequence number, so nothing is lost on reconnecting.
 - **RUN-4.5.** When permissions change, the next call uses them. Results already read under lost permissions are not used in a new answer (IDN-4.4).
 

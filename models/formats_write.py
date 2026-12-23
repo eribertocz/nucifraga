@@ -32,7 +32,9 @@ def stream(kind, id, bodies, secret=None):
 doc = lambda name, **m: dict(contract='nucifraga.' + name, contract_version='1.0.0', **m)
 authority = stream('authority', '_', [{'accepted': p}]); mandate = stream('mandate', 'd1', [{'state': 'active'}, {'state': 'ended'}])
 stream('conversation', 'c1', [{'text': '¿Por qué bajó el norte?'}, {'text': 'Por falta de stock'}], (f'keys/{p}/c1', talk))
-heads = canon(doc('heads', heads=[mandate])); h = hashlib.sha256(b'\n' + heads).hexdigest(); put(f'blobs/{h[:2]}/{h}', b'\n' + heads)
-s = doc('seal', number=1, at='2026-12-23T10:01:00.000Z', seal_before=None, passkey_existed=True, authority=authority, heads=digest(json.loads(heads)).hexdigest(), heads_blob=h)      # FMT-4.3
+def blob(data): b = b'\n' + data; h = hashlib.sha256(b).hexdigest(); put(f'blobs/seals/_/{h}', b); return h    # FMT-3.4
+part = doc('heads', heads=[mandate]); place = hashlib.sha256(b'mandate\0d1').hexdigest()[:2]                  # FMT-4.3
+index = doc('heads_index', parts={place: dict(hash=digest(part).hexdigest(), blob=blob(canon(part)))})
+s = doc('seal', installation='i1', number=1, at='2026-12-23T10:01:00.000Z', seal_before=None, passkey_existed=True, authority=authority, removals=[], heads=digest(index).hexdigest(), heads_blob=blob(canon(index)))
 s['signatures'] = [dict(kid='k1', alg='EdDSA', value=b64(sign.sign(digest(s).digest())))]              # FMT-2.6
 stream('seals', '_', [s]); print('written')
