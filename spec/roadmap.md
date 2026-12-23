@@ -89,5 +89,5 @@ State the order in which it is built, what each version gives and what it waits 
 ## RDM-3 Which rules enter each version
 
 - **RDM-3.1.** Each rule enters in exactly one version and never leaves it. `coverage/assignment.json` says which, and `tools/coverage.py` writes from it `coverage/<version>.md`. The CI fails if a rule is in no version or in two, if a list is not up to date, or if a rule of a released version has no test. A rule that needs something of a later version waits, in that part, for it.
-- **RDM-3.2.** **The plan of a version** is `plans/<version>.md`: what enters and what does not, its schemas, a test for each rule that has none, and its issues by area (FLU-1.6). It is written and approved before its first line of code.
+- **RDM-3.2.** **The plan of a version** is `plans/<version>.md`: what enters and what does not, its schemas, a test for each rule that has none, and its issues by area (FLU-1.6). It is written and approved before its first line of code. It lists also the rules of which only a part enters, with what waits and for which version.
 - **RDM-3.3.** Outside the lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-2, THR-3, THR-5, THR-6 and THR-8, which are proved in every version; FLU, except FLU-1 and FLU-3, which is how we work from the first day; RDM and REQ; and ONT, after 1.0.

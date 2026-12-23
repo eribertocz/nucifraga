@@ -62,6 +62,7 @@ State the only door to the engine. The screens use it as any other client.
 | `GET /v1/capabilities` | What it can do for whoever asks | Person, program |
 | `GET`, `PUT /v1/admin/policy`; `POST /v1/admin/brake` | Policy; brake | Administrator, person |
 | `GET /v1/admin/health`, `/usage`, `/quality`, `/models`; `POST /v1/admin/models/{m}/exam` | Operate | Administrator |
+| `GET /v1/admin/quarantine`; `POST /{q}/release` | What is set apart; release it (THR-7.2) | Administrator; person, their own |
 | `POST /v1/admin/drill` | Attack yourself | Administrator |
 | `GET /v1/audit`; `GET /v1/audit/export`; `POST /v1/audit/verify` | Record | Auditor |
 | `GET /v1/authority/chain` | Public keys of those who approve, with the signatures that link them (FMT-6.5) | A module that checks proofs |

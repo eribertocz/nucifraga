@@ -55,7 +55,7 @@ The envelope answers "what may this mission touch?" before any data can influenc
 
 - **PLA-3.1.** The kernel checks, in this order, and reports every finding of the first step that fails: form and limits; names of capabilities and operators; types of every argument; envelope; labels (FLW); levels, so that no `change` is outside `propose`; budget estimate.
 - **PLA-3.2.** A plan that fails runs nothing. The findings, which name node and field, return to the planner, at most 4 times per revision; then the mission says what it could not do.
-- **PLA-3.3.** Checking is a pure function of the plan, the envelope, the capability registry and the policy. The same input gives the same findings, byte for byte.
+- **PLA-3.3.** Checking is a pure function of the plan, the envelope, the capability registry, the policy and the **context**: the typed and pasted words of the person apart, the type and label of each earlier result, the least trusted origin that the planner had received, and the budget left. The hash of all of them is recorded with the revision. The same input gives the same findings, byte for byte.
 - **PLA-3.4.** Checks are repeated at the moment of each call for what may have changed: permissions, policy, budget, approval.
 
 ## PLA-4 Revisions
@@ -73,6 +73,7 @@ The envelope answers "what may this mission touch?" before any data can influenc
 - **PLA-5.2.** A JSON Pointer starts at the result of the node it names: `{"from": "n3", "at": "/total"}`. Inside `each`, the current item is `{"from": "item", "at": "..."}`.
 - **PLA-5.3.** A condition is one comparison (`=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is unknown`) between a reference and a reference or literal of the same type, or `all`, `any` and `not` of conditions, at most 20 and 3 levels. At the right of `in` goes a list of that type. Comparing with an unknown gives unknown; `any` is true if one part is, `all` is false if one part is, and the rest with an unknown is unknown. A `when` has two branches, and a third for unknown, required when a part of its condition can be unknown. In a watch or a mandate, an unknown does not fire: it is recorded and shown.
 - **PLA-5.4.** An `each` cannot contain another. A plan holds 200 nodes as written and executes at most 1,000.
+- **PLA-5.5.** **How values are compared.** `integer` and `decimal`, by their exact value, whatever their decimals; `date` and `instant`, by time. Those four admit `<`, `<=`, `>` and `>=`. The other types admit only `=`, `!=`, `in` and `is unknown`: `text` and `reference`, by their exact bytes, without normalizing; `period`, by start, end and zone; `option` and `boolean`, by their value. `list` and `table` admit only `is unknown`. Anything else is `NUC_PLA_TYPE`.
 
 ## Codes
 

@@ -47,7 +47,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 
 ## THR-4 General defenses
 
-- **THR-4.1.** **Outgoing network.** Only to the addresses of the configuration: provider, modules, models, storage, outside copy of the seals, and measures. Redirects are not followed. The address is resolved once per connection, and loopback and link-local are refused unless declared.
+- **THR-4.1.** **Outgoing network.** Only to the addresses of the configuration: provider, modules, models, storage, outside copy of the seals, and measures. Redirects are not followed. The address is resolved once per connection, and loopback and link-local are refused unless declared. An address of loopback or of the local network is declared by writing it in the configuration as that of a model or a module, and serves only for that one.
 - **THR-4.2.** TLS 1.3, or 1.2 with modern suites. There is no option to turn off the verification.
 - **THR-4.3.** **Browser.** Strict content policy without inline script, `__Host-` cookies (DEL-4.8), `Cross-Origin-Opener-Policy`, anti-forgery header, origin check, and nothing from other sites. **No page of the own address can be framed by anyone;** only the files of the pieces can, by the declared hosts. "Approve" works only after the sheet has been visible and with the focus for one second.
 - **THR-4.4.** Text of others is shown as text, with its direction isolated and invisible characters made visible.
@@ -76,7 +76,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 ## THR-7 Noticing and answering
 
 - **THR-7.1.** **Traps.** The registry has capabilities that are never offered to anyone. A plan that names one, or that carries text from a data block where only identifiers go, shows an attack or a model out of order.
-- **THR-7.2.** **Quarantine.** With such a sign, the mission stops, its texts are kept aside, the person is told in one sentence and the administrator receives the case, with codes and references and never the texts. Three in an hour set apart the source of those texts, or the program or person that sent them, not the installation: otherwise a poisoned text could turn everything off.
+- **THR-7.2.** **Quarantine.** With such a sign, the mission stops, its texts are kept aside, the person is told in one sentence and the administrator receives the case, with codes and references and never the texts. Three in an hour set apart the source of those texts, or the program or person that sent them, not the installation: otherwise a poisoned text could turn everything off. Those texts are kept with the key of the person, 30 days, and only they can open them. A person releases their own source; an administrator, a program or a person, with a signature and seeing the codes; without either, it ends in 7 days [Default].
 - **THR-7.3.** Traps notice; they do not protect. No guarantee counts on them.
 - **THR-7.4.** **Looking back.** When a new attack is known, `replay` (RUN-5.1) goes over the kept missions with the new rule and lists which ones it would have stopped.
 - **THR-7.5.** **Attack yourself.** The administrator can launch the attacks of THR-6.1 against their own installation, with invented data and no effects, and receives a report of what was stopped and what is badly configured.

@@ -23,9 +23,10 @@ State every key that the administrator writes before the start. What is governed
 | `server.tls_certificate`, `server.tls_key` | none | Own certificate and its key; both or neither (DEL-4.3) |
 | `server.tls_trust_bundle` | none | Additional authorities |
 | `storage.path` or `storage.s3` | one required | Absolute path of a directory; or bucket, region, address and credentials |
-| `cache.path` | none | Local copies, which can be lost |
+| `cache.path` | none; required with `storage.s3`, because the local socket is there (STO-1.8) | Local copies, which can be lost |
 | `storage.key` | required | Installation key; `ornis` or `nucifraga keys new` makes it (FMT-5.5) |
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
+| `audit.previous_signing_key` | none | The one before, only to sign the change (FMT-4.5); it is removed afterwards |
 | `language` | that of the browser | Language when it is not known |
 | `time_zone` | `UTC`, with a note of `check` | The zone in which a day and a week are counted for limits, notices, mandates and hours shown. A week begins on Monday. That of a question is always the one of Accipiter; if the two differ, `check --connections` says so. A change counts from the next day, so that no limit is given twice |
 | `limits.money_per_month` | none | Maximum for the month (LIM-2.5) |
@@ -70,6 +71,7 @@ key = { file = "/etc/nucifraga/storage.key" }
 
 [audit]
 signing_key = { file = "/etc/nucifraga/audit.key" }
+# previous_signing_key = { file = "" }   # only while the key changes
 outside_copy = { path = "/mnt/outside/nucifraga" }   # or: { s3 = { ... } }, as above
 
 [identity]

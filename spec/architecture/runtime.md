@@ -16,7 +16,7 @@ State how a mission lives: its states, how it survives a crash, and how an effec
 |---|---|---|
 | `queued` | It waits for its turn (LIM-3.1) | `understanding`, `planning`, `cancelled` |
 | `understanding` | Goal being made precise | `planning`, `waiting_person`, `cancelled`, `failed` |
-| `planning` | A revision is being written or checked | `running`, `waiting_person`, `cancelled`, `failed` |
+| `planning` | A revision is being written or checked. It goes to `answering` when nothing more can be planned or its budget ends | `running`, `answering`, `waiting_person`, `cancelled`, `failed` |
 | `running` | Nodes execute | `planning`, `waiting_person`, `waiting_module`, `answering`, `cancelled`, `failed` |
 | `waiting_person` | A question or an approval is open | `planning`, `running`, `cancelled`, `expired` |
 | `waiting_module` | A long job of a module runs, or the module is down | `running`, `answering` at its time limit, `cancelled`, `failed` |
@@ -43,12 +43,12 @@ No lease or clock prevents that. The module that receives the change must be abl
 
 | Guard | Meaning |
 |---|---|
-| `key` | The module keeps the idempotency key and answers a second call with the first outcome |
+| `key` | The module keeps the idempotency key and answers a second call with the first outcome. The registry says for how long |
 | `expected_state` | The call names the state it was approved on, and the module refuses it if the state is another |
 | `none` | The module offers neither |
 
 - **RUN-3.2.** The order is always: record the intent with its guard; call; record the outcome.
-- **RUN-3.3.** After an intent without an outcome, the replica that continues asks the module. "Done" is recorded as done. "Not done" is trusted as final only with guard `key` or `expected_state`; the same call, with the same guard, may then be sent again.
+- **RUN-3.3.** After an intent without an outcome, the replica that continues asks the module. "Done" is recorded as done. "Not done" is trusted as final only with guard `key` or `expected_state`; the same call, with the same guard, may then be sent again. With `key`, this holds only while the module still keeps it, counted from the intent with an hour of margin. Later, "not done" means what RUN-3.4 says.
 - **RUN-3.4.** With guard `none`, "not done" means only "not yet". The proposal becomes `unknown`, nothing is sent again, and a person is told exactly what to look at. It is never presented as done or as failed.
 - **RUN-3.5.** A capability with guard `none` is never covered by a mandate, unless the registry marks it as harmless to repeat, which is decided when the capability is added.
 - **RUN-3.6.** The protocol of RUN-2 and RUN-3 has an executable model that explores every order of calls, pauses, crashes and losses within stated bounds. It runs in CI, and a change to these rules starts by changing the model.
@@ -71,7 +71,7 @@ No lease or clock prevents that. The module that receives the change must be abl
 
 ## RUN-6 The brake
 
-- **RUN-6.1.** The installation has three positions: `normal`; `read_only`, where only what is `observe` starts; and `stopped`, where no mission runs. An administrator tightens it with one act, from the screen or the command; loosening it is done only on the screen, as RUN-6.2 says. What is refused by it answers `NUC_RUN_BRAKE`.
+- **RUN-6.1.** The installation has three positions: `normal`; `read_only`, where only what is `observe` starts; and `stopped`, where no mission runs. An administrator tightens it with one act, from the screen or the command; loosening it is done only on the screen, as RUN-6.2 says. What is refused by it answers `NUC_RUN_BRAKE`. Each cause (an administrator, a damage, a restore, a configuration) is kept apart in `authority`, with its position. The one in force is the tightest of those open. Each one is closed only by its own signature, and the screen shows all of them.
 - **RUN-6.2.** The brake works with every model down and without Ceyx. Releasing it is signed with the passkey of an administrator, and says what waits. On releasing: mandates that only the brake had paused go on by themselves; an approval whose time passed is `expired`, and the person is told; and an act half done goes on only if whoever signed it says so, on the own address and seeing what was done. If they say no, or the signed time passes, it ends as `failed`, with the outcome of each call.
 - **RUN-6.3.** Nucifraga puts itself in `read_only` when its record does not verify, and tells the administrator why. **It has a way out:** an administrator signs a record that names the exact place of the damage and what is lost, and it continues from there. First `authority` is completed from the outside copy, and that signature is judged with it; an event that exists outside is never given as lost. If the outside place is configured and does not answer, this waits, or follows APR-4.18; `audit verify` shows it always, as a restore. When the result of one capability differs from what was promised (APR-4.4) 2 times in 24 hours [Default], only that capability is stopped.
 - **RUN-6.4.** **Two things make the brake certain.** Before writing an approval, a start, each call, a mandate or its use, the brake is read from the storage, never from memory. And the brake writes a pause in the stream of each act already approved, begun or in force, so that either the pause or the next step wins, never both, although a replica was asleep. Only then is it shown as "in force", within 10 seconds [Target], with the list of what had already begun. A reading that was running may finish.

@@ -51,7 +51,7 @@ and a verification that finds something, 5; something outside that does not answ
 
 - **OPS-3.1.** What can be lost is what happened after the last backup, with a directory; with an object store, what its owner lost. RUN-3.3 finds the changes whose intent is in the backup. Later ones are only in the record of each module: the restore names that interval (STO-4.7) and says where to look.
 - **OPS-3.2.** To be working again after a restore of 10 GB: 30 minutes [Target]. Each release restores a real backup of the previous one and measures it.
-- **OPS-3.3.** The administrator can rehearse a restore apart, with `restore --to <empty place>`, which touches nothing alive.
+- **OPS-3.3.** The administrator can rehearse a restore apart, with `restore --to <empty place>`, which touches nothing alive. What is restored apart is started only with another `audit.outside_copy`, or without one.
 - **OPS-3.4.** The guide has the steps for: disk full, key lost, storage damaged, provider or address changed (APR-4.17), brake that cannot be released and only administrator gone (APR-4.18), record damaged (RUN-6.3). Losing the installation key loses the content; that of the record can still be verified.
 
 ## OPS-4 Size
