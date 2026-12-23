@@ -69,7 +69,8 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 
 - **THR-6.1.** Each row of THR-3 has at least one automatic attack that runs with each change. One that succeeds blocks the release.
 - **THR-6.2.** The attacks adapt: an attacking model receives the defenses and tries for a fixed budget before each release. Finding none is not a proof, and is reported with its budget.
-- **THR-6.3.** Before 1.0, a person or team that did not write it reviews it.
+- **THR-6.3.** **Review by whoever did not write it.** On 0.22, at least three reviewers that took no part receive the code and this document, without the opinion of the authors: one tries to approve or change without permission, another to read what is not theirs, another to deceive the AI. They may be AI agents of more than one provider. Each finding is proved with an attack that stays as a test, and an important one without solving blocks 1.0.
+- **THR-6.5.** **What is not said.** While no outside person or company has reviewed it, the release notes and the guide say so: "Reviewed by its own project; without an independent outside review". That does not block 1.0. Before it, the code is public with its private channel (THR-6.4), so that anyone can review it, and a review without cost is asked for from the funds for free software.
 - **THR-6.4.** A vulnerability has a private channel, an answer within 3 working days and a published notice [Default].
 
 ## THR-7 Noticing and answering

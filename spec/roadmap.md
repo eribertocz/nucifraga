@@ -31,7 +31,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.19 | Mandates | Leave routines allowed, with limits | 30 days of real use with changes, without a serious failure [Default]; REQ-5.27 to change while the person is away; for loads from afar, REQ-1.1 and REQ-1.2 (Mergus 1.1) and REQ-1.11 (Mergus 1.2) |
 | 0.20 | Whole platform | Operate by conversation all that the modules let a person do, authorizing each act; the place "Platform" complete | Accipiter 0.12; REQ-3.6, REQ-3.10, REQ-4.4, REQ-4.15, REQ-1.6, REQ-1.12, REQ-5.7, REQ-5.12. Each module enters when it is ready |
 | 0.21 | Open | Connect other agents; the thread of the platform complete | — |
-| 0.22 | Hardening | Nothing new: outside review, load, failures, accessibility | A reviewer who did not write it |
+| 0.22 | Hardening | Nothing new: review by whoever did not write it (THR-6.3), load, failures, accessibility | — |
 | **1.0** | Stable | Trust contracts that do not change | Every gate, and reach of 100 % (CAP-3.4) |
 
 - **RDM-1.1.** Each version is useful by itself and complete: with its tests, texts, errors and guide. Nothing is left "for later".
@@ -52,7 +52,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 3. Specialist | 0.11 to 0.13 | It helps with Mergus, writes in each language and prepares dashboards |
 | 4. It lives in the platform | 0.14 to 0.18 | Inside Ceyx, it makes changes with a signature, remembers, watches, advises and signals |
 | 5. It does all | 0.19 to 0.21 | Allowed routines, parity with every module, and other agents |
-| 6. Ready | 0.22 and 1.0 | Reviewed from outside, and stable |
+| 6. Ready | 0.22 and 1.0 | Reviewed by whoever did not write it, and stable |
 
 - **RDM-1.10.** **What each module has to have, and for what.** The dates are those that each one estimates, read on 2026-12-23; the table is read again on planning each version:
 
