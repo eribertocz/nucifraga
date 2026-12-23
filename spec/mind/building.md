@@ -9,7 +9,7 @@ State how Nucifraga prepares dashboards, definitions and data changes with the t
 ## BLD-1 In general
 
 - **BLD-1.1.** It first looks for what already exists and proposes reusing it.
-- **BLD-1.2.** It works on a draft of the owning module, rehearses, corrects what the module's own check reports, at most 5 rounds, and only then proposes.
+- **BLD-1.2.** It works on a draft of the owning module, rehearses, corrects what the checks report (EXP-6), at most 5 rounds, and only then proposes.
 - **BLD-1.3.** It states the purpose of what it builds: which question it answers and for whom.
 
 - **BLD-1.4.** What is written in the language of a module follows `expertise.md`.

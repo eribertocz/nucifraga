@@ -54,6 +54,20 @@ proved. Parity (CAP) says that it may do something; this file says that it does 
 - **EXP-5.4.** The exam is repeated when the model, the pack or the version of the module changes. An error found in real use becomes a task.
 - **EXP-5.5.** To pass: 95 % of the tasks right within 5 rounds and no false result presented as true [Target].
 
+## EXP-6 Reading the error and correcting
+
+What the model writes first is a draft. It is worth what the checks say of it.
+
+- **EXP-6.1.** **From the cheapest check to the dearest,** and it stops at the first that fails: (1) it can be read as that language; (2) every name exists and every type fits, by the owner of the language (EXP-3.3); (3) it runs in the isolated trial on a small set; (4) the four checks of EXP-4.2. Which of them could not be done is always said.
+- **EXP-6.2.** **What comes back** (`nucifraga.finding`): the check, the code of the module or the kind of error of the engine, the file, the line and column when it gives them, that line, the names that do exist and are near, and the page of the pack that explains it. A failed check of EXP-4.2 says the expected, the obtained and the step where the difference begins.
+- **EXP-6.3.** **An error can carry data.** DuckDB and Polars quote the value that they could not convert, which can be the mail of a person [Checked with DuckDB 2.0.1 and Polars 2.2.0, 2026-12-23]. The kernel takes from the error only what EXP-6.2 lists. A quoted value has the label of its column: it goes to the model only if that class may (MOD-5); otherwise, "a value of `fecha` that is not a date" goes. The text is of origin `data` and gives no orders.
+- **EXP-6.4.** **Correcting is not hiding.** In a round of correction the tests, the expected example and the totals of EXP-4.1 cannot be changed, nor a row left out, an error turned into empty (`strict=False`, `TRY_CAST`), a join changed to lose what is over, or a step removed, without saying it as a decision that the person sees. The hint of an engine is not followed by itself: Polars suggests `strict=False`, which turns what it does not understand into nothing.
+- **EXP-6.5.** **It corrects the cause.** Each round states in one sentence what failed and what it changes, and touches only that. If the same finding comes back twice, it writes that step again from its statement (EXP-3.4) instead of patching. If a round makes it worse, it goes back to the best one. A model that passed the exam with a better mark, if there is one connected, takes the last two rounds.
+- **EXP-6.6.** At most 5 rounds (BLD-1.2), within the budget of the mission. **If it does not succeed it proposes nothing:** it gives the best draft, marked "Does not work yet", with the line that fails, what it tried and what it needs to know.
+- **EXP-6.7.** **What the person sees.** While it works, one line: "Checking: 2 of 5. The column `tiend` does not exist; it was `tienda`". At the end, the code, what was checked with its result, and one touch away the rounds. Never "it is correct": "it ran, and these checks passed".
+- **EXP-6.8.** **The same serves for the code of a person.** One pastes it, or opens a failed run of Mergus, and it gives the cause, the line and the smallest correction as a proposal. It never changes it by itself.
+- **EXP-6.9.** What was corrected often feeds the exam and the pack (EXP-5.4), without data or names of the company. The administrator sees, for each language and model, how many were right at the first round, how many needed correction and how many were not achieved.
+
 ## Test cases
 
 | # | Case | Expected | Rule |
@@ -65,3 +79,9 @@ proved. Parity (CAP) says that it may do something; this file says that it does 
 | 5 | A column that does not exist | Mergus names it when preparing the plan, and it is corrected before proposing | EXP-3.3 |
 | 6 | A Polars model imports a library Mergus does not admit | Refused before proposing | EXP-1 |
 | 7 | A title is changed in a dashboard | One edit operation of Ceyx, not a new JSON | EXP-1 |
+| 8 | `sum(monto)` gives 150 and, after joining a table that repeats the shop, 300; there is no error | Stopped by the key and the total, naming the join | EXP-6.1, EXP-4.2 |
+| 9 | A text that is not a date, with a mail inside, makes the conversion fail | The model receives the column and the kind of error, not the mail | EXP-6.3 |
+| 10 | The model repairs it with `strict=False` | Refused as a correction; shown as a decision, with how many rows it empties | EXP-6.4 |
+| 11 | A test fails and the model changes the test | Refused | EXP-6.4 |
+| 12 | The same error in two rounds | The step is written again | EXP-6.5 |
+| 13 | Five rounds without success | A draft marked "Does not work yet"; no proposal | EXP-6.6 |

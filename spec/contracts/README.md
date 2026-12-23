@@ -22,6 +22,7 @@ State the documents Nucifraga publishes and the rules they all follow.
 | `nucifraga.event` | A step of a mission |
 | `nucifraga.plan` | Plan and its revisions |
 | `nucifraga.capability` | An entry of the registry |
+| `nucifraga.finding` | What a check found in a text that the AI wrote (EXP-6.2) |
 | `nucifraga.answer` | Claims with evidence |
 | `nucifraga.calculation` | Operator, inputs and result |
 | `nucifraga.proposal` | An exact change |
