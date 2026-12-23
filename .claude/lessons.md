@@ -7,6 +7,7 @@ One rule each. It grows; a line leaves only when it no longer holds (FLU-7.4).
 - Short, plain words, one decision at a time, with a recommendation. No technical word without explaining it.
 - Do not press to publish. When they say what is missing, look for more of the same kind before asking again.
 - An agreement on an idea is not permission to open, merge or publish. Ask naming each action and its place.
+- Technical matters are decided, not asked. They are told only if they change something for the maintainer.
 - Nothing that has to be paid is assumed: bring first the way without cost.
 - Never give as a fact what was not read today in its source.
 

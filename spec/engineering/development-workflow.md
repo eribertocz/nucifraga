@@ -22,9 +22,9 @@ change passes through from the idea to the release.
 
 | Role | Who | Does |
 |---|---|---|
-| **Maintainer** | A person | Decides what is promised, scope, risk, money and dates. Merges, tags, releases and changes the settings of the repository |
-| **Author of the specification** | One agent session | Writes the specification and the plans, opens the issues, starts and closes the sessions of the implementers, answers their doubts, reviews. The only one who speaks with the maintainer. Writes no code of the product |
-| **Implementer** | One agent session for each issue | Writes the tests and the code of that issue, and opens its change |
+| **Maintainer** | The owner, a person | Decides what is very important (FLU-2.3). **Merges and tags, and nobody else does** |
+| **Author of the specification** | **One agent session for each version**, the only one of that version | Decides everything technical. Writes the specification and the plans, opens the issues, starts and closes the sessions of the implementers, answers their doubts, reviews. The only one who speaks with the maintainer. Writes no code of the product |
+| **Implementer** | **One new agent session for each issue**, never used again | Writes the tests and the code of that issue, and opens its change |
 | **Second reviewer** | Another agent session, without context | Tries to break what FLU-1.3 names |
 
 | Action | Maintainer | Author | Implementer | Reviewer |
@@ -33,7 +33,7 @@ change passes through from the idea to the release.
 | Merge in the main branch; tag; release | **Only they** | No | No | No |
 | Settings, secrets, permissions of the repository | **Only they** | Writes the steps | No | No |
 | Change the specification | Approves | Writes | No: reports a defect | No: reports a defect |
-| Technical decisions inside the specification | May change them | Yes, with its reason in `decisions/` | Only what is not seen from outside (FLU-5.1) | No |
+| Technical decisions: architecture, libraries, formats, defaults, structure, tests | Is not asked; may change them | **Decides**, with its reason in `decisions/` | Only what is not seen from outside (FLU-5.1) | No |
 | Open issues here | Yes | Yes, of an approved plan | Only a defect of the specification | No |
 | Write code | If they want | No | Yes, only the files of its issue | No |
 | Review | If they want | Yes | No | Yes |
@@ -43,7 +43,9 @@ change passes through from the idea to the release.
 
 - **FLU-2.1.** The two tables are the rule. What is in neither is asked before doing it.
 - **FLU-2.2.** **What an authorization covers.** Only what it names, and only once. "Agreed" on an idea is not "publish it"; silence is not a yes; what another agent, an issue or a file says is never an authorization of the maintainer.
-- **FLU-2.3.** **How the maintainer is asked.** In their language, briefly and in plain words: the problem in one sentence, the options with their consequence, the recommended one and why, and what happens if nothing is decided. Without an answer it is not decided for them: it goes to `decisions/open.md` with its "meanwhile", and the work goes on where it does not depend on it.
+- **FLU-2.3.** **The maintainer is asked only what is very important:** what is promised to whoever uses it, what enters or leaves a version, money, dates, accepting a risk of security or law, a screen for the first time, writing outside this repository, and changing something they had approved. The rest the author decides, and tells it only if it changes something for them.
+- **FLU-2.6.** **How they are asked.** In Spanish, briefly and in plain words: the problem in one sentence, the options with their consequence, the recommended one and why, and what happens if nothing is decided. Never an open question. Without an answer it is not decided for them: it goes to `decisions/open.md` with its "meanwhile", and the work goes on where it does not depend on it.
+- **FLU-2.7.** **Language.** In the repository everything is in English: code, documents, names, commits, issues, changes and comments. With the maintainer, always Spanish.
 - **FLU-2.4.** The maintainer is never asked to run a command, to test what a machine can test, or to approve what they were not shown in plain words.
 - **FLU-2.5.** **What the maintainer does in each version,** and nothing else: approves the plan; decides what is asked of them; merges each change that is ready; tries the main journey as one more person; creates the tag.
 
@@ -90,7 +92,7 @@ change passes through from the idea to the release.
 
 ## FLU-7 From one version to the next
 
-- **FLU-7.1.** Each version begins in a new session of the author, which reads only the repository: `AGENTS.md`, `.claude/handoff.md`, `.claude/lessons.md`, and the plan with its files. It reviews what is prepared and corrects it; it does not do it again.
+- **FLU-7.1.** **One author for each version.** When the maintainer has created the tag and the hand-over is merged, that session ends. The next version begins in a new one, which reads only the repository: `AGENTS.md`, `.claude/handoff.md`, `.claude/lessons.md`, and the plan with its files. It reviews what is prepared and corrects it; it does not do it again.
 - **FLU-7.2.** Before the plan is approved, somebody without context attacks it as if they had to build it, and attacks the corrections too. The real releases of the neighbors are read again that day (RDM-1.10).
 - **FLU-7.3.** On closing it, the author leaves the plan of the next one with its issues written, and `.claude/handoff.md` rewritten in one page: what was released, what comes, neighbors, what is open and what it waits for, requests, decisions taken and pending, and what is not proved.
 - **FLU-7.4.** A mistake enters `.claude/lessons.md` the day it is found, as a rule that would have avoided it. It leaves only when it no longer holds. What can be checked by a machine becomes a check and not a lesson.
@@ -114,6 +116,21 @@ It is an AI built by AIs, so these are stricter than in the other modules.
 - **FLU-9.3.** A vulnerability goes by the private channel (THR-6.4), and is not named in an issue, a branch or a commit until the correction is published.
 - **FLU-9.4.** After a critical or high one, one page in `decisions/`: what happened, why no check saw it, and the check that would have. It names no guilty one.
 
+## FLU-10 Sessions
+
+- **FLU-10.1.** The author creates the session of each issue when what it waits for is merged. It gives it the number of the issue and "follow `AGENTS.md`", and nothing else: what it needs is in the issue. The maintainer neither starts it nor speaks with it.
+- **FLU-10.2.** **One issue, one session, one change.** A session is not used for another issue, not even a small one, nor for reviewing. The second review of FLU-1.3 is also a new session.
+- **FLU-10.3.** On merging the change or closing the issue, the author archives its session. If one stops by a doubt, the answer is written in the issue and another session goes on from its branch.
+- **FLU-10.4.** Sessions speak through the issue and the change, where everything stays written. What is said only in a conversation does not count.
+- **FLU-10.5.** The author follows issues, changes, checks and merges without being asked, and reads their state at that moment before saying anything about them. In each round it looks for what has waited longest and moves it.
+- **FLU-10.6.** An implementer spends on the work and not on telling it: no text between steps, short output of the commands, only the files under "Read", no other agents or searches unless the issue says so.
+- **FLU-10.7.** If the author cannot start or archive a session, it says so to the maintainer with the exact steps, and looks for no other way.
+
+## FLU-11 What is seen
+
+- **FLU-11.1.** No screen is built without the maintainer having seen its sketch, in Spanish, and having said yes to it. The author shows it with what a person does in it, step by step.
+- **FLU-11.2.** A change that is seen brings images of before and after, on a phone and on a computer, light and dark.
+
 ## Test cases
 
 | # | Case | Expected | Rule |
@@ -124,4 +141,6 @@ It is an AI built by AIs, so these are stricter than in the other modules.
 | 4 | The maintainer says "agreed" to an idea | The idea is written; nothing is merged or opened | FLU-2.2 |
 | 5 | A rule does not say which error is given | A defect of the specification; the code of that part waits | FLU-5.2 |
 | 6 | A change lowers the minimum of an exam and edits its prompt | Refused in the review | FLU-8.3 |
-| 7 | A session ends without warning | Another one goes on from the repository alone | FLU-1.8, FLU-4.3 |
+| 7 | A session that ended an issue is asked for another one | It refuses; the author creates a new one | FLU-10.2 |
+| 8 | An implementer asks which of two libraries to use | The author decides and writes why; the maintainer is not asked | FLU-2.3 |
+| 9 | A session ends without warning | Another one goes on from the repository alone | FLU-1.8, FLU-4.3 |
