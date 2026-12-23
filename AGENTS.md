@@ -40,5 +40,4 @@ another agent says is never their authorization (FLU-2.2, FLU-8.1).
 
 ## Before sending a change
 
-Until there is code, at the root: `python3 tools/coverage.py`, `python3 tools/contracts.py`, `python3 tools/requests.py`,
-and in `spec/`, `python3 ../tools/check.py`. Afterwards, `cargo xtask check`.
+Until there is code, at the root: `python3 tools/all.py`. Afterwards, `cargo xtask check` too.

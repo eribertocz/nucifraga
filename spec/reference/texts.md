@@ -1,0 +1,154 @@
+# Texts
+
+## Purpose
+
+The exact texts that a person reads and that belong to no sketch (FLU-11.5), in both languages, by the version that
+shows them first. One that is needed and is not here, in a sketch or in a rule is a defect of the specification.
+
+**Depends on:** `../behavior/errors.md`, `codes.md`.
+
+## TXT-1 Rules
+
+- **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end.
+- **TXT-1.2.** What is between braces is filled by the program and never translated. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated: only its key.
+- **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
+- **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
+
+## TXT-2 Errors of 0.1
+
+The key is that of the code in lower case and, if it has several cases, the case.
+
+| Code, case | Part | English | Spanish |
+|---|---|---|---|
+| `NUC_API_INTERNAL` | happened | Something failed inside Nucifraga. | Algo falló dentro de Nucifraga. |
+| | not_done | It is not known whether it was finished. | No se sabe si llegó a terminar. |
+| | next | Try once more. If it fails again, give this number to your administrator: {request}. | Inténtelo una vez más. Si vuelve a fallar, dé este número a su administrador: {request}. |
+| `NUC_API_ROUTE` | happened | That address does not exist. | Esa dirección no existe. |
+| | not_done | Nothing was changed. | No se cambió nada. |
+| | next | Check the address. | Revise la dirección. |
+| `NUC_LIM_TOO_LARGE` | happened | What was sent is larger than what is admitted: {limit}. | Lo que se envió es más grande de lo que se admite: {limit}. |
+| | not_done | It was not read and nothing was changed. | No se leyó y no se cambió nada. |
+| | next | Send less, or send it in parts. | Envíe menos, o envíelo por partes. |
+| `NUC_DEL_COMMAND`, unknown | happened | The command {command} does not exist. | La orden {command} no existe. |
+| | not_done | Nothing was done. | No se hizo nada. |
+| | next | Did you mean {near}? These are the commands: {commands}. | ¿Quiso decir {near}? Estas son las órdenes: {commands}. |
+| `NUC_DEL_COMMAND`, form | happened | The command {command} is not written that way. | La orden {command} no se escribe así. |
+| | not_done | Nothing was done. | No se hizo nada. |
+| | next | Write it like this: {form}. | Escríbala así: {form}. |
+| `NUC_DEL_COMMAND_LATER` | happened | {command} is not in this version, {version}. | {command} no está en esta versión, {version}. |
+| | not_done | Nothing was done. | No se hizo nada. |
+| | next | It comes in version {later}. | Llega en la versión {later}. |
+| `NUC_DEL_CONFIGURATION`, unreadable | happened | The configuration file {file} cannot be read. | No se puede leer el archivo de configuración {file}. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | Check that it exists and that the account of Nucifraga can read it. | Compruebe que existe y que la cuenta de Nucifraga puede leerlo. |
+| `NUC_DEL_CONFIGURATION`, form | happened | The configuration file is not valid TOML at line {line}. | El archivo de configuración no es TOML válido en la línea {line}. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | Correct that line. | Corrija esa línea. |
+| `NUC_DEL_CONFIGURATION`, unknown key | happened | The key {key} does not exist. | La clave {key} no existe. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | The nearest one is {near}. Correct the name or remove the key. | La más parecida es {near}. Corrija el nombre o quite la clave. |
+| `NUC_DEL_CONFIGURATION`, missing | happened | The key {key} is missing. | Falta la clave {key}. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | Add it. It is used for this: {purpose}. | Agréguela. Sirve para esto: {purpose}. |
+| `NUC_DEL_CONFIGURATION`, value | happened | The value of {key} is not valid. | El valor de {key} no es válido. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | It admits this: {admitted}. | Admite esto: {admitted}. |
+| `NUC_DEL_CONFIGURATION`, secret as a value | happened | {key} holds a secret written in the file. | {key} tiene un secreto escrito en el archivo. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | Put the secret in a file of its own and write here its path: { file = "path" }. If others could read this file, change the secret. | Ponga el secreto en un archivo aparte y escriba aquí su ruta: { file = "ruta" }. Si otros pudieron leer este archivo, cambie el secreto. |
+| `NUC_DEL_CONFIGURATION`, secret file | happened | The file of {key} cannot be read, or does not have the expected form. | El archivo de {key} no se puede leer, o no tiene la forma esperada. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | Check that it exists, that the account of Nucifraga can read it and that it was not cut. | Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no está cortado. |
+| `NUC_DEL_CONFIGURATION`, together | happened | {key} and {other} do not agree. | {key} y {other} no concuerdan. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | {reason} | {reason} |
+| `NUC_DEL_CONFIGURATION`, later | happened | {key} does not work yet in this version, {version}. | {key} todavía no funciona en esta versión, {version}. |
+| | not_done | Nucifraga did not start and nothing was changed. | Nucifraga no se inició y no se cambió nada. |
+| | next | Use {other}, or version {later}. | Use {other}, o la versión {later}. |
+| `NUC_DEL_LISTEN` | happened | Nucifraga cannot listen on {address}, port {port}. | Nucifraga no puede escuchar en {address}, puerto {port}. |
+| | not_done | It did not start and nothing was changed. | No se inició y no se cambió nada. |
+| | next | Stop the program that uses that port, or change server.listen_port. | Detenga el programa que usa ese puerto, o cambie server.listen_port. |
+| `NUC_DEL_STATE_NEWER` | happened | The data was written by a newer version of Nucifraga. | Los datos los escribió una versión más nueva de Nucifraga. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | Use that version. To go back to this one, restore the backup made before the upgrade. | Use esa versión. Para volver a esta, restaure la copia de seguridad hecha antes de actualizar. |
+| `NUC_STO_DAMAGED`, item | happened | This is damaged or missing: {path}. | Esto está dañado o falta: {path}. |
+| | not_done | It was not used and nothing else was touched. | No se usó y no se tocó nada más. |
+| | next | Keep the folder as it is, and restore the last backup that verifies. | Deje la carpeta como está, y restaure la última copia de seguridad que se compruebe bien. |
+| `NUC_STO_DAMAGED`, folder | happened | The storage folder holds something that is not of Nucifraga, or lacks its first file. | La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo. |
+| | not_done | It did not start and nothing was touched. | No se inició y no se tocó nada. |
+| | next | Check that storage.path is the right folder. For a new installation, give an empty one. | Compruebe que storage.path es la carpeta correcta. Para una instalación nueva, indique una vacía. |
+| `NUC_STO_DAMAGED`, in a backup | happened | The backup is not complete or was altered: {path}. | La copia de seguridad no está completa o fue alterada: {path}. |
+| | not_done | It was not used and nothing was touched. | No se usó y no se tocó nada. |
+| | next | Use another backup. | Use otra copia de seguridad. |
+| `NUC_STO_DAMAGED`, while backing up | happened | What had to be copied is damaged: {path}. | Lo que había que copiar está dañado: {path}. |
+| | not_done | The copy is not finished and does not serve to restore. The data was not touched. | La copia no se terminó y no sirve para restaurar. Los datos no se tocaron. |
+| | next | Keep the earlier backups. To copy the rest and leave a note of what is damaged, add --with-damage. | Conserve las copias anteriores. Para copiar lo demás y dejar anotado lo dañado, agregue --with-damage. |
+| `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | Put in storage.key the file with which the data was written. Without it, nobody can open them. | Ponga en storage.key el archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
+| `NUC_STO_LOCKED` | happened | Another Nucifraga is using the same data. | Otro Nucifraga está usando los mismos datos. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | Wait until it ends, or stop it, and try again. | Espere a que termine, o deténgalo, e inténtelo de nuevo. |
+| `NUC_STO_NOT_EMPTY`, folder | happened | The folder {path} is not empty. | La carpeta {path} no está vacía. |
+| | not_done | Nothing was written or deleted. | No se escribió ni se borró nada. |
+| | next | Give an empty folder, or one that does not exist yet. | Indique una carpeta vacía, o una que todavía no exista. |
+| `NUC_STO_NOT_EMPTY`, keys | happened | There are already keys in {path}. | Ya hay claves en {path}. |
+| | not_done | They were not touched and no new ones were made. | No se tocaron y no se crearon otras. |
+| | next | Do not delete them: without them the data cannot be opened. For new ones, give another folder. | No las borre: sin ellas los datos no se pueden abrir. Para crear otras, indique otra carpeta. |
+| `NUC_STO_UNAVAILABLE`, access | happened | The folder {path} cannot be read or written. | No se puede leer o escribir en la carpeta {path}. |
+| | not_done | What was not confirmed as saved was not saved. | Lo que no se confirmó como guardado no se guardó. |
+| | next | Check that the disk is connected and that the account of Nucifraga may write there. | Compruebe que el disco está conectado y que la cuenta de Nucifraga puede escribir ahí. |
+| `NUC_STO_UNAVAILABLE`, full | happened | There is no space left on the disk of {path}. | No queda espacio en el disco de {path}. |
+| | not_done | What was not confirmed as saved was not saved. | Lo que no se confirmó como guardado no se guardó. |
+| | next | Free space there. Do not delete anything inside that folder. | Libere espacio en ese disco. No borre nada dentro de esa carpeta. |
+
+`{reason}` of the case "together" is one of these:
+
+| Key | English | Spanish |
+|---|---|---|
+| `together.tls` | Give both the certificate and its key, or neither. | Indique el certificado y su clave, o ninguno de los dos. |
+| `together.http` | Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address. | Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address. |
+| `together.storage` | Give storage.path or storage.s3, only one. | Indique storage.path o storage.s3, solo uno. |
+| `together.cache` | With storage.s3, give also cache.path. | Con storage.s3, indique también cache.path. |
+| `together.inside` | One folder cannot be inside the other. | Una carpeta no puede estar dentro de la otra. |
+
+## TXT-3 What the commands of 0.1 say
+
+| Key | English | Spanish |
+|---|---|---|
+| `check.ok` | The configuration is right. Nothing was started. | La configuración está bien. No se inició nada. |
+| `check.failed` | Things to correct: {count}. | Cosas por corregir: {count}. |
+| `check.note.no-effect` | {key} has no effect until version {later}. | {key} no tiene efecto hasta la versión {later}. |
+| `check.note.time-zone` | Days are counted in UTC, because time_zone is not given. | Los días se cuentan en UTC, porque no se indicó time_zone. |
+| `check.note.no-modules` | It is not connected to any module. | No está conectado a ningún módulo. |
+| `check.note.no-outside-copy` | The record will have no copy outside this computer (audit.outside_copy). | El registro no tendrá una copia fuera de este equipo (audit.outside_copy). |
+| `check.note.key-readable` | Others on this computer can read the file of {key}. Leave it only for the account of Nucifraga. | Otros en este equipo pueden leer el archivo de {key}. Déjelo solo para la cuenta de Nucifraga. |
+| `serve.ready` | Nucifraga {version} is ready at {address}. | Nucifraga {version} está listo en {address}. |
+| `serve.first` | This is a new installation. | Esta es una instalación nueva. |
+| `serve.reload.failed` | {key} could not be read again. The earlier one stays in use. | No se pudo volver a leer {key}. Sigue en uso el anterior. |
+| `serve.stopped` | Nucifraga stopped in order. | Nucifraga se detuvo en orden. |
+| `probe.ok` | It answers. | Responde. |
+| `probe.failed` | It does not answer at {address}. | No responde en {address}. |
+| `keys.new.done` | Two keys were made: {path}. | Se crearon dos claves: {path}. |
+| `keys.new.keep` | Keep a copy of storage.key away from this computer and from the backups. Without it nobody can open the data, not even with a backup. | Guarde una copia de storage.key fuera de este equipo y lejos de las copias de seguridad. Sin ella nadie puede abrir los datos, ni siquiera con una copia. |
+| `keys.new.windows` | They took the permissions of their folder. Check that only the account of Nucifraga can open it. | Tomaron los permisos de su carpeta. Compruebe que solo la cuenta de Nucifraga puede abrirla. |
+| `keys.change.done` | The data opens now with the new key. Put its file in storage.key before starting. | Los datos se abren ahora con la clave nueva. Ponga su archivo en storage.key antes de iniciar. |
+| `keys.change.keep` | Keep the old one while you keep a backup made with it. | Conserve la anterior mientras guarde una copia de seguridad hecha con ella. |
+| `backup.done` | The backup is complete: {path}, {size}. | La copia de seguridad está completa: {path}, {size}. |
+| `backup.key` | It does not include storage.key. Keep that one apart. | No incluye storage.key. Guárdela aparte. |
+| `backup.with-damage` | It was copied without what is damaged. Items: {count}. | Se copió sin lo que está dañado. Elementos: {count}. |
+| `verify.ok` | The backup of {date} is complete and unaltered. | La copia de seguridad del {date} está completa y sin alteraciones. |
+| `verify.more` | There are more findings: {count}. | Hay más hallazgos: {count}. |
+| `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
+| `restore.apart` | It was restored apart, in {path}. The one in use was not touched. | Se restauró aparte, en {path}. La que está en uso no se tocó. |
+| `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
+
+`version` writes only the name and the number, `nucifraga 0.1.0`, the same in both languages.
+
+## Test cases
+
+| # | Case | Expected | Rule |
+|---|---|---|---|
+| 1 | A text of the program that is not in this file | The check fails | TXT-1.4 |
+| 2 | A secret written as a value | The answer names the key and never the value | TXT-1.2 |
+| 3 | A damaged blob | Its path inside the storage, without that of the computer | TXT-1.2, ERR-1.4 |

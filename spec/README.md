@@ -27,7 +27,7 @@ person's authority. This specification is normative for it.
 | `contracts/` | Which documents does it publish? |
 | `security/` | What can go wrong on purpose, and what stops it? |
 | `engineering/` | How is it built, tested and released? |
-| `reference/` | Configuration, parity ledger and codes |
+| `reference/` | Configuration, parity ledger, codes and texts. [`INDEX.md`](INDEX.md) lists every rule with its file |
 
 ## CNV-1 Conventions
 
@@ -65,6 +65,6 @@ person's authority. This specification is normative for it.
 | CRF | Crafts | REQ | Requests |
 | EXP | Expertise by language | ADV | Advisor |
 | FMT | Formats | OPS | Operation |
-| CNV | These conventions | | |
+| CNV | These conventions | TXT | Texts |
 | NTE | Signals | THG | Things: modules without screens |
 | WCH | Watches | BLD | Building |

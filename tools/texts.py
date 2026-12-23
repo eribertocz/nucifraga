@@ -1,0 +1,24 @@
+"""Texts (TXT-1.4): both languages, three parts, the same words between braces, a text for each code of a version and no code unknown. Run at the root."""
+import re,sys
+t=open('spec/reference/texts.md').read(); known=set(re.findall(r'^\| `(NUC_[A-Z_]+)`',open('spec/reference/codes.md').read(),re.M))
+bad=[]; parts={}; now=None; n=0
+braces=lambda s:sorted(re.findall(r'\{[a-z_]+\}',s))
+for line in t.splitlines():
+    if not line.startswith('|') or '---' in line: continue
+    c=[x.strip() for x in line.strip('|').split('|')]
+    if len(c)==4 and c[1] in('happened','not_done','next'):
+        if c[0]: now=c[0]; parts[now]=[]
+        parts[now].append(c[1]); pair=c[2:]
+    elif len(c)==3 and re.match(r'`[a-z.-]+`$',c[0]): now=c[0]; pair=c[1:]
+    else: continue
+    n+=1
+    if not all(pair): bad.append(f'{now}: a language is missing')
+    if braces(pair[0])!=braces(pair[1]): bad.append(f'{now}: braces differ')
+    if max(map(len,pair))>300: bad.append(f'{now}: too long')
+for k,v in parts.items():
+    if v!=['happened','not_done','next']: bad.append(f'{k}: parts {v}')
+    if re.match(r'`(\w+)`',k)[1] not in known: bad.append(f'{k}: unknown code')
+have={re.match(r'`(\w+)`',k)[1] for k in parts}
+plan=set(re.findall(r'NUC_[A-Z_]+',open('plans/0.1.md').read()))
+bad+=[f'{c}: named by plans/0.1.md, without text' for c in sorted(plan-have)]
+print(n,'texts',len(have),'codes'); [print(b) for b in bad]; sys.exit(bool(bad))

@@ -7,6 +7,7 @@ contracts/schemas/
 contracts/examples/
 AGENTS.md
 CLAUDE.md
+CONTRIBUTING.md
 README.md
 SECURITY.md
 .claude/
