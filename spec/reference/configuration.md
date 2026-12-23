@@ -36,7 +36,7 @@ State every key that the administrator writes before the start. What is governed
 | `modules.accipiter`, `.ceyx`, `.mergus`, `.ornis` | none | Address of each one. Without any, `check` says it as a note |
 | `modules.menura_project` | none | Where the definitions are kept |
 | `models[]` | none; they can also be connected on the screen (ADM-1.6) | Name, address, format, key file, inside or outside, and price if any |
-| `network.proxy` | none | Proxy for what goes outside: models, object store, measures. Never for the other modules |
+| `network.proxy` | none | Proxy for what goes outside: models, object store, measures. An `https` address without user or password. Never for the other modules, the provider of the installation or the computer itself |
 | `mcp.enabled` | `false` | Opens the door for agents |
 | `sessions.idle`, `sessions.longest` | `30m`, `12h` | From 5 minutes to 8 hours; from 1 to 24 hours |
 | `retention.conversations`, `retention.evidence` | `180d`, `30d` | From 30 to 1,095 days; from 1 to 400 |

@@ -14,6 +14,7 @@ State the only use of Menura: helping authors write definitions.
 - **MEN-1.4.** Meaning is never invented: if two definitions compete or one is missing, the owner decides, with a draft ready.
 - **MEN-1.5.** SQL, lineage and explanations of a compilation are not shown to who may not see them.
 - **MEN-1.6.** Menura has no screens. Its metrics and models are seen in Ceyx, with signals, and in the page of each thing (THG).
+- **MEN-1.7.** **Better or worse is said only if the company said it.** `desired_direction` of the metric (Menura 1.8) decides it: `higher_is_better`, `lower_is_better` or `neutral`. Without it, Nucifraga says "went up" or "went down", with no colour or word of good or bad, and may propose to the owner of the metric that they declare it (REQ-2.3).
 
 ## Test cases
 

@@ -51,6 +51,7 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/signals/{s}/reply` | Seen, close with its reason, recover, answer a question | Person |
 | `GET /v1/notices`; `POST /{n}/reply` | Notices, advice, what was held back; useful or not, later, no, not this subject, make it a decision | Person |
 | `GET`, `PUT /v1/me/advisor` | Subjects and how often | Person |
+| `POST /v1/sign-out/notice` | The provider says that a session ended (IDN-2.9) | The provider, with its signed token |
 | `GET /v1/me/audit` | My own record | Person |
 | `GET /v1/me/sessions`; `DELETE /v1/me/sessions/{s}`; `POST /v1/me/lost-device` | My sessions; end one; I lost a device | Person, own address |
 | `GET /v1/me/shared`; `DELETE /v1/me/shared/{s}` | What I share; stop | Person |
