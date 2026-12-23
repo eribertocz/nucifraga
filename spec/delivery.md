@@ -18,13 +18,13 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 
 - **DEL-2.1.** `ornis` installs, connects and starts it at its assigned name and port. By hand: `nucifraga keys new`, a file of configuration (CFG-3), `nucifraga serve` and `nucifraga enroll`.
 - **DEL-2.2.** `nucifraga check` reads only the configuration and its secrets, and passes with what `ornis` writes although nothing else has started. `nucifraga check --connections` proves also storage, provider, modules and models. Neither changes anything, and both say in one sentence how to correct each failure.
-- **DEL-2.3.** Commands, a closed list: `serve`, `check`, `probe`, `version`, `enroll`, `brake`, `sessions`, `aliases`, `persons`, `keys`, `backup`, `verify-backup`, `restore`, `audit verify`, `verify-authority`, `replay`, `recalculate`, `exam`. Their exit codes are in OPS-1. Their form: `serve`, `check`, `probe`, `keys change <new key file>`, `backup <destination>` and `restore <source> [--to <directory>]`, each with `--config <file>`; and without it `version`, `keys new <directory>` and `verify-backup <source>`. `--config` and its file are two arguments, there is no default place, and `--json` goes anywhere after the command. The others are written the same way in the version that brings them. The texts are in `language` or, if it is not known, in English.
+- **DEL-2.3.** Commands, a closed list: `serve`, `check`, `probe`, `version`, `enroll`, `brake`, `sessions`, `aliases`, `support`, `withdraw`, `persons`, `keys`, `backup`, `verify-backup`, `restore`, `audit verify`, `verify-authority`, `replay`, `recalculate`, `exam`. Their exit codes are in OPS-1. Their form: `serve`, `check`, `probe`, `keys change <new key file>`, `backup <destination>` and `restore <source> [--to <directory>]`, each with `--config <file>`; and without it `version`, `keys new <directory>` and `verify-backup <source>`. `--config` and its file are two arguments, there is no default place, and `--json` goes anywhere after the command. The others are written the same way in the version that brings them. The texts are in `language` or, if it is not known, in English.
 
 ## DEL-3 Upgrading
 
 - **DEL-3.1.** With several replicas and without `ornis`, without stopping. `ornis` pauses the whole platform to upgrade it (UPG-1.10): missions wait and continue. It starts after the other modules and stops before them.
 - **DEL-3.2.** Before it, `ornis` makes a copy. Returning to the previous version is restoring that copy (STO-4.6); if the upgrade did not end, `ornis` undoes it as STO-4.8 says. A start that migrates may last up to 60 minutes (UPG-1.20 of `ornis`), and says how much is left.
-- **DEL-3.3.** Support: the last two minor versions receive security corrections.
+- **DEL-3.3.** **Support.** The last minor version, and the one before for 90 days from the next [Default], receive corrections of security and of loss of data. Before 1.0, only the last one.
 - **DEL-3.4.** A withdrawn version is marked in its release and has an advisory, which `ornis` reads and tells the administrator. Nucifraga does not go out to look for it.
 
 ## DEL-4 Duties with the platform
@@ -41,6 +41,12 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 ## Codes
 
 `NUC_DEL_CONFIGURATION`, `NUC_DEL_STATE_NEWER`, `NUC_DEL_COMMAND`, `NUC_DEL_COMMAND_LATER`, `NUC_DEL_LISTEN`.
+
+## DEL-5 Withdrawing
+
+- **DEL-5.1.** The guide has the steps: last backup, stop, delete the program, its state and its keys, each named with its place. The other modules go on the same.
+- **DEL-5.2.** Before that, one screen of the administrator, and `nucifraga withdraw --list`, says what stays outside: grants and clients at the provider, drafts and branches in the modules, keys accepted by hand, programs, proposals that wait and routines that will stop. With an administrator's signature, it ends the grants and mandates and withdraws the proposals.
+- **DEL-5.3.** What belongs to the company (shared decisions, words, crafts and the record) is exported whole, in an open format, by an administrator, at any time and not only on leaving.
 
 ## Test cases
 

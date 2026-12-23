@@ -50,6 +50,10 @@ State the only door to the engine. The screens use it as any other client.
 | `GET /v1/notices`; `POST /{n}/reply` | Notices, advice, what was held back; useful or not, later, no, not this subject, make it a decision | Person |
 | `GET`, `PUT /v1/me/advisor` | Subjects and how often | Person |
 | `GET /v1/me/audit` | My own record | Person |
+| `GET /v1/me/sessions`; `DELETE /v1/me/sessions/{s}`; `POST /v1/me/lost-device` | My sessions; end one; I lost a device | Person, own address |
+| `GET /v1/me/shared`; `DELETE /v1/me/shared/{s}` | What I share; stop | Person |
+| `POST /v1/help`; `GET /v1/admin/help`, `/{request}` | Ask for help; see what was handed over | Person; administrator |
+| `POST /v1/wrong`; `POST /v1/wrong/{w}/reply` | This is wrong; answer it | Person; owner of the definition or author |
 | `GET /v1/vocabulary`; `POST /v1/vocabulary` | Words of the company; propose one | Person |
 | `GET /v1/modules`; `GET /v1/things?q=` | State of the modules; search any thing | Person |
 | `GET`, `PUT /v1/me/signals`; `PUT /v1/signals/settings` | Turn on and off | Person; whoever can edit the thing; administrator, on the own address |
@@ -70,7 +74,8 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/conversations/{id}/lock` | Lock, while it has no message | Person, own address |
 | `GET /v1/admin/passkeys`; `POST /{k}/sign`, `/{k}/cancel` | Passkeys that wait | Administrator |
 | `GET`, `POST /v1/admin/administrators`; `POST /{p}/withdraw` | Accept and withdraw administrators | Administrator |
-| `POST /v1/admin/persons/{p}/cut`, `/remove` | Cut at once; remove (IDN-4.6) | Administrator |
+| `POST /v1/admin/persons/{p}/end-sessions`, `/cut`, `/return`, `/remove` | End their sessions; cut at once; let return; remove (IDN-4.6, IDN-4.7) | Administrator |
+| `POST /v1/admin/forget`, `/keep`; `GET /v1/admin/withdraw`; `GET /v1/admin/export` | Forget a value; keep because of a claim; what stays outside; what is of the company | Administrator |
 | `POST /v1/admin/mandates/stop`, `/{id}/stop` | Stop all; one | Administrator |
 | `POST /v1/admin/damage`, `/configuration`, `/restore` | Sign a damage (RUN-6.3), a difference (CFG-1.4), a restore (STO-4.4) | Administrator |
 | `POST /v1/admin/replace/cancel` | Cancel an `enroll --replace` | Whoever APR-4.18 says, with their passkey |

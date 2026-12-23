@@ -39,6 +39,7 @@ Commission on article 50, C(2026) 5054 final. This is the reading of the specifi
 - **LAW-3.2.** On sharing outside the company, it reminds that a text for the public on matters of public interest has to say that an AI wrote it, unless a person reviews it and answers for it.
 - **LAW-3.3.** The guide has one page for the company: what the AI does, what it does not, what the person has to check, and which uses would make the company responsible for a high-risk system.
 - **LAW-3.4.** **How LAW-3.1 is known.** On connecting Accipiter, the administrator says which fields name workers, or persons whose credit is decided. That list is signed policy (ADM-1.2); `check` gives a note while nobody has confirmed it, also if it is empty. A question whose segments come from one of them is answered as LAW-3.1 says, by a rule of the kernel and not by the model. If the words ask to choose or evaluate persons and no field is on the list, it is also refused.
+- **LAW-3.5.** A field of that list is never used by an investigation, a round, a signal, advice or a projection to split, compare or order, although the person may see it. The answer says "I did not look by person". The person may still ask for that figure, as LAW-3.1 says.
 
 ## Test cases
 

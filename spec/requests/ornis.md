@@ -322,3 +322,18 @@ The first step is a test with the real Pocket ID, that writes the result of each
 - A draft is prepared without a passkey, and is published only with it.
 
 **Without it.** A mandate only looks and prepares, and the person finishes when they return.
+
+### REQ-5.28 Carry a severe notice of any module by mail
+
+**Kind** N, P · **Needed for** 0.3 · **Touches** NTC-1.2, ADM-6 · **Used by** OPS-2.4, APR-4.11, APR-4.18
+
+**Problem.** A severe notice that is only inside a module protects nobody during a weekend: a new passkey that waits 24 hours, a replacement of the administrator that waits 72, a storage that is full. `ornis` already sends some notices of its own by mail where there is a server for it.
+
+**Proposal.** One way in for the modules it installed: kind, module, instant, code and address, without names, figures or text. `ornis` sends it to the administrators by the mail it has, in their language, joins the repeated ones and says to the module whether there is mail.
+
+**Accepted when**
+- A module that did not come from `ornis` cannot send one.
+- A hundred equal ones in an hour are one mail.
+- Without mail configured, the module receives that answer, and the console says it.
+
+**Without it.** The administrator connects the log or the measures to their own warnings, and Nucifraga says that no notice leaves the screen.

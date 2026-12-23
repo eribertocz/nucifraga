@@ -27,6 +27,8 @@ State every key that the administrator writes before the start. What is governed
 | `storage.key` | required | Installation key; `ornis` or `nucifraga keys new` makes it (FMT-5.5) |
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
 | `language` | that of the browser | Language when it is not known |
+| `time_zone` | `UTC`, with a note of `check` | The zone in which a day and a week are counted for limits, notices, mandates and hours shown. A week begins on Monday. That of a question is always the one of Accipiter; if the two differ, `check --connections` says so. A change counts from the next day, so that no limit is given twice |
+| `limits.money_per_month` | none | Maximum for the month (LIM-2.5) |
 | `identity.mode` | `provider` | `provider` or `local` (IDN-5) |
 | `identity.issuers[]` | required in `provider` | Several are accepted (C6, DLV-12.2). Required in each: `id`, `issuer`, `client_id`, `client_secret`. By default, `groups_claim` is `groups`; `scopes`, the greatest ones, `["openid"]`; and `acting`, the way of acting for a person, `auto`: the first of IDN-3.2 that works. Optional, each with its secret: the clients to change, to prepare, of mandates and of the machine (IDN-3.4, IDN-3.6, IDN-3.8); without one, what needs it is not available |
 | `identity.role_mapping` | none: nobody enters | Which role each group gives, one name: `reader`, `author`, `administrator`, `auditor`, `reader-auditor`, `author-auditor` or `administrator-auditor`. Whoever is in several has all their roles. An administrator can do also what an author does, and an author what a reader does |
@@ -52,6 +54,7 @@ State every key that the administrator writes before the start. What is governed
 
 ```toml
 language = "es"
+time_zone = "Europe/Madrid"
 
 [server]
 address = "https://nucifraga.example.com"

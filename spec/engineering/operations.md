@@ -44,6 +44,8 @@ and a verification that finds something, 5; something outside that does not answ
 
 - **OPS-2.2.** It alerts the administrator, inside Nucifraga, and by the lasting notices of Ceyx when they exist (OPEN-4 of `ornis`): record that does not verify; outside copy late 15 minutes; a change in `unknown`; storage not writable or with less than a tenth free; a module or every model down 5 minutes; a certificate or secret that it could not read again; 80 % of the allowance; 3 quarantines in an hour [Default].
 - **OPS-2.3.** A log line has `timestamp`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data. `timestamp`, `level`, `message` and `replica` are always there; the others, only when they exist.
+- **OPS-2.4.** **An alert also leaves the screen.** Each alert of OPS-2.2, and each new passkey, acceptance or `--replace` that waits, is also: a log line with its own code and level `error`, written although the storage is full; a measure, `nucifraga_alert`, with its code; and a notice handed to `ornis` for its mail (REQ-5.28). It says the kind, the instant and the address of Nucifraga, never a name, a figure or a text. While no way out of the screen is configured, `check` and the administration say so.
+- **OPS-2.5.** **What it aspires to:** to answer 99.9 % of the minutes of a month with one replica well kept, without counting the announced stops [Target]; and to lose nothing confirmed, except what a lost disk had after the last backup (OPS-3.1). The guide recommends a backup each day, and `check` gives a note if the last one is older than 2 days.
 
 ## OPS-3 Recovering
 

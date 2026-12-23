@@ -17,7 +17,7 @@ State what every connection to a module has in common.
 - **CNX-1.7.** The error of a module reaches the person with the module's own words and what can be done about it.
 - **CNX-1.8.** When a module lacks something, Nucifraga does not imitate it: it works without it, says so, and the lack goes to `../requests.md`.
 
-- **CNX-1.9.** **A handoff is followed to its end.** Opening the place leaves the proposal as `handed`. Nucifraga reads the target again when the person says "Done", when they return to it and once a day, and tells whether it became what was prepared. A handoff left undone is reminded once.
+- **CNX-1.9.** **A handoff is followed to its end.** Opening the place leaves the proposal as `handed`. Nucifraga reads the target again when the person says "Done", when they return to it and once a day, and tells whether it became what was prepared. A handoff left undone is reminded once. Before offering it, Nucifraga checks that the place can be finished on this device. If not, it says so, leaves it in "For you" and it is opened on the computer.
 - **CNX-1.10.** **Two checks of each way.** The ledger is compared with the module's list of functions, and each `direct` row also with what the module allows to a program. One without permission becomes `handoff`.
 - **CNX-1.11.** **Simulated neighbor.** Each connection is tested against a double of the module made from its published schemas and examples, that also answers late, twice, cut, with an unknown error or not at all; and every night against the module's latest release.
 - **CNX-1.12.** What the person notices when a module is missing is stated in ARC-4 and tested by turning each one off.

@@ -42,6 +42,7 @@ State what an answer is made of and how the kernel prevents a false figure from 
 - **EVD-4.1.** Each figure opens its evidence with one touch: question, receipt, calculation, and "ask again now".
 - **EVD-4.2.** An answer can be checked outside Nucifraga: the receipts by Accipiter's public keys, the calculations by `recalculate`.
 - **EVD-4.3.** When data or a definition changes later, a saved answer says that it is no longer the same and what changed.
+- **EVD-4.4.** **"This is wrong".** Every answer has it, with four choices: you did not understand me; the figure is not right; the explanation is not right; something is missing. The first one opens the correction. For the others, the person sees and chooses what to send: the metric, the reading and the receipt go to the owner of the definition or, without one, to the authors; never the conversation. Whoever receives it answers "corrected", "it is right, because..." or "it is of another". The person is told. What repeats about the same metric is one case.
 
 ## EVD-5 Its own score
 

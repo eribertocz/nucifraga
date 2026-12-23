@@ -30,6 +30,8 @@ The brake pauses an act without changing its state (RUN-6.1, RUN-6.2). The other
 
 - **APR-1.6.** Two open proposals on the same target name each other. When one is done, the other becomes `stale`.
 - **APR-1.7.** **No slicing.** Proposals by the same person on the same kind of target in 24 hours are counted together for impact and risk, whatever mission, program or agent they come from. A program can have at most 5 open proposals per person [Default]; the next answers `NUC_LIM_PROPOSALS`.
+- **APR-1.8.** While a proposal on a target is `unknown`, no other of the same capability on that target is approved, nor used by a mandate, until its outcome is known (APR-1.3). The sheet opens the place to look at.
+- **APR-1.9.** **What was prepared and not used is tidied.** When a proposal is rejected or expires, the draft or branch that Nucifraga made for it in a module is offered to be deleted. After 30 days without an answer [Default] it is reminded once, with the others. It never deletes something a person has touched since.
 
 ## APR-2 Who approves
 
@@ -78,6 +80,7 @@ The brake pauses an act without changing its state (RUN-6.1, RUN-6.2). The other
 - **APR-4.17.** **A passkey can name its successor.** When the address, the provider or the account of a person changes, their old passkey signs the new one in the same act in which they sign in with the new identity, and their acceptance passes with it. As browsers tie each passkey to an address, `server.previous_address` keeps the old one open for 30 days, only for this; from the mode `local`, it is the one of IDN-5.8, only on that computer. `nucifraga check --connections` warns before a change that would leave no administrator with a passkey.
 - **APR-4.18.** **When nobody can sign.** `nucifraga enroll --replace`, on the machine and with a fresh sign-in as administrator, begins a wait of 72 hours. In the mode `local`, where signing in needs the lost passkey, the link shown on the terminal takes its place. Everybody is told on every screen, and on the page of entry when it is not open to persons. Whoever was an accepted administrator when it began, also if their acceptance was asleep, can cancel it with their passkey alone until it ends, whatever the provider says of them. Then it creates a first administrator again. After a restore without the outside place, an administrator withdrawn since the backup can also cancel it; the way out is then to recover that place. It stays for ever in the record, and `verify-authority` always shows that from there on authority comes from the machine and not from an earlier signature. A module that keeps the public keys asks its own administrator before accepting the new chain.
 - **APR-4.19.** For a high risk the signature is the last act, after the wait and not before it: what is already signed could still be used by a compromised service after a "Cancel". The sheet says "It begins as soon as you sign".
+- **APR-4.20.** **A half is never the end.** When a proposal ends as `failed` with something done, two new proposals are prepared at once: finish what is missing, and undo what was done, each only if it is possible. If neither is, the sheet says which state it is in and who can solve it. It stays first in "For you" until the person chooses or says that they leave it so.
 
 ## APR-5 Respect for attention
 

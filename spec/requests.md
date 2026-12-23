@@ -39,7 +39,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 
 <!-- index -->
 
-### Ornis (21)
+### Ornis (22)
 
 | # | Request | Kind | Needed for | After | Issue |
 |---|---|---|---|---|---|
@@ -64,6 +64,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-5.25** | A twin of the installation to rehearse | N, P | 0.20 | — | `ornis#258` |
 | **REQ-5.26** | The whole story of an act | P | 0.21 | REQ-1.16, REQ-4.21 | `ornis#258` |
 | **REQ-5.27** | A client to change while the person is away, within a mandate | N | 0.13 the second point; 0.19 the first | REQ-5.1 | `ornis#258` |
+| **REQ-5.28** | Carry a severe notice of any module by mail | N, P | 0.3 | — | — |
 
 ### Accipiter (11)
 

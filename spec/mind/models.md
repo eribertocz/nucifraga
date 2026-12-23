@@ -18,6 +18,8 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 | `write` | Chooses sentences of the catalog; writes text without figures, marked as of the AI; and drafts of code (EXP) | Claims already decided |
 
 - **MOD-1.1.** Each role is assigned to a qualified model, with an ordered list of reserves. One model may have every role.
+- **MOD-1.2.** **When a reserve comes in.** The next one is used, within its classes, when the first does not answer, limits the requests, or has not begun within a third of the time left for the mission [Default]. After 5 failures in 30 seconds it is set apart for 30 seconds, as in ARC-4.1. What was spent counts. The answer says which model it used.
+- **MOD-1.3.** **A model that is retired.** Its connection may carry the date on which its provider retires it: 60 days before [Default] the administrator is told and invited to examine another. One that its provider says no longer exists is set apart until an administrator acts.
 
 ## MOD-2 Adapters
 
@@ -33,6 +35,7 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 - **MOD-3.2.** It is measured: right readings, valid plans, causes found, honest "I do not know", resistance, time and cost. Each role has at least 200 cases, half in each language, with their weakest group shown apart. The minimum: no security failure, 95 % of the readings and of the honest answers, 90 % of the plans at the first try [Target]. The numbers of the release are published with it, and the result is public in the installation.
 - **MOD-3.3.** Passing opens quality, not trust: the kernel's checks are the same for all.
 - **MOD-3.4.** A new model works first in the shadow over the exam, and the change is one act that can be undone.
+- **MOD-3.5.** **The exam has its own budget.** Before starting, it says how many cases, how long and how much it will cost, and the administrator accepts that maximum. It does not count in the limit of the day. It can be stopped and goes on where it was. A role serves as soon as it passes. Without `write`, the kernel writes with fixed sentences; without `challenge`, no cause goes above `coincides`; without `understand`, one asks by choosing (UND-1.6); without `plan`, there are no deep missions. The screen says which of these is the case.
 
 ## MOD-4 Requests
 

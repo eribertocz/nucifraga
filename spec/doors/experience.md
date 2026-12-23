@@ -43,6 +43,8 @@ State what a person lives when using Nucifraga, on any screen.
 - **XPR-5.4.** A new person obtains a useful answer in less than 2 minutes, without reading a manual [Target].
 - **XPR-5.5.** The first time, it offers three questions that it already knows it can answer for that person.
 - **XPR-5.6.** The empty state, the error, the slow and the "you may not" of each screen are designed, not left over.
+- **XPR-5.7.** **Numbers and dates follow the format of the person,** which is not the same as the language: that of the host (`formats`) or, on the own address, one of the same list as Ceyx, chosen once. An exported file says which one it uses. A number that the person types and that could be read in two ways is shown as it was understood, and asked if the format does not decide it. A question in a language that is not served is answered in that of the screen of the person, and it says so.
+- **XPR-5.8.** **A session does not end by surprise.** Two minutes before it ends without use, it says so, also to a screen reader, and one act lengthens it, up to the longest one. Reading and moving through the page count as use. What was being written is kept in that page and is there after signing in again as the same person; another person never sees it. Whoever is asked to type the name of a target (APR-5.2) may paste it.
 
 ## Test cases
 

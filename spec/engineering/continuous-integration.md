@@ -33,4 +33,4 @@ State what a machine checks in each change, each night and each version. How per
 - **CIN-2.1.** Those are the steps, in that order. A failure in the third or fourth publishes nothing.
 - **CIN-2.2.** A tag or a published file is never moved, replaced or deleted. What came out wrong is corrected with another version, and the notes of the bad one say so.
 - **CIN-2.3.** **An urgent correction** starts from the tag that is installed and carries only the correction and its test. The gates are the same; only the freeze day is skipped.
-- **CIN-2.4.** **Supported:** the last version, and the one before for 90 days from the next [Default], for security and loss of data. Before 1.0, only the last one.
+- **CIN-2.4.** Which versions receive corrections is said by DEL-3.3.

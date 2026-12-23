@@ -17,6 +17,7 @@ State what is remembered, for whom, and how a decision meets its result.
 - **MEM-1.1.** Nothing becomes memory in silence. The person confirms it, sees it and can delete it.
 - **MEM-1.2.** Memory informs, it does not command: it never widens a permission, an envelope or a level. A text of origin `data` or `model` never becomes memory without FLW-1.4.
 - **MEM-1.3.** Memory holds no figures as truth, but the question that obtains them.
+- **MEM-1.4.** When a personal word differs from that of the company, the answer says so in its reading, with one touch to change it. When the company approves or changes a word, whoever has another one is asked once.
 
 ## MEM-2 Company vocabulary
 

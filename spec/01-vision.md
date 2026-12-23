@@ -82,6 +82,8 @@ All are targets until a release measures them.
 | Functions of released modules considered in the parity ledger | 100 % |
 | Answers whose evidence can be checked again while it is kept | 100 % |
 | Statements marked "likely" that prove true | Published, never hidden |
+| Questions answered without the person having to correct or repeat them | 80 % |
+| Persons who come back in the week after the first one | 60 % |
 
 ## What it is not
 

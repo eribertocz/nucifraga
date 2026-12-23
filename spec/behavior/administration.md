@@ -20,6 +20,8 @@ State what the administrator governs and sees, without becoming an owner of othe
 - **ADM-2.1.** Health: each module, model and storage; delays; the brake; the age of the last outside copy; the result of the models' exams.
 - **ADM-2.2.** Usage and cost in totals, by role, model and kind of mission. By person, only their consumption against their allowance.
 - **ADM-2.3.** Quality in totals: answers corrected, unknowns by reason, changes undone, notices that were not useful. It says what to improve in definitions and data.
+- **ADM-2.4.** **Asking for help.** Every error and every answer has "Ask for help": it shows exactly what would be handed over (the number, code, instant, version, kind of mission, steps with their times and codes, modules and versions), without question, names or figures. The person may add their question if they want. It goes to the tray of the administrators, and nowhere else. An administrator writes a number and sees that same thing.
+- **ADM-2.5.** `nucifraga support <file>` writes a file with versions, results of `check`, names of the configured keys without their values, and the last 1,000 log lines, shown before it is saved. Nothing is sent. The diagnostic record of STO-2.3 is asked for and accepted on the screen of ADM-2.4.
 
 ## Test cases
 

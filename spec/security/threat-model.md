@@ -82,6 +82,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 - **THR-7.5.** **Attack yourself.** The administrator can launch the attacks of THR-6.1 against their own installation, with invented data and no effects, and receives a report of what was stopped and what is badly configured.
 - **THR-7.6.** **A separate verifier.** `verify-authority` and `audit verify` also exist as a small independent program, which shares no code with the service. If both disagree, it is a defect of the first order.
 - **THR-7.7.** The guide has the steps for each serious case, rehearsed before 1.0: stolen key, dishonest administrator, compromised provider, compromised AI provider, poisoned release.
+- **THR-7.8.** **If data of persons came out,** the guide says what the company has to find out and whom it has to inform, with the terms of its law, and the record gives it: which persons, what kind of data, from when to when, and what was done. Nucifraga informs nobody outside by itself.
 
 ## THR-8 How many things must fall
 
