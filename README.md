@@ -12,3 +12,5 @@ proves what it says, advises, and changes nothing without a person's authority.
 | Know what comes and when | [`spec/roadmap.md`](spec/roadmap.md) |
 | Know how we work and who decides | [`spec/engineering/development-workflow.md`](spec/engineering/development-workflow.md) |
 | Tell of a vulnerability | [`SECURITY.md`](SECURITY.md) |
+
+Licence: [Apache-2.0](LICENSE).

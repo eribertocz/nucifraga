@@ -21,7 +21,7 @@ specification and the plan. No issue is open for it.
 
 ## Decisions pending
 
-`spec/decisions/open.md`. Besides, before the code is public: the licence. Recommended: Apache-2.0, as the other modules.
+`spec/decisions/open.md`. The licence is Apache-2.0, chosen by the maintainer on 2026-12-23.
 
 ## Not proved
 
