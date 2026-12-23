@@ -15,7 +15,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.11, REQ-5.15 and REQ-5.17 to REQ-5.20 to be installed by `ornis` |
 | 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
 | 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules. FMT-6 and its kit are published | — |
-| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126); REQ-2.9 (Menura 1.8). The mark of personal data comes with Accipiter 0.10; until then every text counts as personal |
+| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126). It does not wait for REQ-2.9 (Menura 1.8): until then it adds nothing by itself. The mark of personal data comes with Accipiter 0.10; until then every text counts as personal |
 | 0.7 | Models | Connect a model, examine it and see what left | On a server installed by `ornis`, REQ-5.21 |
 | 0.8 | First answer | Ask with their own words, and open the page of a metric with what Accipiter knows | — |
 | 0.9 | Investigation | Ask "why": where, compared with what is usual, and grades. Of the data it knows only the freshness, and says so | — |
@@ -53,6 +53,28 @@ State the order in which it is built, what each version gives and what it waits 
 | 4. It lives in the platform | 0.14 to 0.18 | Inside Ceyx, it makes changes with a signature, remembers, watches, advises and signals |
 | 5. It does all | 0.19 to 0.21 | Allowed routines, parity with every module, and other agents |
 | 6. Ready | 0.22 and 1.0 | Reviewed from outside, and stable |
+
+- **RDM-1.10.** **What each module has to have, and for what.** The dates are those that each one estimates, read on 2026-12-23; the table is read again on planning each version:
+
+| Module | Version | Estimated | For | If it is late |
+|---|---|---|---|---|
+| Accipiter | 0.7 | 2026-12-31 | 0.6 | 0.6 waits |
+| Accipiter | 0.10 | 2027-01-15 | The mark of personal data, from 0.6 | Every text counts as personal |
+| Accipiter | 0.12 | 2027-01-25 | 0.20 | Its administration is prepared, and the person finishes it |
+| Mergus | 0.11 | 2027-01-05 | 0.11 | With 0.10, only what its local door gives |
+| Mergus | 0.13 | 2027-01-15 | 0.12 | 0.12 waits |
+| Mergus | 1.1, 1.2 | None yet | 0.18 on its screens; 0.19 from another machine | Only in our panel; the command is shown |
+| Mergus | 1.4 | None yet | 0.20 | Its administration is a guide |
+| Ceyx | 0.15 | 2027-02-22 | 0.13 | 0.13 waits |
+| Ceyx | 0.17 | 2027-03-04 | 0.14 | 0.14 waits |
+| Ceyx | 0.20 | 2027-03-19 | 0.18 on its screens | Only in our panel |
+| Ceyx | 0.21 | 2027-03-24 | 0.20 | What it does not open is finished by the person |
+| Menura | 1.8 | 2027-03-31 | Adding and subtotals, from 0.6 | It asks again for each total |
+| Menura | 1.9 to 1.11 | 2027-04-30 on | Quality of 0.9 and 0.17 | It works without it |
+| Ornis | C6 1.2 | A draft | 0.3 | Installed by hand |
+| Ornis | One not numbered, with Nucifraga inside | None yet | Being installed by `ornis`, from 0.3; a model on a server, 0.7 | Installed by hand |
+| Ornis | 0.6 | 2027-03-05 | 0.13 and 0.14 with the permission in Ceyx given by itself | The administrator gives it by hand |
+| Ornis | 1.1 | None yet | 0.18 and 0.20 | Without its signals and its thread |
 
 ## RDM-2 Gates of every version
 
