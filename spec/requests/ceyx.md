@@ -191,7 +191,7 @@ Those of the contract with guests should be decided before its 0.17.
 
 **Problem.** CON-16.20 does not forbid a program to rename, tag, or move to a folder that is not shared; but CON-28.2 gives no scope for it, so it cannot. The two rules disagree.
 
-**Proposal.** A scope for `organize`: name, description, tags, and moving when the trial says that nobody gains or loses access; and the person's own preferences. No signature: it is undone in one touch. What concerns folders is not here: it needs Manage, and is in REQ-4.4.
+**Proposal.** A scope for `organize`: name, description, tags, and moving when the trial says that nobody gains or loses access; and the person's own preferences. No signature: it is undone in one touch. With it, drafts are also created and edited directly in a shared folder, where `ceyx:edit` only proposes. What concerns folders themselves is not here: it needs Manage, and is in REQ-4.4.
 
 **Accepted when**
 - With the scope it works; without it, `CYX_SIGN_SCOPE`.
@@ -300,11 +300,11 @@ Those of the contract with guests should be decided before its 0.17.
 
 **Problem.** To check a draft against Accipiter, Ceyx wants a token that serves for both at once. The provider that `ornis` includes gives one audience for each token, and Ceyx already says that it has to settle it.
 
-**Proposal.** As `ornis` recommends: Ceyx checks the document with the token for Ceyx and gives back the exact questions to check. The program checks them in Accipiter with its own token for Accipiter, and returns the signed answers, which Ceyx verifies. No module forwards a token.
+**Proposal.** The program sends two tokens in the same request, each with its audience: that of Ceyx, and that of Accipiter in a header that Ceyx names, only with the scopes to read. Ceyx passes the second one only to Accipiter, only for that request, and neither keeps nor records it.
 
 **Accepted when**
 - A program checks a whole draft with two tokens of one audience each.
-- An answer of another person, another draft or already altered is refused.
+- The token of Accipiter goes to no other place, and one of another person is refused.
 - It works the same with a provider that does give both audiences.
 
 **Without it.** Beside `ornis`, Nucifraga prepares dashboards that nobody has checked until the person opens them.

@@ -12,7 +12,7 @@ State the order in which it is built, what each version gives and what it waits 
 |---|---|---|---|
 | 0.1 | Foundations | Install it, check it, back it up, restore it and withdraw it. Storage on disk, encryption, formats, delivery | — |
 | 0.2 | Record | Verify the record with a separate program, also with its copy outside; storage on an object store | — |
-| 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.17 to REQ-5.20 to be installed by `ornis` |
+| 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.11, REQ-5.15 and REQ-5.17 to REQ-5.20 to be installed by `ornis` |
 | 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
 | 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules. FMT-6 and its kit are published | — |
 | 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126); REQ-2.9 (Menura 1.8). The mark of personal data comes with Accipiter 0.10; until then every text counts as personal |
@@ -22,7 +22,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.10 | Projection | Ask "what will happen" and "what if" | — |
 | 0.11 | Mergus | Know why a load failed, also with Mergus alone on one computer (IDN-5) | Mergus 0.10 (its local door); REQ-1.8 |
 | 0.12 | Specialist | Receive SQL, Polars, TOML and YAML written and corrected, as a file to apply, with exams against the real modules | Mergus 0.13 (trial on a branch and review); REQ-1.7 to try without asking; REQ-1.14 to read the project |
-| 0.13 | Dashboards | Have a dashboard prepared in Ceyx | Ceyx 0.15 (2027-02-22, estimated by Ceyx); REQ-4.12, REQ-5.22 |
+| 0.13 | Dashboards | Have a dashboard prepared in Ceyx | Ceyx 0.15 (2027-02-22, estimated by Ceyx); REQ-4.12, REQ-4.25, REQ-5.22, REQ-5.27 (its second point) |
 | 0.14 | Guest and first changes | Use it inside Ceyx, approve with one sheet and have it done | Ceyx 0.17 (2027-03-04, estimated by Ceyx); REQ-4.6, REQ-4.7, REQ-4.1 |
 | 0.15 | Memory | Record decisions with what is expected; own words; crafts | — |
 | 0.16 | Watches | Receive notices of what matters, and see if a decision served | — |

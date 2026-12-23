@@ -77,7 +77,7 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /mcp` | Door for agents, if it is on (MCP) | Program |
 | `POST /v1/secrets/{use}` | Seal a secret for a module (CAP-4.4) | Person, own address |
 
-- **API-2.1.** Scopes for programs: `nucifraga:ask` and `nucifraga:read`. `ask` includes preparing a change, not approving it: there is none for that.
+- **API-2.1.** Scopes for programs: `nucifraga:ask`, `nucifraga:read` and `nucifraga:authority`, which only reads the chain of keys (FMT-6.5). `ask` includes preparing a change, not approving it: there is none for that.
 - **API-2.2.** Only from the own address: approving or rejecting a proposal, saying how an `unknown` ended, going on after the brake, accepting an order to operate that names something `reserved`, granting and resuming mandates, making, confirming or undoing a join, exporting, deleting, permissions, locking, secrets, passkeys and recovery, and everything of `/v1/admin`. From a host they answer `NUC_PCE_OWN_ADDRESS`. Cancelling a proposal and stopping a mission or a mandate can be done from anywhere.
 
 ## Codes

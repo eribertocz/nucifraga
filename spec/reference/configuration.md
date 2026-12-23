@@ -28,7 +28,7 @@ State every key that the administrator writes before the start. What is governed
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
 | `language` | that of the browser | Language when it is not known |
 | `identity.mode` | `provider` | `provider` or `local` (IDN-5) |
-| `identity.issuers[]` | required in `provider` | `id`, `issuer`, client, secret, the client to change and its secret (IDN-3.6), claim of groups, greatest scopes, and way of acting for a person (`auto` by default: it uses the first of IDN-3.2 that works) (C6, DLV-12.2). Several are accepted |
+| `identity.issuers[]` | required in `provider` | `id`, `issuer`, client, secret, the clients to change, to prepare, of mandates and of the machine, each with its secret and optional (IDN-3.4, IDN-3.6, IDN-3.8), claim of groups, greatest scopes, and way of acting for a person (`auto` by default: it uses the first of IDN-3.2 that works) (C6, DLV-12.2). Several are accepted |
 | `identity.role_mapping` | none: nobody enters | Which role each group gives, one name: `reader`, `author`, `administrator`, `auditor`, `reader-auditor`, `author-auditor` or `administrator-auditor`. Whoever is in several has all their roles. An administrator can do also what an author does, and an author what a reader does |
 | `modules.accipiter`, `.ceyx`, `.mergus`, `.ornis` | none | Address of each one; at least one |
 | `modules.menura_project` | none | Where the definitions are kept |
@@ -38,7 +38,7 @@ State every key that the administrator writes before the start. What is governed
 | `sessions.idle`, `sessions.longest` | `30m`, `12h` | From 5 minutes to 8 hours; from 1 to 24 hours |
 | `retention.conversations`, `retention.evidence` | `180d`, `30d` | From 30 to 1,095 days; from 1 to 400 |
 | `retention.record` | `400d` | Audit, proposals, usage and what left. From 90 to 3,650 days |
-| `retention.backups` | `400d` | Age of the oldest backup that is kept, for the removals of `authority` |
+| `retention.backups` | `400d` | Age of the oldest backup that is kept (FMT-3.5) |
 | `notices.per_day` | `3` | From 0 to 10 |
 | `limits.tokens_per_day` | required if there is a model; if none is in the file, it is asked with the first one that is connected on the screen (ADM-1.6) | Of the whole installation |
 | `limits.missions_per_person`, `limits.missions_per_replica` | `3`, `50` | From 1 to 20; from 1 to 500 |
@@ -76,10 +76,14 @@ role_mapping = { "ornis-administrator" = "administrator", "ornis-author-auditor"
 [[identity.issuers]]
 id = "company"
 issuer = "https://id.example.com"
-client_id = "nucifraga"
+client_id = "nucifraga-read"           # only looks
 client_secret = { file = "/etc/nucifraga/oidc.secret" }
 change_client_id = "nucifraga-change"  # the client that asks for the passkey each time (IDN-3.6)
 change_client_secret = { file = "/etc/nucifraga/change.secret" }
+prepare_client_id = "nucifraga-prepare"  # drafts, without a passkey for each one
+prepare_client_secret = { file = "/etc/nucifraga/prepare.secret" }
+mandate_client_id = "nucifraga-mandate"  # off until an administrator turns it on (IDN-3.8)
+mandate_client_secret = { file = "/etc/nucifraga/mandate.secret" }
 machine_client_id = "nucifraga-machine"
 machine_client_secret = { file = "/etc/nucifraga/machine.secret" }
 groups_claim = "groups"

@@ -126,7 +126,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 **Problem.** Nothing lets a program that acts for a person run or promote from another machine.
 
-**Proposal.** Two degrees. `run`, `backfill` and `schedule`: with the permission `operate` of the person, so that a routine can be left allowed. `promote` and `rollback`, which change production: with `promote` **and** the proof of FMT-6, signed each time by the person. MG-REQ-0191 says that there is no approval step in the runtime: this is not one, because Mergus only checks a signature that was already given, and what goes to production is still only what is in `main`.
+**Proposal.** Three degrees. `run` and `backfill`: with the permission `operate` of the person, so that a routine can be left allowed. `schedule`, which changes what the machine does on its own: with `administer`, so a mandate does not cover it. `promote` and `rollback`, which change production: with `promote` **and** the proof of FMT-6, signed each time by the person. MG-REQ-0191 says that there is no approval step in the runtime: this is not one, because Mergus only checks a signature that was already given, and what goes to production is still only what is in `main`.
 
 **Accepted when**
 - Without `operate`, running gets 403.

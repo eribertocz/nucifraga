@@ -49,10 +49,10 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-5.8** | Two sentences about the passkey with which one approves | N | 0.3 | — | `ornis#233` |
 | **REQ-5.9** | A place outside for the seals of any module | N, P | 0.3 | — | `ornis#234` |
 | **REQ-5.10** | The roles of persons in Nucifraga | N | 0.3 | — | `ornis#235` |
-| **REQ-5.11** | What a module may do after a restore | N, P | 0.2 | — | `ornis#236` |
+| **REQ-5.11** | What a module may do after a restore | N, P | 0.3 | — | `ornis#236` |
 | **REQ-5.12** | Administer the installation by program, with the proof of a person | N, P | 0.20 | REQ-5.7, and FMT-6 published (Nucifraga 0.5) | `ornis#258` |
 | **REQ-5.13** | Signals in its console | N, P | 0.18 | REQ-4.11 | `ornis#258` |
-| **REQ-5.15** | Tell every module that an upgrade was undone | N, P | 0.2 | — | `ornis#237` |
+| **REQ-5.15** | Tell every module that an upgrade was undone | N, P | 0.3 | — | `ornis#237` |
 | **REQ-5.17** | Orders to a running module about a person | N, P | 0.3 | — | `ornis#238` |
 | **REQ-5.18** | A client for work without persons | N | 0.3 | REQ-3.8 for the lists of Accipiter | `ornis#239` |
 | **REQ-5.19** | Add Nucifraga to an installation that already exists | N, P | 0.3 | — | `ornis#240` |
@@ -63,7 +63,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-5.24** | Leave all the platform in only reading | P | 0.20 | — | `ornis#258` |
 | **REQ-5.25** | A twin of the installation to rehearse | N, P | 0.20 | — | `ornis#258` |
 | **REQ-5.26** | The whole story of an act | P | 0.21 | REQ-1.16, REQ-4.21 | `ornis#258` |
-| **REQ-5.27** | A client to change while the person is away, within a mandate | N | 0.14 the second point; 0.19 the first | REQ-5.1 | `ornis#258` |
+| **REQ-5.27** | A client to change while the person is away, within a mandate | N | 0.13 the second point; 0.19 the first | REQ-5.1 | `ornis#258` |
 
 ### Accipiter (11)
 
@@ -148,10 +148,10 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 
 ## What the modules answered
 
-Read on 2026-12-23. The answer of each one is in its issue. **All are accepted, many with changes that make
-them safer,** and the rules cited here already follow those changes. The versions are those each module plans.
+Read on 2026-12-23. The answer of each one is in its issue. All are accepted. The
+table says when, by the versions that each module plans, and which conditions of each one the rules follow.
 
-| Module | When | Changes that matter here |
+| Module | When | Conditions that matter here |
 |---|---|---|
 | Ornis | C6 1.2 and 1.3; its 0.6 to 1.2 | Several clients (IDN-3.6, IDN-3.8), one token for each module (IDN-3.7), persons in a file (DEL-4.1), the page to sign a restore (STO-4.3), who can open after it (STO-4.4), the gravest acts end on a page of `ornis` (ORN-1) |
 | Ceyx | 0.15 to 0.21 | Two tokens to check a draft (IDN-3.7); in a shared folder, `ceyx:edit` only proposes (CEY-1.2) |

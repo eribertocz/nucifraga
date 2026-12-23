@@ -1,7 +1,7 @@
 """Smallest sets of parts that must fall for each harm. Writes the table of THR-8 (`--table`).
 The rules are the design's own claims: this checks their consequences together, not that the code obeys.
 "no act" is the variant of IDN-3.6 where the provider gives the permission to change without an act of the
-person: today, that is `ornis`'s provider with Accipiter."""
+person. That of `ornis` asks for the passkey each time, except for a mandate (IDN-3.8)."""
 from itertools import combinations
 import sys
 P=('model','machine','recovery code','host','sign-in provider','service','storage','installation key','signing key',

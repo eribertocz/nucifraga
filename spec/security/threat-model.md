@@ -54,7 +54,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 - **THR-4.5.** Every reader of outside bytes has a limit of size, depth and time, and is tested with random and malicious input.
 - **THR-4.6.** **Origin of what is installed.** Closed list of dependencies, exact versions, advisories that block, signed releases with their list of components and provenance, and a second build that must match [Target].
 - **THR-4.7.** Secrets are read from files, held in a type that cannot be printed, erased after use, and changed without stopping.
-- **THR-4.8.** The process runs without privileges, does not write outside its state, starts no other program except its own helper, and offers no debugging door. Its only local door is the socket of STO-1.4.
+- **THR-4.8.** The process runs without privileges, does not write outside its state, starts no other program except its own helper, and offers no debugging door. Its only local door is the socket of STO-1.8.
 
 ## THR-5 What is not protected
 
@@ -87,7 +87,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 Written by `models/what_must_fall.py --table`, from the rules of this specification; the CI compares it. What
 is separated by "+" has to fall together. The machine with the provider also needs 72 hours in sight of
 all (APR-4.18). **"No act"** is when the provider gives the permission to change without an act of the
-person (IDN-3.6): today, that of `ornis` with Accipiter.
+person (IDN-3.6). That of `ornis` asks for the passkey each time, except for a mandate (IDN-3.8).
 
 | Harm | What must fall |
 |---|---|

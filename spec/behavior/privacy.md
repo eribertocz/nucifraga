@@ -17,7 +17,7 @@ State what Nucifraga knows about people, for how long, and what each one control
 ## PRV-2 What each person controls
 
 - **PRV-2.1.** On one screen: what is remembered, which models received something and of which class, which mandates and watches act in their name, and since when.
-- **PRV-2.2.** They can correct, delete and take with them, in an open format, all that is theirs. The last administrator with a passkey is asked to accept another first (APR-4.16). Deleting takes effect at once and is final, also after a restore (STO-4.4).
+- **PRV-2.2.** They can correct, delete and take with them, in an open format, all that is theirs. The last administrator with a passkey is asked to accept another first (APR-4.16). Deleting takes effect at once and is final. After a restore it stays deleted if the outside copy can be read; STO-4.4 says what happens if not.
 - **PRV-2.3.** **Private conversation:** it is deleted when closed, forms no memory and cannot propose changes.
 - **PRV-2.4.** What cannot be deleted is told before approving: which change was approved, by whom and when, because it belongs to the company's record (STO-3.6).
 - **PRV-2.5.** When they share an answer, the other person sees the question, and the figures with their own permissions. They see first exactly what will be shared.

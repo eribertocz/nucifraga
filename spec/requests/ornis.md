@@ -6,7 +6,7 @@ What is said of `ornis` was checked against its specification of 2026-12-23. How
 
 **Kind** N, P · **Needed for** the proof, before 0.1; the rest, 0.6 and 0.14 · **the first of all** · **Touches** PRI-4, IDP-5.1, IDP-7.1, ACS-1.8, `reports/practical-test.md` · **Used by** IDN-3, IDN-3.6
 
-**Problem.** Everything about persons depends on a module being able to ask another one in the name of the person, also while they are away. Nobody has tried it with Pocket ID, and no other provider was tried. Besides, the token for Accipiter carries today all the scopes of the role (ACS-1.8): whoever steals it can do all that the person can.
+**Problem.** Everything about persons depends on a module being able to ask another one in the name of the person, also while they are away. It is tried with Pocket ID (IDN-3.2), and with no other provider. Besides, the token for Accipiter carries today all the scopes of the role (ACS-1.8): whoever steals it can do all that the person can.
 
 **Proposal.** That the platform offers this, whatever provider it has:
 1. A token for **one** module, for a few minutes, with the subject of the person and naming who acts for them.
@@ -99,7 +99,7 @@ The first step is a test with the real Pocket ID, that writes the result of each
 
 ### REQ-5.11 What a module may do after a restore
 
-**Kind** N, P · **Needed for** 0.2 · **Touches** DLV-10.2, CMP-3 case 9, XMC-2.5 · **Used by** STO-4.3, STO-4.8
+**Kind** N, P · **Needed for** 0.3 · **Touches** DLV-10.2, CMP-3 case 9, XMC-2.5 · **Used by** STO-4.3, STO-4.8
 
 **Problem.** C6 asks that, after a restore, a module answers as when the copy was made. An approval of last week must not be executed because of a restore.
 
@@ -144,7 +144,7 @@ The first step is a test with the real Pocket ID, that writes the result of each
 
 ### REQ-5.15 Tell every module that an upgrade was undone
 
-**Kind** N, P · **Needed for** 0.2 · **Touches** UPG-1.21 · **Used by** STO-4.8
+**Kind** N, P · **Needed for** 0.3 · **Touches** UPG-1.21 · **Used by** STO-4.8
 
 **Problem.** On undoing an upgrade, a module finds itself behind its own outside seals, as in an attack. `ornis` leaves a note only for Accipiter.
 
@@ -307,12 +307,12 @@ The first step is a test with the real Pocket ID, that writes the result of each
 
 ### REQ-5.27 A client to change while the person is away, within a mandate
 
-**Kind** N · **Needed for** 0.14 the second point; 0.19 the first · **Touches** IDP-7.1, ACS-1.8, `reports/acting-for-a-person.md` · **Used by** IDN-3.8, MND-3, CEY-1.2 · **After** REQ-5.1
+**Kind** N · **Needed for** 0.13 the second point; 0.19 the first · **Touches** IDP-7.1, ACS-1.8, `reports/acting-for-a-person.md` · **Used by** IDN-3.8, MND-3, CEY-1.2 · **After** REQ-5.1
 
-**Problem.** With the two clients of the answer to REQ-5.1, what changes asks for the passkey each time and never works while away. That is right for a single act. But a **mandate** is a routine that the person signed beforehand, with limits and an end, such as "repeat the load if it fails at night", and it runs when nobody is there. Besides, preparing a draft in Ceyx uses `ceyx:edit`, which is neither reading nor a change that anybody sees.
+**Problem.** With the clients to read and to change (IDN-3.6), what changes asks for the passkey each time and never works while away. That is right for a single act. But a **mandate** is a routine that the person signed beforehand, with limits and an end, such as "repeat the load if it fails at night", and it runs when nobody is there. Besides, preparing a draft in Ceyx uses `ceyx:edit`, which is neither reading nor a change that anybody sees.
 
 **Proposal.**
-1. A third client, `nucifraga-mandate`: off until an administrator turns it on; the person allows it in a signing of its own with the passkey; it works while away; only the scopes that a mandate can use, never those of an administrator; with a last day.
+1. A client for mandates, `nucifraga-mandate`: off until an administrator turns it on; the person allows it in a signing of its own with the passkey; it works while away; only the scopes that a mandate can use, never those of an administrator; with a last day.
 2. Say which client asks for the scope to prepare drafts, without a passkey for each one.
 
 **Accepted when**
