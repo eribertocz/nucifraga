@@ -10,7 +10,7 @@ State the order in which it is built, what each version gives and what it waits 
 
 | Version | Name | A person can | Waits for |
 |---|---|---|---|
-| 0.1 | Foundations | Install it, check it and withdraw it. Storage on disk, encryption, formats, delivery | The proof of REQ-5.1 done, whatever its result |
+| 0.1 | Foundations | Install it, check it and withdraw it. Storage on disk, encryption, formats, delivery | — (the provider was proved on 2026-12-23, REQ-5.1) |
 | 0.2 | Record | Verify the record with a separate program; back up and restore; storage on an object store | — |
 | 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.17 to REQ-5.20 to be installed by `ornis` |
 | 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
@@ -28,7 +28,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.16 | Watches | Receive notices of what matters, and see if a decision served | — |
 | 0.17 | Advisor | Receive advice with what to do, and learn if it worked | — |
 | 0.18 | Signals | See signals on the screens | REQ-4.11, REQ-1.13, REQ-5.13; without them, only in its panel |
-| 0.19 | Mandates | Leave routines allowed, with limits | 30 days of real use with changes, without a serious failure [Default]; for loads from afar, REQ-1.1, REQ-1.2 and REQ-1.11 |
+| 0.19 | Mandates | Leave routines allowed, with limits | 30 days of real use with changes, without a serious failure [Default]; REQ-5.27 to change while the person is away; for loads from afar, REQ-1.1, REQ-1.2 and REQ-1.11 |
 | 0.20 | Whole platform | Operate by conversation all that the modules let a person do, authorizing each act; the place "Platform" complete | Accipiter 0.12; REQ-3.6, REQ-3.10, REQ-4.4, REQ-4.15, REQ-1.6, REQ-1.12, REQ-5.7, REQ-5.12. Each module enters when it is ready |
 | 0.21 | Open | Connect other agents; the thread of the platform complete | — |
 | 0.22 | Hardening | Nothing new: outside review, load, failures, accessibility | A reviewer who did not write it |

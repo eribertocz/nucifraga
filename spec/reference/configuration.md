@@ -28,7 +28,7 @@ State every key that the administrator writes before the start. What is governed
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
 | `language` | that of the browser | Language when it is not known |
 | `identity.mode` | `provider` | `provider` or `local` (IDN-5) |
-| `identity.issuers[]` | required in `provider` | `id`, `issuer`, client, secret, claim of groups, greatest scopes, and way of acting for a person (`auto` by default: it uses the first of IDN-3.2 that works) (C6, DLV-12.2). Several are accepted |
+| `identity.issuers[]` | required in `provider` | `id`, `issuer`, client, secret, the client to change and its secret (IDN-3.6), claim of groups, greatest scopes, and way of acting for a person (`auto` by default: it uses the first of IDN-3.2 that works) (C6, DLV-12.2). Several are accepted |
 | `identity.role_mapping` | none: nobody enters | Which role each group gives, one name: `reader`, `author`, `administrator`, `auditor`, `reader-auditor`, `author-auditor` or `administrator-auditor`. Whoever is in several has all their roles. An administrator can do also what an author does, and an author what a reader does |
 | `modules.accipiter`, `.ceyx`, `.mergus`, `.ornis` | none | Address of each one; at least one |
 | `modules.menura_project` | none | Where the definitions are kept |
@@ -78,6 +78,8 @@ id = "company"
 issuer = "https://id.example.com"
 client_id = "nucifraga"
 client_secret = { file = "/etc/nucifraga/oidc.secret" }
+change_client_id = "nucifraga-change"  # the client that asks for the passkey each time (IDN-3.6)
+change_client_secret = { file = "/etc/nucifraga/change.secret" }
 machine_client_id = "nucifraga-machine"
 machine_client_secret = { file = "/etc/nucifraga/machine.secret" }
 groups_claim = "groups"

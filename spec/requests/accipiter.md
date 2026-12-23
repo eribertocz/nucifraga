@@ -119,18 +119,17 @@ What is said of Accipiter was checked against its specification of 2026-12-23. H
 
 **Without it.** Nucifraga does it with many questions, slower and with a smaller reach.
 
-### REQ-3.14 As it was then, and what changed
+### REQ-3.14 What changed between two publications
 
-**Kind** N, P · **Needed for** 0.9, not urgent · **Touches** SES-6, EXD-4.4 · **Used by** EVD, INV, MEM
+**Kind** N, P · **Needed for** 0.9, not urgent · **Touches** SES-4.1, SES-3.7, SES-6 · **Used by** EVD, INV, MEM
 
-**Problem.** "On Monday it said 10 and today it says 9, for the same month." It is the question that takes most trust away, and nobody can answer it.
+**Problem.** "On Monday it said 10 and today it says 9, for the same month." It is the question that takes most trust away. Accipiter can already open a session in the past (SES-4.1) and give both figures, but not say what changed between them.
 
-**Proposal.** Ask against an earlier publication, for as long as it is kept, and ask for the difference between two: which segments changed, and whether because of the data, the definition or the permissions. How long each one is kept is configured.
+**Proposal.** Ask for the difference of a question between two publications: which segments changed, and whether because of the data, the definition or both. Say also until when the earlier one can be read, before asking.
 
 **Accepted when**
-- With the receipt of Monday, one gets the figure of Monday.
-- The difference says which of the three causes, with its evidence.
-- The permissions are those of today, never those of then.
+- The difference says which cause, with its evidence.
+- The permissions of today apply to both sides, and if they are not those of then, it says so.
 - If that publication is no longer there, it says so.
 
 **Without it.** Nucifraga says that the figure changed, and not why.

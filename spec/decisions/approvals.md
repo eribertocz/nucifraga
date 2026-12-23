@@ -8,7 +8,7 @@ Only what the maintainer approved in their own words, in the conversation with t
 | 2. The pieces inside | `architecture/` | Approved, second version | 2026-12-23 |
 | 3. Permissions and approvals | `kernel/`, `behavior/identity.md` | Approved; corrected after validation and shown afterwards | 2026-12-23 |
 | 4. How it thinks | `mind/` | Approved | 2026-12-23 |
-| 5. How it uses each module | `connections/`, `requests.md`, `reference/parity-ledger.md` | Approved; the requests, 24 then and 78 now (sheets in `requests/`), may not be sent without showing each one | 2026-12-23 |
+| 5. How it uses each module | `connections/`, `requests.md`, `reference/parity-ledger.md` | Approved; the requests, 24 then and 80 now (sheets in `requests/`), may not be sent without showing each one | 2026-12-23 |
 | 6. Security and privacy | `security/`, `behavior/` | Approved, second version; a table corrected afterwards and shown | 2026-12-23 |
 | 7. Screens and doors | `doors/`, `contracts/README.md` | Approved, once improved | 2026-12-23 |
 | 8. Language, tests, delivery, versions | `engineering/`, `delivery.md`, `reference/configuration.md`, `roadmap.md`, `mind/expertise.md` | Approved, once improved | 2026-12-23 |
@@ -22,4 +22,4 @@ Only what the maintainer approved in their own words, in the conversation with t
 | Decision: Nucifraga keeps the public part of the passkey with which a person signs | APR-4.10, REQ-5.8 | Approved. `ornis` has to state it in C6 | 2026-12-23 |
 | Writing the specification in the repository, on a branch and without a pull request | `spec/`, `models/`, `tools/` | Approved | 2026-12-23 |
 
-**Not approved yet:** sending the 65 requests of `requests/` without an issue to the other modules. The maintainer reviews them first.
+**Sent:** the other 67 requests, one issue for each module, by order of the maintainer on 2026-12-23 (`../requests/issues.json`). Each module decides on its own.

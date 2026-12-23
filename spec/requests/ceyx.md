@@ -293,3 +293,18 @@ Those of the contract with guests should be decided before its 0.17.
 - A mark is told apart from the data, and is never in an export.
 
 **Without it.** The person describes in words what they are pointing at.
+
+### REQ-4.25 Check a draft without one token for two modules
+
+**Kind** N, P · **Needed for** 0.13 · **Touches** SGN-8.4, RDM-5.43 · **Used by** IDN-3.7, CEY-1.2 · **After** REQ-4.12
+
+**Problem.** To check a draft against Accipiter, Ceyx wants a token that serves for both at once. The provider that `ornis` includes gives one audience for each token, and Ceyx already says that it has to settle it.
+
+**Proposal.** As `ornis` recommends: Ceyx checks the document with the token for Ceyx and gives back the exact questions to check. The program checks them in Accipiter with its own token for Accipiter, and returns the signed answers, which Ceyx verifies. No module forwards a token.
+
+**Accepted when**
+- A program checks a whole draft with two tokens of one audience each.
+- An answer of another person, another draft or already altered is refused.
+- It works the same with a provider that does give both audiences.
+
+**Without it.** Beside `ornis`, Nucifraga prepares dashboards that nobody has checked until the person opens them.

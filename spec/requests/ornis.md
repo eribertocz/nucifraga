@@ -304,3 +304,21 @@ The first step is a test with the real Pocket ID, that writes the result of each
 - Each person sees only the parts that they may see.
 
 **Without it.** One searches module by module.
+
+### REQ-5.27 A client to change while the person is away, within a mandate
+
+**Kind** N · **Needed for** 0.14 the second point; 0.19 the first · **Touches** IDP-7.1, ACS-1.8, `reports/acting-for-a-person.md` · **Used by** IDN-3.8, MND-3, CEY-1.2 · **After** REQ-5.1
+
+**Problem.** With the two clients of the answer to REQ-5.1, what changes asks for the passkey each time and never works while away. That is right for a single act. But a **mandate** is a routine that the person signed beforehand, with limits and an end, such as "repeat the load if it fails at night", and it runs when nobody is there. Besides, preparing a draft in Ceyx uses `ceyx:edit`, which is neither reading nor a change that anybody sees.
+
+**Proposal.**
+1. A third client, `nucifraga-mandate`: off until an administrator turns it on; the person allows it in a signing of its own with the passkey; it works while away; only the scopes that a mandate can use, never those of an administrator; with a last day.
+2. Say which client asks for the scope to prepare drafts, without a passkey for each one.
+
+**Accepted when**
+- With the client off, no change happens while the person is away.
+- With it on, it cannot obtain a scope of an administrator.
+- On removing the person, or withdrawing the permission, the next renewal fails.
+- A draft is prepared without a passkey, and is published only with it.
+
+**Without it.** A mandate only looks and prepares, and the person finishes when they return.
