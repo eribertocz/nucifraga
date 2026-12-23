@@ -29,7 +29,7 @@ State how it is proved that Nucifraga does what this specification says.
 | Whole journeys | From question to verified change, in an installation made by `ornis` |
 | Mutations | Errors are put into the kernel on purpose: the tests must notice |
 
-- **TST-2.1.** Coverage of branches: 95 % in layers 0 to 3, 85 % in the rest [Default]. In the kernel, no mutation survives without a written reason.
+- **TST-2.1.** Coverage of regions, which the stable compiler gives: 95 % in layers 0 to 3, 85 % in the rest [Default]. In the kernel, no mutation survives without a written reason.
 - **TST-2.2.** A test that fails sometimes is a defect of the first order: it is corrected, never repeated until it passes.
 - **TST-2.3.** Each defect found gains a test that fails without its correction.
 

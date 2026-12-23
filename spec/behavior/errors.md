@@ -30,6 +30,9 @@ State how something that went wrong is told.
 | `refused_by_model` | 422 | With other words |
 | `internal` | 500 | Once |
 
+In `retry`: `limit`, `not_signed_in` and `conflict` say `after`; `unavailable` and `internal`, `yes`; the others, `no`.
+`Retry-After` is what is left of the limit; for `unavailable`, 5 seconds [Default].
+
 - **ERR-1.9.** The body is `nucifraga.error`: `code`, `class`, `message`, `did_not_happen`, `what_to_do`, `retry`, `request_id` and, if it comes from a module, `module` and `module_code`. The list of codes is `../reference/codes.md`.
 
 ## Test cases

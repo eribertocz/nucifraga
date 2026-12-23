@@ -18,7 +18,7 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 
 - **DEL-2.1.** `ornis` installs, connects and starts it at its assigned name and port. By hand: `nucifraga keys new`, a file of configuration (CFG-3), `nucifraga serve` and `nucifraga enroll`.
 - **DEL-2.2.** `nucifraga check` reads only the configuration and its secrets, and passes with what `ornis` writes although nothing else has started. `nucifraga check --connections` proves also storage, provider, modules and models. Neither changes anything, and both say in one sentence how to correct each failure.
-- **DEL-2.3.** Commands, a closed list: `serve`, `check`, `probe`, `version`, `enroll`, `brake`, `sessions`, `aliases`, `persons`, `keys`, `backup`, `verify-backup`, `restore`, `audit verify`, `verify-authority`, `replay`, `recalculate`, `exam`. Their exit codes are in OPS-1.
+- **DEL-2.3.** Commands, a closed list: `serve`, `check`, `probe`, `version`, `enroll`, `brake`, `sessions`, `aliases`, `persons`, `keys`, `backup`, `verify-backup`, `restore`, `audit verify`, `verify-authority`, `replay`, `recalculate`, `exam`. Their exit codes are in OPS-1. Their form: `serve`, `check`, `probe`, `keys change <new key file>`, `backup <destination>` and `restore <source> [--to <directory>]`, each with `--config <file>`; and without it `version`, `keys new <directory>` and `verify-backup <source>`. `--config` and its file are two arguments, there is no default place, and `--json` goes anywhere after the command. The others are written the same way in the version that brings them. The texts are in `language` or, if it is not known, in English.
 
 ## DEL-3 Upgrading
 
@@ -31,7 +31,7 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 
 - **DEL-4.1.** **What `ornis` asks for,** by command and through the local socket: `sessions end <file>`; `persons remove <file>` (IDN-4.6); `aliases apply <file>` with the accounts joined, and `aliases undo <file>`; and `persons without-passkey --count`, with one number and no names. The persons, each with issuer and subject, travel in the file, never as arguments, which other users of the computer can read. Each one is recorded and can be repeated without harm. On joining, shared decisions pass at once to the person who remains; conversations and memory, when they prove to be both (PRV-4.3); grants, mandates and passkeys do not pass: they are given again. On separating, each thing returns to whom it was.
 - **DEL-4.2.** It trusts the additional authorities of `tls_trust_bundle`.
-- **DEL-4.3.** While it listens only on the computer itself it accepts `http://localhost:<port>` for its own address and for its issuer, and declares `loopback_http` (C6 1.1); in the mode `local`, its address is that of IDN-5.8. With any other address without `https` it refuses to start.
+- **DEL-4.3.** While it listens only on the computer itself it accepts `http://localhost:<port>` for its own address and for its issuer, and declares `loopback_http` (C6 1.1); in the mode `local`, its address is that of IDN-5.8. With any other address without `https` it refuses to start. `tls_certificate` and `tls_key` go together: without them it listens only on the computer itself, and on any other address it refuses to start.
 - **DEL-4.4.** It keeps its table of what it needs from each module, and tells `ornis` the UTC hour of its nightly runs, so as not to coincide (DEP-4.3).
 - **DEL-4.5.** **The common test of the platform (C2).** Nucifraga is one of its channels: with a precise reading (UND-1.5) it gives the same canonical figure, receipt and refusal as Ceyx and Accipiter, in Spanish and English, without a model or a secret from outside.
 - **DEL-4.6.** The release sheet also states what is easy to forget: bindings and which keys, what it accepts and provides, resources, 30 seconds to stop, several issuers, an image also for ARM, the path of the workflow that signs, and that the configuration of the previous minor version stays valid.
@@ -40,7 +40,7 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 
 ## Codes
 
-`NUC_DEL_CONFIGURATION`, `NUC_DEL_STATE_NEWER`.
+`NUC_DEL_CONFIGURATION`, `NUC_DEL_STATE_NEWER`, `NUC_DEL_COMMAND`, `NUC_DEL_COMMAND_LATER`, `NUC_DEL_LISTEN`.
 
 ## Test cases
 

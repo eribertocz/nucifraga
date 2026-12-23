@@ -20,8 +20,12 @@ State what whoever operates Nucifraga can see, expect and recover, without readi
 | 5 | A verification found an alteration or a difference |
 | 6 | Something it needs did not answer |
 
-- **OPS-1.2.** `probe` answers 0 or 1 within 5 seconds. `version` reads no configuration.
-- **OPS-1.3.** Every command has `--json`: it writes to the standard output one `nucifraga.report`, with the command, the code of exit and its findings, each with code, class, the key or path it speaks of, what happened and what to do. Without it, the same in sentences.
+The code decides it: `NUC_DEL_COMMAND` and `NUC_DEL_COMMAND_LATER`, 2; `NUC_DEL_CONFIGURATION`, `NUC_STO_KEY` and
+`NUC_IDN_LOCAL_ONLY`, 3; `NUC_STO_LOCKED`, `NUC_STO_UNAVAILABLE` and `NUC_DEL_STATE_NEWER`, 4; `NUC_STO_DAMAGED`, `NUC_AUD_BROKEN`
+and a verification that finds something, 5; something outside that does not answer, 6; any other, 1.
+
+- **OPS-1.2.** `probe` answers 0 or 1 within 5 seconds. `version` reads no configuration. `probe` connects to `listen_address`, or to the computer itself if it is `0.0.0.0` or `::`, with the name of `server.address`. It accepts whatever certificate is presented there, because it sends nothing and believes only the status: it is the only exception to THR-4.2. A configuration that cannot be read gives 1.
+- **OPS-1.3.** Every command has `--json`: it writes to the standard output one `nucifraga.report`, with the command, the code of exit and its findings, each with code, class, the key or path it speaks of, what happened and what to do. Without it, the same in sentences. `serve` has no report, with `--json` or without: it writes only log lines, and the last one of a failed start has its code.
 
 ## OPS-2 What it measures
 
@@ -39,7 +43,7 @@ State what whoever operates Nucifraga can see, expect and recover, without readi
 | Size and slowness of storage | Will it last? |
 
 - **OPS-2.2.** It alerts the administrator, inside Nucifraga, and by the lasting notices of Ceyx when they exist (OPEN-4 of `ornis`): record that does not verify; outside copy late 15 minutes; a change in `unknown`; storage not writable or with less than a tenth free; a module or every model down 5 minutes; a certificate or secret that it could not read again; 80 % of the allowance; 3 quarantines in an hour [Default].
-- **OPS-2.3.** A log line has `timestamp`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data.
+- **OPS-2.3.** A log line has `timestamp`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data. `timestamp`, `level`, `message` and `replica` are always there; the others, only when they exist.
 
 ## OPS-3 Recovering
 

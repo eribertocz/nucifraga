@@ -26,7 +26,7 @@ All are [Target] until the version that brings each one measures it, except PRF-
 - **PRF-1.1.** The time of the AI and of the modules is measured and shown apart: what is ours cannot hide behind them.
 - **PRF-1.2.** More speed comes from: sending in parallel what does not depend on each other, keeping the fixed part of the prompt in the provider's cache, a small model where its exam allows it, and not asking the same thing twice in a mission.
 - **PRF-1.3.** No improvement of speed removes a check.
-- **PRF-1.4.** A change that makes a measure 10 % worse stops until someone explains it.
+- **PRF-1.4.** A change that makes a measure 10 % worse stops until someone explains it. The main branch and the change are measured in the same run, in turns, at least 10 times each. It fails only if the median is 10 % worse and the best of the change is worse than the median of the main branch. Where instructions can be counted, they are compared and not time.
 - **PRF-1.5.** With too much load, it queues with a stated turn and rejects early; watches wait before persons do.
 - **PRF-1.6.** Measured on 2026-12-23 with `models/foundations.rs`, on the virtual computer of the specification, one writer, local disk: an encrypted event of 2 KB written for certain, 1.2 ms (95 %); checking a chain of 500 events, 0.8 ms. An approved change writes three events: they fit in the 10 ms. An object store was not measured.
 - **PRF-1.7.** The base of the screens (Svelte, dialogs, tabs, menus, tooltips, long lists) weighs 77 kB compressed, half of the 150 kB of PCE-1.5.

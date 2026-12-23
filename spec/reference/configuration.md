@@ -9,7 +9,7 @@ State every key that the administrator writes before the start. What is governed
 ## CFG-1 Rules
 
 - **CFG-1.1.** One TOML file. An unknown key is an error that suggests the nearest one. A secret is never a value: it is `{ file = "<path>" }`, as C6 asks (DLV-6.4). `server.tls_key` is a path in text, as the certificate (DLV-6.7), and its file is as private as the others.
-- **CFG-1.2.** Each key says its default and limits. All need a restart except certificates, authorities and secrets, which are read again. This table is generated from the code, and the CI compares it. Every version accepts the whole file and checks its form; `check` lists the keys that have no effect yet in that version.
+- **CFG-1.2.** Each key says its default and limits. All need a restart except the certificate, its key, the authorities and the secrets of issuers, modules and models: they are read again on `SIGHUP`, and every 60 seconds if the file changed, so on Windows too. If the new one is wrong, the old one goes on and the log says it. `storage.key` and `audit.signing_key` are read only at the start. This table is generated from the code, and the CI compares it. Every version accepts the whole file and checks its form; `check` lists the keys that have no effect yet in that version.
 - **CFG-1.3.** With only the required ones, everything is safe: nothing leaves and nothing changes without asking.
 - **CFG-1.4.** Here is only what must be known before starting. What an administrator signs while running (which classes a model may receive, its role, levels, allowances of persons and roles, mandates, programs, and models connected on the screen) is policy (ADM-1.1) and has no key here, so that whoever edits a file cannot lower a protection. Of what is here, ADM-1.1 only shows it: the limit of the installation, the MCP door and the outside copy. The last configuration accepted is in `authority` (FMT-4.6). If a file changes the outside copy, the issuers, the groups or a signing key, raises that limit, opens that door, adds a model from outside or shortens what is kept, it starts in `read_only` until an administrator signs the difference. What `ornis` changes goes the same way. The first configuration is accepted with `enroll`.
 
@@ -20,7 +20,7 @@ State every key that the administrator writes before the start. What is governed
 | `server.address` | required | Public address |
 | `server.previous_address` | none | The one before, for 30 days (APR-4.17) |
 | `server.listen_address`, `server.listen_port` | `127.0.0.1`, `47403` | Where it listens |
-| `server.tls_certificate`, `server.tls_key`, `server.tls_reload` | none | Own certificate and how it is read again |
+| `server.tls_certificate`, `server.tls_key` | none | Own certificate and its key; both or neither (DEL-4.3) |
 | `server.tls_trust_bundle` | none | Additional authorities |
 | `storage.path` or `storage.s3` | one required | Absolute path of a directory; or bucket, region, address and credentials |
 | `cache.path` | none | Local copies, which can be lost |
@@ -28,9 +28,9 @@ State every key that the administrator writes before the start. What is governed
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
 | `language` | that of the browser | Language when it is not known |
 | `identity.mode` | `provider` | `provider` or `local` (IDN-5) |
-| `identity.issuers[]` | required in `provider` | `id`, `issuer`, client, secret, the clients to change, to prepare, of mandates and of the machine, each with its secret and optional (IDN-3.4, IDN-3.6, IDN-3.8), claim of groups, greatest scopes, and way of acting for a person (`auto` by default: it uses the first of IDN-3.2 that works) (C6, DLV-12.2). Several are accepted |
+| `identity.issuers[]` | required in `provider` | Several are accepted (C6, DLV-12.2). Required in each: `id`, `issuer`, `client_id`, `client_secret`. By default, `groups_claim` is `groups`; `scopes`, the greatest ones, `["openid"]`; and `acting`, the way of acting for a person, `auto`: the first of IDN-3.2 that works. Optional, each with its secret: the clients to change, to prepare, of mandates and of the machine (IDN-3.4, IDN-3.6, IDN-3.8); without one, what needs it is not available |
 | `identity.role_mapping` | none: nobody enters | Which role each group gives, one name: `reader`, `author`, `administrator`, `auditor`, `reader-auditor`, `author-auditor` or `administrator-auditor`. Whoever is in several has all their roles. An administrator can do also what an author does, and an author what a reader does |
-| `modules.accipiter`, `.ceyx`, `.mergus`, `.ornis` | none | Address of each one; at least one |
+| `modules.accipiter`, `.ceyx`, `.mergus`, `.ornis` | none | Address of each one. Without any, `check` says it as a note |
 | `modules.menura_project` | none | Where the definitions are kept |
 | `models[]` | none; they can also be connected on the screen (ADM-1.6) | Name, address, format, key file, inside or outside, and price if any |
 | `network.proxy` | none | Proxy for what goes outside: models, object store, measures. Never for the other modules |

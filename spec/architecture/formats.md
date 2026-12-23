@@ -10,7 +10,7 @@ storage and the record. Two programs written apart from this file must agree (TH
 ## FMT-1 Canonical document
 
 - **FMT-1.1.** Canonical JSON is RFC 8785 over a document that already passed its schema, in UTF-8 without a mark at the start.
-- **FMT-1.2.** Numbers in JSON are whole and between -(2^53-1) and 2^53-1. Everything else (figures, larger integers) is text: `0|-?[1-9][0-9]*|-?(0|[1-9][0-9]*)\.[0-9]+`, without exponent or sign `+`; and, besides the pattern, no zero with a minus (`-0.0`). A figure is kept with the decimals its module gave: `1.5` and `1.50` are two texts, and comparing figures is an operation (CAL), not a comparison of texts.
+- **FMT-1.2.** Numbers in JSON are whole and between -(2^53-1) and 2^53-1. Everything else (figures, larger integers) is text: `0|-?[1-9][0-9]*|-?(0|[1-9][0-9]*)\.[0-9]+`, without exponent or sign `+`; and, besides the pattern, no zero with a minus (`-0.0`). A figure is kept with the decimals its module gave: `1.5` and `1.50` are two texts, and comparing figures is an operation (CAL), not a comparison of texts. A number of JSON is written `0` or `-?[1-9][0-9]*`: `-0`, `1.0` and `1e3` are refused by how they are written, before they are converted.
 - **FMT-1.3.** Our own texts are in Unicode NFC. Texts and names of a module are kept as they arrived, without normalizing, because they identify something there; they are only normalized to compare them on a screen.
 - **FMT-1.4.** Instants are `YYYY-MM-DDTHH:MM:SS.mmmZ`. A period has start included, end excluded and the name of its zone. Binary values go in base64url without filling.
 - **FMT-1.5.** A repeated name in an object, a text that is not valid UTF-8 or a number out of range makes the document invalid.
@@ -38,19 +38,21 @@ storage and the record. Two programs written apart from this file must agree (TH
 | `streams/<kind>/<id>/checkpoint-<n>` | A checkpoint, which names its blob |
 | `keys/<owner>/<id>` | A wrapped key (FMT-5) |
 | `marks/<name>` | Leases and signs of life; never in the backup |
-| `lock`, `socket`, `restoring/`, `replaced/` | Only in a directory (STO-1.4, STO-1.8, STO-4.10); never in the backup |
-| `backup.json` | Only in a backup: its index, `nucifraga.backup` (STO-4.1) |
+| `lock`, `copying`, `socket`, `restoring/`, `replaced/` | Only in a directory (STO-1.8, STO-1.9, STO-4.1, STO-4.10); never in the backup |
+| `backup.json`, `backup.sha256` | Only in a backup: its index, `nucifraga.backup`, and the hash of it (STO-4.2) |
 | `cache/` | Only in `cache.path`; never in the backup |
 
 `<id>` is `_` for a stream of which there is only one. `<p>`, a person, is the first 32 digits of the
 HMAC-SHA-256 of their issuer, a byte 0 and their subject, with the key `names` (FMT-5.1), which is made
-once and never changes, so that changing the installation key changes no name.
+once and never changes, so that changing the installation key changes no name. Every `<id>`, `<p>` and name of
+a key is in lower case (`[a-z0-9_-]`, 64 at most) and is not a name that Windows reserves, so that a backup
+serves on every system.
 
-- **FMT-3.2.** A batch is one object, a JSON list of stored events, in canonical form, created only if it does not exist, and its first number is always the one after the last event read. Two writers that read the same end choose the same name, so only one can create it. That is why the name does not carry the last number: with it, two batches of different length could both exist.
+- **FMT-3.2.** A batch is one object, a JSON list of stored events, in canonical form, created only if it does not exist, and its first number is always the one after the last event read. Two writers that read the same end choose the same name, so only one can create it. That is why the name does not carry the last number: with it, two batches of different length could both exist. Whoever reads a batch checks that its bytes are exactly the canonical form of what they say; otherwise, `NUC_STO_DAMAGED`.
 - **FMT-3.3.** A stored event (`nucifraga.stored_event`) is: `n`, `kind`, `schema_version`, `at`, `replica`, `body` and `previous`, besides `contract` and `contract_version` (CON-1.1). In the first event of a stream, `previous` is the hash of exactly this document, which is not stored: `{"contract": "nucifraga.stream_start", "contract_version": "1.0.0", "kind": "<kind>", "id": "<id>"}`; in an audit chain, that of FMT-4.1. In the others `previous` is the hash (FMT-2.1) of the event before, **as it is stored**, that is, with its body encrypted if it is, so that chains can be verified without the keys and after removing a person. The body with content of a person is encrypted (STO-3); the rest is not, and holds no content.
 - **FMT-3.4.** Expired streams are deleted once a day. A blob is deleted when no living stream names it for 24 hours; those of evidence, at the end of `retention.evidence`, although a stream names them. The list of heads of a seal is deleted when a later seal is already outside or, without an outside place, when there is a later one; its hash remains. What a person deletes does not wait for that: its key is destroyed at once (STO-3.7).
 - **FMT-3.5.** `retention.backups` is the age of the oldest backup that is kept, as the administrator states it, because Nucifraga does not see the backups of others. With it, a person is told until when a backup can still open what they delete (STO-3.5).
-- **FMT-3.6.** `format` holds the text `nucifraga 1` and a line feed.
+- **FMT-3.6.** `format` holds the text `nucifraga <n>` and a line feed; in 0.1, `nucifraga 1`. The number goes up in every version that writes something that the one before does not read, be it a path, a kind of stream or a version of an event. That version writes the new number, replacing the file whole, before anything else. A greater number than its own is `NUC_DEL_STATE_NEWER`, in the storage and in a backup, looked at before the rest of `backup.json`. Any other content is `NUC_STO_DAMAGED`.
 
 ## FMT-4 The record
 
@@ -78,8 +80,8 @@ once and never changes, so that changing the installation key changes no name.
 
 - **FMT-5.2.** The associated data is a text in UTF-8, with a byte 0 between its parts: for an event, `event`, kind and identifier of its stream, and its number in decimal; for a blob, `blob` and the path of its key; for a wrapped key, `key` and its own path.
 - **FMT-5.3.** An encrypted body is `{"key": "<path>", "data": "<base64url>"}`. An encrypted blob begins with the path of its key and a line feed; one that is not encrypted, with only a line feed.
-- **FMT-5.4.** `nucifraga keys change <new key file>`, with the service stopped, writes every key of the first level again, wrapped by the new one, and touches nothing else; then the administrator puts the new file in `storage.key`. Until every wrapping is of the new one it can be run again, because it opens each key with the one that serves; a service that starts with a key that does not open them ends with `NUC_STO_KEY`. Destroying a key is deleting its object. An object store that keeps old versions would keep it: `check --connections` detects that and says so.
-- **FMT-5.5.** `storage.key` and `audit.signing_key` are files with 32 random bytes in 64 hexadecimal digits, on one line, as `ornis` makes them (DLV-6.7 of `ornis`). Those of the second are the seed of an Ed25519 key. `nucifraga keys new <directory>` makes both, readable only by their owner, and refuses to write over existing ones.
+- **FMT-5.4.** `nucifraga keys change <new key file>`, with the service stopped, writes every key of the first level again, wrapped by the new one, and touches nothing else; then the administrator puts the new file in `storage.key`. It opens every key with the one of `storage.key` or with the new one **before writing any**; if one does not open, `NUC_STO_KEY` and nothing is written. So, if it was cut, it is run again with the same new file. Each file is replaced whole: written beside, flushed, put in its place by a rename, and its folder flushed. The service opens all of them at its start, and with a key that does not serve it ends with `NUC_STO_KEY`. The old key file is kept while a backup made with it is kept. Destroying a key is deleting its object. An object store that keeps old versions would keep it: `check --connections` detects that and says so.
+- **FMT-5.5.** `storage.key` and `audit.signing_key` are files with 32 random bytes in 64 hexadecimal digits, on one line, as `ornis` makes them (DLV-6.7 of `ornis`). Those of the second are the seed of an Ed25519 key. `nucifraga keys new <directory>` makes both, `storage.key` and `audit.key`, readable only by their owner, and refuses to write over existing ones. On Windows they take the permissions of their folder, and the command says so; `ornis` prepares that folder. `check` gives a note, not an error, if on Linux or macOS others can read one of them.
 
 ## FMT-6 The proof, for the module that checks it
 

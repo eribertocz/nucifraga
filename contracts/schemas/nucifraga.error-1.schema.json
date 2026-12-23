@@ -21,7 +21,8 @@
     },
     "contract_version": {
       "type": "string",
-      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
     },
     "code": {
       "type": "string",
@@ -66,7 +67,8 @@
     },
     "request_id": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      "pattern": "^[a-z0-9_-]{1,64}$",
+      "maxLength": 200
     },
     "module": {
       "enum": [

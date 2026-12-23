@@ -51,7 +51,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 - **THR-4.2.** TLS 1.3, or 1.2 with modern suites. There is no option to turn off the verification.
 - **THR-4.3.** **Browser.** Strict content policy without inline script, `__Host-` cookies (DEL-4.8), `Cross-Origin-Opener-Policy`, anti-forgery header, origin check, and nothing from other sites. **No page of the own address can be framed by anyone;** only the files of the pieces can, by the declared hosts. "Approve" works only after the sheet has been visible and with the focus for one second.
 - **THR-4.4.** Text of others is shown as text, with its direction isolated and invisible characters made visible.
-- **THR-4.5.** Every reader of outside bytes has a limit of size, depth and time, and is tested with random and malicious input.
+- **THR-4.5.** Every reader of outside bytes has a limit of size, depth and time, and is tested with random and malicious input. For HTTP [Default]: 100 heads, 32 KiB of heads, 8 KiB of address, 10 seconds to receive the heads, the body of LIM-3.2 and 30 seconds for it.
 - **THR-4.6.** **Origin of what is installed.** Closed list of dependencies, exact versions, advisories that block, signed releases with their list of components and provenance, and a second build that must match [Target].
 - **THR-4.7.** Secrets are read from files, held in a type that cannot be printed, erased after use, and changed without stopping.
 - **THR-4.8.** The process runs without privileges, does not write outside its state, starts no other program except its own helper, and offers no debugging door. Its only local door is the socket of STO-1.8.

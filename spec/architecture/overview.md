@@ -72,7 +72,7 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
 
 - **ARC-2.1.** A crate depends only on crates of a lower layer, and never on another of layer 6 or 7. `architecture/order.toml` holds the order and a test enforces it.
 - **ARC-2.2.** Layers 0 to 3 perform no input or output, read no clock and generate no randomness.
-- **ARC-2.3.** Each outside library is named by one crate only, behind a port or a narrow module.
+- **ARC-2.3.** Each outside library is named by one crate only, behind a port or a narrow module. Except these, which `architecture/order.toml` lists with the crates that may name them: `serde`, `serde_json` and `zeroize`; `aws-lc-rs`, in `nucifraga-contracts` only for SHA-256, and in `-store`, `-identity` and `-audit`; `tokio` and `tracing`, only from layer 5 up.
 - **ARC-2.4.** A new module, model provider or door is a new crate of layer 6 or 7 plus one line in the wiring. It changes no lower layer.
 - **ARC-2.5.** The kernel is small on purpose: layers 2 and 3 together SHOULD stay under 12,000 lines without tests [Default], so that a person can review all that guarantees safety.
 
