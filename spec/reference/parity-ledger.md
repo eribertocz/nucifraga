@@ -64,26 +64,26 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | One page (`GET /v1/pages/{id}/{n}`) | `observe` | `direct` | 0.11.0 | — |
 | Status (`GET /v1/admin/status`) | `observe` | `direct` | 0.12.0 | — |
 | Requests queued or executing (`GET /v1/admin/requests`) | `observe` | `direct` | 0.12.0 | — |
-| Cancel any request (`DELETE /v1/admin/requests/{id}`) | `change` | `direct` | 0.12.0 | — |
+| Cancel any request (`DELETE /v1/admin/requests/{id}`) | `change` | `direct` | 0.12.0 | REQ-3.10 |
 | Alarms (`GET /v1/admin/alarms`) | `observe` | `direct` | 0.12.0 | — |
-| Acknowledge an alarm (`POST /v1/admin/alarms/{id}/acknowledge`) | `change` | `direct` | 0.12.0 | — |
-| Reload the configuration (`POST /v1/admin/config/reload`) | `change` | `direct` | 0.12.0 | — |
+| Acknowledge an alarm (`POST /v1/admin/alarms/{id}/acknowledge`) | `change` | `direct` | 0.12.0 | REQ-3.10 |
+| Reload the configuration (`POST /v1/admin/config/reload`) | `change` | `direct` | 0.12.0 | REQ-3.10 |
 | See the models (`GET /v1/admin/models`) | `observe` | `direct` | 0.3.0 | — |
 | Register a model (`POST /v1/admin/models`) | `change` | `direct` | 0.3.0 | — |
 | Rehearse a model (`POST /v1/admin/models/{version}/rehearse`) | `prepare` | `direct` | 0.12.0 | — |
-| Propose a model for activation (`POST /v1/admin/models/{version}/propose`) | `change` | `direct` | 0.3.0 | — |
+| Propose a model for activation (`POST /v1/admin/models/{version}/propose`) | `change` | `direct` | 0.3.0 | REQ-3.10 |
 | Approve a proposed model (`POST /v1/admin/models/{version}/approve`) | `reserved` | `guide` | 0.3.0 | REQ-3.6 |
 | Activate a model (`POST /v1/admin/models/{version}/activate`) | `reserved` | `guide` | 0.3.0 | REQ-3.6 |
 | Withdraw a model (`POST /v1/admin/models/{version}/withdraw`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
 | Roll back to the previous model (`POST /v1/admin/models/rollback`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
 | State of the data (`GET /v1/admin/publications`) | `observe` | `direct` | 0.12.0 | — |
 | Usage of the cache (`GET /v1/admin/cache`) | `observe` | `direct` | 0.8.0 | — |
-| Purge the cache (`POST /v1/admin/cache/purge`) | `change` | `direct` | 0.8.0 | — |
+| Purge the cache (`POST /v1/admin/cache/purge`) | `change` | `direct` | 0.8.0 | REQ-3.10 |
 | Read the warm plan (`GET /v1/admin/warm-plan`) | `observe` | `direct` | 0.12.0 | — |
-| Replace the warm plan (`PUT /v1/admin/warm-plan`) | `change` | `direct` | 0.12.0 | — |
+| Replace the warm plan (`PUT /v1/admin/warm-plan`) | `change` | `direct` | 0.12.0 | REQ-3.10 |
 | Rotate a key (`POST /v1/admin/keys/{use}/rotate`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
 | Revoke a key (`POST /v1/admin/keys/{use}/revoke`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
-| Drain this replica (`POST /v1/admin/drain`) | `change` | `direct` | 0.12.0 | — |
+| Drain this replica (`POST /v1/admin/drain`) | `change` | `direct` | 0.12.0 | REQ-3.10 |
 | Repeat a past request (`POST /v1/admin/repeat`) | `observe` | `direct` | 0.12.0 | — |
 | This description (`GET /v1/openapi.json`) | `observe` | `direct` | 0.3.0 | — |
 | Protected resource metadata (RFC 9728) (`GET /.well-known/oauth-protected-resource`) | `observe` | `direct` | 0.2.0 | — |
@@ -97,7 +97,7 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 |---|---|---|---|---|
 | `GET /capabilities` | `observe` | `direct` | 0.15.0 | — |
 | `GET /me` | `observe` | `direct` | 0.15.0 | — |
-| `PATCH /me` | `change` | `handoff` | 0.2.0 | REQ-4.4 |
+| `PATCH /me` | `change` | `handoff` | 0.2.0 | REQ-4.14 |
 | `GET /me/sessions`; `DELETE /me/sessions/{session}` | `change` | `handoff` | 0.2.0 | REQ-4.4 |
 | `GET /folders`; `GET /folders/{folder}` | `observe` | `direct` | 0.15.0 | — |
 | `GET /entries` | `observe` | `direct` | 0.15.0 | — |
@@ -122,7 +122,7 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | `GET /opens/{open}/receipt`; `POST /receipts/verify`; `POST /receipts/compare` | `observe` | `direct` | 0.15.0 | — |
 | `GET /events` | `observe` | `direct` | 0.15.0 | — |
 | One's own activity (`GET /activity`) | `observe` | `direct` | 0.15.0 | — |
-| Activity of other people (`GET /activity`) | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
+| Activity of other people (`GET /activity`) | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
 | `GET /links`; `POST /links`; `GET /links/{link}`; `POST /links/{link}/acts` | `reserved` | `handoff` | 0.16.0 | REQ-4.4 |
 | `POST /downloads` | `observe` | `direct` | 0.15.0 | — |
 | `GET /maps/{resource}/…` | `observe` | `direct` | 0.15.0 | — |
@@ -133,9 +133,9 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | Create: `copy_on_conflict` | `prepare` | `direct` | 0.15.0 | — |
 | Create: `import` | `prepare` | `direct` | 0.15.0 | — |
 | Create: `save_library_panel` | `change` | `direct` | 0.15.0 | — |
-| Entry: `rename` | `change` | `handoff` | 0.3.0 | REQ-4.4 |
-| Entry: `set_tags` | `change` | `handoff` | 0.3.0 | REQ-4.4 |
-| Entry: `move` | `change` | `handoff` | 0.3.0 | REQ-4.4 |
+| Entry: `rename` | `change` | `handoff` | 0.3.0 | REQ-4.14 |
+| Entry: `set_tags` | `change` | `handoff` | 0.3.0 | REQ-4.14 |
+| Entry: `move` | `change` | `handoff` | 0.3.0 | REQ-4.14 |
 | Entry: `publish` | `change` | `handoff` | 0.5.0 | REQ-4.4 |
 | Entry: `restore` | `change` | `handoff` | 0.5.0 | REQ-4.4 |
 | Entry: `delete` | `change` | `handoff` | 0.3.0 | REQ-4.4 |
@@ -216,75 +216,75 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | Model: `GET /model/freshness` | `observe` | `direct` | 0.15.0 | — |
 | Model: `GET /model/news` | `observe` | `direct` | 0.15.0 | — |
 | Model: `POST /model/estimate` | `observe` | `direct` | 0.15.0 | — |
-| Administration: `GET /admin/people` (`order`, `after`) | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
-| Administration: `GET /admin/people/{person}/sessions` | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
+| Administration: `GET /admin/people` (`order`, `after`) | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
+| Administration: `GET /admin/people/{person}/sessions` | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
 | Administration: `DELETE /admin/people/{person}/sessions/{session}` | `reserved` | `handoff` | 0.3.0 | REQ-4.4 |
 | Administration: `POST /admin/people/{person}/forget` | `reserved` | `handoff` | 0.3.0 | REQ-4.4 |
-| Administration: `GET /admin/personal_folders` (`after`) | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
-| Administration: `GET /admin/health` | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
-| Administration: `POST /admin/activity/verify` (`from`, `to`) | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
-| Administration: `GET /admin/activity/download` (`from`, `to`) | `observe` | `handoff` | 0.3.0 | REQ-4.4 |
+| Administration: `GET /admin/personal_folders` (`after`) | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
+| Administration: `GET /admin/health` | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
+| Administration: `POST /admin/activity/verify` (`from`, `to`) | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
+| Administration: `GET /admin/activity/download` (`from`, `to`) | `observe` | `handoff` | 0.3.0 | REQ-4.15 |
 
 ## Mergus (56)
 
 | Function | Level | Way | From | Needs |
 |---|---|---|---|---|
-| `mergus init` | `prepare` | `guide` | 0.8.0 | REQ-1.6 |
-| `mergus new model` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus add source` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus validate` | `observe` | `direct` | 1.4.0 | — |
-| `mergus plan` | `observe` | `direct` | 1.4.0 | — |
-| `mergus explain` | `observe` | `direct` | 1.4.0 | — |
-| `mergus preview` | `observe` | `direct` | 1.4.0 | — |
-| `mergus dev` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus run` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus backfill` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus config` | `observe` | `direct` | 1.4.0 | — |
-| `mergus suggest` | `observe` | `direct` | 1.4.0 | — |
-| `mergus mv` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus fmt` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus contract lock` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus ls` | `observe` | `direct` | 1.4.0 | — |
-| `mergus extension` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus init` | `prepare` | `guide` | 0.8.0 | Only on that computer, by its nature |
+| `mergus new model` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus add source` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus validate` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus plan` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus explain` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus preview` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus dev` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus run` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus backfill` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus config` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus suggest` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus mv` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus fmt` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus contract lock` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus ls` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus extension` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
 | `mergus python` | `change` | `guide` | 0.9.0 | REQ-1.6 |
-| `mergus preset` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus diff` | `observe` | `direct` | 1.4.0 | — |
-| `mergus promote` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus rollback` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus ui` | `observe` | `guide` | 0.10.0 | REQ-1.6 |
-| `mergus status` | `observe` | `direct` | 1.4.0 | — |
-| `mergus why` | `observe` | `direct` | 1.4.0 | — |
-| `mergus lineage` | `observe` | `direct` | 1.4.0 | — |
-| `mergus audit` | `observe` | `direct` | 1.4.0 | — |
-| `mergus schedule` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus source test` | `observe` | `direct` | 1.4.0 | — |
-| `mergus source record` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus preset` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
+| `mergus diff` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus promote` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus rollback` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus ui` | `observe` | `guide` | 0.10.0 | Only on that computer, by its nature |
+| `mergus status` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus why` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus lineage` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus audit` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus schedule` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus source test` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus source record` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.12 |
 | `mergus backup` | `change` | `guide` | 0.12.0 | REQ-1.6 |
-| `mergus restore` | `reserved` | `guide` | 0.12.0 | REQ-1.6 |
+| `mergus restore` | `reserved` | `guide` | 0.12.0 | REQ-5.12, or its command without `ornis` |
 | `mergus restore-table` | `reserved` | `guide` | 1.4.0 | REQ-1.6 |
-| `mergus migrate` | `change` | `guide` | 0.9.0 | REQ-1.6 |
-| `mergus upgrade` | `change` | `guide` | 0.12.0 | REQ-1.6 |
+| `mergus migrate` | `change` | `guide` | 0.9.0 | REQ-5.12, or its command without `ornis` |
+| `mergus upgrade` | `change` | `guide` | 0.12.0 | REQ-5.12, or its command without `ornis` |
 | `mergus secret` | `reserved` | `guide` | 0.8.0 | REQ-1.6 |
-| `mergus doctor` | `observe` | `direct` | 1.4.0 | — |
-| `mergus audit verify` | `observe` | `direct` | 1.4.0 | — |
+| `mergus doctor` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus audit verify` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus forget` | `reserved` | `guide` | 1.1.0 | REQ-1.6 |
-| `mergus explain <code>` | `observe` | `direct` | 1.4.0 | — |
-| `mergus schema` | `observe` | `direct` | 1.4.0 | — |
-| `mergus completions` | `observe` | `guide` | 0.13.0 | REQ-1.6 |
-| `mergus docs` | `observe` | `direct` | 1.4.0 | — |
-| `mergus self update` | `change` | `guide` | 0.12.0 | REQ-1.6 |
-| `mergus bug-report` | `prepare` | `guide` | 0.12.0 | REQ-1.6 |
-| `mergus profile` | `observe` | `direct` | 1.4.0 | — |
-| `mergus describe` | `observe` | `direct` | 1.4.0 | — |
-| `mergus review` | `observe` | `direct` | 1.4.0 | — |
+| `mergus explain <code>` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus schema` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus completions` | `observe` | `guide` | 0.13.0 | Only on that computer, by its nature |
+| `mergus docs` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus self update` | `change` | `guide` | 0.12.0 | REQ-5.12, or its command without `ornis` |
+| `mergus bug-report` | `prepare` | `guide` | 0.12.0 | Only on that computer, by its nature |
+| `mergus profile` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus describe` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus review` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus secret set` | `reserved` | `guide` | 0.8.0 | REQ-1.6 |
 | `mergus secret rotate` | `reserved` | `guide` | 0.12.0 | REQ-1.6 |
-| `mergus schedule pause` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus schedule resume` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
-| `mergus run status` | `observe` | `direct` | 1.4.0 | — |
-| `mergus schedule status` | `observe` | `direct` | 1.4.0 | — |
+| `mergus schedule pause` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus schedule resume` | `change` | `direct` | 1.4.0 | REQ-1.11 |
+| `mergus run status` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus schedule status` | `observe` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus backup verify` | `observe` | `guide` | 0.9.0 | REQ-1.6 |
-| `mergus backup runbook` | `observe` | `guide` | 0.9.0 | REQ-1.6 |
+| `mergus backup runbook` | `observe` | `guide` | 0.9.0 | Only on that computer, by its nature |
 
 ## Menura (8)
 
@@ -304,18 +304,18 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | Function | Level | Way | From | Needs |
 |---|---|---|---|---|
 | See the state and versions (ADM-2) | `observe` | `guide` | to confirm | REQ-5.7 |
-| People and roles (ACS, IDP-5.2) | `reserved` | `guide` | to confirm | REQ-5.7 |
-| Upgrade (UPG-1) | `change` | `guide` | to confirm | REQ-5.7 |
-| Back up now, restore test (BKP-1, BKP-3) | `change` | `guide` | to confirm | REQ-5.7 |
-| Restore or move (BKP-5) | `reserved` | `guide` | to confirm | REQ-5.7 |
-| Pause (ADM-3) | `change` | `guide` | to confirm | REQ-5.7 |
-| Rescue (ADM-5) | `reserved` | `guide` | to confirm | REQ-5.7 |
+| People and roles (ACS, IDP-5.2) | `reserved` | `guide` | to confirm | REQ-5.12 |
+| Upgrade (UPG-1) | `change` | `guide` | to confirm | REQ-5.12 |
+| Back up now, restore test (BKP-1, BKP-3) | `change` | `guide` | to confirm | REQ-5.12 |
+| Restore or move (BKP-5) | `reserved` | `guide` | to confirm | REQ-5.12 |
+| Pause (ADM-3) | `change` | `guide` | to confirm | REQ-5.12 |
+| Rescue (ADM-5) | `reserved` | `guide` | to confirm | Only on its console, by design |
 | Record of `ornis` (ADM-6) | `observe` | `guide` | to confirm | REQ-5.7 |
-| Change provider or address (IDP-6, NET-1) | `reserved` | `guide` | to confirm | REQ-5.7 |
-| Growth assistant (GRW-1) | `reserved` | `guide` | to confirm | REQ-5.7 |
-| Uninstall (ADM-8) | `reserved` | `guide` | to confirm | REQ-5.7 |
-| Certificates (ADM-2.2) | `change` | `guide` | to confirm | REQ-5.7 |
-| Rotate keys (ADM-2.2) | `reserved` | `guide` | to confirm | REQ-5.7 |
-| Outside copy of the seals (ADM-2.2) | `change` | `guide` | to confirm | REQ-5.7 |
-| Diagnostic report (ADM-2.2) | `prepare` | `guide` | to confirm | REQ-5.7 |
+| Change provider or address (IDP-6, NET-1) | `reserved` | `guide` | to confirm | REQ-5.12 |
+| Growth assistant (GRW-1) | `reserved` | `guide` | to confirm | REQ-5.12 |
+| Uninstall (ADM-8) | `reserved` | `guide` | to confirm | Only on its console, by design |
+| Certificates (ADM-2.2) | `change` | `guide` | to confirm | REQ-5.12 |
+| Rotate keys (ADM-2.2) | `reserved` | `guide` | to confirm | REQ-5.12 |
+| Outside copy of the seals (ADM-2.2) | `change` | `guide` | to confirm | REQ-5.12 |
+| Diagnostic report (ADM-2.2) | `prepare` | `guide` | to confirm | REQ-5.12 |
 

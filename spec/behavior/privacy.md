@@ -25,7 +25,7 @@ State what Nucifraga knows about people, for how long, and what each one control
 
 ## PRV-3 Sensitive data
 
-- **PRV-3.1.** What Menura or Mergus marks as personal is never sent to an outside model, and is masked in evidence and lists.
+- **PRV-3.1.** What Mergus marks as personal, and what Accipiter calculates from it (REQ-3.11), is never sent to an outside model, and is masked in evidence and lists. Menura has no such mark. Until Accipiter tells it, every text that comes from the data is treated as personal; figures follow the class `figures` (MOD-5).
 - **PRV-3.2.** A question about one identified individual is answered only if the person may see it, and it never enters memory, a craft or an example.
 - **PRV-3.3.** Keys and card numbers written by the person are recognized by their form and check digits before storing or sending. This recognition may fail and is not presented as a guarantee.
 - **PRV-3.4.** A craft or a word of the company holds no value read by a person (a customer, a figure): it is left blank, or its author confirms it one by one.
@@ -35,7 +35,7 @@ State what Nucifraga knows about people, for how long, and what each one control
 
 - **PRV-4.1.** When an administrator removes a person (IDN-4.6) or they delete all that is theirs, their open proposals are withdrawn, their missions stop, their mandates and watches end, their key is destroyed (STO-3.5) and their approvals remain with an identifier that only the provider can relate to them.
 - **PRV-4.2.** Their shared decisions stay with the company, and if one was still waiting for its result, those who share it are asked who follows it; otherwise it says "Not measured: its owner left", with the name removed if the administrator asks for it.
-- **PRV-4.3.** **Joining accounts does not hand over a private life.** When `ornis` joins two, conversations and memory move only after the person signs in with both, and with the passkey of the one that disappears if it had one. Until then they stay closed. **When what changes is the issuer or the subject of the person,** the old one no longer answers, and the passkey of before serves in its place. Without it, private content stays closed: nobody, not even an administrator, can say by themselves whose it is. So, before such a change (changing only the address of Nucifraga is not one, because the person is the same), everybody without a passkey is asked to make one, `check --connections` says how many are missing, and `ornis` shows it before going on (REQ-5.9). What was shared and what belongs to the company is not affected.
+- **PRV-4.3.** **Joining accounts does not hand over a private life.** When `ornis` joins two, conversations and memory move only after the person signs in with both, and with the passkey of the one that disappears if it had one. Until then they stay closed. **When what changes is the issuer or the subject of the person,** the old one no longer answers, and the passkey of before serves in its place. Without it, private content stays closed: nobody, not even an administrator, can say by themselves whose it is. So, before such a change (changing only the address of Nucifraga is not one, because the person is the same), everybody without a passkey is asked to make one, `check --connections` says how many are missing, and `ornis` shows it before going on (REQ-5.17). What was shared and what belongs to the company is not affected.
 
 ## Codes
 

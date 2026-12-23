@@ -52,10 +52,10 @@ Working by hand stays possible always: nothing depends on Nucifraga.
 
 - **CAP-4.1.** The cycle is one for all: the person orders, Nucifraga prepares the exact act and shows its effect, the person authorizes, it is done, and it reads the result again. For `reserved`, authorizing is signing with the passkey (APR-4.10).
 - **CAP-4.2.** A `reserved` act is born only from the words of the person in that conversation. Nucifraga does not suggest it by itself, no text from data starts it, and no mandate covers it.
-- **CAP-4.3.** It is `direct` only in a module that checks for itself the proof of approval (REQ-5.6). So the greatest acts do not depend on trusting Nucifraga.
-- **CAP-4.4.** **Secrets.** A password or key is written by the person in a field of the own address, that goes sealed to the module. It is not in the conversation, a model, the record or the storage. Nucifraga does the rest of the act.
+- **CAP-4.3.** It is `direct` only in a module that checks for itself the proof of approval (FMT-6). So the greatest acts do not depend on trusting Nucifraga.
+- **CAP-4.4.** **Secrets.** A password or key is written by the person in the form of the module itself, which Nucifraga opens; or, if the module publishes a key to seal it, in a field of the own address, that goes sealed to it. It is not in the conversation, a model, the record or the storage. Nucifraga does the rest of the act.
 - **CAP-4.5.** **What is not delegated, because it is the authority itself:** approving or signing its own proposals; being the second person where a module demands two; registering a passkey; and lowering the protections of Nucifraga (ADM-1.5). These are acts of the person, not functions of a module that are missing.
-- **CAP-4.6.** An act that stops Nucifraga itself (upgrade, restore, move, uninstall) is handed whole and signed to `ornis`, which carries it out and keeps the result. On returning, Nucifraga reads it and tells it. If Nucifraga is down, the person does it by hand in `ornis`.
+- **CAP-4.6.** An act that stops Nucifraga itself (upgrade, restore, move) is handed whole and signed to `ornis`, which carries it out and keeps the result. On returning, Nucifraga reads it and tells it. If Nucifraga is down, the person does it by hand in `ornis`.
 - **CAP-4.7.** Large orders ("prepare the closing of the month in the whole platform") are one plan with several sheets, in order, each with its level. What can be approved together is one sheet (APR-1.5).
 
 ## Codes

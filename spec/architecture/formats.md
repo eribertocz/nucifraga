@@ -70,12 +70,30 @@ once and never changes, so that changing the installation key changes no name.
 | `names`, for `<p>` | `keys/_/names` | Installation key |
 | Of the company | `keys/_/company-<n>` | Installation key |
 | Of a person | `keys/<p>/person-<n>` | Installation key |
+| Of the secrets given on the screen (ADM-1.6) | `keys/_/secrets-<n>` | Installation key |
 | Of a conversation or a grant | `keys/<p>/<id>` | That of the person |
 
 - **FMT-5.2.** The associated data is a text in UTF-8, with a byte 0 between its parts: for an event, `event`, kind and identifier of its stream, and its number in decimal; for a blob, `blob` and the path of its key; for a wrapped key, `key` and its own path.
 - **FMT-5.3.** An encrypted body is `{"key": "<path>", "data": "<base64url>"}`. An encrypted blob begins with the path of its key and a line feed; one that is not encrypted, with only a line feed.
 - **FMT-5.4.** Changing the installation key writes every key of the first level again, deletes the old wrapping and touches nothing else. Destroying a key is deleting its object. An object store that keeps old versions would keep it: `check --connections` detects that and says so.
-- **FMT-5.5.** `storage.key` is a file with those 32 bytes in base64url, on one line. `audit.signing_key` is Ed25519, in PKCS#8 and PEM. `nucifraga keys new <directory>` makes both, readable only by their owner, and refuses to write over existing ones.
+- **FMT-5.5.** `storage.key` and `audit.signing_key` are files with 32 random bytes in 64 hexadecimal digits, on one line, as `ornis` makes them (DLV-6.7 of `ornis`). Those of the second are the seed of an Ed25519 key. `nucifraga keys new <directory>` makes both, readable only by their owner, and refuses to write over existing ones.
+
+## FMT-6 The proof, for the module that checks it
+
+A module that opens an act to Nucifraga can demand the signature of the person, and check it by itself.
+Then not even a compromised Nucifraga changes anything there without a person.
+
+- **FMT-6.1.** It travels in the header `Nucifraga-Proof`: base64url of the canonical JSON of `nucifraga.proof`, 8 KiB at most. It holds the envelope (APR-4.15), the number of the call that is being made, and what the passkey answered (FMT-2.3). **A mandate is not a proof:** it fixes limits and not exact calls. Where a module demands the proof, each act is signed one by one.
+- **FMT-6.2.** In the envelope each call says: the module, by its public address; the method; the path with its query; the headers that condition it (`If-Match`, `Idempotency-Key`) with their values; the SHA-256 of the bytes of the body; and until when it is valid. The person goes by exact issuer and subject.
+- **FMT-6.3.** **What the module checks, in this order.** (1) Size and schema, and that the installation and the module are its own. (2) That the request is that call: all that FMT-6.2 lists is equal. If the request brings a condition that the envelope does not have, it is refused. (3) That issuer and subject are those of the token of the request, and that the key is of that person (FMT-6.5). (4) The signature: type `webauthn.get`, challenge equal to the hash of the envelope, origin and site identifier of Nucifraga as the administrator of the module accepted them, and the marks of presence and verification of the person. (5) If that pair of envelope and call was already spent, the first outcome is returned and nothing is done, also after its end. (6) Only if it was not: that its time has not passed, with 60 seconds of tolerance, and that the key is in force.
+- **FMT-6.4.** **Then it spends it.** The pair is written in the same transaction as the change, and is kept with its outcome until 24 hours [Default] after the end of the envelope.
+- **FMT-6.5.** **The keys.** `GET /v1/authority/chain` gives a module, in order, every registration of a passkey, acceptance of an administrator and withdrawal, each with the envelope and the signature that made it. The module checks each link by the rules of APR-4.11, APR-4.16 and APR-4.18: a passkey is linked by another of the same person or by an accepted administrator, and serves after its 24 hours. The administrator of the module accepts the first link once, comparing its fingerprint with that of `nucifraga verify-authority`; a new first link is asked again. The module reads the chain every 5 minutes [Default], and never accepts one that does not continue the last it read. If it could not read it for 15 minutes, it refuses the acts that demand a proof.
+- **FMT-6.6.** It applies to requests that come from a program of its list, never to what a person does in the module. It only demands more: whatever token and permission were asked, still are.
+- **FMT-6.7.** Where it is demanded, **the person's passkey always signs, whatever the risk** (APR-6.4): neither the signature of the service (FMT-2.4) nor a mandate is enough. So it is for all that Ceyx opens by REQ-4.4, by decision of the maintainer.
+- **FMT-6.8.** A refusal changes nothing and says which: it is missing, it expired, it is of another call, its key is unknown or withdrawn, or its signature is false.
+- **FMT-6.9.** Nucifraga publishes the schema and a kit with good and refused examples of each point of FMT-6.3. A module adopts it without using code of Nucifraga.
+- **FMT-6.10.** **Whose key it is, without names in the record.** In those envelopes the person goes as the SHA-256 of 32 random bytes, their issuer, a byte 0 and their subject. The random bytes, issuer and subject are kept with the key of the person (STO-3) and given beside the link, so the module checks that they match. On removing the person they are destroyed: the link still proves the chain, and says no name.
+- **FMT-6.11.** **What it does not prevent.** A compromised service can keep quiet about a withdrawal, and then a stolen passkey would still serve in the module until somebody notices. So the module lets its own administrator refuse a key by its fingerprint, without Nucifraga. Nor does it prevent showing one thing and asking to sign another (THR-8): the short code of APR-4.12 is for that.
 
 ## Test cases
 
@@ -89,6 +107,12 @@ once and never changes, so that changing the installation key changes no name.
 | 6 | Two names of a module that differ only in their Unicode form | Two different things | FMT-1.3 |
 | 7 | Someone with the storage deletes the withdrawal of a passkey | It starts in only reading | FMT-4.7 |
 | 8 | Restore a copy of the day before, after withdrawing a passkey | The passkey is still withdrawn | FMT-4.6 |
+| 13 | The body of a signed call changes by one byte | The module refuses it; nothing changes | FMT-6.3 |
+| 14 | The same proof arrives twice, also after a restart of the module | One effect; the first outcome | FMT-6.4 |
+| 15 | A passkey was withdrawn 6 minutes ago, and the module could read the chain | Refused | FMT-6.5 |
+| 16 | A compromised service links a key of its own to an administrator, signed by a person who is not one | The module refuses the link | FMT-6.5 |
+| 17 | The signed call had `If-Match`, and it arrives without it | Refused | FMT-6.3 |
+| 18 | The chain comes back shorter than yesterday | It is not accepted, and the administrator of the module is told | FMT-6.5 |
 | 9 | The installation key is changed, and the next day a person enters | Their conversations and their passkey are there | FMT-5.4, FMT-3.1 |
 | 10 | Someone with the storage writes a false checkpoint of a mandate | Ignored: that stream has none | STO-1.7 |
 | 11 | A mandate is stopped, two more seals are written, and the stop is deleted | It goes to only reading | FMT-4.3, FMT-4.7 |

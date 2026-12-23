@@ -12,24 +12,24 @@ State the order in which it is built, what each version gives and what it waits 
 |---|---|---|---|
 | 0.1 | Foundations | Install it, check it and withdraw it. Storage on disk, encryption, formats, delivery | The proof of REQ-5.1 done, whatever its result |
 | 0.2 | Record | Verify the record with a separate program; back up and restore; storage on an object store | — |
-| 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8 |
+| 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.17 to REQ-5.20 to be installed by `ornis` |
 | 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
-| 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules | — |
-| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126); REQ-3.1 |
-| 0.7 | Models | Connect a model, examine it and see what left | — |
+| 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules. FMT-6 and its kit are published | — |
+| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126); REQ-2.9, REQ-3.11 |
+| 0.7 | Models | Connect a model, examine it and see what left | On a server installed by `ornis`, REQ-5.21 |
 | 0.8 | First answer | Ask with their own words, and open the page of a metric with what Accipiter knows | — |
 | 0.9 | Investigation | Ask "why": where, compared with what is usual, and grades. Of the data it knows only the freshness, and says so | — |
 | 0.10 | Projection | Ask "what will happen" and "what if" | — |
 | 0.11 | Mergus | Know why a load failed, also with Mergus alone on one computer (IDN-5) | Mergus 0.10 (its local door); REQ-1.8 |
-| 0.12 | Specialist | Receive SQL, Polars, TOML and YAML written and corrected, as a file to apply, with exams against the real modules | Mergus 0.13 (trial on a branch and review); REQ-1.7 to try without asking |
-| 0.13 | Dashboards | Have a dashboard prepared in Ceyx | Ceyx 0.15 (2027-02-22, estimated by Ceyx); REQ-4.12 |
-| 0.14 | Guest and first changes | Use it inside Ceyx, approve with one sheet and have it done | Ceyx 0.17 (2027-03-04, estimated by Ceyx); REQ-4.7 |
+| 0.12 | Specialist | Receive SQL, Polars, TOML and YAML written and corrected, as a file to apply, with exams against the real modules | Mergus 0.13 (trial on a branch and review); REQ-1.7 to try without asking; REQ-1.14 to read the project |
+| 0.13 | Dashboards | Have a dashboard prepared in Ceyx | Ceyx 0.15 (2027-02-22, estimated by Ceyx); REQ-4.12, REQ-5.22 |
+| 0.14 | Guest and first changes | Use it inside Ceyx, approve with one sheet and have it done | Ceyx 0.17 (2027-03-04, estimated by Ceyx); REQ-4.6, REQ-4.7, REQ-4.1 |
 | 0.15 | Memory | Record decisions with what is expected; own words; crafts | — |
 | 0.16 | Watches | Receive notices of what matters, and see if a decision served | — |
 | 0.17 | Advisor | Receive advice with what to do, and learn if it worked | — |
-| 0.18 | Signals | See signals on the screens | REQ-4.11, REQ-1.9, REQ-5.7; without them, only in its panel |
-| 0.19 | Mandates | Leave routines allowed, with limits | 30 days of real use with changes, without a serious failure [Default]; for loads from afar, REQ-1.1 and REQ-1.2 |
-| 0.20 | Whole platform | Operate by conversation all that the modules let a person do, authorizing each act; the place "Platform" complete | Accipiter 0.12; REQ-5.6, REQ-3.6, REQ-4.4, REQ-1.6, REQ-5.7. Each module enters when it is ready |
+| 0.18 | Signals | See signals on the screens | REQ-4.11, REQ-1.13, REQ-5.13; without them, only in its panel |
+| 0.19 | Mandates | Leave routines allowed, with limits | 30 days of real use with changes, without a serious failure [Default]; for loads from afar, REQ-1.1, REQ-1.2 and REQ-1.11 |
+| 0.20 | Whole platform | Operate by conversation all that the modules let a person do, authorizing each act; the place "Platform" complete | Accipiter 0.12; REQ-3.6, REQ-3.10, REQ-4.4, REQ-4.15, REQ-1.6, REQ-1.12, REQ-5.7, REQ-5.12. Each module enters when it is ready |
 | 0.21 | Open | Connect other agents; the thread of the platform complete | — |
 | 0.22 | Hardening | Nothing new: outside review, load, failures, accessibility | A reviewer who did not write it |
 | **1.0** | Stable | Trust contracts that do not change | Every gate, and reach of 100 % (CAP-3.4) |
@@ -64,7 +64,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.2 | AUD, FMT-4, THR-7.6 |
 | 0.3 | IDN, PRV, ADM, API, PCE, XPR, THR-4 of the browser; APR-4 on passkeys and administrators; the brake |
 | 0.4 | PLA, CAP, FLW, LIM, RUN, THR-7 |
-| 0.5 | APR, MND-1 and MND-2 |
+| 0.5 | APR, MND-1 and MND-2, FMT-6 |
 | 0.6 | CNX, ACC, CAL-1 to CAL-3, EVD, UND-1.1, UND-1.4, UND-1.5, UND-3.1 |
 | 0.7 | MOD |
 | 0.8 | The rest of UND, MAP, THG-3, PRF |

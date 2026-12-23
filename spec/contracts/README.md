@@ -34,6 +34,7 @@ State the documents Nucifraga publishes and the rules they all follow.
 | `nucifraga.egress` | What was sent to a model |
 | `nucifraga.audit_record`, `nucifraga.audit_start` | A record; the first one of a chain |
 | `nucifraga.seal` | A seal (FMT-4.3) |
+| `nucifraga.proof` | The signature, for the module that checks it (FMT-6) |
 | `nucifraga.envelope` | What a person signs (APR-4.15) |
 | `nucifraga.stored_event`, `nucifraga.stream_start` | An event as it is stored (FMT-3.3); the start of a stream |
 | `nucifraga.audit_checkpoint`, `nucifraga.outside_seal` | What remains of what expired; a file of the outside copy (FMT-4) |

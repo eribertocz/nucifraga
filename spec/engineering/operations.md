@@ -37,8 +37,8 @@ State what whoever operates Nucifraga can see, expect and recover, without readi
 | Refusals by code; quarantines | Is someone trying something? |
 | Size and slowness of storage | Will it last? |
 
-- **OPS-2.2.** It alerts the administrator, inside Nucifraga and by the notices of `ornis`: record that does not verify; outside copy late 15 minutes; a change in `unknown`; storage not writable or with less than a tenth free; a module or every model down 5 minutes; a certificate or secret that it could not read again; 80 % of the allowance; 3 quarantines in an hour [Default].
-- **OPS-2.3.** A log line has `ts`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data.
+- **OPS-2.2.** It alerts the administrator, inside Nucifraga, and by the lasting notices of Ceyx when they exist (OPEN-4 of `ornis`): record that does not verify; outside copy late 15 minutes; a change in `unknown`; storage not writable or with less than a tenth free; a module or every model down 5 minutes; a certificate or secret that it could not read again; 80 % of the allowance; 3 quarantines in an hour [Default].
+- **OPS-2.3.** A log line has `timestamp`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data.
 
 ## OPS-3 Recovering
 

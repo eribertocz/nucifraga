@@ -7,7 +7,7 @@ already looking at, without weighing on them. In the field this is called **proa
 context**; there is no settled name nor standard. Here, a **signal** is the small sign beside a thing, and
 its **note** is what opens on touching it. The evidence is in `../decisions/0008-signals.md`.
 
-**Depends on:** `pieces.md`, `../mind/advisor.md`, `../mind/investigation.md`, `../requests.md` (REQ-1.9, REQ-4.11, REQ-5.7).
+**Depends on:** `pieces.md`, `../mind/advisor.md`, `../mind/investigation.md`, `../requests.md` (REQ-1.13, REQ-4.11, REQ-5.13).
 
 ## NTE-1 The forms
 
@@ -30,7 +30,7 @@ its **note** is what opens on touching it. The evidence is in `../decisions/0008
 ## NTE-2 What deserves a signal
 
 - **NTE-2.1.** A signal needs all of these: what it says is true now by evidence; the person can do or decide something; the module does not say it already; and it passes the minimum of its kind. For the kinds that compare figures, the minimum is: outside the usual variation of its own history, after the correction for all that was looked at (INV-4), and at least 2 % of the total in view [Default]. For those of definitions and dependencies (equal metric, without owner, what would break), it is that the thing is in use.
-- **NTE-2.2.** **It never competes with the module.** What each one already marks is theirs, with their rule. Nucifraga adds only what is missing: why, since when, what it affects in other modules, what solved it before.
+- **NTE-2.2.** **It never competes with the module.** What each one already marks is theirs, with their rule. Nucifraga adds only what is missing: why, since when, what it affects in other modules, what solved it before. Mergus keeps the detail of incidents 30 days (MG-REQ-1104), so Nucifraga keeps a summary of each one for 13 months: kind, table, code, opening, closing and the run that solved it.
 
 | Module | It already says | Nucifraga adds |
 |---|---|---|
@@ -89,7 +89,7 @@ its **note** is what opens on touching it. The evidence is in `../decisions/0008
 
 ## NTE-7 Who calculates it
 
-- **NTE-7.1.** Signals are calculated for each person, with their own grant (IDN-3.1) and never with one of the installation, except those on the operation of Mergus while MER-1.2 lasts, which only authors and administrators see. A statement of the host only says who asks. Whoever did not give a grant sees no signals, and the panel invites them once.
+- **NTE-7.1.** Signals are calculated for each person, with their own grant (IDN-3.1) and never with one of the installation. A statement of the host only says who asks. Whoever did not give a grant sees no signals, and the panel invites them once.
 - **NTE-7.2.** A mission of kind `round` calculates them without a model when new data arrives, in the lane `watch` and within LIM-2.3. **A round covers** what the person follows and what they opened in the last 14 days [Default]. What was not calculated beforehand is calculated when asked, and arrives on the next state of the screen: it never makes anyone wait.
 - **NTE-7.3.** What is kept is by person, encrypted with their key, tied to the publication and filters, and shown only after IDN-4.4.
 - **NTE-7.4.** The definitions and dependencies, which are not figures, are also read with the person's own permissions.

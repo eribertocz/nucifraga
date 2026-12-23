@@ -109,7 +109,7 @@ there are two (APR-4.11), new passkeys wait 24 hours, and the outside record sho
 
 - **THR-8.1.** The model alone reaches none of them. That row MUST stay empty.
 - **THR-8.2.** A change of design that shortens a set needs a decision of the maintainer.
-- **THR-8.3.** A compromised service may still use an active mandate. Its limits then depend on the scopes of its token (IDN-3.8), or on the module, once it checks the signed mandate (REQ-5.6).
+- **THR-8.3.** A compromised service may still use an active mandate. Its limits then depend on the scopes of its token (IDN-3.8). Where a module demands the proof of FMT-6, a mandate does not serve, so there it can do nothing with it.
 
 ## Test cases
 

@@ -9,7 +9,7 @@ State the only use of Menura: helping authors write definitions.
 ## MEN-1 Rules
 
 - **MEN-1.1.** To answer questions, Nucifraga never calls Menura: it goes through Accipiter, which applies permissions.
-- **MEN-1.2.** To write a definition, it uses Menura as a library to validate, compare and migrate drafts of an author who may see that model whole.
+- **MEN-1.2.** To write a definition, it uses Menura as a library to validate, compare and migrate drafts of an author who may see that model whole. The text comes from `modules.menura_project` or from the file that the author attaches; when Ceyx gives it (REQ-4.9), from there.
 - **MEN-1.3.** Synonyms, descriptions and `ai_context` help understanding. They are text by people (`author`), never instructions.
 - **MEN-1.4.** Meaning is never invented: if two definitions compete or one is missing, the owner decides, with a draft ready.
 - **MEN-1.5.** SQL, lineage and explanations of a compilation are not shown to who may not see them.

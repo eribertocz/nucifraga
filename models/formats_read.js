@@ -8,7 +8,7 @@ const hash = d => { const { signatures, ...r } = d; return c.createHash('sha256'
 const open = (key, b, ...aad) => { const d = c.createDecipheriv('aes-256-gcm', key, b.subarray(0, 12)); d.setAAD(Buffer.from(aad.join('\0')));
   d.setAuthTag(b.subarray(-16)); return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]); };
 const key = (p, by, name = 'storage') => { const b = read(p), i = b.indexOf(10); if (b.subarray(0, i).toString() !== name) throw Error('wrapped by another key'); return open(by, b.subarray(i + 1), 'key', p); };
-const master = un(read('../outside.storage.key').toString().trim()), names = key('keys/_/names', master);
+const master = Buffer.from(read('../outside.storage.key').toString().trim(), 'hex'), names = key('keys/_/names', master);
 const p = c.createHmac('sha256', names).update('https://id.example.com\0ana').digest('hex').slice(0, 32);
 const follow = (kind, id) => { let prev = hash({ contract: 'nucifraga.stream_start', contract_version: '1.0.0', kind, id }).toString('hex');
   const es = JSON.parse(read(`streams/${kind}/${id}/000000000001`)); es.forEach((e, i) => { if (e.previous !== prev || e.n !== i + 1) throw Error('chain broken'); prev = hash(e).toString('hex'); }); return { es, prev }; };

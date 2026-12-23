@@ -42,9 +42,9 @@ proved. Parity (CAP) says that it may do something; this file says that it does 
 - **EXP-4.2.** Four checks, always: the key does not repeat; totals that must be kept are kept; rows that enter and leave are counted; and a small example, calculated apart, gives the expected.
 - **EXP-4.3.** The small example contains the traps that apply: repeated on the other side of a join, without a match, empty, midnight in another zone, codes with zeros at the left, equal dates, an empty group.
 - **EXP-4.4.** The expected result of the example is written from the request, by a separate call that does not see the code. If they differ, a person is asked what is right.
-- **EXP-4.5.** The checks run in the module's isolated trial, never inside Nucifraga (BLD-2.2). Until Mergus offers its trial from afar (REQ-1.1), the person runs one command and the proposal says "not tried yet".
+- **EXP-4.5.** The checks run in the module's isolated trial, never inside Nucifraga (BLD-2.2). Until Mergus offers its trial from afar (REQ-1.7), the person runs one command and the proposal says "not tried yet".
 - **EXP-4.6.** **When moving between SQL and Polars**, both versions run on the same rows and are compared. Known differences are in the pack: the sum of nothing, the order of empty values, whole division of negatives.
-- **EXP-4.7.** Slow is also wrong: the plan of the engine is read, and a step that reads much more than it needs is told.
+- **EXP-4.7.** Slow is also wrong: the plan of the engine is read, when the trial gives it (REQ-1.7), and a step that reads much more than it needs is told.
 
 ## EXP-5 The exam
 

@@ -86,13 +86,25 @@ print('without a row:',missing or 'none')
 rows=list(dict.fromkeys(rows)); cnt=collections.defaultdict(collections.Counter)
 now=lambda m,s: s=='?' or v(s)<=REL[m]
 o=['# Parity ledger','','## Purpose','','Every function each module offers to a person, with its level (CAP-2), its way (CAP-3) and the module version from which that way works. Generated from the modules\' own contracts read on 2026-12-23; never edited by hand. Before the version of `From`, the way is `awaited`; for the commands of Mergus, `guide` (MER-2.5). On one computer with Mergus alone, what says 1.4.0 can begin with its local door (REQ-1.8).','','**Depends on:** `../kernel/capabilities.md`.','']
-NEED={'accipiter':'REQ-3.6','ceyx':'REQ-4.4','mergus':'REQ-1.6','ornis':'REQ-5.7'}
+def need(m,f,l,w):
+    """What the function waits for."""
+    if m=='accipiter': return 'REQ-3.6' if w=='guide' and l=='reserved' else 'REQ-3.10' if l=='change' and w=='direct' and not f.startswith('Register') else '—'
+    if m=='ornis': return 'Only on its console, by design' if re.match('Rescue|Uninstall',f) else 'REQ-5.7' if l=='observe' else 'REQ-5.12'
+    if m=='mergus':
+        c=f.strip('`').replace('mergus ','')
+        if w=='direct': return {'observe':'REQ-1.1, REQ-1.2','prepare':'REQ-1.1, REQ-1.12','change':'REQ-1.11'}[l]
+        if re.match(r'restore$|migrate|upgrade|self update',c): return 'REQ-5.12, or its command without `ornis`'
+        return 'Only on that computer, by its nature' if re.match('ui|completions|init|bug-report|backup runbook',c) else 'REQ-1.6'
+    if m=='ceyx' and w!='direct':
+        if l=='observe': return 'REQ-4.15'
+        return 'REQ-4.14' if re.search(r'Entry: `(rename|set_tags|move)`|PATCH /me',f) else 'REQ-4.4'
+    return '—'
 tot=collections.Counter()
 for m in ('accipiter','ceyx','mergus','menura','ornis'):
     rs=[r for r in rows if r[0]==m]
     o+=[f'## {m.capitalize()} ({len(rs)})','','| Function | Level | Way | From | Needs |','|---|---|---|---|---|']
     for _,f,l,w,s in rs:
-        o.append(f'| {f} | `{l}` | `{w}` | {"to confirm" if s=="?" else s} | {("REQ-1.1, REQ-1.2" if m=="mergus" and l!="observe" else "—") if w=="direct" else NEED[m]} |')
+        o.append(f'| {f} | `{l}` | `{w}` | {"to confirm" if s=="?" else s} | {need(m,f,l,w)} |')
         c=cnt[m]; c['all']+=1; c[w]+=1; c['now']+=now(m,s) and w!='guide' and s!='?'
     o.append('')
 s=['| Module | Functions | direct | handoff | guide | Usable now, not only explained |','|---|---|---|---|---|---|']

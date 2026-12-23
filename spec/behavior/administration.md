@@ -8,11 +8,12 @@ State what the administrator governs and sees, without becoming an owner of othe
 
 ## ADM-1 What is governed
 
-- **ADM-1.1.** On one screen. **It decides:** role of each model and the classes it may receive; allowances of persons and roles; mandates allowed; programs; signals by module and kind; levels and risks raised; administrators accepted; brake. **It shows,** because they are of the configuration (CFG-1.4): models, prices, limit of the installation, MCP door and outside copy of the seals.
+- **ADM-1.1.** On one screen. **It decides:** role of each model and the classes it may receive; allowances of persons and roles; mandates allowed; programs; signals by module and kind; levels and risks raised; administrators accepted; brake. **It shows,** because they are of the configuration (CFG-1.4): models that are in it, limit of the installation, MCP door and outside copy of the seals.
 - **ADM-1.2.** Each change of policy shows its effect before being applied ("4 people will not be able to...") and is recorded with before and after. What reduces protection (a higher class for a provider or a program, fewer demands, releasing the brake) is signed with the administrator's passkey over the exact difference, and is told to every administrator.
 - **ADM-1.3.** The installation may demand a second administrator for what reduces protection.
 - **ADM-1.4.** Policy has safe defaults: with nothing configured, no data leaves, there are no mandates and everything asks.
 - **ADM-1.5.** Nucifraga may explain a policy; it cannot propose reducing one.
+- **ADM-1.6.** **Connecting without a terminal.** An administrator connects a model, and what `ornis` cannot know (the credential of Mergus, where the definitions of Menura are), on the screen: it is tried, shows what it could send and costs, and is signed with the passkey. The secret is written once, is kept encrypted (FMT-5.1), is never shown again, and goes in the backup. It may also be in the file (CFG-2); if a name is in both, what was signed on the screen wins, and it is said. What is connected here, without its secret, is part of the signed policy (FMT-4.6): after a restore, a connection whose secret is missing stays off and asks for it. The limit of tokens is asked with the first model; if the file also has one, the lower one counts.
 
 ## ADM-2 What is seen
 

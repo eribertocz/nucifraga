@@ -59,6 +59,8 @@ State the only door to the engine. The screens use it as any other client.
 | `GET /v1/admin/health`, `/usage`, `/quality`, `/models`; `POST /v1/admin/models/{m}/exam` | Operate | Administrator |
 | `POST /v1/admin/drill` | Attack yourself | Administrator |
 | `GET /v1/audit`; `GET /v1/audit/export`; `POST /v1/audit/verify` | Record | Auditor |
+| `GET /v1/authority/chain` | Public keys of those who approve, with the signatures that link them (FMT-6.5) | A module that checks proofs |
+| `GET`, `POST /v1/admin/connections`; `PATCH`, `DELETE /{c}` | Models and connections given on the screen (ADM-1.6) | Administrator, own address |
 | `GET /healthz`, `/readyz`, `/v1/openapi.json`, `/.well-known/oauth-protected-resource`, `/.well-known/nucifraga-keys` | Public | — |
 | `GET /signin`, `/signin/callback`; `POST /signout` | Enter and leave | Person, own address |
 | `GET`, `POST /v1/me/passkeys`; `DELETE /{k}`; `POST /v1/me/recover` | Passkeys and recovery | Person, own address |

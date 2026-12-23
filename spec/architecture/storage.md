@@ -23,6 +23,7 @@ portable without a database server.
 |---|---|---|
 | `person/<p>` | Preferences, grant, wrapped data key | Until removed |
 | `conversation/<c>` | Messages and references to missions | 180 days after the last use |
+| `incidents/_` | Summary of the incidents of Mergus (NTE-2.2), without rows or names of persons | 13 months |
 | `notices/<p>` | Notices, advice, what was held back, weekly summary, and what was answered | 400 days |
 | `mission/<m>` | Events, plan revisions, labels, evidence references | As its conversation; those of a watch, mandate or round, 30 days |
 | `proposal/<x>` | The change, rehearsal, decision and outcome | 400 days |
@@ -66,7 +67,7 @@ portable without a database server.
 - **STO-4.5.** Every event names its schema version. A release reads the events of its own and of every earlier version, because much is kept for years. The formats of `authority`, `seals` and `audit` do not change in all of version 1, so that the previous version can also read them after returning to it. Old events are never rewritten: they are converted when read.
 - **STO-4.6.** The previous version does not read new state: `downgrade` is `restore_only`.
 - **STO-4.7.** **A restore is not a cut.** It writes a signed record that names the last outside seal and the interval that is missing, and `audit verify` always shows it. A chain that is behind the outside seals without that record is reported as cut.
-- **STO-4.8.** **An upgrade undone by `ornis`** (UPG-1.21 of `ornis`) puts back the state of before without a restore, so Nucifraga finds itself behind its outside seals. It does not guess: it starts in `read_only`, shows the interval, and an administrator signs it as a restore. When REQ-5.9 fixes the form of the note that `ornis` writes, it is shown beside it, but it does not replace the signature, because whoever wrote it could be hiding a cut.
+- **STO-4.8.** **An upgrade undone by `ornis`** (UPG-1.21 of `ornis`) puts back the state of before without a restore, so Nucifraga finds itself behind its outside seals. It does not guess: it starts in `read_only`, shows the interval, and an administrator signs it as a restore. When REQ-5.15 fixes the form of the note that `ornis` writes, it is shown beside it, but it does not replace the signature, because whoever wrote it could be hiding a cut.
 
 ## Codes
 

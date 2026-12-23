@@ -9,7 +9,7 @@ State what Nucifraga takes from the installer and how it helps its administrator
 ## ORN-1 Rules
 
 - **ORN-1.1.** Nucifraga does not need `ornis`: any installer can give the same bindings.
-- **ORN-1.2.** It operates the installation by order of an administrator: state, people and roles, backups, restoring, updates, pause, address, provider, growth and removal, with CAP-4. `ornis` offers no door for programs today, so until REQ-5.7 it is `guide`: it explains what an update brings or why the installation is unhealthy, and the person does it on the console.
+- **ORN-1.2.** It operates the installation by order of an administrator: state, people and roles, backups, restoring, updates, pause, address, provider, and growth, with CAP-4. Rescue and uninstalling stay on its console, by design. `ornis` offers no door for programs today, so until REQ-5.7 (to read) and REQ-5.12 (to act) it is `guide`: it explains what an update brings or why the installation is unhealthy, and the person does it on the console.
 - **ORN-1.3.** It never asks for, receives or shows a key, a one-time link or a rescue code.
 
 ## Test cases

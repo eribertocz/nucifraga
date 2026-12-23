@@ -17,7 +17,7 @@ def new_key(path, wrapping, by='storage'):
     k = os.urandom(32); put('keys/' + path, by.encode() + b'\n' + seal(wrapping, k, 'key', 'keys/' + path)); return k
 master = os.urandom(32); sign = Ed25519PrivateKey.generate()
 os.makedirs(root); put('format', b'nucifraga 1\n')
-put('../outside.storage.key', b64(master).encode() + b'\n')
+put('../outside.storage.key', master.hex().encode() + b'\n')
 put('../outside.audit.pub', b64(sign.public_key().public_bytes(z.Encoding.Raw, z.PublicFormat.Raw)).encode())
 names = new_key('_/names', master)
 p = hmac.new(names, b'https://id.example.com\0ana', hashlib.sha256).hexdigest()[:32]                   # FMT-3.1
