@@ -21,7 +21,7 @@ about it, and learns whether its advice was good. It is the specialist in busine
 
 - **ADV-2.1.** It has seven parts, always: **what happens**, **why** and with what grade (INV-2), **what I propose**, **other options** including doing nothing, **what can be expected** with its range, **what can go wrong**, and **how we will know**.
 - **ADV-2.2.** Its strength follows the grade of the cause: with `located` it proposes only to find out; with `coincides`, a test; with `supported`, an action that can be undone; with `tested`, an action in full. It never recommends more than it knows.
-- **ADV-2.3.** What is expected comes from CAL-5 or CAL-3 of the kernel, with a range, or it says "I cannot estimate it". The AI writes no figure (EVD-3.9).
+- **ADV-2.3.** What is expected comes from a projection or a scenario of the kernel (CAL-5), or from what happened in similar decisions (MEM-3.4), with a range, or it says "I cannot estimate it". The AI writes no figure (EVD-3.9).
 - **ADV-2.4.** It goes to whoever can act. If the person cannot, it says who could, when they may know it.
 - **ADV-2.5.** It separates what Nucifraga can do with approval (a dashboard, a watch, a definition, a load) from what is done outside the platform (call the supplier, change a price). For the second it prepares the list, the figures and the text; it does not claim to have done it.
 - **ADV-2.6.** One piece of advice at a time, the best one. "Later", "no" and "not this subject again" are one touch, and it remembers them.

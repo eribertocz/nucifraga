@@ -1,6 +1,6 @@
 # 0004 Influence without words, and a record that can be cut
 
-**State:** proposed. **Rules:** FLW-2.5, AUD-2. **Programs:** `models/flow_attack.py`, `models/audit_chain.py`.
+**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** FLW-2.5, AUD-2. **Programs:** `models/flow_attack.py`, `models/audit_chain.py`.
 
 **Influence.** Every plan of up to 3 steps over a small set of operations was run twice, changing only
 the hostile text. Following only the values that are copied, the hostile text changed the result

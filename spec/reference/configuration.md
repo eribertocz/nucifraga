@@ -11,7 +11,7 @@ State every key that the administrator writes before the start. What is governed
 - **CFG-1.1.** One TOML file. An unknown key is an error that suggests the nearest one. A secret is never a value: it is `{ file = "<path>" }`, as C6 asks (DLV-6.4).
 - **CFG-1.2.** Each key says its default and limits. All need a restart except certificates, authorities and secrets, which are read again. This table is generated from the code, and the CI compares it.
 - **CFG-1.3.** With only the required ones, everything is safe: nothing leaves and nothing changes without asking.
-- **CFG-1.4.** Here is only what must be known before starting. What an administrator signs while running (which classes a model may receive, its role, levels, allowances of persons and roles, mandates, programs) is policy (ADM-1.1) and has no key here, so that whoever edits a file cannot lower a protection. Of what is here, ADM-1.1 only shows it: the limit of the installation, prices, the MCP door and the outside copy. If a file raises that limit, opens that door or removes that copy, it starts in `read_only` until an administrator signs the difference.
+- **CFG-1.4.** Here is only what must be known before starting. What an administrator signs while running (which classes a model may receive, its role, levels, allowances of persons and roles, mandates, programs) is policy (ADM-1.1) and has no key here, so that whoever edits a file cannot lower a protection. Of what is here, ADM-1.1 only shows it: the limit of the installation, prices, the MCP door and the outside copy. The last configuration accepted is in `authority` (FMT-4.6). If a file changes the outside copy, the issuers, the groups or a signing key, raises that limit, opens that door, adds a model from outside or shortens what is kept, it starts in `read_only` until an administrator signs the difference. What `ornis` changes goes the same way. The first configuration is accepted with `enroll`.
 
 ## CFG-2 Keys
 
@@ -24,7 +24,7 @@ State every key that the administrator writes before the start. What is governed
 | `server.tls_trust_bundle` | none | Additional authorities |
 | `storage.path` or `storage.s3` | one required | Absolute path of a directory; or bucket, region, address and credentials |
 | `cache.path` | none | Local copies, which can be lost |
-| `storage.key` | required | Installation key; `ornis` generates it |
+| `storage.key` | required | Installation key; `ornis` or `nucifraga keys new` makes it (FMT-5.5) |
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
 | `language` | that of the browser | Language when it is not known |
 | `identity.mode` | `provider` | `provider` or `local` (IDN-5) |
@@ -41,9 +41,65 @@ State every key that the administrator writes before the start. What is governed
 | `notices.per_day` | `3` | From 0 to 10 |
 | `limits.tokens_per_day` | required if there is a model | Of the whole installation |
 | `limits.missions_per_person`, `limits.missions_per_replica` | `3`, `50` | From 1 to 20; from 1 to 500 |
-| `audit.outside_copy` | none, with a permanent notice | Where the seals are copied |
+| `audit.outside_copy` | none, with a permanent notice | Directory or object store for the seals (FMT-4.5) |
 | `telemetry.otlp_endpoint` | none | Where measures are sent |
 | `limits.kinds.*` | those of LIM-1.1 | Between a tenth and ten times |
+
+## CFG-3 A complete file
+
+- **CFG-3.1.** These are the exact names, also of what goes inside each table. A key that is not here or in CFG-2 is an error.
+
+```toml
+language = "es"
+
+[server]
+address = "https://nucifraga.example.com"
+listen_address = "127.0.0.1"
+listen_port = 47403
+tls_certificate = "/etc/nucifraga/tls.crt"
+tls_key = { file = "/etc/nucifraga/tls.key" }
+tls_trust_bundle = "/etc/nucifraga/ca.pem"
+
+[storage]
+path = "/var/lib/nucifraga"            # or: s3 = { bucket = "", prefix = "", region = "", endpoint = "", access_key_id = { file = "" }, secret_access_key = { file = "" } }
+key = { file = "/etc/nucifraga/storage.key" }
+
+[audit]
+signing_key = { file = "/etc/nucifraga/audit.key" }
+outside_copy = { path = "/mnt/outside/nucifraga" }   # or: { s3 = { ... } }, as above
+
+[identity]
+mode = "provider"
+role_mapping = { "ornis-admins" = ["administrator", "author"], "ornis-readers" = ["reader"] }
+
+[[identity.issuers]]
+id = "company"
+issuer = "https://id.example.com"
+client_id = "nucifraga"
+client_secret = { file = "/etc/nucifraga/oidc.secret" }
+machine_client_id = "nucifraga-machine"
+machine_client_secret = { file = "/etc/nucifraga/machine.secret" }
+groups_claim = "groups"
+scopes = ["openid", "offline_access"]
+acting = "auto"                        # auto, exchange, resource
+
+[modules]
+accipiter = { address = "https://accipiter.example.com" }
+ceyx = { address = "https://ceyx.example.com" }
+mergus = { address = "https://mergus.example.com", token = { file = "/etc/nucifraga/mergus.token" } }
+menura_project = "/srv/semantic"
+
+[[models]]
+name = "inside"
+address = "http://127.0.0.1:8000"
+format = "chat-completions"            # chat-completions, messages
+key = { file = "/etc/nucifraga/model.key" }
+outside = false
+price = { currency = "EUR", input_per_million = "0", output_per_million = "0" }
+
+[limits]
+tokens_per_day = 5000000
+```
 
 ## Test cases
 

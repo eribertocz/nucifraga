@@ -28,7 +28,7 @@
 | Qualification | The exam a model passes for a role |
 | Grant | The person's stored consent that lets Nucifraga act for them |
 | Piece | A screen of Nucifraga inside a host |
-| Host | Whoever gives the frame: Ceyx, Mergus or the own address |
+| Host | Whoever gives the frame: Ceyx, Mergus or, without them, Nucifraga's own frame |
 | Own address | Nucifraga's address, the only place where a person approves |
 | Side panel | The piece where one asks. "Panel" alone is a panel of a dashboard |
 | Reading | A question already precise and typed |

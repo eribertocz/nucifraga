@@ -1,6 +1,6 @@
 # 0009 What the review of 2026-12-23 changed
 
-**State:** proposed. **Programs:** `models/signed_authority.py`, `models/what_must_fall.py`, `models/recovery_key.js`.
+**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Programs:** `models/signed_authority.py`, `models/what_must_fall.py`, `models/recovery_key.js`.
 
 Five reviewers who had not written the specification read it whole, each with one question: does it
 contradict itself; is what it says of Mergus, Menura and Accipiter true today; the same of Ceyx and
@@ -17,7 +17,7 @@ changed that day.
 | The approval sheet could be put inside another page | It cannot be framed (THR-4.3) |
 | Impact hidden by permissions was not told | "At least 3", and high risk (APR-3.4) |
 | A mandate could not run: its permission was destroyed before | It has its own grant (MND-1.4, IDN-3.8) |
-| No kind of mission served to operate the modules | `operate` (RUN-1.2, PLA-2.5) |
+| No kind of mission served to operate the modules | `operate` (RUN-1.2, PLA-2.6) |
 | It was not said who calculates the signals, nor with which permission | NTE-7 |
 | One person could silence a signal for everybody | NTE-5.6, NTE-6.1 |
 | "Platform" was a second console of Accipiter, against PRI-25 of Ceyx | The screens are of Ceyx (THG-1.2, REQ-4.13) |
@@ -42,7 +42,7 @@ and now each protection has a run without it that fails. They also found, and it
 | An administrator who left was still accepted | APR-4.16 |
 | The model could widen an order to operate | PLA-2.6 |
 | One damaged byte left everything in only reading for a year | RUN-6.3 |
-| What was deleted could be read for one more day | STO-3.6 |
+| What was deleted could be read for one more day | STO-3.7 |
 
 ## What is still not proved
 

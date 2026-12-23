@@ -16,7 +16,7 @@ its **note** is what opens on touching it. The evidence is in `../decisions/0008
 | **Signal** | One sign with the same drawing everywhere, beside the name of the thing | It is there on opening the screen |
 | **Preview** | The sentence, without buttons | On approaching with the pointer or the focus |
 | **Note** | The sentence, its data and at most two acts | On touching, `Enter` or `Space` |
-| **Counter** | "2 signals", in a fixed place of the header; it lists them and says what was checked | Always there while signals are on |
+| **Counter** | "2 signals", in a fixed place of the header; it lists them and says what was checked | Always there, except for whoever turned them off for themselves |
 | **Panel** | The investigation (PCE-1.1) | Only if the person asks |
 | **Summary** | What belongs to no screen, in "For you" and once a week (ADV-1.6) | In Nucifraga |
 
@@ -24,7 +24,7 @@ its **note** is what opens on touching it. The evidence is in `../decisions/0008
 - **NTE-1.2.** At most one signal for each panel or row and three in sight, by the order of ADV-1.5. The counter holds the others: "3 of 7 signals".
 - **NTE-1.3.** **The counter exists because the subtle is missed.** In studies, a small fixed sign away from the eye goes unseen often. A fixed place where nothing is lost allows the rest to be discreet.
 - **NTE-1.4.** The first unseen signal carries up to five words beside it ("later than usual"), only if they fit in that same line. Seen, only the sign remains.
-- **NTE-1.5.** With nothing to say there are no signals, and it is not filled up. The counter then says "Nothing unusual in 9 of 12 panels; 3 could not be checked". No signal never means "all is well", and the text says so. If somebody turned signals off for all there, the counter says that too: "Signals off here, by its author".
+- **NTE-1.5.** With nothing to say there are no signals, and it is not filled up. The counter then says "Nothing unusual in 9 of 12 panels; 3 could not be checked". No signal never means "all is well", and the text says so. If somebody turned signals off for all there, the counter stays and says that too: "Signals off here, by its author".
 - **NTE-1.6.** What is urgent is not a signal: it is an alert of the module itself, or a watch (WCH).
 
 ## NTE-2 What deserves a signal

@@ -35,7 +35,11 @@ State the documents Nucifraga publishes and the rules they all follow.
 | `nucifraga.audit_record`, `nucifraga.audit_start` | A record; the first one of a chain |
 | `nucifraga.seal` | A seal (FMT-4.3) |
 | `nucifraga.envelope` | What a person signs (APR-4.15) |
-| `nucifraga.stored_event` | An event as it is stored (FMT-3.3) |
+| `nucifraga.stored_event`, `nucifraga.stream_start` | An event as it is stored (FMT-3.3); the start of a stream |
+| `nucifraga.audit_checkpoint`, `nucifraga.outside_seal` | What remains of what expired; a file of the outside copy (FMT-4) |
+| `nucifraga.restore`, `nucifraga.damage` | A restore, and an accepted damage (STO-4.7, RUN-6.3) |
+| `nucifraga.heads`, `nucifraga.configuration` | The heads that a seal names; the configuration accepted (FMT-4.3, FMT-4.6) |
+| `nucifraga.backup` | The index of a backup (STO-4.1) |
 | `nucifraga.error` | An error |
 | `nucifraga.reading` | A precise question (UND-1.1) |
 | `nucifraga.signal` | A signal and its note, for the host to draw (NTE-4.1) |

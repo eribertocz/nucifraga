@@ -17,7 +17,7 @@ State what Nucifraga knows about people, for how long, and what each one control
 ## PRV-2 What each person controls
 
 - **PRV-2.1.** On one screen: what is remembered, which models received something and of which class, which mandates and watches act in their name, and since when.
-- **PRV-2.2.** They can correct, delete and take with them, in an open format, all that is theirs. Deleting takes effect at once and is final, also after a restore (STO-4.4).
+- **PRV-2.2.** They can correct, delete and take with them, in an open format, all that is theirs. The last administrator with a passkey is asked to accept another first (APR-4.16). Deleting takes effect at once and is final, also after a restore (STO-4.4).
 - **PRV-2.3.** **Private conversation:** it is deleted when closed, forms no memory and cannot propose changes.
 - **PRV-2.4.** What cannot be deleted is told before approving: which change was approved, by whom and when, because it belongs to the company's record (STO-3.6).
 - **PRV-2.5.** When they share an answer, the other person sees the question, and the figures with their own permissions. They see first exactly what will be shared.
@@ -33,9 +33,9 @@ State what Nucifraga knows about people, for how long, and what each one control
 
 ## PRV-4 When a person leaves
 
-- **PRV-4.1.** Their mandates and watches stop, their key is destroyed (STO-3.5) and their approvals remain with an identifier that only the provider can relate to them.
-- **PRV-4.2.** Their shared decisions stay with the company, with the name removed if the administrator asks for it.
-- **PRV-4.3.** **Joining accounts does not hand over a private life.** When `ornis` joins two, conversations and memory move only after the person signs in with both, and with the passkey of the one that disappears if it had one. Until then they stay closed.
+- **PRV-4.1.** When an administrator removes a person (IDN-4.6) or they delete all that is theirs, their open proposals are withdrawn, their missions stop, their mandates and watches end, their key is destroyed (STO-3.5) and their approvals remain with an identifier that only the provider can relate to them.
+- **PRV-4.2.** Their shared decisions stay with the company, and if one was still waiting for its result, those who share it are asked who follows it; otherwise it says "Not measured: its owner left", with the name removed if the administrator asks for it.
+- **PRV-4.3.** **Joining accounts does not hand over a private life.** When `ornis` joins two, conversations and memory move only after the person signs in with both, and with the passkey of the one that disappears if it had one. Until then they stay closed. **When what changes is the issuer or the subject of the person,** the old one no longer answers, and the passkey of before serves in its place. Without it, private content stays closed: nobody, not even an administrator, can say by themselves whose it is. So, before such a change (changing only the address of Nucifraga is not one, because the person is the same), everybody without a passkey is asked to make one, `check --connections` says how many are missing, and `ornis` shows it before going on (REQ-5.9). What was shared and what belongs to the company is not affected.
 
 ## Codes
 

@@ -8,7 +8,7 @@ State how a mission lives: its states, how it survives a crash, and how an effec
 
 ## RUN-1 A mission
 
-- **RUN-1.1.** A mission belongs to one person, the pair (issuer, subject), and one conversation or watch. It never changes owner.
+- **RUN-1.1.** A mission belongs to one person, the pair (issuer, subject), and one conversation, watch, mandate or round. It never changes owner.
 - **RUN-1.2.** Kinds, a closed list: `answer`, `investigate`, `project`, `build`, `diagnose`, `operate`, `guide`, `watch`, `routine`, `round`.
 - **RUN-1.3.** States:
 
@@ -71,13 +71,13 @@ No lease or clock prevents that. The module that receives the change must be abl
 
 ## RUN-6 The brake
 
-- **RUN-6.1.** The installation has three positions: `normal`; `read_only`, where only what is `observe` starts; and `stopped`, where no mission runs. An administrator changes it with one act, from the screen or the command. It is shown as "in force" only when every living replica has confirmed it, within 10 seconds [Target]; a replica that cannot read it for 10 seconds starts nothing. What had already begun is listed. What is refused by it answers `NUC_RUN_BRAKE`.
-- **RUN-6.2.** The brake works with every model down and without Ceyx. Releasing it is signed with the passkey of an administrator.
-- **RUN-6.3.** Nucifraga puts itself in `read_only` when its record does not verify, and tells the administrator why. **It has a way out:** an administrator signs a record that names the exact place of the damage and what is lost, and it continues from there; `audit verify` shows it always, as a restore. When the result of one capability differs from what was promised (APR-4.4) 2 times in 24 hours [Default], only that capability is stopped.
+- **RUN-6.1.** The installation has three positions: `normal`; `read_only`, where only what is `observe` starts; and `stopped`, where no mission runs. An administrator changes it with one act, from the screen or the command. **Two things make it certain.** Before writing an approval, a start, each call, a mandate or its use, the brake is read from the storage, never from memory. And the brake writes a pause in the stream of each act already approved, begun or in force, so that either the pause or the next step wins, never both, although a replica was asleep. Only then is it shown as "in force", within 10 seconds [Target], with the list of what had already begun. A reading that was running may finish. What is refused by it answers `NUC_RUN_BRAKE`.
+- **RUN-6.2.** The brake works with every model down and without Ceyx. Releasing it is signed with the passkey of an administrator, and says what waits. On releasing: mandates that only the brake had paused go on by themselves; an approval whose time passed is `expired`, and the person is told; and an act half done goes on only if whoever signed it says so, on the own address and seeing what was done. If they say no, or the signed time passes, it ends as `failed`, with the outcome of each call.
+- **RUN-6.3.** Nucifraga puts itself in `read_only` when its record does not verify, and tells the administrator why. **It has a way out:** an administrator signs a record that names the exact place of the damage and what is lost, and it continues from there. First `authority` is completed from the outside copy, and that signature is judged with it; an event that exists outside is never given as lost. If the outside place is configured and does not answer, this waits, or follows APR-4.18; `audit verify` shows it always, as a restore. When the result of one capability differs from what was promised (APR-4.4) 2 times in 24 hours [Default], only that capability is stopped.
 
 ## RUN-7 Three speeds
 
-- **RUN-7.1.** **Reflex:** a question this person already confirmed, on the same model version, is asked again to Accipiter without any AI. **Quick:** one plan, one round. **Deep:** several rounds, for causes and projections.
+- **RUN-7.1.** **Reflex:** a question this person already confirmed, on the same version of the semantic model, is asked again to Accipiter without any AI. **Quick:** one plan, one round. **Deep:** several rounds, for causes and projections.
 - **RUN-7.2.** The mission starts at the lowest speed that fits and rises when it does not suffice, saying so. The person can ask for more or less depth.
 - **RUN-7.3.** A reflex never returns a stored figure as current: the understanding is reused, the data is not.
 
@@ -89,11 +89,12 @@ No lease or clock prevents that. The module that receives the change must be abl
 
 | # | Case | Expected | Rule |
 |---|---|---|---|
-| 1 | Crash injected after every single event of a sample of each mission kind | Every mission reaches the same final state; no `change` called twice | RUN-1.4, RUN-3 |
+| 1 | Crash injected after every single event of a sample of each mission kind | Every mission reaches the same final state; no `change` with effect twice | RUN-1.4, RUN-3 |
 | 2 | A replica pauses, another takes over, the first wakes up | Its write is refused and it abandons | RUN-2.2 |
 | 3 | The module executes a change and its answer is lost | Outcome found; one effect | RUN-3.3 |
 | 4 | The first call arrives after the second replica asked, with each guard | One effect with `key` and `expected_state`; `unknown` with `none` | RUN-3.3, RUN-3.4 |
 | 5 | Stop during a query | Accipiter receives the cancellation; state `cancelled` | RUN-4.2 |
-| 6 | Replay the stored streams of a release with the next release | The kernel takes the same decisions, or the difference is listed and accepted | RUN-5.1 |
+| 6 | Replay the stored streams of a release with the next release | The kernel takes the same decisions, or the difference is listed and accepted | RUN-5.2 |
 | 7 | "Read only" with a mission about to change something | The change does not start | RUN-6.1 |
 | 8 | A question already confirmed, asked again | Answered without a model, with a new receipt | RUN-7.1 |
+| 9 | The brake while a replica that had already checked is asleep; it wakes | It starts nothing | RUN-6.1 |

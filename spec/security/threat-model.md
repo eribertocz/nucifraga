@@ -39,7 +39,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 | **THR-3.17** | A malicious craft or memory | It is data, without permissions, and is reviewed | CRF-1.3, MEM-1.2 |
 | **THR-3.18** | A person pastes a key into the conversation | It is recognized, hidden before storing or sending, and they are advised to change it | PRV-3.3 |
 | **THR-3.19** | A dishonest or compromised host (Ceyx, Mergus) that acts for the person | It cannot approve, give permissions, export or administer; it can ask and read as that person | PCE-4.1, THR-5.6 |
-| **THR-3.20** | An old signature used again | Bound to one proposal; each call once; 15 minutes | APR-4.15 |
+| **THR-3.20** | An old signature used again | Bound to one proposal; each call once, and for a limited time | APR-4.15 |
 | **THR-3.21** | Whoever controls the provider names themselves administrator | Another administrator must have accepted them | APR-4.16 |
 | **THR-3.22** | A host that puts the sheet inside itself to steal the click | The own address cannot be framed | THR-4.3 |
 | **THR-3.23** | Orders hidden in a message the person pasted | What is pasted is data | PLA-1.6 |
@@ -84,17 +84,28 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 
 ## THR-8 How many things must fall
 
-`models/what_must_fall.py` computes the smallest sets from the rules of this specification.
+Written by `models/what_must_fall.py --table`, from the rules of this specification; the CI compares it. What
+is separated by "+" has to fall together. The machine with the provider also needs 72 hours in sight of
+all (APR-4.18). **"No act"** is when the provider gives the permission to change without an act of the
+person (IDN-3.6): today, that of `ornis` with Accipiter.
 
-| Harm | First version | Now |
-|---|---|---|
-| Approve a high risk as another person | The provider, or the service, or the person's device | The person's device or recovery code, this one with the provider; the device of an administrator with the provider; or the machine with the provider, after 72 hours in sight of all (APR-4.18) |
-| An auditor accepts a false approval | The same | The same |
-| Make a change of medium or low risk without that person | The service; the provider; the device | The service, if the provider does not demand an act of the person (IDN-3.6), else only while a person is approving; the provider; the device |
-| Make a change of high risk without that person | The same | As the previous one for the service; the device; the device of an administrator with the provider. For `reserved`, not even the service, because the module checks the signature (CAP-4.3) |
-| Govern the policy as a new administrator | The provider | The device of an administrator (APR-4.16); or the machine with the provider, after 72 hours in sight of all |
-| Read what is kept | The service; the host; the provider; the device; storage with its key | The same, except locked conversations |
-| Cut or rewrite the record unnoticed | The outside copy with the service, or with storage and its key | The same |
+| Harm | What must fall |
+|---|---|
+| Approve a high risk as another person | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
+| An auditor accepts a false approval | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
+| Make a change of medium or low risk without that person | sign-in provider; or person's device; or service + a person signing now |
+| The same, "no act" | sign-in provider; or service; or person's device |
+| Make a change of high risk that the module does not check | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
+| The same, "no act" | service; or person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device |
+| Make a `reserved` change, which the module checks | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
+| Govern the policy as a new administrator | administrator's device; or machine + sign-in provider; or service + a person signing now |
+| Read what is kept | host; or sign-in provider; or service; or person's device; or storage + installation key |
+| Read a locked conversation | person's device; or service + a person signing now |
+| Cut or rewrite the record unnoticed | service + outside copy; or storage + signing key + outside copy |
+
+Whoever controls the service while a person signs can show one thing and give another to sign, even a
+passkey of their own, and keep the power. That is why the short code is compared between screens when
+there are two (APR-4.11), new passkeys wait 24 hours, and the outside record shows them.
 
 - **THR-8.1.** The model alone reaches none of them. That row MUST stay empty.
 - **THR-8.2.** A change of design that shortens a set needs a decision of the maintainer.

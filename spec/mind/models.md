@@ -14,7 +14,8 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 | `plan` | Plans and revisions | Results with labels |
 | `read` | Untrusted text to a closed schema | Only that text |
 | `challenge` | Tries to refute | Evidence without arguments |
-| `write` | Sentences with places | Claims already decided |
+| `judge` | Chooses among given options, inside a plan | The options and typed values |
+| `write` | Chooses sentences of the catalog; writes text without figures, marked as of the AI; and drafts of code (EXP) | Claims already decided |
 
 - **MOD-1.1.** Each role is assigned to a qualified model, with an ordered list of reserves. One model may have every role.
 
@@ -51,6 +52,7 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 | `structure` | Names of metrics, tables, dashboards |
 | `figures` | Totals and series |
 | `detail` | Rows, text values, log excerpts |
+| `shape` | Figures and names replaced by stand-ins (MOD-5.6) |
 | `secret` | Keys, tokens, personal data marked as such: never to any model |
 
 - **MOD-5.2.** For each provider the administrator chooses which classes it may receive. For one outside the company the default is none; for one inside, `words`, `structure` and `figures` [Default]. This is policy, signed (ADM-1.2), and not a key of the configuration.

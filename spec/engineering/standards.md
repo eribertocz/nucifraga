@@ -30,6 +30,9 @@ State how code is written so that anybody can change it without fear.
 | `packs/` | Knowledge by language and version (EXP-2) |
 | `exams/` | Tasks for models, attacks and their expected result |
 | `models/` | Executable models of the design |
+| `coverage/` | Rules of each version (RDM-3.1) |
+| `verify/` | The separate verifier, which uses no crate of the service (THR-7.6) |
+| `tools/` | Checks of this specification, until `xtask` does them |
 | `xtask/` | Tools of the repository |
 
 - **ENG-2.1.** `AGENTS.md` says in one page what a person or an agent must read to change something.

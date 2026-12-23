@@ -20,7 +20,7 @@ State how Nucifraga notices what matters without using AI all day and without ti
 - **WCH-2.2.** Several signs with the same point of origin in the map (MAP-1.4), such as one late load, are one notice.
 - **WCH-2.3.** At most 3 notices a day per person of Nucifraga's initiative, counting those of the advisor [Default]. The rest wait in "For you", where what was held back is always seen, and are gathered in one weekly summary.
 - **WCH-2.4.** Each notice asks "was it useful?". A watch that is not useful 5 times in a row proposes its own change or end.
-- **WCH-2.5.** A watch ends after 1 year or when its person leaves.
+- **WCH-2.5.** A watch ends after 1 year or when its person leaves; that of a decision, on its date.
 
 ## Test cases
 

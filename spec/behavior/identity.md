@@ -18,10 +18,10 @@ it can do so when the person is not present, without ever holding power of its o
 
 - **IDN-2.1.** On its own address, Nucifraga uses the authorization code flow with PKCE. The browser holds only a `__Host-` session cookie, never a token.
 - **IDN-2.2.** Inside a host, the person is known by its signed statement: signature, issuer, audience, expiry, single use and request hash are all checked. A statement identifies; it does not give access to other modules and cannot approve (PCE-4.2).
-- **IDN-2.3.** A program presents a token whose audience is Nucifraga. It can ask and read its own missions. It can never approve, grant, release the brake, administer, widen an envelope, add budget, choose a reading that is remembered, or confirm a value: those need the session of a person.
+- **IDN-2.3.** A program presents a token whose audience is Nucifraga. It can ask and read its own missions. It can never approve, grant, release the brake, administer, widen an envelope, add budget, accept an order to operate, choose a reading that is remembered, or confirm a value: those need the session of a person.
 - **IDN-2.4.** Tokens are accepted only with asymmetric signatures from a configured issuer, with the exact audience and a life of at most one hour.
 - **IDN-2.5.** A fresh sign-in means `auth_time` within the last 5 minutes [Default]. It is asked besides the passkey, never in its place, for a high risk, a mandate and what an administrator signs.
-- **IDN-2.6.** **Joining the two identities.** While the statement carries only the identifier of the host, the person signs in on the own address, which shows a code of 8 digits, of a single use, valid for 5 minutes and with 5 attempts. They type it in the screen of the host that asked, which shows then **whose account of Nucifraga it is**. The join is finished only when the own address, in the session that made the code, shows the name the host gives and the person confirms it. So neither a forwarded address nor a dictated code joins two different persons. Both sides are told and either can undo it. The same serves for a host that knows only a local key, such as Mergus alone: the join is then of that session of the frame and ends with it.
+- **IDN-2.6.** **Joining the two identities.** While the statement carries only the identifier of the host, the person signs in on the own address, which shows a code of 8 digits, of a single use, valid for 5 minutes and with 5 attempts. They type it in the screen of the host that asked, which shows then **whose account of Nucifraga it is** and asks "Is this you?". The join is finished only when they confirm there, and when the own address, in the session that made the code, shows the name the host gives and the person confirms it. Whoever types a dictated code sees the name of another person before anything is joined. So neither a forwarded address nor a dictated code joins two different persons. Both sides are told and either can undo it. The same serves for a host that knows only a local key, such as Mergus alone: the join is then of that session of the frame and ends with it.
 - **IDN-2.7.** **Sessions.** One on the own address ends after 30 minutes without use and after 12 hours in any case [Default], or when the person, an administrator or `ornis` ends it. Only its hash is kept.
 
 ## IDN-3 Acting for a person
@@ -37,17 +37,18 @@ it can do so when the person is not present, without ever holding power of its o
 - **IDN-3.3.** If neither works with the provider, Nucifraga does not start for that person, with `NUC_IDN_NO_DELEGATION`. It never uses a shared or stronger account instead.
 - **IDN-3.4.** The client for acting for persons and the client for machine work are different. The machine client reads only public information of the modules, such as versions and capabilities, never business data.
 - **IDN-3.5.** Tokens and grants never enter a plan, a prompt, a log, the audit record or a backup in the clear. The mind cannot name them.
-- **IDN-3.6.** **The permission to change is short.** The stored grant covers only looking and preparing. The scope to change is asked at the moment of approval, kept encrypted and bound to that proposal so that another replica can finish it, and destroyed with its outcome; if it ends before anything was sent, the proposal becomes `expired`; if a call had already left, `unknown`, and a person is told. The provider is asked to demand an act of the person for that scope. Where it cannot, a compromised service could obtain it without them (THR-8), and the administrator is told. **With the provider `ornis` includes this is so for Accipiter:** its token carries every scope of the role, not those asked (ACS-1.8 of `ornis`); so the installation says it, and the proof of REQ-3.6 is what protects.
+- **IDN-3.6.** **The permission to change is short.** The stored grant covers only looking and preparing. The scope to change is asked at the moment of approval, kept encrypted and bound to that proposal so that another replica can finish it, and destroyed with its outcome; if it ends before anything was sent, the proposal becomes `expired`; if a call had already left, it ends as APR-4.3 says, with the outcome of each one. The provider is asked to demand an act of the person for that scope. Where it cannot, a compromised service could obtain it without them (THR-8), and the administrator is told. **With the provider `ornis` includes this is so for Accipiter:** its token carries every scope of the role, not those asked (ACS-1.8 of `ornis`); so the installation says it, and the proof of REQ-3.6 is what protects.
 - **IDN-3.7.** For the functions of Ceyx that ask Accipiter, Ceyx demands one token with both audiences. It is asked only for them; everything else keeps one audience.
 - **IDN-3.8.** **The grant of a mandate** is another, only with the scopes to look and to do what it says. If the provider cannot limit them, the mandate says so before being signed, and it is not offered for the functions of an administrator.
 
 ## IDN-4 Always current
 
 - **IDN-4.1.** Permissions are never copied. Every call asks the module with a current token of that person.
-- **IDN-4.2.** Work while the person is away uses the person's grant. If the provider refuses to renew it, because the person was removed, blocked or withdrew it, the work stops at once and its mandates pause.
+- **IDN-4.2.** Work while the person is away uses the person's grant. If the provider refuses to renew it, because the person was removed, blocked or withdrew it, the work stops at once and its mandates pause. If in 7 days [Default] the provider still refuses, they end. **A refusal never destroys content:** it does not say whether the person was removed or only blocked.
 - **IDN-4.3.** Removal takes effect at most when the last token expires, one hour at most. The administrator can cut it at once in Nucifraga.
 - **IDN-4.4.** Before showing or reusing stored values, Nucifraga checks that the person could obtain them now, by the module's answer; one of the last 5 minutes serves [Default]. If it cannot check, it shows the text of the question and not the values.
 - **IDN-4.5.** A refusal is told as the module tells it: "it does not exist" and "you may not see it" are the same answer.
+- **IDN-4.6.** **Removing a person** is a signed act of an administrator, or `nucifraga persons remove <issuer> <subject>`, which `ornis` uses: it applies PRV-4.1. Cutting at once, without removing, ends their sessions, grants, mandates and acceptance. Removing or cutting the last administrator with a passkey answers `NUC_APR_LAST_ADMINISTRATOR`; if `ornis` asks for it because they left the company, everybody is told, and they have 72 hours to object with their passkey. If they do not, they are removed, their acceptance ends, they can cancel nothing, and what remains is APR-4.18.
 
 ## IDN-5 One person, one computer
 
@@ -72,7 +73,7 @@ One is requested (REQ-5.1). **It is done before version 0.1**, because its resul
 
 ## Codes
 
-`NUC_IDN_NO_DELEGATION`, `NUC_IDN_STATEMENT`, `NUC_IDN_TOKEN`, `NUC_IDN_FRESH_REQUIRED`, `NUC_IDN_GRANT_ENDED`, `NUC_IDN_LOCAL_ONLY`.
+`NUC_IDN_NO_DELEGATION`, `NUC_IDN_PROGRAM_NOT_REGISTERED`, `NUC_IDN_STATEMENT`, `NUC_IDN_TOKEN`, `NUC_IDN_FRESH_REQUIRED`, `NUC_IDN_GRANT_ENDED`, `NUC_IDN_LOCAL_ONLY`.
 
 ## Test cases
 

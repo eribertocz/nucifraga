@@ -38,7 +38,7 @@ The envelope answers "what may this mission touch?" before any data can influenc
 - **PLA-2.3.** The envelope is the intersection of: the capabilities its kind allows; the person's permissions; the installation's policy; and, for a program, the scopes of its token.
 - **PLA-2.4.** A later revision may use less than the envelope, never more. Widening needs the person to accept a sentence that names the new module or capability.
 - **PLA-2.5.** The envelope never holds the authority to change. It allows a `change` to be *proposed*.
-- **PLA-2.6.** **An order to operate is confirmed before looking.** For `operate`, the kernel writes in one sentence the modules and capabilities that the plan asks for ("I will look at the keys of Accipiter and prepare withdrawing one"), and the person accepts it with one touch before the first read. What is `reserved` is always named. If all is `observe`, it is only shown. So a model cannot widen the order by itself.
+- **PLA-2.6.** **An order to operate is confirmed before looking.** For `operate`, the kernel writes in one sentence the modules and capabilities that the plan asks for ("I will look at the keys of Accipiter and prepare withdrawing one"), and the person accepts it with one touch before the first read. What is `reserved` is always named. If all is `observe`, it is only shown. When a program or an agent asked, the question waits in the "For you" of the person, and the program only knows that it waits. So a model cannot widen the order by itself.
 
 | Mission kind | Capability families in its envelope |
 |---|---|

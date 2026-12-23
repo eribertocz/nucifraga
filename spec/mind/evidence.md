@@ -27,7 +27,7 @@ State what an answer is made of and how the kernel prevents a false figure from 
 
 ## EVD-3 The verifier
 
-- **EVD-3.1.** The writer never writes a figure, a date, a name of the data or a direction. It writes the sentence with marked places, and the kernel fills them from evidence: value, unit, rounding, name, "rose" or "fell".
+- **EVD-3.1.** The writer never writes a figure, a date, a name of the data or a direction. It chooses a sentence of the catalog (EVD-3.9), and the kernel fills its places from evidence: value, unit, rounding, name, "rose" or "fell".
 - **EVD-3.2.** The kernel refuses text with digits, number words or words of direction ("rose", "fell", "collapsed", "better") outside a place, in Spanish and English. This filter helps; what guarantees is EVD-3.9.
 - **EVD-3.3.** Superlatives and comparisons ("the highest", "more than") are places too, computed over the complete set.
 - **EVD-3.4.** Claims of one answer cannot contradict each other over the same quantity; two different figures for one thing are shown as a disagreement with both receipts.

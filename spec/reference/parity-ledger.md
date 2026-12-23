@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every function each module offers to a person, with its level (CAP-2), its way (CAP-3) and the module version from which that way works. Generated from the modules' own contracts read on 2026-12-23; never edited by hand. Before the version of `From`, the way is `awaited`. On one computer with Mergus alone, what says 1.4.0 can begin with its local door (REQ-1.8).
+Every function each module offers to a person, with its level (CAP-2), its way (CAP-3) and the module version from which that way works. Generated from the modules' own contracts read on 2026-12-23; never edited by hand. Before the version of `From`, the way is `awaited`; for the commands of Mergus, `guide` (MER-2.5). On one computer with Mergus alone, what says 1.4.0 can begin with its local door (REQ-1.8).
 
 **Depends on:** `../kernel/capabilities.md`.
 
@@ -10,16 +10,16 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 
 | Module | Functions | direct | handoff | guide | Usable now, not only explained |
 |---|---|---|---|---|---|
-| accipiter | 69 | 63 | 6 | 0 | 23 |
+| accipiter | 69 | 63 | 0 | 6 | 21 |
 | ceyx | 129 | 96 | 33 | 0 | 25 |
-| mergus | 56 | 40 | 0 | 16 | 0 |
+| mergus | 56 | 39 | 0 | 17 | 0 |
 | menura | 8 | 8 | 0 | 0 | 8 |
 | ornis | 15 | 0 | 0 | 15 | 0 |
-| **All** | 277 | 207 | 39 | 31 | 56 |
+| **All** | 277 | 206 | 33 | 38 | 54 |
 
 ## Accipiter (69)
 
-| Function | Level | Way | From | To be `direct` |
+| Function | Level | Way | From | Needs |
 |---|---|---|---|---|
 | Query (`POST /v1/query`) | `observe` | `direct` | 0.3.0 | — |
 | Check and estimate (`POST /v1/query/check`) | `observe` | `direct` | 0.11.0 | — |
@@ -72,17 +72,17 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | Register a model (`POST /v1/admin/models`) | `change` | `direct` | 0.3.0 | — |
 | Rehearse a model (`POST /v1/admin/models/{version}/rehearse`) | `prepare` | `direct` | 0.12.0 | — |
 | Propose a model for activation (`POST /v1/admin/models/{version}/propose`) | `change` | `direct` | 0.3.0 | — |
-| Approve a proposed model (`POST /v1/admin/models/{version}/approve`) | `reserved` | `handoff` | 0.3.0 | REQ-3.6 |
-| Activate a model (`POST /v1/admin/models/{version}/activate`) | `reserved` | `handoff` | 0.3.0 | REQ-3.6 |
-| Withdraw a model (`POST /v1/admin/models/{version}/withdraw`) | `reserved` | `handoff` | 0.12.0 | REQ-3.6 |
-| Roll back to the previous model (`POST /v1/admin/models/rollback`) | `reserved` | `handoff` | 0.12.0 | REQ-3.6 |
+| Approve a proposed model (`POST /v1/admin/models/{version}/approve`) | `reserved` | `guide` | 0.3.0 | REQ-3.6 |
+| Activate a model (`POST /v1/admin/models/{version}/activate`) | `reserved` | `guide` | 0.3.0 | REQ-3.6 |
+| Withdraw a model (`POST /v1/admin/models/{version}/withdraw`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
+| Roll back to the previous model (`POST /v1/admin/models/rollback`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
 | State of the data (`GET /v1/admin/publications`) | `observe` | `direct` | 0.12.0 | — |
 | Usage of the cache (`GET /v1/admin/cache`) | `observe` | `direct` | 0.8.0 | — |
 | Purge the cache (`POST /v1/admin/cache/purge`) | `change` | `direct` | 0.8.0 | — |
 | Read the warm plan (`GET /v1/admin/warm-plan`) | `observe` | `direct` | 0.12.0 | — |
 | Replace the warm plan (`PUT /v1/admin/warm-plan`) | `change` | `direct` | 0.12.0 | — |
-| Rotate a key (`POST /v1/admin/keys/{use}/rotate`) | `reserved` | `handoff` | 0.12.0 | REQ-3.6 |
-| Revoke a key (`POST /v1/admin/keys/{use}/revoke`) | `reserved` | `handoff` | 0.12.0 | REQ-3.6 |
+| Rotate a key (`POST /v1/admin/keys/{use}/rotate`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
+| Revoke a key (`POST /v1/admin/keys/{use}/revoke`) | `reserved` | `guide` | 0.12.0 | REQ-3.6 |
 | Drain this replica (`POST /v1/admin/drain`) | `change` | `direct` | 0.12.0 | — |
 | Repeat a past request (`POST /v1/admin/repeat`) | `observe` | `direct` | 0.12.0 | — |
 | This description (`GET /v1/openapi.json`) | `observe` | `direct` | 0.3.0 | — |
@@ -93,7 +93,7 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 
 ## Ceyx (129)
 
-| Function | Level | Way | From | To be `direct` |
+| Function | Level | Way | From | Needs |
 |---|---|---|---|---|
 | `GET /capabilities` | `observe` | `direct` | 0.15.0 | — |
 | `GET /me` | `observe` | `direct` | 0.15.0 | — |
@@ -227,41 +227,41 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 
 ## Mergus (56)
 
-| Function | Level | Way | From | To be `direct` |
+| Function | Level | Way | From | Needs |
 |---|---|---|---|---|
 | `mergus init` | `prepare` | `guide` | 0.8.0 | REQ-1.6 |
-| `mergus new model` | `prepare` | `direct` | 1.4.0 | — |
-| `mergus add source` | `prepare` | `direct` | 1.4.0 | — |
+| `mergus new model` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus add source` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus validate` | `observe` | `direct` | 1.4.0 | — |
 | `mergus plan` | `observe` | `direct` | 1.4.0 | — |
 | `mergus explain` | `observe` | `direct` | 1.4.0 | — |
 | `mergus preview` | `observe` | `direct` | 1.4.0 | — |
-| `mergus dev` | `prepare` | `direct` | 1.4.0 | — |
-| `mergus run` | `change` | `direct` | 1.4.0 | — |
-| `mergus backfill` | `change` | `direct` | 1.4.0 | — |
+| `mergus dev` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus run` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus backfill` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus config` | `observe` | `direct` | 1.4.0 | — |
 | `mergus suggest` | `observe` | `direct` | 1.4.0 | — |
-| `mergus mv` | `prepare` | `direct` | 1.4.0 | — |
-| `mergus fmt` | `prepare` | `direct` | 1.4.0 | — |
-| `mergus contract lock` | `prepare` | `direct` | 1.4.0 | — |
+| `mergus mv` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus fmt` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus contract lock` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus ls` | `observe` | `direct` | 1.4.0 | — |
-| `mergus extension` | `prepare` | `direct` | 1.4.0 | — |
+| `mergus extension` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus python` | `change` | `guide` | 0.9.0 | REQ-1.6 |
-| `mergus preset` | `prepare` | `direct` | 1.4.0 | — |
+| `mergus preset` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus diff` | `observe` | `direct` | 1.4.0 | — |
-| `mergus promote` | `change` | `direct` | 1.4.0 | — |
-| `mergus rollback` | `change` | `direct` | 1.4.0 | — |
+| `mergus promote` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus rollback` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus ui` | `observe` | `guide` | 0.10.0 | REQ-1.6 |
 | `mergus status` | `observe` | `direct` | 1.4.0 | — |
 | `mergus why` | `observe` | `direct` | 1.4.0 | — |
 | `mergus lineage` | `observe` | `direct` | 1.4.0 | — |
 | `mergus audit` | `observe` | `direct` | 1.4.0 | — |
-| `mergus schedule` | `change` | `direct` | 1.4.0 | — |
+| `mergus schedule` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus source test` | `observe` | `direct` | 1.4.0 | — |
-| `mergus source record` | `prepare` | `direct` | 1.4.0 | — |
+| `mergus source record` | `prepare` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus backup` | `change` | `guide` | 0.12.0 | REQ-1.6 |
 | `mergus restore` | `reserved` | `guide` | 0.12.0 | REQ-1.6 |
-| `mergus restore-table` | `change` | `direct` | 1.4.0 | — |
+| `mergus restore-table` | `reserved` | `guide` | 1.4.0 | REQ-1.6 |
 | `mergus migrate` | `change` | `guide` | 0.9.0 | REQ-1.6 |
 | `mergus upgrade` | `change` | `guide` | 0.12.0 | REQ-1.6 |
 | `mergus secret` | `reserved` | `guide` | 0.8.0 | REQ-1.6 |
@@ -279,8 +279,8 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 | `mergus review` | `observe` | `direct` | 1.4.0 | — |
 | `mergus secret set` | `reserved` | `guide` | 0.8.0 | REQ-1.6 |
 | `mergus secret rotate` | `reserved` | `guide` | 0.12.0 | REQ-1.6 |
-| `mergus schedule pause` | `change` | `direct` | 1.4.0 | — |
-| `mergus schedule resume` | `change` | `direct` | 1.4.0 | — |
+| `mergus schedule pause` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
+| `mergus schedule resume` | `change` | `direct` | 1.4.0 | REQ-1.1, REQ-1.2 |
 | `mergus run status` | `observe` | `direct` | 1.4.0 | — |
 | `mergus schedule status` | `observe` | `direct` | 1.4.0 | — |
 | `mergus backup verify` | `observe` | `guide` | 0.9.0 | REQ-1.6 |
@@ -288,7 +288,7 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 
 ## Menura (8)
 
-| Function | Level | Way | From | To be `direct` |
+| Function | Level | Way | From | Needs |
 |---|---|---|---|---|
 | `menura compile` | `observe` | `direct` | 1.6.2 | — |
 | `menura dependencies` | `observe` | `direct` | 1.6.2 | — |
@@ -301,7 +301,7 @@ Every function each module offers to a person, with its level (CAP-2), its way (
 
 ## Ornis (15)
 
-| Function | Level | Way | From | To be `direct` |
+| Function | Level | Way | From | Needs |
 |---|---|---|---|---|
 | See the state and versions (ADM-2) | `observe` | `guide` | to confirm | REQ-5.7 |
 | People and roles (ACS, IDP-5.2) | `reserved` | `guide` | to confirm | REQ-5.7 |

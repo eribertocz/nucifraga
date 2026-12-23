@@ -1,7 +1,8 @@
 """Signatures, administrators, recovery keys and the brake, explored in every order of events.
 Each protection is also run without it: that run must fail, or the model proves nothing.
-Rules APR-4.11, APR-4.15 to 4.18, MND-2.6, RUN-6.1. Not modelled: a page altered by the service while a
-person signs (admitted in THR-8), nor retries with a lost answer (RUN-3.6 has its own model)."""
+Rules APR-4.11, APR-4.14 to 4.16, APR-4.18, APR-4.19, MND-2.7, RUN-6.1, FMT-4.3, FMT-4.7. Not modelled: a page
+altered by the service while a person signs (admitted in THR-8), successors (APR-4.17), nor retries with a
+lost answer (`effect_protocol.py`)."""
 from collections import deque
 
 def explore(init, nxt):
@@ -59,33 +60,69 @@ def administrator(accept, ends, from_acceptance=True):
     seen, found = explore((0, 0, 0, 0, 0), nxt)
     return seen, found
 
-# 3. A thief with the recovery code of an administrator. The owner is told and cancels within 24 h.
-def recovery(wait_covers_power, falls_together):
-    # stolen key: 0 none 1 alive 2 cancelled ; hours ; accomplice accepted ; 
+# 3. A thief with the recovery code of an administrator. The owner notices at any time, also after the wait.
+def recovery(waits, falls_together):
+    # key: 0 none 1 alive 2 cancelled ; hours ; accomplice accepted
     def nxt(s):
         k, h, acc = s
         if k == 0: yield 'thief registers a key with the code', (1, 0, acc), None
-        if k == 1 and h < 24: yield 'owner cancels the key', (2, h, 0 if falls_together else acc), None
-        if k == 1 and not acc and (h >= 24 or not wait_covers_power): yield 'stolen key accepts an accomplice', (k, h, 1), None
-        if k == 2 and h < 24: yield 'time', (k, 24, acc), None         # the owner always cancels in time (assumption)
+        if k == 1: yield 'owner cancels the key', (2, h, 0 if falls_together else acc), None
+        if k == 1 and h < 24: yield '24 h', (k, 24, acc), None
+        if k == 1 and not acc and (h >= 24 or not waits):
+            yield 'stolen key accepts an accomplice', (k, h, 1), None if h >= 24 else 'power given before the owner had 24 h to notice'
         if k == 2 and acc: yield 'accomplice signs the policy', s, 'the accomplice governs after the key was cancelled'
     return explore((0, 0, 0), nxt)
 
-# 4. The brake lives in another place than the mandate, and each replica sees it late.
-def brake(confirm_all, stop_in_stream):
-    # brake on, told to the person as in force, views of the two replicas, mandate stopped, replica phase, stop seen
+# 4. The brake lives in another stream than what runs. Two acts of two calls: one approved, one still open. A
+# replica checks, may sleep for any time, and then writes; its write fails if that act's stream moved.
+def brake(writes_pause, reads_each_time):
+    # brake, acts ((approved, calls, paused, version) x2), shown in force, what each replica has checked
     def nxt(s):
-        b, told, v, st, ph = s
-        if not b: yield 'administrator brakes', (1, 0 if confirm_all else 1, v, st, ph), None
-        if b and not told and v == (1, 1): yield 'shown as in force', (b, 1, v, st, ph), None
-        if not st: yield 'person stops the mandate', (b, told, v, 1, ph), None
-        for i in (0, 1):
-            rep = lambda t, x: tuple(x if j == i else t[j] for j in (0, 1))
-            if b and not v[i]: yield f'replica {i} sees the brake', (b, told, rep(v, 1), st, ph), None
-            if ph[i] == 0 and not st: yield f'replica {i} reads the mandate', (b, told, v, st, rep(ph, 1)), None
-            if ph[i] == 1 and not v[i] and (not stop_in_stream or not st):
-                yield f'replica {i} starts', (b, told, v, st, rep(ph, 2)), 'started with the brake shown as in force' if told else 'started after the stop' if st else None
-    return explore((0, 0, (0, 0), 0, (0, 0)), nxt)
+        b, acts, told, pc = s
+        put = lambda t, i, x: tuple(x if j == i else t[j] for j in (0, 1))
+        if not b: yield 'administrator brakes', (1, acts, told, pc), None
+        for a in (0, 1):
+            ap, n, pa, ver = acts[a]
+            if b and writes_pause and ap and n < 2 and not pa: yield f'pause in act {a}', (b, put(acts, a, (ap, n, 1, ver + 1)), told, pc), None
+            for r in (0, 1):
+                if pc[r] is None and not pa and n < 2 and (not b or not reads_each_time):
+                    yield f'replica {r} checks act {a}', (b, acts, told, put(pc, r, (a, ver))), None
+        for r in (0, 1):
+            if pc[r]:
+                a, ver = pc[r]; ap, n, pa, now = acts[a]; free = put(pc, r, None)
+                if ver != now: yield f'replica {r} is refused', (b, acts, told, free), None
+                elif not ap: yield f'replica {r} writes the approval of act {a}', (b, put(acts, a, (1, n, pa, now + 1)), told, free), None
+                else: yield f'replica {r} starts call {n + 1} of act {a}', (b, put(acts, a, (1, n + 1, pa, now + 1)), told, free), 'started with the brake shown as in force' if told else None
+        if b and not told and all(not x[0] or x[1] == 2 or x[2] or not writes_pause for x in acts): yield 'shown as in force', (b, acts, 1, pc), None
+    return explore((0, ((1, 0, 0, 0), (0, 0, 0, 0)), 0, (None, None)), nxt)
+
+# 5. `enroll --replace` by whoever has the machine and the provider. The administrator looks once in 72 h.
+def replace(keep_right_to_cancel):
+    def nxt(s):
+        wait, h, accepted, done = s                      # accepted: the real administrator
+        if not wait and not done: yield 'attacker asks to replace', (1, 0, accepted, 0), None
+        if accepted: yield 'provider takes the administrator out of the group', (wait, h, 0, done), None
+        if wait and h < 72: yield '24 h', (wait, h + 24, accepted, done), None
+        if wait and (accepted or keep_right_to_cancel): yield 'administrator cancels', (0, 0, accepted, 0), None
+        if wait and h >= 72: yield 'replaced', (0, h, accepted, 1), None
+    seen, found = explore((0, 0, 1, 0), nxt)
+    if any(s[0] and not s[2] for s in seen) and not keep_right_to_cancel: found['nobody can cancel during the wait'] = ['provider takes the administrator out of the group']
+    return seen, found
+
+# 6. Whoever writes in the storage deletes the end of a mandate, or forges a checkpoint, after more seals.
+def seals(names, checkpoint_trusted):
+    # names: 'changed' since the last seal, 'alive' ones, or 'all' that exist
+    # events of the mandate (1 active, 2 stopped) ; what the last seal says of it (0 nothing) ; forged
+    def nxt(s):
+        ev, says, sealed, forged = s                     # sealed: the highest event any seal has named
+        if ev == 1 and sealed < 2: yield 'person stops the mandate', (2, says, sealed, forged), None
+        inside = ev if names == 'all' or (names == 'alive' and ev == 1) or (names == 'changed' and ev != sealed) else 0
+        if ev >= sealed: yield 'seal', (ev, inside, max(sealed, ev), forged), None
+        if ev == 2 and sealed == 2: yield 'attacker deletes the stop', (1, says, sealed, forged), None
+        if ev == 2 and not forged: yield 'attacker forges a checkpoint without the stop', (ev, says, sealed, 1), None
+        cut = ev < sealed and says != 2                  # the last seal does not contradict what is there
+        if cut or (forged and checkpoint_trusted): yield 'the mandate runs', s, 'runs after its stop, unnoticed'
+    return explore((1, 0, 0, 0), nxt)
 
 RUNS = [
  ('signature: nothing', lambda: signature(0, None, 0, 0), False),
@@ -98,11 +135,18 @@ RUNS = [
  ('administrator: accepted, without end', lambda: administrator(1, 0), False),
  ('administrator: accepted, 24 h counted from the group', lambda: administrator(1, 1, False), False),
  ('administrator: accepted, with end, 24 h from the acceptance', lambda: administrator(1, 1), True),
- ('recovery: the new key can give power at once', lambda: recovery(0, 0), False),
- ('recovery: it signs nothing for 24 h, and what it signed falls with it', lambda: recovery(1, 1), True),
- ('brake: shown at once', lambda: brake(0, 1), False),
- ('mandate: the stop is not in its stream', lambda: brake(1, 0), False),
- ('brake shown when all replicas have it; stop in the stream', lambda: brake(1, 1), True)]
+ ('recovery: the new key signs at once', lambda: recovery(0, 1), False),
+ ('recovery: it waits, but what it signed stays', lambda: recovery(1, 0), False),
+ ('recovery: it waits, and what it signed falls with it', lambda: recovery(1, 1), True),
+ ('brake: read before each step, no pause in the acts', lambda: brake(0, 1), False),
+ ('brake: a pause in the acts, but not read before each step', lambda: brake(1, 0), False),
+ ('brake: both', lambda: brake(1, 1), True),
+ ('replace: the provider can remove who cancels', lambda: replace(0), False),
+ ('replace: who was accepted at the start can always cancel', lambda: replace(1), True),
+ ('seals: name what changed', lambda: seals('changed', 0), False),
+ ('seals: name what is alive', lambda: seals('alive', 0), False),
+ ('seals: name all, but checkpoints are believed', lambda: seals('all', 1), False),
+ ('seals: name all that exists, and no checkpoints there', lambda: seals('all', 0), True)]
 wrong = 0
 for name, f, safe in RUNS:
     seen, found = f(); wrong += (not found) != safe

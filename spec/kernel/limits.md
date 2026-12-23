@@ -43,7 +43,7 @@ State the bounds of every mission, so that cost and time are known before and ne
 
 ## Codes
 
-`NUC_LIM_ALLOWANCE`, `NUC_LIM_TOO_LARGE`, `NUC_LIM_QUEUE_FULL`.
+`NUC_LIM_ALLOWANCE`, `NUC_LIM_TOO_LARGE`, `NUC_LIM_QUEUE_FULL`, `NUC_LIM_PROPOSALS`.
 
 ## Test cases
 

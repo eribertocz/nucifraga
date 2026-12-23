@@ -52,7 +52,7 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
 | Layer | Crate | Owns |
 |---|---|---|
 | 0 | `nucifraga-contracts` | Types generated from the schemas; canonical JSON |
-| 1 | `nucifraga-ports` | Interfaces: clock, randomness, store, model, connection, identity, secrets |
+| 1 | `nucifraga-ports` | Interfaces: clock, randomness, store, model, connection, identity, secrets, record, knowledge |
 | 2 | `nucifraga-labels` | Labels and their lattice (FLW) |
 | 2 | `nucifraga-calculation` | Exact and statistical operators (CAL) |
 | 3 | `nucifraga-kernel` | Plan checking, envelope, levels, limits (PLA, CAP, LIM) |

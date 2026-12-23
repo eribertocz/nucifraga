@@ -1,6 +1,6 @@
 # 0006 Valid is not true
 
-**State:** proposed. **Rules:** EXP-2, EXP-4. **Program:** `models/silent_errors.py` (DuckDB 2.0.1, Polars 2.2.0).
+**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** EXP-2, EXP-4. **Program:** `models/silent_errors.py` (DuckDB 2.0.1, Polars 2.2.0).
 
 Nine common mistakes were written in SQL over invented data. None gave an error. The key noticed 1, the
 totals 3, and a small example with the expected result all 9. So the example is a rule, not a courtesy.

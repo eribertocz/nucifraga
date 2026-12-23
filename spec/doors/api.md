@@ -27,23 +27,26 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/missions/{id}/budget` | Add budget | **Person only** |
 | `POST /v1/missions/{id}/stop` | Stop | Person, program |
 | `GET /v1/missions/{id}/answer`, `/evidence/{e}` | Answer and proof | Person, program |
-| `GET /v1/conversations`; `PATCH`, `DELETE /{id}`; `POST /{id}/share` | Conversations | Person |
+| `GET`, `POST /v1/conversations`; `PATCH`, `DELETE /{id}`; `POST /{id}/share` | Conversations; open an empty one | Person |
 | `GET /v1/proposals`, `/{id}` | What awaits | Person; program, only that its own exist and how they ended |
 | `POST /v1/proposals/{id}/decision` | Approve or reject | **Person only**, own address |
 | `POST /v1/proposals/{id}/cancel` | Cancel | Person |
+| `POST /v1/proposals/{id}/continue` | Go on, or not, with an act that the brake left half done (RUN-6.2) | **Person only** |
+| `POST /v1/proposals/{id}/handed`, `/outcome` | Opened or done in its module; what was seen of one `unknown` | Person |
+| `POST /v1/missions/{id}/confirm` | Accept an order to operate (PLA-2.6) or a wider envelope (PLA-2.4) | **Person only** |
 | `GET`, `POST /v1/mandates`; `POST /{id}/stop`, `/{id}/resume` | Mandates | **Person only** |
 | `GET`, `POST /v1/watches`; `PATCH`, `DELETE /{id}` | Watches | Person |
-| `GET`, `POST /v1/decisions`; `POST /{id}/notes` | Decisions | Person |
+| `GET`, `POST /v1/decisions`; `POST /{id}/notes`; `DELETE /{id}` | Decisions | Person |
 | `GET`, `POST /v1/crafts`; `POST /{id}/review` | Crafts | Person; review, author |
 | `GET`, `POST`, `DELETE /v1/me/words` | My words | Person |
-| `GET /v1/me/sent`, `/v1/me/permissions`; `DELETE /v1/me/permissions/{p}` | What left; what I gave | Person |
+| `GET /v1/me/sent`; `GET`, `POST /v1/me/permissions`; `DELETE /v1/me/permissions/{p}` | What left; give, see and withdraw what I allow | Person |
 | `GET /v1/me/export`; `DELETE /v1/me` | Take away; delete | Person |
 | `POST`, `DELETE /v1/me/join`; `POST /v1/me/join/confirm` | Make the code; undo; confirm | Person, own address |
 | `POST /v1/join` | Present the code | Person, through the host |
 | `POST /v1/feedback` | Useful or not | Person |
 | `POST /v1/signals/query` | Signals for the references in sight | Person, through the host |
 | `POST /v1/signals/{s}/reply` | Seen, close with its reason, recover, answer a question | Person |
-| `GET /v1/notices`; `POST /{n}/reply` | Notices, what was held back; useful or not | Person |
+| `GET /v1/notices`; `POST /{n}/reply` | Notices, advice, what was held back; useful or not, later, no, not this subject, make it a decision | Person |
 | `GET`, `PUT /v1/me/advisor` | Subjects and how often | Person |
 | `GET /v1/me/audit` | My own record | Person |
 | `GET /v1/vocabulary`; `POST /v1/vocabulary` | Words of the company; propose one | Person |
@@ -64,16 +67,20 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/conversations/{id}/lock` | Lock, while it has no message | Person, own address |
 | `GET /v1/admin/passkeys`; `POST /{k}/sign`, `/{k}/cancel` | Passkeys that wait | Administrator |
 | `GET`, `POST /v1/admin/administrators`; `POST /{p}/withdraw` | Accept and withdraw administrators | Administrator |
+| `POST /v1/admin/persons/{p}/cut`, `/remove` | Cut at once; remove (IDN-4.6) | Administrator |
+| `POST /v1/admin/mandates/stop`, `/{id}/stop` | Stop all; one | Administrator |
+| `POST /v1/admin/damage`, `/configuration`, `/restore` | Sign a damage (RUN-6.3), a difference (CFG-1.4), a restore (STO-4.4) | Administrator |
+| `POST /v1/admin/replace/cancel` | Cancel an `enroll --replace` | Whoever APR-4.18 says, with their passkey |
 | `GET`, `POST /v1/admin/programs`; `DELETE /{p}` | Programs and their class | Administrator |
 | `POST /mcp` | Door for agents, if it is on (MCP) | Program |
 | `POST /v1/secrets/{use}` | Seal a secret for a module (CAP-4.4) | Person, own address |
 
-- **API-2.1.** Scopes for programs: `nucifraga:ask` and `nucifraga:read`. There is none for approving.
-- **API-2.2.** Only from the own address: approving or rejecting a proposal, granting and resuming mandates, making, confirming or undoing a join, exporting, deleting, permissions, locking, secrets, passkeys and recovery, and everything of `/v1/admin`. From a host they answer `NUC_PCE_OWN_ADDRESS`. Cancelling a proposal and stopping a mission or a mandate can be done from anywhere.
+- **API-2.1.** Scopes for programs: `nucifraga:ask` and `nucifraga:read`. `ask` includes preparing a change, not approving it: there is none for that.
+- **API-2.2.** Only from the own address: approving or rejecting a proposal, saying how an `unknown` ended, going on after the brake, accepting an order to operate that names something `reserved`, granting and resuming mandates, making, confirming or undoing a join, exporting, deleting, permissions, locking, secrets, passkeys and recovery, and everything of `/v1/admin`. From a host they answer `NUC_PCE_OWN_ADDRESS`. Cancelling a proposal and stopping a mission or a mandate can be done from anywhere.
 
 ## Codes
 
-`NUC_API_ROUTE`, `NUC_API_BODY`, `NUC_API_VERSION`, `NUC_API_STATE_CHANGED`, `NUC_API_TOO_MANY`.
+`NUC_API_ROUTE`, `NUC_API_BODY`, `NUC_API_VERSION`, `NUC_API_STATE_CHANGED`, `NUC_API_TOO_MANY`, `NUC_API_KEY_REUSED`.
 
 ## Test cases
 

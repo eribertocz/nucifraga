@@ -20,7 +20,7 @@ State how loads are diagnosed and how changes to data are prepared, tried and ha
 - **MER-2.2.** A change to the project is given as a set of changes with its test, that a person reviews and joins. It is a file to apply: Mergus receives changes only through the repository of the company, by its own decision, and Nucifraga has no access to it.
 - **MER-2.3.** Running and promoting are `change`: the exact plan of Mergus is shown and approved, and the call carries Mergus's idempotency key. That key lives 24 hours and does not keep results of exit codes 3, 4 and 7: outside that, the guard counts as `none` (RUN-3.4). They are `direct` only when Mergus, or its host, checks what that person may do (REQ-1.2, APR-4.7), or in the mode of IDN-5.
 - **MER-2.4.** It never answers a confirmation of Mergus by itself.
-- **MER-2.5.** Until Mergus offers its door to other machines, running and retrying are `guide`: the exact command is shown and the person runs it.
+- **MER-2.5.** Until Mergus offers its door to other machines, what the ledger gives from 1.4.0 is `guide`: the exact command is shown and the person runs it.
 - **MER-2.6.** A change goes to production only when it is in the main branch, reviewed (MG-REQ-1225). Nucifraga does not promote what is not there.
 
 ## Test cases

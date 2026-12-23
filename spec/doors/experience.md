@@ -19,7 +19,7 @@ State what a person lives when using Nucifraga, on any screen.
 
 - **XPR-2.1.** Order: what was understood, the conclusion in one sentence, the figure with its date, the causes with their grade, what was ruled out, what is not known, what can be done.
 - **XPR-2.2.** Each figure opens its proof without leaving the place.
-- **XPR-2.3.** The certainty is said with a word and a shape, always the same four; never with a percentage that nobody measured.
+- **XPR-2.3.** The certainty is said with a word and a shape, always the same four, those of INV-2.4; never with a percentage that nobody measured.
 - **XPR-2.4.** At most three next steps are offered, chosen by the kernel among those the person may do.
 
 ## XPR-3 While it works

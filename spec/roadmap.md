@@ -60,7 +60,7 @@ State the order in which it is built, what each version gives and what it waits 
 
 | Version | Chapters |
 |---|---|
-| 0.1 | ARC, STO, FMT-1 to FMT-3, CFG, DEL, ERR, OPS, CON, ENG, TEC, TST, CIN, FLU, THR-4 of the process |
+| 0.1 | ARC, STO, FMT-1 to FMT-3, FMT-5, CFG, DEL, ERR, OPS, CON, ENG, TEC, TST, CIN, FLU, THR-4 of the process |
 | 0.2 | AUD, FMT-4, THR-7.6 |
 | 0.3 | IDN, PRV, ADM, API, PCE, XPR, THR-4 of the browser; APR-4 on passkeys and administrators; the brake |
 | 0.4 | PLA, CAP, FLW, LIM, RUN, THR-7 |
@@ -82,4 +82,4 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.20 | CAP-4, ORN, the rest of THG |
 | 0.21 | MCP |
 
-- **RDM-3.3.** Outside these lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-3 and THR-8, which are proved in every version; RDM; and ONT, after 1.0.
+- **RDM-3.3.** Outside these lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-2, THR-3, THR-5, THR-6 and THR-8, which are proved in every version; RDM and REQ; and ONT, after 1.0.

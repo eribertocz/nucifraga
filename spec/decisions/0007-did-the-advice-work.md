@@ -1,6 +1,6 @@
 # 0007 Did the advice work?
 
-**State:** proposed. **Rules:** ADV-3. **Program:** `models/advice.py`.
+**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** ADV-3. **Program:** `models/advice.py`.
 
 20 invented zones; one acts where the week was worst; 4,000 repetitions for each row.
 

@@ -4,7 +4,7 @@ Only what the maintainer approved in their own words, in the conversation with t
 
 | Part | Files | State | Date |
 |---|---|---|---|
-| 1. What Nucifraga is | `01-vision.md` | Approved; VIS-1 to VIS-7 and the measures were added under that instruction and shown afterwards | 2026-12-23 |
+| 1. What Nucifraga is | `01-vision.md` | Approved; VIS-1 to VIS-7 and the measures, and later VIS-8 and VIS-9 with part 9, were added under that instruction and shown afterwards | 2026-12-23 |
 | 2. The pieces inside | `architecture/` | Approved, second version | 2026-12-23 |
 | 3. Permissions and approvals | `kernel/`, `behavior/identity.md` | Approved; corrected after validation and shown afterwards | 2026-12-23 |
 | 4. How it thinks | `mind/` | Approved | 2026-12-23 |
@@ -13,6 +13,7 @@ Only what the maintainer approved in their own words, in the conversation with t
 | 7. Screens and doors | `doors/`, `contracts/README.md` | Approved, once improved | 2026-12-23 |
 | 8. Language, tests, delivery, versions | `engineering/`, `delivery.md`, `reference/configuration.md`, `roadmap.md`, `mind/expertise.md` | Approved, once improved | 2026-12-23 |
 | 9. Added afterwards by order of the maintainer | `mind/expertise.md` (approved with 8), `mind/advisor.md`, CAP-4 (parity of 100 %), `doors/signals.md`, `doors/things.md`, `architecture/formats.md`, `engineering/operations.md`, `reference/codes.md`, the division in smaller versions, and the corrections of the two reviews (decision 0009) | Approved | 2026-12-23 |
+| 10. Corrections of the end-to-end reading | Decision 0010 and the rules it names | Presented | |
 | Decision: in Ceyx, Nucifraga may publish and administer for a person, always with that person's signature | REQ-4.4 | Approved. It changes rules of Ceyx, so it takes effect when Ceyx adopts it | 2026-12-23 |
 | Decision: Nucifraga keeps the public part of the passkey with which a person signs | APR-4.10, REQ-5.8 | Approved. `ornis` has to state it in C6 | 2026-12-23 |
 | Writing the specification in the repository, on a branch and without a pull request | `spec/`, `models/`, `tools/` | Approved | 2026-12-23 |

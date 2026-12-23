@@ -9,27 +9,27 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 ## DEL-1 What is delivered
 
 - **DEL-1.1.** From the first version, complete C6 1.0 as a `service`: files for Linux, macOS (both processors) and Windows, and an image; with checksums, signature, provenance and list of components. Linux on ARM also.
-- **DEL-1.2.** One program, with the screens inside. License Apache-2.0.
+- **DEL-1.2.** One program, with the screens inside; and apart, `nucifraga-verify`, the small verifier of THR-7.6. License Apache-2.0.
 - **DEL-1.3.** The image has only the program, without a system shell or administrator user.
 - **DEL-1.4.** What C6 asks and is easy to forget: works with glibc 2.34; the program of the image is the same, byte for byte; `LICENSE` and `NOTICES` at the root; one signature bundle for each file; components in CycloneDX with their licenses; release sheet with every generated secret and every place with state, caches included; log in JSON Lines (DLV-7.4); each exit code listed; ordered stop also on Windows; health answers that reveal nothing; published advisories; and the checker of `ornis` before publishing.
 - **DEL-1.5.** Tags `v*` and the environment that publishes are protected. For Windows, the signature C6 announces for 2.0 is prepared.
 
 ## DEL-2 Installing
 
-- **DEL-2.1.** `ornis` installs, connects and starts it at its assigned name and port. By hand: a file of configuration and `nucifraga serve`.
+- **DEL-2.1.** `ornis` installs, connects and starts it at its assigned name and port. By hand: `nucifraga keys new`, a file of configuration (CFG-3), `nucifraga serve` and `nucifraga enroll`.
 - **DEL-2.2.** `nucifraga check` reads only the configuration and its secrets, and passes with what `ornis` writes although nothing else has started. `nucifraga check --connections` proves also storage, provider, modules and models. Neither changes anything, and both say in one sentence how to correct each failure.
-- **DEL-2.3.** Commands, a closed list: `serve`, `check`, `probe`, `version`, `enroll`, `brake`, `sessions`, `aliases`, `backup`, `verify-backup`, `restore`, `audit verify`, `verify-authority`, `replay`, `recalculate`, `exam`. Their exit codes are in OPS-1.
+- **DEL-2.3.** Commands, a closed list: `serve`, `check`, `probe`, `version`, `enroll`, `brake`, `sessions`, `aliases`, `persons`, `keys`, `backup`, `verify-backup`, `restore`, `audit verify`, `verify-authority`, `replay`, `recalculate`, `exam`. Their exit codes are in OPS-1.
 
 ## DEL-3 Upgrading
 
 - **DEL-3.1.** With several replicas and without `ornis`, without stopping. `ornis` pauses the whole platform to upgrade it (UPG-1.10): missions wait and continue. It starts after the other modules and stops before them.
-- **DEL-3.2.** Before it, `ornis` makes a copy. Returning to the previous version is restoring that copy (STO-4.6).
+- **DEL-3.2.** Before it, `ornis` makes a copy. Returning to the previous version is restoring that copy (STO-4.6); if the upgrade did not end, `ornis` undoes it as STO-4.8 says. A start that migrates may last up to 60 minutes (UPG-1.20 of `ornis`), and says how much is left.
 - **DEL-3.3.** Support: the last two minor versions receive security corrections.
 - **DEL-3.4.** A withdrawn version says so at its start, and to the administrator.
 
 ## DEL-4 Duties with the platform
 
-- **DEL-4.1.** **What `ornis` asks for,** by command and through the local socket: `sessions end --person <issuer> <subject>`; `aliases apply <file>` with the accounts joined, and `aliases undo <number>`. Each one is recorded and can be repeated without harm. On joining, shared decisions pass at once to the person who remains; conversations and memory, when they prove to be both (PRV-4.3); grants, mandates and passkeys do not pass: they are given again. On separating, each thing returns to whom it was.
+- **DEL-4.1.** **What `ornis` asks for,** by command and through the local socket: `sessions end --person <issuer> <subject>`; `persons remove <issuer> <subject>` (IDN-4.6); `aliases apply <file>` with the accounts joined, and `aliases undo <number>`. Each one is recorded and can be repeated without harm. On joining, shared decisions pass at once to the person who remains; conversations and memory, when they prove to be both (PRV-4.3); grants, mandates and passkeys do not pass: they are given again. On separating, each thing returns to whom it was.
 - **DEL-4.2.** It trusts the additional authorities of `tls_trust_bundle`.
 - **DEL-4.3.** While it listens only on the computer itself it accepts `http://localhost:<port>` for its own address and for its issuer, and declares `loopback_http` (C6 1.1); in the mode `local`, its address is that of IDN-5.8. With any other address without `https` it refuses to start. As browsers reserve `__Host-` for `https`, the cookie then has a name of its own with the port in it, and everything else stays the same.
 - **DEL-4.4.** It keeps its table of what it needs from each module, and tells `ornis` the UTC hour of its nightly runs, so as not to coincide (DEP-4.3).

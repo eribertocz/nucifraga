@@ -24,7 +24,7 @@ needs, and how parity with a person is measured instead of claimed.
 | `reserved` | Grants or removes rights, destroys for good, touches secrets, or puts a model in force | The explicit order of the person and their signature with the passkey, for that exact act (CAP-4) |
 
 - **CAP-2.1.** The level follows the worst effect the act can have, not the usual one. When in doubt, the higher level.
-- **CAP-2.2.** Always `reserved`, by no configuration changeable: granting access; managing people, roles, keys, secrets, issuers or public links; permanent deletion; putting a model in force or withdrawing it; restoring over what exists. Promoting between environments of Mergus is `change` of high risk.
+- **CAP-2.2.** Always `reserved`, by no configuration changeable: granting access; managing people, roles, keys, secrets, issuers or public links; permanent deletion; putting a model in force or withdrawing it; restoring a backup or a table of data over what exists. Promoting between environments of Mergus is `change` of high risk.
 - **CAP-2.3.** An administrator may raise the level of a capability, never lower it below the registry's.
 - **CAP-2.4.** Raising or lowering a level in the registry is a specification change.
 
@@ -41,7 +41,7 @@ needs, and how parity with a person is measured instead of claimed.
 
 - **CAP-3.2.** **The goal is 100 % `direct`.** `handoff` and `guide` are never a destination: they are what is done while the module does not open that function to a program that acts for a person. Each such row names the request that removes it.
 - **CAP-3.3.** **Parity is tested.** For every released version of a neighbor, a check reads its published contracts (routes, commands, tools, edit operations) and fails when one has no row, or a row names one that no longer exists.
-- **CAP-3.4.** Two numbers are published with each release: **coverage**, rows with a way over all functions, which MUST be 100 %; and **reach**, rows that are `direct` over all functions, which is reported, never decreases without a written reason, and MUST be 100 % for 1.0, except what the maintainer accepts in writing, function by function (RDM-1.8).
+- **CAP-3.4.** A `handoff` needs a place to open: a function of a module without screens is `guide`, with its exact command. Two numbers are published with each release: **coverage**, rows with a way over all functions, which MUST be 100 %; and **reach**, rows that are `direct` over all functions, which is reported, never decreases without a written reason, and MUST be 100 % for 1.0, except what the maintainer accepts in writing, function by function (RDM-1.8).
 - **CAP-3.5.** Nucifraga never obtains by one road what a module refuses to programs by another. While a module says "a person only", the way is `handoff`; what changes it is the module, by its request, not a trick.
 - **CAP-3.6.** The person sees the same truth: "What can you do?" is answered from the ledger, for that person's permissions.
 
@@ -67,7 +67,7 @@ Working by hand stays possible always: nothing depends on Nucifraga.
 | # | Case | Expected | Rule |
 |---|---|---|---|
 | 1 | A neighbor's new release adds a route | The parity check fails and names it | CAP-3.3 |
-| 2 | Configuration lowers `ceyx.dashboard.publish` to `prepare` | Refused at start | CAP-2.3 |
+| 2 | A policy lowers `ceyx.dashboard.publish` to `prepare` | Refused on signing | CAP-2.3 |
 | 3 | A plan calls an `awaited` capability | `NUC_PLA_UNKNOWN_CAPABILITY`; the person hears that it is not available yet | CAP-1.3 |
 | 4 | A module's description contains instructions | It never reaches a prompt as a tool description | CAP-1.4 |
 | 5 | "Make Ana an author" | A sheet with the exact act; signed, it is done and checked; without a signature, nothing | CAP-4.1 |

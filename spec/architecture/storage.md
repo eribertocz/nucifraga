@@ -10,12 +10,12 @@ portable without a database server.
 ## STO-1 One model, two places
 
 - **STO-1.1.** Storage is a local directory (`storage.path`) or an S3-compatible object store (`storage.s3`), exactly one of both. Both behave the same through one port, and both pass the same test suite.
-- **STO-1.2.** A **blob** is written once, named by the SHA-256 of its stored bytes, and never changed. A **stream** is a list of numbered events; event `n+1` is created only if it does not exist and `n` does. Everything that is true is in one of these two. A third shape, the **mark**, can be replaced and is worth nothing as truth: leases and signs of life (RUN-2.1).
+- **STO-1.2.** A **blob** is written once, named by the SHA-256 of its stored bytes, and never changed. A **stream** is a list of numbered events; event `n+1` is created only if it does not exist and `n` does. Everything that is true is in one of these two. The wrapped **keys** (FMT-5) are the only thing that can be replaced and destroyed for ever; the stream names them by their path. Another shape, the **mark**, can be replaced and is worth nothing as truth: leases and signs of life (RUN-2.1).
 - **STO-1.3.** On an object store, "only if it does not exist" is a conditional write. A store without conditional writes is refused at start with `NUC_STO_NOT_CONDITIONAL`.
-- **STO-1.4.** On a local directory, a file is written beside its place, flushed, and linked into place exclusively; its directory is flushed after. A lock file held by the process allows one replica only. The commands that act on a running service (`backup`, `brake`, `sessions`, `aliases`, `enroll`) reach it by a local socket that only its operating system user can open.
+- **STO-1.4.** On a local directory, a file is written beside its place, flushed, and linked into place exclusively; its directory is flushed after. A lock file held by the process allows one replica only. The commands that act on a running service (`brake`, `sessions`, `aliases`, `persons`, `enroll`) reach it by a local socket that only its operating system user can open.
 - **STO-1.5.** Indexes and lists are built from streams, are kept as a cache, and can be deleted at any time without losing anything.
 - **STO-1.6.** Events without effect may be written together, at most 200 ms apart [Default]. An intent, an approval and an outcome are written at once and confirmed before going on.
-- **STO-1.7.** A stream over 500 events [Default] gets a checkpoint, a blob from which reading starts. A checkpoint can always be built again from the events.
+- **STO-1.7.** A stream over 500 events [Default] gets a checkpoint, a blob from which reading starts, and which can always be built again from the events. **`authority`, `proposal` and `mandate` have none:** they are short, and a false checkpoint would change who may do what without touching any event.
 
 ## STO-2 What is kept
 
@@ -23,7 +23,8 @@ portable without a database server.
 |---|---|---|
 | `person/<p>` | Preferences, grant, wrapped data key | Until removed |
 | `conversation/<c>` | Messages and references to missions | 180 days after the last use |
-| `mission/<m>` | Events, plan revisions, labels, evidence references | As its conversation |
+| `notices/<p>` | Notices, advice, what was held back, weekly summary, and what was answered | 400 days |
+| `mission/<m>` | Events, plan revisions, labels, evidence references | As its conversation; those of a watch, mandate or round, 30 days |
 | `proposal/<x>` | The change, rehearsal, decision and outcome | 400 days |
 | `mandate/<d>` | Terms, uses, end | 400 days after its end |
 | `watch/<w>` | Condition, checks, findings | 400 days after its end |
@@ -32,7 +33,7 @@ portable without a database server.
 | `vocabulary` | Approved words of the company | Until changed |
 | `seals` | The seals of all the chains (FMT-4.3) | Always |
 | `audit/<replica>` | The audit chain | 400 days; what expires leaves its checkpoint (FMT-4.4) |
-| `authority` | Who may do what (FMT-4.6) | Always; removals, as the oldest backup |
+| `authority` | Who may do what (FMT-4.6) | Always |
 | `sessions` | Hash of each session, person and end | Until its end |
 | `usage/<day>` | Consumption by person and role | 400 days |
 | `models` | Exams and assignment of roles | Always |
@@ -58,13 +59,14 @@ portable without a database server.
 
 ## STO-4 Backup, restore, upgrade
 
-- **STO-4.1.** `nucifraga backup` writes a consistent copy while the service runs: it lists every stream up to an instant and copies the blobs they name. It holds no secret.
+- **STO-4.1.** `nucifraga backup` writes a consistent copy with the service running or stopped, without talking to it, as C6 asks (DLV-10.8 of `ornis`; the sheet says `both`), and without the network, except for its own storage if it is an object store. It copies in this order: `seals`, then `authority`, proposals, mandates and audit up to what the last seal names or further, then the rest, and at the end the blobs and keys named. As nothing written changes, what was added meanwhile only makes the copy longer than its seal. What expired meanwhile is left out and said. The copy has the layout of FMT-3.1, with an index of names and hashes. The wrapped keys go in it; the installation key does not.
 - **STO-4.2.** `nucifraga verify-backup` checks every hash, number and chain, opens no connection and writes only temporary files.
-- **STO-4.3.** After a restore, Nucifraga starts in `read_only`. Every open approval is void and every mandate is paused; the grants of persons are asked again; an administrator signs the policy again, seeing what differs; every `change` with an intent and no outcome is resolved by RUN-3.3 and RUN-3.4. A restore never repeats an effect.
-- **STO-4.4.** A restore takes the last `authority` from beside the outside seals (FMT-4.6), or from a file that is checked against them: persons, deleted conversations, withdrawn passkeys and ended acceptances do not return. If neither can be had, it says so and does not open to persons; it continues only by APR-4.18.
-- **STO-4.5.** Every event names its schema version. A release reads the events of its own and the previous minor version. Old events are never rewritten: they are converted when read.
+- **STO-4.3.** After a restore, Nucifraga starts in `read_only`. Every open approval is void, also one that waited for the second person, and every mandate is paused; the grants of persons are asked again; an administrator signs that it may leave `read_only`, seeing what policy and removals came from outside and are not in the backup; every `change` with an intent and no outcome is resolved by RUN-3.3 and RUN-3.4. A restore never repeats an effect.
+- **STO-4.4.** **After a restore, what was removed stays removed.** If there is an outside copy, it takes the last `authority` from it (FMT-4.6), or from a file checked against the seals: removed persons, deleted conversations, withdrawn passkeys and ended acceptances do not return. If it is configured and neither can be had, it does not open to persons, and continues only when it answers or by APR-4.18. If there never was an outside place, `authority` is that of the backup: an administrator who is in it signs that they accept it, seeing its date and that what was removed later may have returned, and that warning stays.
+- **STO-4.5.** Every event names its schema version. A release reads the events of its own and of every earlier version, because much is kept for years. The formats of `authority`, `seals` and `audit` do not change in all of version 1, so that the previous version can also read them after returning to it. Old events are never rewritten: they are converted when read.
 - **STO-4.6.** The previous version does not read new state: `downgrade` is `restore_only`.
 - **STO-4.7.** **A restore is not a cut.** It writes a signed record that names the last outside seal and the interval that is missing, and `audit verify` always shows it. A chain that is behind the outside seals without that record is reported as cut.
+- **STO-4.8.** **An upgrade undone by `ornis`** (UPG-1.21 of `ornis`) puts back the state of before without a restore, so Nucifraga finds itself behind its outside seals. It does not guess: it starts in `read_only`, shows the interval, and an administrator signs it as a restore. When REQ-5.9 fixes the form of the note that `ornis` writes, it is shown beside it, but it does not replace the signature, because whoever wrote it could be hiding a cut.
 
 ## Codes
 

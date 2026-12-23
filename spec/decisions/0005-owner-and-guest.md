@@ -1,6 +1,6 @@
 # 0005 Owner of its screens, guest of a frame
 
-**State:** proposed. **Rules:** PCE-4, PCE-6. **Program:** `models/guest_frame.js`.
+**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** PCE-4, PCE-6. **Program:** `models/guest_frame.js`.
 
 Nucifraga owns its screens and is a guest of the first frame that exists: Ceyx, Mergus, its own.
 Discarded: screens written inside Ceyx (two owners, and none without Ceyx), and a complete own

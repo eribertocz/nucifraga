@@ -1,6 +1,6 @@
 # 0008 Signals: how the AI enters the screens of others
 
-**State:** proposed. **Rules:** NTE. **Date:** 2026-12-23. Six separate investigations: data tools, general
+**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** NTE. **Date:** 2026-12-23. Six separate investigations: data tools, general
 software, official guides, science, technology, and the screens of Ceyx, Mergus and `ornis`.
 
 ## Decision
