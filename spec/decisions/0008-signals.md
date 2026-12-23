@@ -44,6 +44,4 @@ versioned catalog from A2UI; accessibility from [WCAG 2.2](https://www.w3.org/TR
 
 ## Still unknown
 
-Whether the discreet sign is enough for business persons: NTE-6.4 measures it. Whether a text exported from
-the panel needs the mark of article 50(2): that article applies since 2026-08-02, so a lawyer has to answer it
-before anyone in the EU uses it.
+Whether the discreet sign is enough for business persons: NTE-6.4 measures it.

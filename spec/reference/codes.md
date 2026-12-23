@@ -56,6 +56,7 @@ the codes that it can give.
 | `NUC_IDN_PROGRAM_NOT_REGISTERED` | `not_allowed` | The administrator did not register that program, or not for this data | Ask the administrator |
 | `NUC_IDN_STATEMENT` | `not_signed_in` | What the host says of you is not valid | Reload the page |
 | `NUC_IDN_TOKEN` | `not_signed_in` | The token is not valid | Obtain another |
+| `NUC_LAW_USE` | `not_allowed` | It does not evaluate or decide about identified persons | Look at the figure and decide it yourself |
 | `NUC_LIM_ALLOWANCE` | `limit` | The allowance is used up | It says when it renews |
 | `NUC_LIM_PROPOSALS` | `limit` | That program already has too many proposals waiting for this person | Wait until they are decided |
 | `NUC_LIM_QUEUE_FULL` | `limit` | There are too many missions waiting | Try again later |

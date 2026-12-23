@@ -44,6 +44,7 @@ State the only door to the engine. The screens use it as any other client.
 | `POST`, `DELETE /v1/me/join`; `POST /v1/me/join/confirm` | Make the code; undo; confirm | Person, own address |
 | `POST /v1/join` | Present the code | Person, through the host |
 | `POST /v1/feedback` | Useful or not | Person |
+| `POST /v1/marks/verify` | Whether the AI wrote a text or a file (LAW-2.4) | Person |
 | `POST /v1/signals/query` | Signals for the references in sight | Person, through the host |
 | `POST /v1/signals/{s}/reply` | Seen, close with its reason, recover, answer a question | Person |
 | `GET /v1/notices`; `POST /{n}/reply` | Notices, advice, what was held back; useful or not, later, no, not this subject, make it a decision | Person |

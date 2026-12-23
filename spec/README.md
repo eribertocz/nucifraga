@@ -21,7 +21,7 @@ person's authority. This specification is normative for it.
 | `kernel/` | What decides, without any AI, what may happen? |
 | `mind/` | How does it understand, investigate, advise, calculate, remember and watch? |
 | `connections/` | How does it use each module? |
-| `behavior/` | Identity, privacy, audit, administration and errors |
+| `behavior/` | Identity, privacy, audit, administration, errors and the law on AI |
 | `doors/` | How do people and programs reach it? |
 | `contracts/` | Which documents does it publish? |
 | `security/` | What can go wrong on purpose, and what stops it? |
