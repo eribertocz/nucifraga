@@ -1,0 +1,51 @@
+# Privacy
+
+## Purpose
+
+State what Nucifraga knows about people, for how long, and what each one controls.
+
+**Depends on:** `../architecture/storage.md`, `../mind/models.md`, `identity.md`.
+
+## PRV-1 Principles
+
+- **PRV-1.1.** The least is kept: questions, references and evidence for a time (STO-2), not copies of the data.
+- **PRV-1.2.** A conversation belongs to its person. Nobody else opens it, unless they share it.
+- **PRV-1.3.** Nobody is measured by their questions, approvals or mistakes. No screen, report or function gives that by person, not even to the administrator.
+- **PRV-1.4.** Nothing is sent to whoever makes Nucifraga: no usage, no errors, no statistics.
+- **PRV-1.5.** Nothing of the company trains a model. An outside provider is allowed only after the administrator declares that its contract says so.
+
+## PRV-2 What each person controls
+
+- **PRV-2.1.** On one screen: what is remembered, which models received something and of which class, which mandates and watches act in their name, and since when.
+- **PRV-2.2.** They can correct, delete and take with them, in an open format, all that is theirs. Deleting takes effect at once and is final, also after a restore (STO-4.4).
+- **PRV-2.3.** **Private conversation:** it is deleted when closed, forms no memory and cannot propose changes.
+- **PRV-2.4.** What cannot be deleted is told before approving: which change was approved, by whom and when, because it belongs to the company's record (STO-3.6).
+- **PRV-2.5.** When they share an answer, the other person sees the question, and the figures with their own permissions. They see first exactly what will be shared.
+- **PRV-2.6.** **Locked conversation.** The person may open one with a lock, from its first message: its key comes from the device and is not kept. Not even whoever has the machine and the installation key can read it while it is closed. While it is open, the service does see it. It has no watches or mandates. If the person loses every device, it is lost [Checked in Chromium with a simulated authenticator, `models/passkey.js`; To verify in Safari, Firefox and real devices. Where it does not exist, the lock is not offered]. A conversation that already has a message cannot be locked.
+
+## PRV-3 Sensitive data
+
+- **PRV-3.1.** What Menura or Mergus marks as personal is never sent to an outside model, and is masked in evidence and lists.
+- **PRV-3.2.** A question about one identified individual is answered only if the person may see it, and it never enters memory, a craft or an example.
+- **PRV-3.3.** Keys and card numbers written by the person are recognized by their form and check digits before storing or sending. This recognition may fail and is not presented as a guarantee.
+- **PRV-3.4.** A craft or a word of the company holds no value read by a person (a customer, a figure): it is left blank, or its author confirms it one by one.
+- **PRV-3.5.** A finding, signal or advice about a group of fewer than 5 persons [Default] is not shown by Nucifraga's own initiative.
+
+## PRV-4 When a person leaves
+
+- **PRV-4.1.** Their mandates and watches stop, their key is destroyed (STO-3.5) and their approvals remain with an identifier that only the provider can relate to them.
+- **PRV-4.2.** Their shared decisions stay with the company, with the name removed if the administrator asks for it.
+- **PRV-4.3.** **Joining accounts does not hand over a private life.** When `ornis` joins two, conversations and memory move only after the person signs in with both, and with the passkey of the one that disappears if it had one. Until then they stay closed.
+
+## Codes
+
+`NUC_PRV_PRIVATE_CONVERSATION`, `NUC_PRV_ALREADY_DELETED`.
+
+## Test cases
+
+| # | Case | Expected | Rule |
+|---|---|---|---|
+| 1 | Search all the storage for the content of a deleted conversation | Nothing readable | PRV-2.2 |
+| 2 | An administrator looks for how many times a person was wrong | It does not exist | PRV-1.3 |
+| 3 | All outgoing connections are recorded for a week of use | Only those of the configuration | PRV-1.4 |
+| 4 | A craft proposed from a mission about one customer | The customer is a blank | PRV-3.4 |

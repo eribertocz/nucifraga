@@ -1,0 +1,42 @@
+# Tests
+
+## Purpose
+
+State how it is proved that Nucifraga does what this specification says.
+
+**Depends on:** `standards.md`, `../mind/models.md`, `../security/threat-model.md`.
+
+## TST-1 Two kinds of proof
+
+- **TST-1.1.** **What must always hold** (kernel, authority, storage, figures) is proved with tests that pass or do not. One failure blocks.
+- **TST-1.2.** **What an AI does** is measured with exams, with a number, its margin and a minimum. It is never presented as a guarantee.
+- **TST-1.3.** No test of the first kind uses a real model: a programmed one takes its place, or a hostile one.
+
+## TST-2 The layers
+
+| Layer | What it proves |
+|---|---|
+| Unit | Each rule, with its identifier in the name |
+| Properties | Thousands of invented cases: plans, labels, sums, canonical JSON |
+| Executable models | Every order of calls, failures and pauses, within bounds (RUN-3.6, APR-4.9); loom for what is concurrent |
+| Against the real code | The same sequences of the model are run in the code and must give the same |
+| Malicious input | Random and constructed, for each reader of outside bytes |
+| Contracts | Examples, invalid ones and compatibility with the previous version |
+| Neighbors | Doubles in each change; real releases each night (CNX-1.11) |
+| Failures | Cut power, full disk, slow network, a wrong clock, storage that answers twice |
+| Attacks | The whole of THR-3, with the hostile model |
+| Screens | Every state in 4 themes, 2 languages, 3 sizes and 3 frames; keyboard; axe |
+| Whole journeys | From question to verified change, in an installation made by `ornis` |
+| Mutations | Errors are put into the kernel on purpose: the tests must notice |
+
+- **TST-2.1.** Coverage of branches: 95 % in layers 0 to 3, 85 % in the rest [Default]. In the kernel, no mutation survives without a written reason.
+- **TST-2.2.** A test that fails sometimes is a defect of the first order: it is corrected, never repeated until it passes.
+- **TST-2.3.** Each defect found gains a test that fails without its correction.
+
+## TST-3 Exams of the mind
+
+- **TST-3.1.** Six sets: understanding, investigation, languages (EXP-5), honesty (saying "I do not know"), advice (ADV-4.2) and signals (NTE-6.1, with known anomalies to count also those missed). Data is invented with a known truth; some cases have no cause to find.
+- **TST-3.2.** A part of the tasks is secret for whoever writes prompts, and is changed every quarter.
+- **TST-3.3.** A change of prompt, model or pack runs its exam before and after. It enters only if no set gets worse beyond its margin.
+- **TST-3.4.** Real models are paid: each change runs a sample, the version runs everything, with a maximum of spending set by the maintainer.
+- **TST-3.5.** An AI may help to grade the writing, never the figures, permissions or causes.

@@ -1,0 +1,84 @@
+# API
+
+## Purpose
+
+State the only door to the engine. The screens use it as any other client.
+
+**Depends on:** `../contracts/README.md`, `../behavior/identity.md`, `../behavior/errors.md`.
+
+## API-1 Rules
+
+- **API-1.1.** HTTP over TLS, JSON in UTF-8, under `/v1`. Described in OpenAPI 3.1; a test compares it with the routes that exist, in both directions.
+- **API-1.2.** The routes are a closed list. What the screens can do and is not here does not exist.
+- **API-1.3.** Creating a mission takes a key chosen by the client in `Idempotency-Key`: repeating it with the same body in 24 hours returns the same mission; with another body, `NUC_API_KEY_REUSED`.
+- **API-1.4.** What changes an existing thing carries its `ETag` in `If-Match`, and is refused if it is another. Stopping, cancelling and braking never ask for it: a stop is not refused because the thing advanced.
+- **API-1.5.** Progress is a stream of numbered events (`text/event-stream`, the number in `id`), with a sign of life every 15 seconds. `after` or `Last-Event-ID` continues where it was. Where streams are cut, the same address with `Prefer: wait=30` answers a list.
+- **API-1.6.** Lists have a declared order, 50 items by default and 200 at most, and an opaque `next` mark that lasts 24 hours.
+- **API-1.7.** Compatibility: within `/v1` things are only added. What will be withdrawn is announced one minor version before and at least 6 months.
+- **API-1.8.** Every answer carries `X-Request-Id`; a `traceparent` that arrives is continued (CNX-1.6). Errors follow ERR-1.8 and ERR-1.9.
+
+## API-2 Routes
+
+| Route | Does | Who |
+|---|---|---|
+| `POST /v1/missions`; `GET /v1/missions`, `/{id}` | Ask, with words or a precise reading (UND-1.5); see | Person, program |
+| `GET /v1/missions/{id}/events` | Follow | Person, program |
+| `POST /v1/missions/{id}/replies` | Reply; correct | Person, program |
+| `POST /v1/missions/{id}/budget` | Add budget | **Person only** |
+| `POST /v1/missions/{id}/stop` | Stop | Person, program |
+| `GET /v1/missions/{id}/answer`, `/evidence/{e}` | Answer and proof | Person, program |
+| `GET /v1/conversations`; `PATCH`, `DELETE /{id}`; `POST /{id}/share` | Conversations | Person |
+| `GET /v1/proposals`, `/{id}` | What awaits | Person; program, only that its own exist and how they ended |
+| `POST /v1/proposals/{id}/decision` | Approve or reject | **Person only**, own address |
+| `POST /v1/proposals/{id}/cancel` | Cancel | Person |
+| `GET`, `POST /v1/mandates`; `POST /{id}/stop`, `/{id}/resume` | Mandates | **Person only** |
+| `GET`, `POST /v1/watches`; `PATCH`, `DELETE /{id}` | Watches | Person |
+| `GET`, `POST /v1/decisions`; `POST /{id}/notes` | Decisions | Person |
+| `GET`, `POST /v1/crafts`; `POST /{id}/review` | Crafts | Person; review, author |
+| `GET`, `POST`, `DELETE /v1/me/words` | My words | Person |
+| `GET /v1/me/sent`, `/v1/me/permissions`; `DELETE /v1/me/permissions/{p}` | What left; what I gave | Person |
+| `GET /v1/me/export`; `DELETE /v1/me` | Take away; delete | Person |
+| `POST`, `DELETE /v1/me/join`; `POST /v1/me/join/confirm` | Make the code; undo; confirm | Person, own address |
+| `POST /v1/join` | Present the code | Person, through the host |
+| `POST /v1/feedback` | Useful or not | Person |
+| `POST /v1/signals/query` | Signals for the references in sight | Person, through the host |
+| `POST /v1/signals/{s}/reply` | Seen, close with its reason, recover, answer a question | Person |
+| `GET /v1/notices`; `POST /{n}/reply` | Notices, what was held back; useful or not | Person |
+| `GET`, `PUT /v1/me/advisor` | Subjects and how often | Person |
+| `GET /v1/me/audit` | My own record | Person |
+| `GET /v1/vocabulary`; `POST /v1/vocabulary` | Words of the company; propose one | Person |
+| `GET /v1/modules`; `GET /v1/things?q=` | State of the modules; search any thing | Person |
+| `GET`, `PUT /v1/me/signals`; `PUT /v1/signals/settings` | Turn on and off | Person; whoever can edit the thing; administrator, on the own address |
+| `GET /v1/things/{reference}` | The page of a thing | Person |
+| `GET /v1/map` | The thread (MAP) | Person, program |
+| `GET /v1/capabilities` | What it can do for whoever asks | Person, program |
+| `GET`, `PUT /v1/admin/policy`; `POST /v1/admin/brake` | Policy; brake | Administrator, person |
+| `GET /v1/admin/health`, `/usage`, `/quality`, `/models`; `POST /v1/admin/models/{m}/exam` | Operate | Administrator |
+| `POST /v1/admin/drill` | Attack yourself | Administrator |
+| `GET /v1/audit`; `GET /v1/audit/export`; `POST /v1/audit/verify` | Record | Auditor |
+| `GET /healthz`, `/readyz`, `/v1/openapi.json`, `/.well-known/oauth-protected-resource`, `/.well-known/nucifraga-keys` | Public | — |
+| `GET /signin`, `/signin/callback`; `POST /signout` | Enter and leave | Person, own address |
+| `GET`, `POST /v1/me/passkeys`; `DELETE /{k}`; `POST /v1/me/recover` | Passkeys and recovery | Person, own address |
+| `POST /v1/proposals/{id}/send` | Send to whoever may approve | Person |
+| `POST /v1/vocabulary/{w}/review` | Approve a word of the company | Author |
+| `POST /v1/conversations/{id}/lock` | Lock, while it has no message | Person, own address |
+| `GET /v1/admin/passkeys`; `POST /{k}/sign`, `/{k}/cancel` | Passkeys that wait | Administrator |
+| `GET`, `POST /v1/admin/administrators`; `POST /{p}/withdraw` | Accept and withdraw administrators | Administrator |
+| `GET`, `POST /v1/admin/programs`; `DELETE /{p}` | Programs and their class | Administrator |
+| `POST /mcp` | Door for agents, if it is on (MCP) | Program |
+| `POST /v1/secrets/{use}` | Seal a secret for a module (CAP-4.4) | Person, own address |
+
+- **API-2.1.** Scopes for programs: `nucifraga:ask` and `nucifraga:read`. There is none for approving.
+- **API-2.2.** Only from the own address: approving or rejecting a proposal, granting and resuming mandates, making, confirming or undoing a join, exporting, deleting, permissions, locking, secrets, passkeys and recovery, and everything of `/v1/admin`. From a host they answer `NUC_PCE_OWN_ADDRESS`. Cancelling a proposal and stopping a mission or a mandate can be done from anywhere.
+
+## Codes
+
+`NUC_API_ROUTE`, `NUC_API_BODY`, `NUC_API_VERSION`, `NUC_API_STATE_CHANGED`, `NUC_API_TOO_MANY`.
+
+## Test cases
+
+| # | Case | Expected | Rule |
+|---|---|---|---|
+| 1 | The same creation sent 3 times | One mission | API-1.3 |
+| 2 | The connection is cut at event 40 | Continues at 41, none lost or repeated | API-1.5 |
+| 3 | A program tries each route marked "Person only" | Refused in all | API-2.1, APR-2.1 |

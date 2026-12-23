@@ -1,0 +1,85 @@
+# Roadmap
+
+## Purpose
+
+State the order in which it is built, what each version gives and what it waits for.
+
+**Depends on:** `requests.md`.
+
+## RDM-1 Versions
+
+| Version | Name | A person can | Waits for |
+|---|---|---|---|
+| 0.1 | Foundations | Install it, check it and withdraw it. Storage on disk, encryption, formats, delivery | The proof of REQ-5.1 done, whatever its result |
+| 0.2 | Record | Verify the record with a separate program; back up and restore; storage on an object store | — |
+| 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8 |
+| 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
+| 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules | — |
+| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126); REQ-3.1 |
+| 0.7 | Models | Connect a model, examine it and see what left | — |
+| 0.8 | First answer | Ask with their own words, and open the page of a metric with what Accipiter knows | — |
+| 0.9 | Investigation | Ask "why": where, compared with what is usual, and grades. Of the data it knows only the freshness, and says so | — |
+| 0.10 | Projection | Ask "what will happen" and "what if" | — |
+| 0.11 | Mergus | Know why a load failed, also with Mergus alone on one computer (IDN-5) | Mergus 0.10 (its local door); REQ-1.8 |
+| 0.12 | Specialist | Receive SQL, Polars, TOML and YAML written and corrected, as a file to apply, with exams against the real modules | Mergus 0.13 (trial on a branch and review); REQ-1.7 to try without asking |
+| 0.13 | Dashboards | Have a dashboard prepared in Ceyx | Ceyx 0.15 (2027-02-22, estimated by Ceyx); REQ-4.12 |
+| 0.14 | Guest and first changes | Use it inside Ceyx, approve with one sheet and have it done | Ceyx 0.17 (2027-03-04, estimated by Ceyx); REQ-4.7 |
+| 0.15 | Memory | Record decisions with what is expected; own words; crafts | — |
+| 0.16 | Watches | Receive notices of what matters, and see if a decision served | — |
+| 0.17 | Advisor | Receive advice with what to do, and learn if it worked | — |
+| 0.18 | Signals | See signals on the screens | REQ-4.11, REQ-1.9, REQ-5.7; without them, only in its panel |
+| 0.19 | Mandates | Leave routines allowed, with limits | 30 days of real use with changes, without a serious failure [Default]; for loads from afar, REQ-1.1 and REQ-1.2 |
+| 0.20 | Whole platform | Operate by conversation all that the modules let a person do, authorizing each act; the place "Platform" complete | Accipiter 0.12; REQ-5.6, REQ-3.6, REQ-4.4, REQ-1.6, REQ-5.7. Each module enters when it is ready |
+| 0.21 | Open | Connect other agents; the thread of the platform complete | — |
+| 0.22 | Hardening | Nothing new: outside review, load, failures, accessibility | A reviewer who did not write it |
+| **1.0** | Stable | Trust contracts that do not change | Every gate, and reach of 100 % (CAP-3.4) |
+
+- **RDM-1.1.** Each version is useful by itself and complete: with its tests, texts, errors and guide. Nothing is left "for later".
+- **RDM-1.2.** The kernel comes before the AI, on purpose: first what limits, then what is limited.
+- **RDM-1.3.** Until 0.14, no version makes a change in a module: only drafts and files that a person finishes. That includes Mergus on one computer and trying unreviewed code where APR-3.5 makes it a `change`.
+- **RDM-1.4.** If a neighbor is late, the order changes; a check is not removed to arrive.
+- **RDM-1.5.** Dates are set by the maintainer when 0.1 begins. Here there are only those that neighbors publish, as "not before". `ornis` can install it from its 0.3.0, without a date yet; until then it is installed by hand.
+- **RDM-1.6.** After 1.0: ontology (ONT), documents of the company, voice, and simulations with official definitions (REQ-2.4).
+- **RDM-1.7.** **One version, five days at most,** counted from the approval of its plan, as in the other modules. What does not fit is divided before beginning, never during. Inside Mergus alone it is shown from its version 1.2.
+- **RDM-1.8.** **What 1.0 does not control.** Reach of 100 % depends on what the other modules open. If they are ready later, 1.0 waits for them, unless the maintainer accepts in writing the functions that stay as `handoff` or `guide` (CAP-3.4).
+
+## RDM-2 Gates of every version
+
+1. Each rule of the version has its test.
+2. No attack of THR-3 works.
+3. The exams pass their minimum, and the result is published.
+4. The checker of C6 finds nothing.
+5. The measures of PRF are published, also those not reached.
+6. A person who did not take part completes the main journey with the guide only.
+7. The maintainer approves.
+
+## RDM-3 Which rules enter each version
+
+- **RDM-3.1.** Each rule enters in exactly one version and never leaves it. `coverage/<version>.md` lists them, and is written and approved with the plan of that version, together with its schemas. The CI fails if a rule is in none of them, in two, or without its test.
+- **RDM-3.2.** Before those lists exist, this is where each chapter begins. What it needs of a later one, waits for it:
+
+| Version | Chapters |
+|---|---|
+| 0.1 | ARC, STO, FMT-1 to FMT-3, CFG, DEL, ERR, OPS, CON, ENG, TEC, TST, CIN, FLU, THR-4 of the process |
+| 0.2 | AUD, FMT-4, THR-7.6 |
+| 0.3 | IDN, PRV, ADM, API, PCE, XPR, THR-4 of the browser; APR-4 on passkeys and administrators; the brake |
+| 0.4 | PLA, CAP, FLW, LIM, RUN, THR-7 |
+| 0.5 | APR, MND-1 and MND-2 |
+| 0.6 | CNX, ACC, CAL-1 to CAL-3, EVD, UND-1.1, UND-1.4, UND-1.5, UND-3.1 |
+| 0.7 | MOD |
+| 0.8 | The rest of UND, MAP, THG-3, PRF |
+| 0.9 | INV, CAL-4 |
+| 0.10 | CAL-5 |
+| 0.11 | MER, IDN-5 |
+| 0.12 | EXP, MEN, BLD |
+| 0.13 | CEY |
+| 0.14 | PCE-6 and XPR in a host |
+| 0.15 | MEM, except the comparison with the result; CRF |
+| 0.16 | WCH, MEM-3.3 |
+| 0.17 | ADV, NTE-7 |
+| 0.18 | The rest of NTE, THG-1, THG-2.1 |
+| 0.19 | MND-3 |
+| 0.20 | CAP-4, ORN, the rest of THG |
+| 0.21 | MCP |
+
+- **RDM-3.3.** Outside these lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-3 and THR-8, which are proved in every version; RDM; and ONT, after 1.0.

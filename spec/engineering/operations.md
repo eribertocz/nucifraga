@@ -1,0 +1,65 @@
+# Operation
+
+## Purpose
+
+State what whoever operates Nucifraga can see, expect and recover, without reading its code.
+
+**Depends on:** `../delivery.md`, `../architecture/storage.md`, `../behavior/administration.md`.
+
+## OPS-1 Commands
+
+- **OPS-1.1.** Exit codes, the same for all commands:
+
+| Code | Meaning |
+|---|---|
+| 0 | Done, or healthy |
+| 1 | It could not be done; the reason is on the screen |
+| 2 | The command was written wrongly |
+| 3 | The configuration or a secret is wrong |
+| 4 | Storage is not available, is locked or is of a newer version |
+| 5 | A verification found an alteration or a difference |
+| 6 | Something it needs did not answer |
+
+- **OPS-1.2.** `probe` answers 0 or 1 within 5 seconds. `version` reads no configuration. Every command has `--json`.
+
+## OPS-2 What it measures
+
+- **OPS-2.1.** Names begin with `nucifraga_`. No label holds a person, a name of the company, a text or an identifier that grows without limit.
+
+| Measure | For |
+|---|---|
+| Missions by kind and end; time to begin and to answer | Is it serving? |
+| Queue and its wait, by lane | Is there enough capacity? |
+| Calls, errors and time, by module and by model provider | Who is failing? |
+| Tokens and money against the allowance | How much does it cost? |
+| Proposals by state; age of the oldest `unknown` | Does something await a person? |
+| Age of the last seal and of its outside copy | Is the record safe? |
+| Refusals by code; quarantines | Is someone trying something? |
+| Size and slowness of storage | Will it last? |
+
+- **OPS-2.2.** It alerts the administrator, inside Nucifraga and by the notices of `ornis`: record that does not verify; outside copy late 15 minutes; a change in `unknown`; storage not writable or with less than a tenth free; a module or every model down 5 minutes; a certificate or secret that it could not read again; 80 % of the allowance; 3 quarantines in an hour [Default].
+- **OPS-2.3.** A log line has `ts`, `level`, `code`, `message`, `request_id`, `trace_id`, `mission` and `replica`. It never has texts of a person or of data.
+
+## OPS-3 Recovering
+
+- **OPS-3.1.** What can be lost is what happened after the last backup, with a directory; with an object store, what its owner lost. RUN-3.3 finds the changes whose intent is in the backup. Later ones are only in the record of each module: the restore names that interval (STO-4.7) and says where to look.
+- **OPS-3.2.** To be working again after a restore of 10 GB: 30 minutes [Target]. Each release restores a real backup of the previous one and measures it.
+- **OPS-3.3.** The administrator can rehearse a restore apart, with `restore --to <empty place>`, which touches nothing alive.
+- **OPS-3.4.** The guide has the steps for: disk full, key lost, storage damaged, provider or address changed (APR-4.17), brake that cannot be released and only administrator gone (APR-4.18), record damaged (RUN-6.3). Losing the installation key loses the content; that of the record can still be verified.
+
+## OPS-4 Size
+
+- **OPS-4.1.** The reference load is 200 persons, 50 with a mission at once, 2,000 questions a day and 100 dashboards opened a minute. The release publishes what it consumed with it: memory, storage by day, requests to the object store and tokens [Target].
+- **OPS-4.2.** What an object store is asked for is bounded: events without effect are grouped (STO-1.6), and an idle replica makes at most 10 requests a minute [Target].
+
+## OPS-5 What it needs from its neighbors
+
+- **OPS-5.1.** `reference/consumed.md` says, for each version, the exact version of each module with which it was tested, the contracts it reads and from which rule. It is generated from the registry, and the CI compares it with the board of dependencies of `ornis`, which is read at the start of each session of specification (DEP-3.3).
+
+## Test cases
+
+| # | Case | Expected | Rule |
+|---|---|---|---|
+| 1 | Search the names of 1,000 invented persons and metrics in logs and measures after a day of use | None | OPS-2.1, OPS-2.3 |
+| 2 | The disk is filled during a mission | It stops without damage; the alert arrives; with space, it goes on | OPS-2.2, OPS-3.4 |
+| 3 | Restore apart while the service runs | The service does not notice | OPS-3.3 |

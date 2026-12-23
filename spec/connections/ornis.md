@@ -1,0 +1,21 @@
+# Ornis: the installation
+
+## Purpose
+
+State what Nucifraga takes from the installer and how it helps its administrator.
+
+**Depends on:** `README.md`, `../behavior/identity.md`.
+
+## ORN-1 Rules
+
+- **ORN-1.1.** Nucifraga does not need `ornis`: any installer can give the same bindings.
+- **ORN-1.2.** It operates the installation by order of an administrator: state, people and roles, backups, restoring, updates, pause, address, provider, growth and removal, with CAP-4. `ornis` offers no door for programs today, so until REQ-5.7 it is `guide`: it explains what an update brings or why the installation is unhealthy, and the person does it on the console.
+- **ORN-1.3.** It never asks for, receives or shows a key, a one-time link or a rescue code.
+
+## Test cases
+
+| # | Case | Expected | Rule |
+|---|---|---|---|
+| 1 | "Add Ana as an author", before REQ-5.7 | The steps, and nothing done | ORN-1.2 |
+| 2 | The administrator pastes a one-time link | It is not stored, and they are advised to cancel it | ORN-1.3 |
+| 3 | The same, with REQ-5.7 | A sheet; signed, `ornis` creates the invitation and sends it; its link is not seen here | ORN-1.2, ORN-1.3 |
