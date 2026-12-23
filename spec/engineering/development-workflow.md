@@ -128,8 +128,11 @@ It is an AI built by AIs, so these are stricter than in the other modules.
 
 ## FLU-11 What is seen
 
-- **FLU-11.1.** No screen is built without the maintainer having seen its sketch, in Spanish, and having said yes to it. The author shows it with what a person does in it, step by step.
+- **FLU-11.1.** **Sketches come with their version.** The author of each version presents the sketch of every screen that enters in it, before opening the issues that build it. It is a link that opens on a phone, in Spanish, light and dark, phone and computer, with what a person does in it step by step, and with its other states: empty, slow, error and without permission. No screen is built without the yes of the maintainer to that sketch.
 - **FLU-11.2.** A change that is seen brings images of before and after, on a phone and on a computer, light and dark.
+- **FLU-11.3.** **The approved sketch is kept** in `spec/doors/sketches/<version>.html`, one page that opens without network, with the exact texts of the screen in Spanish and English. It is the minimum: the real screen asks for no more steps and lacks no state. Where a sketch and a rule differ, the rule wins and the difference is a defect of the specification.
+- **FLU-11.4.** Before the tag, the maintainer sees the real screen beside its sketch. Changing one that they approved is shown with the old and the new side by side, and approved again.
+- **FLU-11.5.** **Texts that do not belong to a screen** (errors, notices, sentences of the kernel) are written by the author in both languages in `spec/reference/texts.md`, with the version that shows them first. The maintainer sees those that a person reads often, and may change any; they are not asked one by one.
 
 ## Test cases
 
