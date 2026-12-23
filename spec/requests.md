@@ -148,8 +148,8 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 
 ## Answers of the modules
 
-Read on 2026-12-23. Each module has its answer, whole, in its issue. **None was refused.** Menura has yet to answer
-its last ten (`menura#1017`) and `ornis` its last ten (`ornis#258`).
+Read on 2026-12-23. Each module has its answer, whole, in its issue. **The 80 are accepted,
+many with changes that make them safer. None was refused.** The versions are those that each module plans.
 
 | Module | Answer | What changes here |
 |---|---|---|
@@ -157,7 +157,8 @@ its last ten (`menura#1017`) and `ornis` its last ten (`ornis#258`).
 | Ceyx, 21 | Accepted, 12 with changes; versions 0.15 to 0.21 | The proof does not name Nucifraga (FMT-6.1); two tokens to check a draft (IDN-3.7) |
 | Mergus, 16 | Accepted, 10 with changes; versions 0.10 to 1.4 | What the statement of Mergus alone proves (IDN-2.6). Running a schedule asks for `administer` |
 | Accipiter, 1 and 10 | Accepted, 7 with changes; versions 0.8 to 0.12. REQ-3.13 and REQ-3.16 after its 1.0 | Its condition for the proof is answered in FMT-6.5: the keys cannot be invented by Nucifraga |
-| Menura, 1 | Accepted for 1.8, already specified | — |
+| Ornis, last 10 | Accepted, 7 with changes; C6 1.3, and its 0.6 to 1.2. Its places wait for the maintainer | Clients to prepare and for mandates (IDN-3.6, IDN-3.8); the gravest acts end on a page of `ornis` (ORN-1) |
+| Menura, 1 and 10 | Accepted, 9 with changes; versions 1.8 to 1.11, the last ones tentative | Goals and events are tables, so they change without a release of the model; an influence is never a formula |
 
 ## One that already exists
 
