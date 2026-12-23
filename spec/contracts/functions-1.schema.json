@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Functions that a module offers",
+  "description": "One file for each release. It lists every function that the module offers to a person or a program.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "module", "version", "functions"],
+  "properties": {
+    "format": { "const": "1.0" },
+    "module": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "name", "effect", "permissions", "since", "programs"],
+        "properties": {
+          "id": { "description": "Stable and never reused; unique in the file.", "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$" },
+          "kind": { "enum": ["route", "command", "tool", "screen"] },
+          "name": { "description": "The route with its method, the command, the tool, or the address of the screen.", "type": "string", "minLength": 1, "maxLength": 300 },
+          "effect": { "description": "read: changes nothing. prepare: only what nobody else sees. change: anything else.", "enum": ["read", "prepare", "change"] },
+          "permissions": { "description": "All that are needed. Empty: only to be signed in, or nothing.", "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "since": { "description": "First version of the module that has it.", "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+          "programs": { "description": "no: only a person on the screen. yes: also a program with a token. proof: also a program, with the proof of the person for that act.", "enum": ["no", "yes", "proof"] },
+          "same_as": { "description": "Other identifiers of this file that do the same by another way.", "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        }
+      }
+    }
+  }
+}

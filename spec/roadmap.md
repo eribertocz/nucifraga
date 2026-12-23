@@ -40,7 +40,7 @@ State the order in which it is built, what each version gives and what it waits 
 - **RDM-1.4.** If a neighbor is late, the order changes; a check is not removed to arrive.
 - **RDM-1.5.** Dates are set by the maintainer when 0.1 begins. Here there are only those that neighbors publish, as "not before". `ornis` can install it from its 0.3.0, without a date yet; until then it is installed by hand.
 - **RDM-1.6.** After 1.0: ontology (ONT), documents of the company, voice, and simulations with official definitions (REQ-2.4).
-- **RDM-1.7.** **One version, five days at most,** counted from the approval of its plan, as in the other modules. What does not fit is divided before beginning, never during. Inside Mergus alone it is shown from its version 1.2.
+- **RDM-1.7.** **One version, five days at most,** counted from the approval of its plan, as in the other modules. Four are to build and one of freeze, where only fixes enter. If it ends before, the later ones move forward, never before what they need of a neighbor. What does not fit is divided before beginning, never during. Inside Mergus alone it is shown from its version 1.2.
 - **RDM-1.8.** **What 1.0 does not control.** Reach of 100 % depends on what the other modules open. If they are ready later, 1.0 waits for them, unless the maintainer accepts in writing the functions that stay as `handoff` or `guide` (CAP-3.4).
 
 ## RDM-2 Gates of every version
