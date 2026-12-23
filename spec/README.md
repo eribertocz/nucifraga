@@ -13,6 +13,7 @@ person's authority. This specification is normative for it.
 - **Everybody** starts with [`01-vision.md`](01-vision.md) and [`02-principles.md`](02-principles.md).
 - **Implementers** read `02-principles.md`, `engineering/standards.md` and the files their issue lists. Nothing else.
 - **The specification author** reads everything.
+- **How we work,** and what only the maintainer does: [`engineering/development-workflow.md`](engineering/development-workflow.md).
 - `roadmap.md`, `requests.md` and `decisions/` explain order and reasons; rules win over them.
 
 | Part | Question it answers |

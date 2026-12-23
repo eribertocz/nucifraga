@@ -22,5 +22,5 @@
   "0.21": ["MCP", "THG-2.2"],
   "0.22": ["OPS-4.1", "THR-7.5", "THR-7.7", "THR-6.5"],
   "1.0": ["DEL-3.3"],
-  "none": ["CNV", "ONT", "PRI", "RDM", "REQ", "THR-1", "THR-2", "THR-3", "THR-5", "THR-6", "THR-8", "VIS"]
+  "none": ["CNV", "ONT", "PRI", "RDM", "REQ", "THR-1", "THR-2", "THR-3", "THR-5", "THR-6", "THR-8", "VIS", "FLU-2", "FLU-4", "FLU-5", "FLU-6", "FLU-7", "FLU-8", "FLU-9"]
 }
