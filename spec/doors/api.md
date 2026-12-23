@@ -32,6 +32,8 @@ State the only door to the engine. The screens use it as any other client.
 | `POST /v1/proposals/{id}/decision` | Approve or reject | **Person only**, own address |
 | `POST /v1/proposals/{id}/cancel` | Cancel | Person |
 | `POST /v1/proposals/{id}/continue` | Go on, or not, with an act that the brake left half done (RUN-6.2) | **Person only** |
+| `POST /v1/proposals/{id}/leave` | Leave a half as it is (APR-4.20) | Person |
+| `POST /v1/removal/object` | Object to being removed (IDN-4.6) | Whoever is being removed, with their passkey |
 | `POST /v1/proposals/{id}/handed`, `/outcome` | Opened or done in its module; what was seen of one `unknown` | Person |
 | `POST /v1/missions/{id}/confirm` | Accept an order to operate (PLA-2.6) or a wider envelope (PLA-2.4) | **Person only** |
 | `GET`, `POST /v1/mandates`; `POST /{id}/stop`, `/{id}/resume` | Mandates | **Person only** |
@@ -61,7 +63,7 @@ State the only door to the engine. The screens use it as any other client.
 | `GET /v1/map` | The thread (MAP) | Person, program |
 | `GET /v1/capabilities` | What it can do for whoever asks | Person, program |
 | `GET`, `PUT /v1/admin/policy`; `POST /v1/admin/brake` | Policy; brake | Administrator, person |
-| `GET /v1/admin/health`, `/usage`, `/quality`, `/models`; `POST /v1/admin/models/{m}/exam` | Operate | Administrator |
+| `GET /v1/admin/health`, `/usage`, `/quality`, `/models`; `POST /v1/admin/models/{m}/exam`, `/exam/stop` | Operate | Administrator |
 | `GET /v1/admin/quarantine`; `POST /{q}/release` | What is set apart; release it (THR-7.2) | Administrator; person, their own |
 | `POST /v1/admin/drill` | Attack yourself | Administrator |
 | `GET /v1/audit`; `GET /v1/audit/export`; `POST /v1/audit/verify` | Record | Auditor |
@@ -76,7 +78,7 @@ State the only door to the engine. The screens use it as any other client.
 | `GET /v1/admin/passkeys`; `POST /{k}/sign`, `/{k}/cancel` | Passkeys that wait | Administrator |
 | `GET`, `POST /v1/admin/administrators`; `POST /{p}/withdraw` | Accept and withdraw administrators | Administrator |
 | `POST /v1/admin/persons/{p}/end-sessions`, `/cut`, `/return`, `/remove` | End their sessions; cut at once; let return; remove (IDN-4.6, IDN-4.7) | Administrator |
-| `POST /v1/admin/forget`, `/keep`; `GET /v1/admin/withdraw`; `GET /v1/admin/export` | Forget a value; keep because of a claim; what stays outside; what is of the company | Administrator |
+| `POST /v1/admin/forget`, `/keep`; `GET`, `POST /v1/admin/withdraw`; `GET /v1/admin/export`; `POST /v1/admin/clock` | Forget a value; keep because of a claim; what stays outside, and end it (DEL-5.2); what is of the company; confirm the date (FMT-3.7) | Administrator |
 | `POST /v1/admin/mandates/stop`, `/{id}/stop` | Stop all; one | Administrator |
 | `POST /v1/admin/damage`, `/configuration`, `/restore` | Sign a damage (RUN-6.3), a difference (CFG-1.4), a restore (STO-4.4) | Administrator |
 | `POST /v1/admin/replace/cancel` | Cancel an `enroll --replace` | Whoever APR-4.18 says, with their passkey |

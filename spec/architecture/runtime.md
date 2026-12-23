@@ -27,7 +27,7 @@ State how a mission lives: its states, how it survives a crash, and how an effec
 - **RUN-1.5.** A mission waiting for a person expires after 7 days [Default].
 - **RUN-1.6.** **Paused** is not a state but a mark that the brake or an upgrade puts on any of them: nothing new starts until it is removed. The kernel ends as `cancelled`, with `NUC_RUN_QUARANTINED`, a mission of THR-7.2.
 - **RUN-1.7.** A final mission does not come back. Correcting or continuing it creates another one, linked to it, that uses again what is still valid.
-- **RUN-1.8.** **The identifier of a mission is calculated,** not drawn: the first 32 digits of the HMAC-SHA-256, with the key `names`, of the person, the program and the key of the client; or of the watch, mandate or round and the instant or load that made it due. As event 1 can be created only once, two replicas cannot begin the same one twice.
+- **RUN-1.8.** **The identifier of a mission is calculated,** not drawn: from the person, the program and the key of the client; or from the watch, mandate or round and the instant or load that made it due (FMT-2.9). As event 1 can be created only once, two replicas cannot begin the same one twice.
 
 ## RUN-2 One owner at a time
 

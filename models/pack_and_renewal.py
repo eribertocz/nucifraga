@@ -57,7 +57,7 @@ def renew(claim, tell_apart):
                 else:
                     n = claims.count(kept)
                     if n == 0: yield f'{i} writes renewing', (prov, kept, claims + (kept,), removed, trouble, put('call', kept, False), end)
-                    elif n == 1: yield f'{i} waited 30 s, writes renewing', (prov, kept, claims + (kept,), removed, True, put('call', kept, True), end)
+                    elif n < 4: yield f'{i} waited 30 s, writes renewing', (prov, kept, claims + (kept,), removed, True, put('call', kept, True), end)
             if step == 'call':
                 yield f'{i} stops', (prov, kept, claims, removed, True, put('gone', 0, False), end)
                 if prov == tok: yield f'{i} renews', (tok + 1, kept, claims, removed, trouble, put('write', tok + 1, unsure), end)

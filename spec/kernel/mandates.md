@@ -17,7 +17,7 @@ cannot grow by themselves.
 - **MND-1.6.** Granting one asks a fresh sign-in and is signed with the passkey (IDN-2.5, APR-4.10). Resuming a paused one is signed in the same way.
 
 - **MND-1.7.** **Test against the past.** Before granting, the kernel shows what the mandate would have done in the last 30 days with the history the modules keep: how many times, on what, and when it would have stopped. If there is no history, it says so.
-- **MND-1.8.** Mandates of one person on the same target and capability share one limit: the lowest of theirs, per day and in total. Each use is reserved first in the stream `uses/<h>`, where `<h>` is the first 32 digits of the HMAC-SHA-256 of person, capability and target with the key `names`, and then in that of the mandate. A use reserved only in the first counts as used.
+- **MND-1.8.** Mandates of one person on the same target and capability that have not ended share their limits: the lowest per day of them; and, for the total, each one counts every use since its own start, whichever mandate made it. Each use is reserved first in the stream `uses/<h>` (FMT-2.9), and then in that of the mandate. A use reserved only in the first counts as used.
 
 ## MND-2 Running under a mandate
 

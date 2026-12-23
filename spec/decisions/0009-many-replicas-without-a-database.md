@@ -17,6 +17,8 @@ reference load, 180 days are 360,000 missions; without help, each start would re
 
 `models/pack_and_renewal.py` explores every order of the pack and of the renewal. It found that a slow replica
 whose token another one renewed would have taken its person for removed: that is why whoever is refused reads
-the stream again before concluding. The feeds and the slices have no model yet: 0.3 and 0.4 begin with it.
+the stream again before concluding. `models/replicas.py` does the same with the
+feeds, the slices and the clock. It found that work must be announced before it is born, that an old feed is marked last, and that
+what a slow replica reserved cannot be given back: the first design lost missions and passed the limit.
 
 The load is tried in 0.2 (TST-2.4) and 0.4 (TST-2.5), before the rest is built on it.
