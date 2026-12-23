@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "An error",
+  "description": "ERR-1.9. The texts come in the language of the person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "code",
+    "class",
+    "message",
+    "did_not_happen",
+    "what_to_do",
+    "retry",
+    "request_id"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.error"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^NUC_[A-Z]+(_[A-Z0-9]+)+$",
+      "maxLength": 64
+    },
+    "class": {
+      "enum": [
+        "invalid",
+        "not_signed_in",
+        "not_allowed",
+        "not_found",
+        "conflict",
+        "limit",
+        "unavailable",
+        "refused_by_model",
+        "internal"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "did_not_happen": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "what_to_do": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "retry": {
+      "description": "no; yes; or after: when the header Retry-After, a new reading or a sign-in allows it.",
+      "enum": [
+        "no",
+        "yes",
+        "after"
+      ]
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "module": {
+      "enum": [
+        "accipiter",
+        "ceyx",
+        "menura",
+        "mergus",
+        "ornis"
+      ]
+    },
+    "module_code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  },
+  "dependentRequired": {
+    "module_code": [
+      "module"
+    ]
+  }
+}

@@ -76,4 +76,6 @@ and the CI compares this table with the code (ERR-1.7).
 | `NUC_STO_DAMAGED` | `internal` | Something kept is damaged | Restore a copy |
 | `NUC_STO_LOCKED` | `conflict` | Another process uses the storage | Stop it first |
 | `NUC_STO_NOT_CONDITIONAL` | `invalid` | That storage does not prevent writing twice. It does not start | Use one of those tested |
-| `NUC_STO_REMOVALS_MISSING` | `unavailable` | The list of removed persons is missing after a restore. It does not open | Give the list, wait for the outside place, or use `enroll --replace` |
+| `NUC_STO_KEY` | `invalid` | That key does not open the data. Nothing was touched | Put the right installation key |
+| `NUC_STO_NOT_EMPTY` | `conflict` | The place to restore to is not empty. Nothing was touched | Give an empty one |
+| `NUC_STO_REMOVALS_MISSING` | `unavailable` | The list of removed persons is missing after a restore. It is not open to persons | An administrator opens it to only reading, or waits for the outside place |

@@ -10,8 +10,8 @@ State the order in which it is built, what each version gives and what it waits 
 
 | Version | Name | A person can | Waits for |
 |---|---|---|---|
-| 0.1 | Foundations | Install it, check it and withdraw it. Storage on disk, encryption, formats, delivery | — (the provider was proved on 2026-12-23, REQ-5.1) |
-| 0.2 | Record | Verify the record with a separate program; back up and restore; storage on an object store | — |
+| 0.1 | Foundations | Install it, check it, back it up, restore it and withdraw it. Storage on disk, encryption, formats, delivery | — |
+| 0.2 | Record | Verify the record with a separate program, also with its copy outside; storage on an object store | — |
 | 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.17 to REQ-5.20 to be installed by `ornis` |
 | 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
 | 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules. FMT-6 and its kit are published | — |
@@ -43,6 +43,17 @@ State the order in which it is built, what each version gives and what it waits 
 - **RDM-1.7.** **One version, five days at most,** counted from the approval of its plan, as in the other modules. Four are to build and one of freeze, where only fixes enter. If it ends before, the later ones move forward, never before what they need of a neighbor. What does not fit is divided before beginning, never during. Inside Mergus alone it is shown from its version 1.2.
 - **RDM-1.8.** **What 1.0 does not control.** Reach of 100 % depends on what the other modules open. If they are ready later, 1.0 waits for them, unless the maintainer accepts in writing the functions that stay as `handoff` or `guide` (CAP-3.4).
 
+- **RDM-1.9.** **Milestones.** They only group versions, to say where the work is; what is published is always a version:
+
+| Milestone | Versions | When it is reached |
+|---|---|---|
+| 1. Safe foundations | 0.1 to 0.5 | It is installed, persons enter, and everything is recorded and signed |
+| 2. It answers | 0.6 to 0.10 | It gives figures with their proof, investigates causes and projects |
+| 3. Specialist | 0.11 to 0.13 | It helps with Mergus, writes in each language and prepares dashboards |
+| 4. It lives in the platform | 0.14 to 0.18 | Inside Ceyx, it makes changes with a signature, remembers, watches, advises and signals |
+| 5. It does all | 0.19 to 0.21 | Allowed routines, parity with every module, and other agents |
+| 6. Ready | 0.22 and 1.0 | Reviewed from outside, and stable |
+
 ## RDM-2 Gates of every version
 
 1. Each rule of the version has its test.
@@ -55,31 +66,6 @@ State the order in which it is built, what each version gives and what it waits 
 
 ## RDM-3 Which rules enter each version
 
-- **RDM-3.1.** Each rule enters in exactly one version and never leaves it. `coverage/<version>.md` lists them, and is written and approved with the plan of that version, together with its schemas. The CI fails if a rule is in none of them, in two, or without its test.
-- **RDM-3.2.** Before those lists exist, this is where each chapter begins. What it needs of a later one, waits for it:
-
-| Version | Chapters |
-|---|---|
-| 0.1 | ARC, STO, FMT-1 to FMT-3, FMT-5, CFG, DEL, ERR, OPS, CON, ENG, TEC, TST, CIN, FLU, THR-4 of the process |
-| 0.2 | AUD, FMT-4, THR-7.6 |
-| 0.3 | IDN, PRV, ADM, API, PCE, XPR, THR-4 of the browser; APR-4 on passkeys and administrators; the brake |
-| 0.4 | PLA, CAP, FLW, LIM, RUN, THR-7 |
-| 0.5 | APR, MND-1 and MND-2, FMT-6 |
-| 0.6 | CNX, ACC, CAL-1 to CAL-3, EVD, UND-1.1, UND-1.4, UND-1.5, UND-3.1 |
-| 0.7 | MOD |
-| 0.8 | The rest of UND, MAP, THG-3, PRF |
-| 0.9 | INV, CAL-4 |
-| 0.10 | CAL-5 |
-| 0.11 | MER, IDN-5 |
-| 0.12 | EXP, MEN, BLD |
-| 0.13 | CEY |
-| 0.14 | PCE-6 and XPR in a host |
-| 0.15 | MEM, except the comparison with the result; CRF |
-| 0.16 | WCH, MEM-3.3 |
-| 0.17 | ADV, NTE-7 |
-| 0.18 | The rest of NTE, THG-1, THG-2.1 |
-| 0.19 | MND-3 |
-| 0.20 | CAP-4, ORN, the rest of THG |
-| 0.21 | MCP |
-
-- **RDM-3.3.** Outside these lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-2, THR-3, THR-5, THR-6 and THR-8, which are proved in every version; RDM and REQ; and ONT, after 1.0.
+- **RDM-3.1.** Each rule enters in exactly one version and never leaves it. `coverage/assignment.json` says which, and `tools/coverage.py` writes from it `coverage/<version>.md`. The CI fails if a rule is in no version or in two, if a list is not up to date, or if a rule of a released version has no test. A rule that needs something of a later version waits, in that part, for it.
+- **RDM-3.2.** **The plan of a version** is `plans/<version>.md`: what enters and what does not, its schemas, a test for each rule that has none, and its issues by area (FLU-1.6). It is written and approved before its first line of code.
+- **RDM-3.3.** Outside the lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-2, THR-3, THR-5, THR-6 and THR-8, which are proved in every version; RDM and REQ; and ONT, after 1.0.

@@ -4,7 +4,7 @@
 
 List what is missing or could be better in each module, found while designing the connections. They are
 proposals: each module decides. Each one is a complete sheet in `requests/`: the problem, what is asked,
-how to know that it is done, and what happens without it. The list says which were sent.
+how to know that it is done, and what happens without it. The list names the issue of each one.
 
 **Depends on:** `connections/README.md`, `architecture/formats.md` (FMT-6).
 
@@ -20,8 +20,8 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 - **Kind.** **N**, Nucifraga needs it for something of its own; **P**, it improves the platform also without Nucifraga.
 - **Needed for** is the version of Nucifraga (`roadmap.md`) that waits for it, unless it says otherwise. Without it, that version comes out with what "Without it" says.
 - **After** is what has to exist before.
-- The maintainer approves them. Then each one is opened as one issue in the repository of its module, with the text of its sheet (`tools/requests.py --issue <number>`), after looking there for one that already asks for it.
-- The numbers that are missing were withdrawn, joined or passed to another module, and are not used again.
+- A new one is approved by the maintainer and then opened in the repository of its module, with the text of its sheet (`tools/requests.py --issue <number>`), after looking there for one that already asks for it.
+- Numbers are not consecutive, and are never used again.
 
 ## Which come first
 
@@ -146,38 +146,21 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 
 <!-- end of index -->
 
-## Answers of the modules
+## What the modules answered
 
-Read on 2026-12-23. Each module has its answer, whole, in its issue. **The 80 are accepted,
-many with changes that make them safer. None was refused.** The versions are those that each module plans.
+Read on 2026-12-23. The answer of each one is in its issue. **All are accepted, many with changes that make
+them safer,** and the rules cited here already follow those changes. The versions are those each module plans.
 
-| Module | Answer | What changes here |
+| Module | When | Changes that matter here |
 |---|---|---|
-| Ornis, first 11 | Accepted. The fields are in C6 1.2, still a draft | Two clients (IDN-3.6), one token for each module (IDN-3.7), persons in a file (DEL-4.1), the page to sign a restore (STO-4.3) |
-| Ceyx, 21 | Accepted, 12 with changes; versions 0.15 to 0.21 | The proof does not name Nucifraga (FMT-6.1); two tokens to check a draft (IDN-3.7) |
-| Mergus, 16 | Accepted, 10 with changes; versions 0.10 to 1.4 | What the statement of Mergus alone proves (IDN-2.6). Running a schedule asks for `administer` |
-| Accipiter, 1 and 10 | Accepted, 7 with changes; versions 0.8 to 0.12. REQ-3.13 and REQ-3.16 after its 1.0 | Its condition for the proof is answered in FMT-6.5: the keys cannot be invented by Nucifraga |
-| Ornis, last 10 | Accepted, 7 with changes; C6 1.3, and its 0.6 to 1.2. Its places wait for the maintainer | Clients to prepare and for mandates (IDN-3.6, IDN-3.8); the gravest acts end on a page of `ornis` (ORN-1) |
-| Menura, 1 and 10 | Accepted, 9 with changes; versions 1.8 to 1.11, the last ones tentative | Goals and events are tables, so they change without a release of the model; an influence is never a formula |
+| Ornis | C6 1.2 and 1.3; its 0.6 to 1.2 | Several clients (IDN-3.6, IDN-3.8), one token for each module (IDN-3.7), persons in a file (DEL-4.1), the page to sign a restore (STO-4.3), who can open after it (STO-4.4), the gravest acts end on a page of `ornis` (ORN-1) |
+| Ceyx | 0.15 to 0.21 | Two tokens to check a draft (IDN-3.7); in a shared folder, `ceyx:edit` only proposes (CEY-1.2) |
+| Mergus | 0.10 to 1.4 | What the statement of Mergus alone proves (IDN-2.6); running a schedule asks for `administer` |
+| Accipiter | 0.8 to 0.12; REQ-3.13 and REQ-3.16 after its 1.0 | Its own list of accepted keys (FMT-6.12) |
+| Menura | 1.8 to 1.11, the last ones tentative | Goals and events are tables, so they change without a release of the model; an influence is never a formula |
 
 ## One that already exists
 
-Lasting notices in Ceyx for every module were already asked by `ornis` (OPEN-4). No new issue is opened.
-With the approval of the maintainer, a comment is added there: that a module can create and close a notice
-**for one person**; that "a change awaits your approval" is one of its kinds; and that its button opens the
-address of that module (REQ-4.7). Without it, Nucifraga has its own tray.
-
-## Withdrawn
-
-| Was | Why |
-|---|---|
-| REQ-1.3, notice of publications of Mergus | Better for all the modules at once: REQ-5.23 |
-| REQ-2.7, second half: how much each segment contributes | It is a calculation over the data, so of Accipiter: REQ-3.13 |
-| REQ-3.1, test of the token | It is the same test as REQ-5.1 |
-| REQ-3.2, subtotals in Accipiter | What Menura adds arrives by itself (RDM-5.3 of Accipiter) |
-| REQ-3.3, a stream of new data | Better for all the modules at once: REQ-5.23 |
-| REQ-4.5, notices | It exists as OPEN-4 |
-| REQ-5.3, common names | The form is of Ceyx, and only Accipiter lacks it: REQ-3.12 |
-| REQ-5.4, common number of a request | REQ-1.16 and REQ-4.21 in each module, and REQ-5.26 to use it |
-| REQ-5.5, a switch of only reading | It returns, complete, as REQ-5.24 |
-| REQ-5.6, common form of the proof | It is of Nucifraga to publish it: FMT-6 |
+Lasting notices in Ceyx for every module are already asked by `ornis` (OPEN-4). Nucifraga needs of them that a
+module can create and close a notice **for one person**; that "a change awaits your approval" is one of their
+kinds; and that their button opens the address of that module (REQ-4.7). Without it, Nucifraga has its own tray.

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A stored event",
+  "description": "FMT-3.3. The body has its own schema, by kind of stream and schema_version. Encrypted, it is only key and data (FMT-5.3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "n",
+    "kind",
+    "schema_version",
+    "at",
+    "replica",
+    "body",
+    "previous"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.stored_event"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "n": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "kind": {
+      "enum": [
+        "person",
+        "conversation",
+        "incidents",
+        "notices",
+        "mission",
+        "proposal",
+        "mandate",
+        "watch",
+        "decision",
+        "craft",
+        "vocabulary",
+        "seals",
+        "audit",
+        "authority",
+        "sessions",
+        "usage",
+        "models",
+        "egress",
+        "signals",
+        "quality",
+        "aliases"
+      ]
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+    },
+    "replica": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "body": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "data"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^keys/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$"
+            },
+            "data": {
+              "type": "string",
+              "minLength": 38,
+              "maxLength": 1500000,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "not": {
+            "required": [
+              "key",
+              "data"
+            ]
+          }
+        }
+      ]
+    },
+    "previous": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

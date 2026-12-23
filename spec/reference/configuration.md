@@ -8,8 +8,8 @@ State every key that the administrator writes before the start. What is governed
 
 ## CFG-1 Rules
 
-- **CFG-1.1.** One TOML file. An unknown key is an error that suggests the nearest one. A secret is never a value: it is `{ file = "<path>" }`, as C6 asks (DLV-6.4).
-- **CFG-1.2.** Each key says its default and limits. All need a restart except certificates, authorities and secrets, which are read again. This table is generated from the code, and the CI compares it.
+- **CFG-1.1.** One TOML file. An unknown key is an error that suggests the nearest one. A secret is never a value: it is `{ file = "<path>" }`, as C6 asks (DLV-6.4). `server.tls_key` is a path in text, as the certificate (DLV-6.7), and its file is as private as the others.
+- **CFG-1.2.** Each key says its default and limits. All need a restart except certificates, authorities and secrets, which are read again. This table is generated from the code, and the CI compares it. Every version accepts the whole file and checks its form; `check` lists the keys that have no effect yet in that version.
 - **CFG-1.3.** With only the required ones, everything is safe: nothing leaves and nothing changes without asking.
 - **CFG-1.4.** Here is only what must be known before starting. What an administrator signs while running (which classes a model may receive, its role, levels, allowances of persons and roles, mandates, programs, and models connected on the screen) is policy (ADM-1.1) and has no key here, so that whoever edits a file cannot lower a protection. Of what is here, ADM-1.1 only shows it: the limit of the installation, the MCP door and the outside copy. The last configuration accepted is in `authority` (FMT-4.6). If a file changes the outside copy, the issuers, the groups or a signing key, raises that limit, opens that door, adds a model from outside or shortens what is kept, it starts in `read_only` until an administrator signs the difference. What `ornis` changes goes the same way. The first configuration is accepted with `enroll`.
 
@@ -58,7 +58,7 @@ address = "https://nucifraga.example.com"
 listen_address = "127.0.0.1"
 listen_port = 47403
 tls_certificate = "/etc/nucifraga/tls.crt"
-tls_key = { file = "/etc/nucifraga/tls.key" }
+tls_key = "/etc/nucifraga/tls.key"     # a path, like the certificate: C6, DLV-6.7
 tls_trust_bundle = "/etc/nucifraga/ca.pem"
 
 [storage]

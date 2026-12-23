@@ -8,7 +8,7 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 
 ## DEL-1 What is delivered
 
-- **DEL-1.1.** From the first version, complete C6 1.1 as a `service`: files for Linux, macOS (both processors) and Windows, and an image; with checksums, signature, provenance and list of components. Linux on ARM also.
+- **DEL-1.1.** From the first version, complete C6 as a `service`, in the newest version that the published checker knows: files for Linux, macOS (both processors) and Windows, and an image; with checksums, signature, provenance and list of components. Linux on ARM also.
 - **DEL-1.2.** One program, with the screens inside; and apart, `nucifraga-verify`, the small verifier of THR-7.6. License Apache-2.0.
 - **DEL-1.3.** The image has only the program, without a system shell or administrator user.
 - **DEL-1.4.** What C6 asks and is easy to forget: works with glibc 2.34; the program of the image is the same, byte for byte; `LICENSE` and `NOTICES` at the root; one signature bundle for each file; components in CycloneDX with their licenses; release sheet with every generated secret and every place with state, caches included; log in JSON Lines (DLV-7.4); each exit code listed; archives and images that can be read in only one way, without links that leave them (DLV-3.8, DLV-3.9, DLV-14.11); a new entry in the compatibility table, which also attaches its previous form (CMP-7.4); ordered stop also on Windows; health answers that reveal nothing; published advisories; and the checker of `ornis` before publishing.
@@ -25,17 +25,18 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 - **DEL-3.1.** With several replicas and without `ornis`, without stopping. `ornis` pauses the whole platform to upgrade it (UPG-1.10): missions wait and continue. It starts after the other modules and stops before them.
 - **DEL-3.2.** Before it, `ornis` makes a copy. Returning to the previous version is restoring that copy (STO-4.6); if the upgrade did not end, `ornis` undoes it as STO-4.8 says. A start that migrates may last up to 60 minutes (UPG-1.20 of `ornis`), and says how much is left.
 - **DEL-3.3.** Support: the last two minor versions receive security corrections.
-- **DEL-3.4.** A withdrawn version says so at its start, and to the administrator.
+- **DEL-3.4.** A withdrawn version is marked in its release and has an advisory, which `ornis` reads and tells the administrator. Nucifraga does not go out to look for it.
 
 ## DEL-4 Duties with the platform
 
 - **DEL-4.1.** **What `ornis` asks for,** by command and through the local socket: `sessions end <file>`; `persons remove <file>` (IDN-4.6); `aliases apply <file>` with the accounts joined, and `aliases undo <file>`; and `persons without-passkey --count`, with one number and no names. The persons, each with issuer and subject, travel in the file, never as arguments, which other users of the computer can read. Each one is recorded and can be repeated without harm. On joining, shared decisions pass at once to the person who remains; conversations and memory, when they prove to be both (PRV-4.3); grants, mandates and passkeys do not pass: they are given again. On separating, each thing returns to whom it was.
 - **DEL-4.2.** It trusts the additional authorities of `tls_trust_bundle`.
-- **DEL-4.3.** While it listens only on the computer itself it accepts `http://localhost:<port>` for its own address and for its issuer, and declares `loopback_http` (C6 1.1); in the mode `local`, its address is that of IDN-5.8. With any other address without `https` it refuses to start. As browsers reserve `__Host-` for `https`, the cookie then has a name of its own with the port in it, and everything else stays the same.
+- **DEL-4.3.** While it listens only on the computer itself it accepts `http://localhost:<port>` for its own address and for its issuer, and declares `loopback_http` (C6 1.1); in the mode `local`, its address is that of IDN-5.8. With any other address without `https` it refuses to start.
 - **DEL-4.4.** It keeps its table of what it needs from each module, and tells `ornis` the UTC hour of its nightly runs, so as not to coincide (DEP-4.3).
 - **DEL-4.5.** **The common test of the platform (C2).** Nucifraga is one of its channels: with a precise reading (UND-1.5) it gives the same canonical figure, receipt and refusal as Ceyx and Accipiter, in Spanish and English, without a model or a secret from outside.
 - **DEL-4.6.** The release sheet also states what is easy to forget: bindings and which keys, what it accepts and provides, resources, 30 seconds to stop, several issuers, an image also for ARM, the path of the workflow that signs, and that the configuration of the previous minor version stays valid.
 - **DEL-4.7.** `ornis` keeps its requests to this module in an issue of this repository. It is answered, with what is adopted and in which version, by the maintainer or with their approval.
+- **DEL-4.8.** As browsers reserve `__Host-` for `https`, with `http` on the computer itself (DEL-4.3) the cookie has a name of its own with the port in it, and everything else stays the same.
 
 ## Codes
 

@@ -1,6 +1,6 @@
 # 0008 Signals: how the AI enters the screens of others
 
-**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** NTE. **Date:** 2026-12-23. Six separate investigations: data tools, general
+**Rules:** NTE. Six separate investigations: data tools, general
 software, official guides, science, technology, and the screens of Ceyx, Mergus and `ornis`.
 
 ## Decision
@@ -30,15 +30,15 @@ Borrowed: target, body and reason from the [W3C annotations](https://www.w3.org/
 versioned catalog from A2UI; accessibility from [WCAG 2.2](https://www.w3.org/TR/WCAG22/) (1.4.1, 1.4.11,
 1.4.13, 2.5.8, 4.1.3).
 
-## What it changed of the first design
+## Discarded
 
-| Before | Now | Why |
+| Discarded | Chosen | Why |
 |---|---|---|
 | A dot with a ring; square and diamonds by certainty | One sign of its own; certainty in words | In Ceyx the dot is "has filters", the ring is focus, and forms identify series |
 | Only discreet signs | With a fixed counter | The discreet is missed |
 | Its own rule for "late" always | That of Mergus, if there is one | Two rules would contradict each other on one screen |
-| Repeated notices of certificates, few rows, duration | Removed | The modules already give them |
-| A line at the top with incomplete data | Removed | It would compete with three bands of Ceyx and move the content |
+| Notices of certificates, few rows, duration | None | The modules already give them |
+| A line at the top with incomplete data | None | It would compete with three bands of Ceyx and move the content |
 | Buttons on approaching | Text on approaching; buttons on touching | The tooltip of Ceyx never has acts |
 | Notes with no moment | Tied to filters, date and version | No product documents telling that a note became old |
 

@@ -31,8 +31,7 @@ in data can neither command nor escape.
 - **FLW-2.3.** The only exits from a mission are: the person it serves; the module being called; a model provider allowed for those classes; a program that the administrator registered, for its classes; and the audit record, without values. Measures (OPS-2) carry only codes, counts and times: no person, name or text. There is no other exit: no mail, no address, no outside call.
 - **FLW-2.4.** An argument that a person typed for one module is not sent to another unless the plan says so and the type matches.
 - **FLW-2.5.** A choice of branch made on a value of origin `data`, `author` or `model` lowers to that origin everything the branch produces.
-- **FLW-2.6.** Withdrawn.
-- **FLW-2.7.** **A program is an exit.** The administrator registers each one and says the classes it may receive; by default, none; without that, `NUC_IDN_PROGRAM_NOT_REGISTERED`. It sees only the missions it opened and, of their proposals, that they exist and how they ended, not their content. What it receives is in the egress ledger, and the person sees it in "what left".
+- **FLW-2.6.** **A program is an exit.** The administrator registers each one and says the classes it may receive; by default, none; without that, `NUC_IDN_PROGRAM_NOT_REGISTERED`. It sees only the missions it opened and, of their proposals, that they exist and how they ended, not their content. What it receives is in the egress ledger, and the person sees it in "what left".
 
 ## FLW-3 Text is never an instruction
 

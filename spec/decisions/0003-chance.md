@@ -1,6 +1,6 @@
 # 0003 Demand more evidence the more places are examined
 
-**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** INV-4, CAL-3, CAL-4, CAL-5. **Program:** `models/chance.py`, 2,000 runs, invented data.
+**Rules:** INV-4, CAL-3, CAL-4, CAL-5. **Program:** `models/chance.py`, 2,000 runs, invented data.
 
 | Test | Result |
 |---|---|

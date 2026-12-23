@@ -4,10 +4,9 @@ Nucifraga is the intelligence of the Ornis platform: it understands what a perso
 every module of the platform as its tools, proves what it states and changes nothing without a
 person's authority. This specification is normative for it.
 
-> **Status: approved by the maintainer on 2026-12-23,** part by part
-> ([`decisions/approvals.md`](decisions/approvals.md)). There is no code yet. What is still to be
-> proved, or only the maintainer can decide, is in
-> [`decisions/open.md`](decisions/open.md).
+> There is no code yet. What is still to be proved, or only the maintainer can decide, is in
+> [`decisions/open.md`](decisions/open.md). Which rules enter each version is in
+> [`../coverage/`](../coverage/), and what 0.1 builds, in [`../plans/0.1.md`](../plans/0.1.md).
 
 ## How to read it
 
@@ -33,7 +32,7 @@ person's authority. This specification is normative for it.
 
 - **CNV-1.1.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174. Departing from a SHOULD requires a written reason.
 - **CNV-1.2.** Every item `PREFIX-n.m` is a rule. A rule in the present tense without an obligation word states what MUST hold. Other text is explanation.
-- **CNV-1.3.** An identifier is stable: never renumbered, never reused. A removed rule keeps its number with the note "withdrawn".
+- **CNV-1.3.** An identifier is stable: never renumbered, never reused. The number of a removed rule is not used again.
 - **CNV-1.4.** Every product rule MUST have a test whose name contains its identifier. Rules of `engineering/`, `roadmap.md` and this file are checked by CI or by review.
 - **CNV-1.5.** Every file states its purpose, the files it depends on, its rules and its test cases. A file never exceeds 500 lines.
 - **CNV-1.6.** Marks: **[Default]**, a value the specification author chose and the maintainer may change; an installation can change it only if it has a key in `reference/configuration.md` or a place in the policy. **[Target]**, a number not yet measured; **[To verify]**, checked before the rule is implemented; **[Checked]**, with where and when. What waits for a neighbor names its request (`requests.md`).

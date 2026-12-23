@@ -20,7 +20,8 @@ State what whoever operates Nucifraga can see, expect and recover, without readi
 | 5 | A verification found an alteration or a difference |
 | 6 | Something it needs did not answer |
 
-- **OPS-1.2.** `probe` answers 0 or 1 within 5 seconds. `version` reads no configuration. Every command has `--json`.
+- **OPS-1.2.** `probe` answers 0 or 1 within 5 seconds. `version` reads no configuration.
+- **OPS-1.3.** Every command has `--json`: it writes to the standard output one `nucifraga.report`, with the command, the code of exit and its findings, each with code, class, the key or path it speaks of, what happened and what to do. Without it, the same in sentences.
 
 ## OPS-2 What it measures
 

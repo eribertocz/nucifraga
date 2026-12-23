@@ -1,0 +1,14 @@
+{
+  "contract": "nucifraga.stored_event",
+  "contract_version": "1.0.0",
+  "n": 1,
+  "kind": "conversation",
+  "schema_version": 1,
+  "at": "2026-12-23T10:00:00.000Z",
+  "replica": "r1",
+  "body": {
+    "key": "keys/_/company-1",
+    "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "previous": "abababababababababababababababababababababababababababababababab"
+}

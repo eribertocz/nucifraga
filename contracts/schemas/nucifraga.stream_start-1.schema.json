@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The start of a stream",
+  "description": "FMT-3.3. It is never stored: its hash is the `previous` of the first event.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "kind",
+    "id"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.stream_start"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "kind": {
+      "enum": [
+        "person",
+        "conversation",
+        "incidents",
+        "notices",
+        "mission",
+        "proposal",
+        "mandate",
+        "watch",
+        "decision",
+        "craft",
+        "vocabulary",
+        "seals",
+        "audit",
+        "authority",
+        "sessions",
+        "usage",
+        "models",
+        "egress",
+        "signals",
+        "quality",
+        "aliases"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+  }
+}

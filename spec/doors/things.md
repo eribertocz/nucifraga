@@ -23,7 +23,7 @@ Menura, a library, and Accipiter, a service. The same serves for any future modu
 | Command line of any module | What it prints | The terminal | Nothing. It never writes in the output of others. "Explain this message", on writing its code or pasting its text (PLA-1.6) |
 
 - **THG-2.1.** When a figure cannot be shown in Ceyx because of Accipiter or Menura (a limit, a definition with an error), the signal goes on that panel's header once Ceyx shows its own message, and says why and who can solve it. It is the only signal on a panel that failed.
-- **THG-2.2.** Whoever works in a code editor is served by the agents' door (MCP), if the administrator registered that program (FLW-2.7): the same answers and the same limits, with approval always on the own address.
+- **THG-2.2.** Whoever works in a code editor is served by the agents' door (MCP), if the administrator registered that program (FLW-2.6): the same answers and the same limits, with approval always on the own address.
 
 ## THG-3 The page of a thing
 

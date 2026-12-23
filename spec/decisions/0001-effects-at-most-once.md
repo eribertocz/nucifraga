@@ -1,8 +1,8 @@
 # 0001 The module, not a lease, prevents a repeated change
 
-**State:** approved with the part it belongs to (`approvals.md`), 2026-12-23. **Rules:** RUN-2, RUN-3.
+**Rules:** RUN-2, RUN-3.
 
-The first draft asked the module after a crash and tried again when it said "not done". An
+The obvious design asks the module after a crash and tries again when it says "not done". An
 exhaustive model (`models/effect_protocol.py`: two replicas, two attempts, two crashes) found an
 order in which the change happens twice: a replica pauses, another asks and hears "not done", and
 the first call arrives late.

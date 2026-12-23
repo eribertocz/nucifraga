@@ -49,7 +49,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 
 - **THR-4.1.** **Outgoing network.** Only to the addresses of the configuration: provider, modules, models, storage, outside copy of the seals, and measures. Redirects are not followed. The address is resolved once per connection, and loopback and link-local are refused unless declared.
 - **THR-4.2.** TLS 1.3, or 1.2 with modern suites. There is no option to turn off the verification.
-- **THR-4.3.** **Browser.** Strict content policy without inline script, `__Host-` cookies (DEL-4.3), `Cross-Origin-Opener-Policy`, anti-forgery header, origin check, and nothing from other sites. **No page of the own address can be framed by anyone;** only the files of the pieces can, by the declared hosts. "Approve" works only after the sheet has been visible and with the focus for one second.
+- **THR-4.3.** **Browser.** Strict content policy without inline script, `__Host-` cookies (DEL-4.8), `Cross-Origin-Opener-Policy`, anti-forgery header, origin check, and nothing from other sites. **No page of the own address can be framed by anyone;** only the files of the pieces can, by the declared hosts. "Approve" works only after the sheet has been visible and with the focus for one second.
 - **THR-4.4.** Text of others is shown as text, with its direction isolated and invisible characters made visible.
 - **THR-4.5.** Every reader of outside bytes has a limit of size, depth and time, and is tested with random and malicious input.
 - **THR-4.6.** **Origin of what is installed.** Closed list of dependencies, exact versions, advisories that block, signed releases with their list of components and provenance, and a second build that must match [Target].

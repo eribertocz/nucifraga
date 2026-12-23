@@ -42,10 +42,12 @@ State the documents Nucifraga publishes and the rules they all follow.
 | `nucifraga.heads`, `nucifraga.configuration` | The heads that a seal names; the configuration accepted (FMT-4.3, FMT-4.6) |
 | `nucifraga.backup` | The index of a backup (STO-4.1) |
 | `nucifraga.error` | An error |
+| `nucifraga.report` | What a command answers with `--json` (OPS-1.3) |
+| `module.functions` | The functions that a module offers (CON-2.2) |
 | `nucifraga.reading` | A precise question (UND-1.1) |
 | `nucifraga.signal` | A signal and its note, for the host to draw (NTE-4.1) |
 | `nucifraga.notice` | A notice or advice |
 | `nucifraga.thing` | The page of a thing; its lines are those of the map |
 
-- **CON-2.2.** [`functions-1.schema.json`](functions-1.schema.json) is not of this module: it is the form of the list of functions that every module publishes, proposed to `ornis` (REQ-5.2). Nucifraga publishes its own with it, and builds the parity ledger from those of the others.
-- **CON-2.1.** The complete schemas, field by field, are written and approved with the version that uses them first, before its code. What must be the same for all of them is fixed now in `../architecture/formats.md`. This list is closed: another one is a change of the specification.
+- **CON-2.1.** The complete schemas, field by field, are written and approved with the version that uses them first, before its code, in `contracts/schemas/` with their examples. What must be the same for all of them is fixed now in `../architecture/formats.md`. This list is closed: another one is a change of the specification.
+- **CON-2.2.** `module.functions` is not of this module: it is the form of the list of functions that every module publishes, proposed to `ornis` (REQ-5.2). Nucifraga publishes its own with it, and builds the parity ledger from those of the others.
