@@ -102,3 +102,64 @@ What is said of Accipiter was checked against its specification of 2026-12-23. H
 - A name gives no access.
 
 **Without it.** The thread from the source to the decision is cut there.
+
+### REQ-3.13 Break down a change beside the data
+
+**Kind** N, P · **Needed for** 0.9, not urgent · **Touches** API of queries, PRI-5 · **Used by** INV, CAL-2, NTE-2.1 · **After** REQ-2.7; better with REQ-2.10
+
+**Problem.** "Why did it fall?" means asking the same for each zone, product, channel and their crossings, before and after. By the door they are dozens of questions, and between one and another the data can change.
+
+**Proposal.** One question: this metric, these two periods, these dimensions. It gives how much each segment contributed, for each dimension and for the crossings that matter, all of the same instant, and that adds up to the change exactly. The meaning is of Menura, and the calculation is done where the data are. If it is asked as a job, it can be cancelled.
+
+**Accepted when**
+- The contributions add up to the total change, to the last cent.
+- A metric that cannot be added says how it was broken down, or is refused.
+- A segment that the person may not see is not named, and what is hidden is said to exist only if policy allows it.
+- It counts as one question, with its estimate beforehand.
+
+**Without it.** Nucifraga does it with many questions, slower and with a smaller reach.
+
+### REQ-3.14 As it was then, and what changed
+
+**Kind** N, P · **Needed for** 0.9, not urgent · **Touches** SES-6, EXD-4.4 · **Used by** EVD, INV, MEM
+
+**Problem.** "On Monday it said 10 and today it says 9, for the same month." It is the question that takes most trust away, and nobody can answer it.
+
+**Proposal.** Ask against an earlier publication, for as long as it is kept, and ask for the difference between two: which segments changed, and whether because of the data, the definition or the permissions. How long each one is kept is configured.
+
+**Accepted when**
+- With the receipt of Monday, one gets the figure of Monday.
+- The difference says which of the three causes, with its evidence.
+- The permissions are those of today, never those of then.
+- If that publication is no longer there, it says so.
+
+**Without it.** Nucifraga says that the figure changed, and not why.
+
+### REQ-3.15 What is used and what is not
+
+**Kind** N, P · **Needed for** 0.17 · **Touches** AUD, `contracts/catalog.md` · **Used by** ADV-5.1, NTE-2.1
+
+**Problem.** Nobody knows which metrics and tables are consulted. So nothing is ever withdrawn, and nobody knows whom a change would hurt.
+
+**Proposal.** Totals by metric, field and table: how many times, from how many persons and by which way, by month. Never by person, and under 5 it says "fewer than 5".
+
+**Accepted when**
+- No answer allows knowing who asked.
+- It is read by authors and administrators.
+
+**Without it.** Nucifraga cannot say "nobody has used this for a year".
+
+### REQ-3.16 What is usual, already calculated
+
+**Kind** N, P · **Needed for** 0.18 · **Touches** publications, cache · **Used by** NTE-2.1, NTE-7.2, CAL-4 · **After** REQ-2.12 to leave out known events
+
+**Problem.** To know if a figure is strange one has to compare it with its history. Calculating it on opening each screen is slow and expensive, and that is why almost nobody warns well.
+
+**Proposal.** When new data arrive, calculate for the metrics that somebody marks or uses most their usual behavior by period and main segments: middle, usual margins, rhythm of the week and the year. It is exact over the data, with its method written, and is given with the figure if asked for.
+
+**Accepted when**
+- The same data give the same margins.
+- It respects the row rules: a person with a part of the data receives the usual of their part, or nothing.
+- With little history it says "not enough".
+
+**Without it.** Nucifraga calculates it by itself, for fewer things.

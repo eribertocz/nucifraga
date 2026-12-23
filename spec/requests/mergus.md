@@ -206,3 +206,33 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 **Accepted when** the same number appears in the log of every module, a malformed one is ignored, and it never decides a permission.
 
 **Without it.** One searches module by module.
+
+### REQ-1.17 Permissions by table and by column
+
+**Kind** N, P · **Needed for** 0.20 · **Touches** MG-REQ-1410, MG-REQ-1440.2, decision 0082 · **Used by** MER-1.2, NTE-4.8 · **After** REQ-1.2
+
+**Problem.** Whoever enters Mergus sees every table. So in a company with payroll or health data, only a few can be let in, and an assistant can help only them.
+
+**Proposal.** Say, for groups that the provider gives, which tables and columns each one sees, by folder, name or mark (such as "personal"). It holds the same on the screen, in the door, in samples, in failing rows and in trials (REQ-1.7). What one may not see is said to exist only if the administrator wants it.
+
+**Accepted when**
+- Two groups see different tables with the same account of the server.
+- A column that is not allowed does not appear in a sample, an error or a trial.
+- Without rules, everything is as today.
+
+**Without it.** The operation of Mergus is shown only to whoever may see everything.
+
+### REQ-1.18 Take a failure away to repair it
+
+**Kind** N, P · **Needed for** 0.12 · **Touches** MG-REQ-1104, `ui/api.md` · **Used by** EXP-4, BLD-1.2 · **After** REQ-1.7
+
+**Problem.** To repair a load one has to gather by hand the code of that day, what it read, the error and some rows. A week later part of that no longer exists.
+
+**Proposal.** For each failed run, one package that a person or an assistant can ask for: commit, configuration without secrets, versions of what it read, error, and the smallest masked sample with which it fails again. The trial of REQ-1.7 can start from it.
+
+**Accepted when**
+- Running the package fails with the same error.
+- It has no secret and no personal value.
+- It can be asked for as long as the record of the run is kept.
+
+**Without it.** Nucifraga explains the error, but cannot prove that its correction repairs that case.

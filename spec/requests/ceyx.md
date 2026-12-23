@@ -26,12 +26,13 @@ Those of the contract with guests should be decided before its 0.17.
 
 **Problem.** D-9 says that the charts of the assistant use the format of Ceyx. But a guest draws only inside its frame and cannot show another inside, and Ceyx only asks for panels of a stored dashboard.
 
-**Proposal.** The guest asks the host to show one `ceyx.panel`, with the publication of the answer. **Ceyx draws it on a surface of its own,** beside or over the piece, asks Accipiter with the person's identity and shows its receipt, with "Add to a dashboard". The piece never receives the values. If Ceyx prefers it inside the answer, that changes its isolation, and it is its decision.
+**Proposal.** **A chart of Ceyx inside the answer itself:** live, that can be touched, filtered and drilled as on a dashboard, with its receipt and with "Add to a dashboard". The guest says which `ceyx.panel`, with the publication of the answer and the place it leaves for it; Ceyx draws it, asks Accipiter with the person's identity, and the piece never receives the values. How to do it without opening the isolation of the piece is for Ceyx to decide: for example, a layer of its own placed exactly over that gap. A surface beside the piece is the least, not the goal.
 
 **Accepted when**
 - With the same publication and person, the figure is that of the answer.
 - If that publication no longer exists, it says so and does not show today's.
-- The rules of isolation of the piece do not change.
+- The piece cannot read the chart nor cover it with another thing.
+- On moving the conversation, the chart moves with it, also on a phone.
 
 **Without it.** Tables and simple figures of Nucifraga.
 
@@ -247,3 +248,48 @@ Those of the contract with guests should be decided before its 0.17.
 **Accepted when** one question has the same number in the log of Ceyx and of the guest, and it never decides a permission.
 
 **Without it.** One searches module by module.
+
+### REQ-4.22 One search and one tray for all the platform
+
+**Kind** N, P · **Needed for** 0.20 · **Touches** CON-24.1, OPEN-4 of `ornis`, NAV · **Used by** THG, PCE-2 · **After** REQ-3.12, REQ-5.23
+
+**Problem.** Dashboards are looked for in Ceyx, tables in Mergus, metrics in the explorer. What waits for one is in each module.
+
+**Proposal.** From anywhere, one box that finds any thing of the platform by its name or by what it means, says of which module it is and opens it. And one tray, "For you", with what waits for the person: approvals, failures of what is theirs, notices and proposals of the assistant, each one with its author.
+
+**Accepted when**
+- Each module answers only with what that person may see.
+- If one is down, the others appear and it is said which is missing.
+- What is resolved in its module goes away from the tray.
+
+**Without it.** The person looks in each module.
+
+### REQ-4.23 Work with the assistant on the same draft
+
+**Kind** N, P · **Needed for** 0.14, not urgent · **Touches** EDT-20.4, STO-7.3, CON-5 · **Used by** CEY-1.2, PCE, BLD
+
+**Problem.** Ceyx already shows when another author is in the same draft. An assistant that changes things without being seen is confusing.
+
+**Proposal.** That it appears as one more, with its name and mark: one sees where it is working, each change as it arrives, and can stop it at once. All that it did in one order is undone with one touch, although the person has changed other things meanwhile.
+
+**Accepted when**
+- On stopping it, no other change arrives.
+- Undoing takes away only what is of the assistant.
+- If both touch the same panel, that of the person wins.
+
+**Without it.** The changes appear all at once, and are undone one by one.
+
+### REQ-4.24 Point and ask
+
+**Kind** N, P · **Needed for** 0.14, not urgent · **Touches** CON-22.7, CON-25.4, CON-28 · **Used by** PCE-6.10, UND · **After** REQ-4.1
+
+**Problem.** The natural question is made with the finger: "and this?". Today the assistant would know which panel is in sight, but not which point.
+
+**Proposal.** Select a point, a stretch of time, a bar, a cell or several, and an act "Ask about this", also with the keyboard. What is selected travels as a reference: panel, metric, segment, period and publication, never the figure as text. The answer can return marks for that same place, which Ceyx draws and which leave on closing.
+
+**Accepted when**
+- "Why?" on a stretch of a line asks about those dates and that series.
+- On a panel of a public link or in presentation, it does not appear.
+- A mark is told apart from the data, and is never in an export.
+
+**Without it.** The person describes in words what they are pointing at.

@@ -2,19 +2,27 @@
 
 What is said of `ornis` was checked against its specification of 2026-12-23. How to read it: `../requests.md`.
 
-### REQ-5.1 Prove that Nucifraga can act for a person
+### REQ-5.1 Let a module act for a person, with only the permission of that act
 
-**Kind** N · **Needed for** before 0.1; **the first of all** · **Touches** IDP-5.1, IDP-7.1, ACS-1.8, `reports/practical-test.md` · **Used by** IDN-3, IDN-3.6
+**Kind** N, P · **Needed for** the proof, before 0.1; the rest, 0.6 and 0.14 · **the first of all** · **Touches** PRI-4, IDP-5.1, IDP-7.1, ACS-1.8, `reports/practical-test.md` · **Used by** IDN-3, IDN-3.6
 
-**Problem.** Everything about persons depends on Pocket ID giving Nucifraga a token to ask a module in the name of the person, also while they are away. Nobody has tried it, and there is no other provider tried. Its client does not have permission to renew.
+**Problem.** Everything about persons depends on a module being able to ask another one in the name of the person, also while they are away. Nobody has tried it with Pocket ID, and no other provider was tried. Besides, the token for Accipiter carries today all the scopes of the role (ACS-1.8): whoever steals it can do all that the person can.
 
-**Proposal.** Prove it with the real Pocket ID and write the result of each point, whatever it is: a token for one chosen module, with the subject of the person and naming Nucifraga; renewed without the person; accepted by Accipiter; with the form that Ceyx asks (its SGN-8), whose door for programs does not exist until its 0.15; a token valid for both at once, which Ceyx needs to check a draft; and whether more permission can be asked only when approving. If it is possible, give that client permission to renew (`offline_access`), as that of Ceyx.
+**Proposal.** That the platform offers this, whatever provider it has:
+1. A token for **one** module, for a few minutes, with the subject of the person and naming who acts for them.
+2. With **only the scopes asked**, never more than those of the role.
+3. Renewed while the person is away, if they allowed it, and cut at once if they are removed.
+4. More permission only with an act of the person at that moment.
+
+The first step is a test with the real Pocket ID, that writes the result of each point and also of a token valid for Ceyx and Accipiter at once, which Ceyx asks to check a draft. **If Pocket ID does not give something, that is not the end:** the report proposes how the platform gives it by open standards (for example the exchange of tokens of RFC 8693, in another provider or in a piece of `ornis`), with its cost, and the maintainer decides.
 
 **Accepted when**
-- The report gives a result for each point, also for what is not possible. A "no" is a valid result: with it, Nucifraga changes before being built.
-- For Accipiter it says whether the rows are those of the person, and whether its record names Nucifraga (its IDN-8.1).
+- The report gives a result for each point, before Nucifraga 0.1 begins, and a way for each one that Pocket ID does not give.
+- Accipiter answers with the rows of that person, and its record names Nucifraga (its IDN-8.1).
+- A token asked only to read is refused when it is used to change.
+- On removing the person, the next renewal fails.
 
-**Without it.** It is discovered late, with the module half built.
+**Without it.** Nucifraga works only while the person is there, and a stolen token is worth all that the person may do.
 
 ### REQ-5.2 A list of functions that a program can read
 
@@ -234,3 +242,65 @@ What is said of `ornis` was checked against its specification of 2026-12-23. How
 - On removing Nucifraga, Ceyx starts without a trace of it.
 
 **Without it.** The administrator writes those keys by hand.
+
+### REQ-5.23 Know what has just happened, in all the platform
+
+**Kind** N, P · **Needed for** 0.16 · **Touches** C6, a minor version; PRI-12 · **Used by** WCH-1.4, NTE-7.2, CNX
+
+**Problem.** New data, a failed load, a model in force, a published dashboard, an approval that waits. Each module knows its own and tells it in its way, or does not. The others ask again and again and find out late.
+
+**Proposal.** One common form for events (the open standard CloudEvents), that every module publishes in a stream that a program can follow and take up again where it left off. They say what happened, to which thing (its common name), when and with which number of request; never figures nor names of persons. Each reader receives only those of what it may see. C6 lists the kinds that each module must have. Who carries them, a small service of `ornis` or each module by its own door, is for `ornis` to decide.
+
+**Accepted when**
+- From the publication of new data until the others know it, less than 5 seconds.
+- After one hour cut off, a reader loses none and repeats none without knowing it.
+- With one module down, those of the others arrive.
+- A reader without permission over a thing does not know that something happened to it.
+
+**Without it.** Everything is asked at intervals: later and with more work.
+
+### REQ-5.24 Leave all the platform in only reading
+
+**Kind** P · **Needed for** 0.20 · **Touches** PRC-3.1, ADM-2.2, C6 · **Used by** RUN-6
+
+**Problem.** If something serious happens, what is wanted is that nothing changes while one goes on looking. "Pause" stops the services and nobody sees anything.
+
+**Proposal.** One switch, on the console and by command: each module refuses what changes and goes on answering what reads. C6 defines the state, its answer and how it is asked. Scheduled loads wait, and it is said which. Signing in and the record go on.
+
+**Accepted when**
+- With it on, no change of any module is done, whoever asks for it.
+- Dashboards and questions answer the same.
+- It survives a restart, and a module without the state is named on the screen.
+- Taking it off is confirmed and recorded.
+
+**Without it.** Each module is stopped separately, or all is paused.
+
+### REQ-5.25 A twin of the installation to rehearse
+
+**Kind** N, P · **Needed for** 0.20 · **Touches** BKP-3, BKP-5, UPG-1 · **Used by** APR-3, EXP-4
+
+**Problem.** An update, a big change of the model or an act of the assistant is tried today on what is in use. The weekly test of a restore already raises almost all that is needed, and throws it away.
+
+**Proposal.** From a backup, raise a twin: isolated, with personal data masked, with a visible mark on every screen, without sending any mail nor writing outside. One rehearses there the update, the change or the order, sees what would be different from the real one, and it is erased by itself.
+
+**Accepted when**
+- Nothing of the twin reaches the outside or the real one.
+- It says what would change: figures, times, errors.
+- It is erased on its date, and it is seen how much space it uses.
+
+**Without it.** Each change is rehearsed only in its module, and an update is tried for the first time on the real one.
+
+### REQ-5.26 The whole story of an act
+
+**Kind** P · **Needed for** 0.21 · **Touches** ADM-6, C6 · **Used by** AUD, MAP · **After** REQ-1.16, REQ-4.21
+
+**Problem.** One order can touch four modules. Each one keeps its part, with its form and its clock. To answer "who asked for this, who signed it and what did it change?" somebody has to join it by hand.
+
+**Proposal.** That every module carries the same number of request, and that the console, with it, gathers from each record one story: who asked, with which program, who approved, what each module did and with what result, and whether each record verifies.
+
+**Accepted when**
+- With the number of any step one reaches the whole story.
+- A module that does not answer is said, never left out in silence.
+- Each person sees only the parts that they may see.
+
+**Without it.** One searches module by module.

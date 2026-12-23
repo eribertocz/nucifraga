@@ -24,6 +24,9 @@ And five faults of our own were found:
 | The keys had a form that `ornis` does not make, and the roles too | FMT-5.5, CFG-2 |
 | Connecting an AI model needed a terminal | ADM-1.6 |
 
+The maintainer then ordered not to take what each module offers today as the limit. 18 sheets were added and
+four that had been cut down were raised again.
+
 A draft of the model shown to its author could have revealed rows that they may not see: REQ-3.5 now
 demands the access rules in force.
 
