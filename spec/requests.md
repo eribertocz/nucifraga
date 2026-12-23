@@ -146,6 +146,19 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 
 <!-- end of index -->
 
+## Answers of the modules
+
+Read on 2026-12-23. Each module has its answer, whole, in its issue. **None was refused.** Menura has yet to answer
+its last ten (`menura#1017`) and `ornis` its last ten (`ornis#258`).
+
+| Module | Answer | What changes here |
+|---|---|---|
+| Ornis, first 11 | Accepted. The fields are in C6 1.2, still a draft | Two clients (IDN-3.6), one token for each module (IDN-3.7), persons in a file (DEL-4.1), the page to sign a restore (STO-4.3) |
+| Ceyx, 21 | Accepted, 12 with changes; versions 0.15 to 0.21 | The proof does not name Nucifraga (FMT-6.1); two tokens to check a draft (IDN-3.7) |
+| Mergus, 16 | Accepted, 10 with changes; versions 0.10 to 1.4 | What the statement of Mergus alone proves (IDN-2.6). Running a schedule asks for `administer` |
+| Accipiter, 1 and 10 | Accepted, 7 with changes; versions 0.8 to 0.12. REQ-3.13 and REQ-3.16 after its 1.0 | Its condition for the proof is answered in FMT-6.5: the keys cannot be invented by Nucifraga |
+| Menura, 1 | Accepted for 1.8, already specified | — |
+
 ## One that already exists
 
 Lasting notices in Ceyx for every module were already asked by `ornis` (OPEN-4). No new issue is opened.
