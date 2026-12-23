@@ -1038,7 +1038,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | REQ-3.8 | A lane apart for the assistant | [`requests.md`](requests.md) |
 | REQ-3.9 | Correct two texts | [`requests.md`](requests.md) |
 | REQ-3.10 | Repeat an act of administration without doing it twice | [`requests.md`](requests.md) |
-| REQ-3.11 | Three facts more in the catalog | [`requests.md`](requests.md) |
+| REQ-3.11 | Four facts more in the catalog | [`requests.md`](requests.md) |
 | REQ-3.12 | A name for each of its things | [`requests.md`](requests.md) |
 | REQ-3.13 | Break down a change beside the data | [`requests.md`](requests.md) |
 | REQ-3.14 | What changed between two publications | [`requests.md`](requests.md) |
@@ -1097,7 +1097,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | RUN-1.7 | A final mission does not come back | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-1.8 | The identifier of a mission is calculated, not drawn | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-2 | **One owner at a time** | [`architecture/runtime.md`](architecture/runtime.md) |
-| RUN-2.1 | The owner of a mission is the replica that its last event of taking over names | [`architecture/runtime.md`](architecture/runtime.md) |
+| RUN-2.1 | The owner of a mission is the replica that wrote its first event or, if it was taken… | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-2.2 | Taking over is itself an event of the mission's stream | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-2.3 | A replica acts only on a stream it has read to the end | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-3 | **An effect at most once** | [`architecture/runtime.md`](architecture/runtime.md) |

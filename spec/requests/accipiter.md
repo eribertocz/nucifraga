@@ -75,16 +75,17 @@ What is said of Accipiter was checked against its specification of 2026-12-23. H
 
 **Without it.** Nucifraga treats each of them as of high risk.
 
-### REQ-3.11 Three facts more in the catalog
+### REQ-3.11 Four facts more in the catalog
 
-**Kind** N, P · **Needed for** 0.6 the first two, 0.17 the third · **Touches** `contracts/catalog.md`, AUD-4.5 to AUD-4.9, DIS-1.5 · **Used by** PRV-3.1, CAL-1.4, ADV-1.2
+**Kind** N, P · **Needed for** 0.6 the first three, 0.17 the last · **Touches** `contracts/catalog.md`, AUD-4.5 to AUD-4.9, DIS-1.5 · **Used by** PRV-3.1, CAL-1.4, ADV-1.2
 
 **Problem.** The catalog lists its keys one by one, so what Menura adds does not arrive by itself. And Accipiter already calculates for its record which fields are personal, but does not tell whoever asks. DIS-1.5 says that it only passes on what the model declares: the personal mark would be an exception, because it is calculated.
 
-**Proposal.** Give for each field whether it is personal, as it calculates it for its record; and for each metric whether it adds (REQ-2.9) and whether higher is better (REQ-2.3).
+**Proposal.** Give for each field whether it is personal, as it calculates it for its record, and whether it is searched by value at that moment (DIS-9.1, DIS-9.2a); and for each metric whether it adds (REQ-2.9) and whether higher is better (REQ-2.3).
 
 **Accepted when**
 - A field calculated from a personal column is marked; if it cannot be known, it is marked too.
+- A field that its administrator declared for the search by value and is left out says that it is not searched, without the reason.
 - The other two appear as Menura gives them, and are missing if it does not.
 
 **Without it.** Nucifraga treats every text of the data as personal, and does not send it to an outside model.

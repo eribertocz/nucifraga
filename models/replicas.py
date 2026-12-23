@@ -131,21 +131,38 @@ def uses(rule):
     return out
 print('mandate signed anew after one that used its 10:',uses('as written'),uses('since own start'))
 
-# 7 a slow replica (never dead) whose feed is taken over before its work is born. stream: what event 1 is. Client answered?
-def slow(design):
-    # a: 0 announced, 1 tried to write, 'run','stop' ; b: 0 looks, 1 settled, 2 marked ; ev: owner of event 1 (None,'A','taken')
+# 7 a slow replica whose feed is taken over. The stream is a tuple of events; each number is created once.
+def slow(settle, kind):
+    # kind 'mission': born at event 1; 'approval': the proposal exists, the approval is its next event
+    # A: reads the end, writes, works; may sleep at any point. B: announces, reads the end, writes taken, marks the feed.
+    base=() if kind=='mission' else ('open',)
     def steps(s):
-        a,b,ev,read=s
-        if a==0: yield (('A writes event 1',('look',b,'A',read)) if ev is None else ('A is refused, reads taken',('stop',b,ev,read)))
-        if a=='look':                      # before each step of the work, A reads its own feed and what the stream says
-            yield (('A finds its feed taken over',('stop',b,ev,read)) if b==2 else ('A works',('look',b,ev,read)))
-        if b==0:
-            if design=='ignore': yield 'B reads the stream '+('and takes it' if ev else 'not born: ignores it'),(a,1,ev,bool(ev))
-            else: yield 'B writes taken',(a,1,ev or 'taken',True)
-        if b==1: yield 'B marks the feed of A',(a,2,ev,read)
-    # wrong: born, A stopped, and B does not own it
-    return explore((0,0,None,False),steps,lambda s:s[0]=='stop' and s[1]==2 and s[2]=='A' and not s[3])
-print('slow replica, unborn work ignored    ',slow('ignore')); print('  settled, as STO-1.12               ',slow('settle'))
+        st,a,aend,b,bend,mark,acts,asked=s
+        def owner(): return 'A' if a in('work',) else None
+        # A
+        if a=='write':
+            if len(st)==aend: yield 'A writes',(st+('A',),'work',aend+1,b,bend,mark,acts,asked)
+            else:
+                stop=any(e=='taken' for e in st) or mark
+                yield 'A is refused, reads',(st,'stop' if stop else 'write',len(st),b,bend,mark,acts,asked)
+        if a=='work' and 'A' not in acts:
+            if len(st)==aend: yield 'A begins',(st+('beginA',),a,aend+1,b,bend,mark,acts+('A',),asked)
+            else: yield 'A is refused, stops',(st,'stop',aend,b,bend,mark,acts,asked)
+        if a in('write','work') and mark: yield 'A sees its feed taken',(st,'stop',aend,b,bend,mark,acts,asked)
+        # B
+        if b=='read': yield 'B reads the end',(st,a,aend,'put',len(st),mark,acts,asked)
+        if b=='put':
+            born='A' in st[:bend]
+            if not settle and not born: yield 'B ignores what is not born',(st,a,aend,'mark',bend,mark,acts,asked)
+            elif len(st)==bend: yield 'B writes taken',(st+('taken',),a,aend,'mark' ,bend+1,mark,acts,asked)
+            else: yield 'B is refused, reads again',(st,a,aend,'put',len(st),mark,acts,asked)
+        if b=='mark': yield 'B marks the feed',(st,a,aend,'own' if 'taken' in st else 'end',bend,True,acts,asked)
+        if b=='own' and 'A' in st and not acts: yield 'B begins',(st+('beginB',),a,aend,'end',bend,mark,acts+('B',),asked)
+        # the client was not answered and asks again with the same key; only what is not born begins, at any replica
+        if a=='stop' and mark and 'A' not in st and not asked: yield 'asked again: begins',(st+('again',),a,aend,b,bend,mark,acts+('B',),True)
+    return explore((base,'write',len(base),'read',0,False,(),False),steps,lambda s:len(s[6])>1,lambda s:not s[6])
+for k in ('mission','approval'):
+    print(f'slow replica, {k}: unborn ignored  ',slow(False,k)); print('  settled, as STO-1.12               ',slow(True,k))
 
 # 8 a grant stream that continues in the next one and is deleted, with a replica asleep
 def continued(look):

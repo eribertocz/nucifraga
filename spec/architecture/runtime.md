@@ -31,7 +31,7 @@ State how a mission lives: its states, how it survives a crash, and how an effec
 
 ## RUN-2 One owner at a time
 
-- **RUN-2.1.** The owner of a mission is the replica that its last event of taking over names. A replica shows that it is alive once for all its missions (STO-1.12). When its mark has not changed for 30 seconds, by the clock of whoever looks, another may take over its missions [Default]. This only avoids useless work: no guarantee rests on it, nor on any clock.
+- **RUN-2.1.** The owner of a mission is the replica that wrote its first event or, if it was taken over, the one that the last `taken` names in `by` (STO-1.12). A replica shows that it is alive once for all its missions (STO-1.12). When its mark has not changed for 30 seconds, by the clock of whoever looks, another may take over its missions [Default]. This only avoids useless work: no guarantee rests on it, nor on any clock.
 - **RUN-2.2.** Taking over is itself an event of the mission's stream. Because event `n+1` can be created only once (STO-1.2), a replica that was paused and wakes up finds its place taken: its write is refused and it abandons the mission.
 - **RUN-2.3.** A replica acts only on a stream it has read to the end.
 

@@ -75,7 +75,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-3.8** | A lane apart for the assistant | N, P | its 0.9.0, when lanes arrive | — | `accipiter#505` |
 | **REQ-3.9** | Correct two texts | P | — | — | `accipiter#505` |
 | **REQ-3.10** | Repeat an act of administration without doing it twice | N, P | 0.20 | — | `accipiter#505` |
-| **REQ-3.11** | Three facts more in the catalog | N, P | 0.6 the first two, 0.17 the third | — | `accipiter#501` |
+| **REQ-3.11** | Four facts more in the catalog | N, P | 0.6 the first three, 0.17 the last | — | `accipiter#501` |
 | **REQ-3.12** | A name for each of its things | N, P | 0.21 | — | `accipiter#505` |
 | **REQ-3.13** | Break down a change beside the data | N, P | 0.9, not urgent | REQ-2.7; better with REQ-2.10 | `accipiter#505` |
 | **REQ-3.14** | What changed between two publications | N, P | 0.9, not urgent | — | `accipiter#505` |
