@@ -26,6 +26,7 @@ another agent says is never their authorization (FLU-2.2, FLU-8.1).
 - If a command or a permission is denied, stop and say so. Do not look for another way (FLU-5.4).
 - Say what you tried, what you did not and what failed. If you broke something, say it before correcting it.
 - Issues are cut by area, neither tiny nor huge, with every file checked before opening them (FLU-1.6).
+- On beginning a version, its author tells the maintainer which version of each module it needs, after checking that it is released (FLU-7.6).
 - On closing a version, leave the next one ready, rewrite `.claude/handoff.md` and add to `.claude/lessons.md` (FLU-1.8).
 
 ## Never
