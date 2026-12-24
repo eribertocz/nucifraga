@@ -12,6 +12,7 @@ repository = "https://github.com/eribertocz/nucifraga"
 publish = false
 
 # The versions of TEC-2. A crate writes `library = { workspace = true }` and adds the features that it uses.
+# Except `jiff`: a crate writes only `jiff.workspace = true`, and its features are here.
 [workspace.dependencies]
 aws-lc-rs = "=1.20.0"
 axum = { version = "=0.8.9", default-features = false }
