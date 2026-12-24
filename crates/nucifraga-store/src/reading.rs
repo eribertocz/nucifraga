@@ -72,7 +72,7 @@ pub(crate) fn blob(
 ) -> Result<Option<Vec<u8>>, StoreFailure> {
     let (folder, path) = (layout::blobs(stream), layout::blob(stream, name));
     let stored = files.read(&folder, name.as_str(), usize::MAX);
-    let stored = stored.map_err(refused(files, &path))?;
+    let stored = stored.map_err(refused(&path))?;
     match stored {
         Some(stored) if Hash::of_bytes(&stored) != *name => Err(damaged(&path)),
         stored => Ok(stored),
@@ -88,7 +88,7 @@ struct Read {
 /// The numbers of the batches of a stream, in their order. The first one is 1, or something is missing.
 fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Unread> {
     let folder = layout::stream(stream);
-    let names = files.names(&folder).map_err(refused(files, &folder))?;
+    let names = files.names(&folder).map_err(refused(&folder))?;
     let batches = names
         .iter()
         .filter_map(|name| layout::number_of_batch(name));
@@ -114,7 +114,7 @@ fn batch(
         return Err(wrong(&path(next)));
     }
     let object = files.read(&folder, &layout::batch(from), BYTES_OF_BATCH);
-    let object = object.map_err(refused(files, &path(from)))?;
+    let object = object.map_err(refused(&path(from)))?;
     let read = object.and_then(|object| {
         let events = batch::read(stream.kind, &object)?;
         let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;

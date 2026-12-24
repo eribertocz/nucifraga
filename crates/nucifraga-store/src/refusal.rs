@@ -1,11 +1,10 @@
-//! What a refusal of the disk means: that one thing is damaged, or that the storage does not answer (STO-4.13).
+//! What a refusal of the disk means: that one thing is damaged, or that it is refused (STO-4.13).
 
 use std::io::{self, ErrorKind};
 
 use nucifraga_ports::StoreFailure;
 
-use crate::files::Files;
-use crate::layout::damaged;
+use crate::layout::{damaged, of_path};
 
 /// What the disk refuses, with the path of what it refuses.
 #[derive(Debug)]
@@ -28,21 +27,24 @@ impl Refused {
         is_full(&self.failure)
     }
 
-    /// Whatever the reason is, it is damage of that thing, if the storage as a whole answers. That there is no room is of
-    /// nobody.
-    pub(crate) fn told(&self, files: &Files) -> StoreFailure {
+    /// Something else in the place of a file is damage. What the disk refuses for any other reason is not, because it may
+    /// pass. That there is no room is of nobody, and that something is not found is of the whole storage, which is no longer
+    /// there: whoever looks for one thing is not refused because it does not exist.
+    pub(crate) fn told(&self) -> StoreFailure {
         let Self { path, failure } = self;
-        match strange(path, failure) {
-            Some(damaged) => damaged,
-            None if !comes_from_full(failure) && files.answers() => damaged(path),
-            None => StoreFailure::Unavailable,
+        if comes_from_full(failure) || failure.kind() == ErrorKind::NotFound {
+            StoreFailure::Unavailable
+        } else if is_strange(failure) {
+            damaged(path)
+        } else {
+            of_path(path, StoreFailure::Refused)
         }
     }
 }
 
 /// The failure of whoever touches what has this path.
-pub(crate) fn refused(files: &Files, path: &str) -> impl Fn(io::Error) -> StoreFailure {
-    move |failure| at(path)(failure).told(files)
+pub(crate) fn refused(path: &str) -> impl Fn(io::Error) -> StoreFailure {
+    move |failure| at(path)(failure).told()
 }
 
 /// The port says only that the storage does not answer.
@@ -50,18 +52,15 @@ pub(crate) fn unavailable(_: io::Error) -> StoreFailure {
     StoreFailure::Unavailable
 }
 
-/// That what has this path is damaged, if the disk refuses it because there is something else in its place, or because its
-/// permissions do not admit it.
-pub(crate) fn strange(path: &str, failure: &io::Error) -> Option<StoreFailure> {
-    let is_strange = matches!(
+/// Whether there is something else in the place of a file or of a folder.
+pub(crate) fn is_strange(failure: &io::Error) -> bool {
+    matches!(
         failure.kind(),
-        ErrorKind::PermissionDenied
-            | ErrorKind::NotADirectory
+        ErrorKind::NotADirectory
             | ErrorKind::IsADirectory
             | ErrorKind::DirectoryNotEmpty
             | ErrorKind::FileTooLarge
-    );
-    is_strange.then(|| damaged(path))
+    )
 }
 
 /// Also of a file that was already in its place, for which there is no second time.

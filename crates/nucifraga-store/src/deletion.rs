@@ -23,14 +23,12 @@ impl Directory {
         let mut state = self.state();
         state.streams.forget_all(stream);
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
-        let has = |folder: &str| {
-            let has = self.files.has_folder(folder);
-            has.map_err(refused(&self.files, folder))
-        };
-        let is_there = [has(&events)?, has(&blobs)?].contains(&true);
+        let has = |folder: &str| self.files.has_folder(folder).map_err(refused(folder));
+        // Where there are events the blobs are not looked at yet: if they cannot be reached, the events go all the same.
+        let is_there = has(&events)? || has(&blobs)?;
         if !is_there {
             let settled = self.files.settle_missing(&events);
-            return settled.map_err(refused(&self.files, &events));
+            return settled.map_err(refused(&events));
         }
         let marked = self.write(&mut state, Need::Upkeep, &events, || {
             self.files.settle(&events)?;
@@ -58,7 +56,7 @@ impl Directory {
         let delete = || self.delete_what_it_held(stream);
         let now = self.clock.now();
         let deleted = state.reserve.write(&self.files, &now, Need::Upkeep, delete);
-        deleted.map_err(|refused| refused.told(&self.files))
+        deleted.map_err(|refused| refused.told())
     }
 
     pub(crate) fn is_gone(&self, stream: &StreamName) -> io::Result<bool> {
@@ -100,7 +98,7 @@ pub(crate) fn remove(
         } else {
             format!("{folder}/{name}")
         };
-        let removed = files.disk.remove(&files.at(&path)).map_err(at(&path));
+        let removed = files.remove(&files.at(&path)).map_err(at(&path));
         kept = first_to_tell(kept, removed.err()).err();
     }
     kept.map_or(Ok(()), Err)

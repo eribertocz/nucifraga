@@ -215,6 +215,8 @@ pub enum StoreFailure {
     Damaged(StoredPath),
     /// The disk cannot be read or written, or is full.
     Unavailable,
+    /// The disk refuses this, and the rest works. It may pass, so it is not damage: whoever asks again tries again.
+    Refused(StoredPath),
     /// An event or a batch is larger than what a stream admits (FMT-3.2): what is long goes in a blob.
     TooLarge,
 }
@@ -224,7 +226,7 @@ impl StoreFailure {
     pub fn code(&self) -> Code {
         match self {
             Self::Damaged(_) => Code::StoDamaged,
-            Self::Unavailable => Code::StoUnavailable,
+            Self::Unavailable | Self::Refused(_) => Code::StoUnavailable,
             Self::TooLarge => Code::LimTooLarge,
         }
     }

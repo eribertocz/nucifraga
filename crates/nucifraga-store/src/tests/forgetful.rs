@@ -42,6 +42,8 @@ pub(super) enum Fault {
     Cut(usize),
     /// After so many calls one is refused, and the others are not.
     Once(usize, ErrorKind),
+    /// After so many calls of any kind one is refused, and the others are not.
+    AnyOnce(usize),
     /// After so many looks at the disk one is refused, and the others are not.
     BlindOnce(usize),
     /// No file has two names.
@@ -187,6 +189,11 @@ impl ForgetfulDisk {
                 state.fault = Fault::None;
                 return Err(reason.into());
             }
+            Fault::AnyOnce(0) => {
+                state.fault = Fault::None;
+                return Err(io::Error::other("the disk refuses"));
+            }
+            Fault::AnyOnce(calls) => Fault::AnyOnce(calls.saturating_sub(1)),
             Fault::Cut(calls) => Fault::Cut(calls.saturating_sub(1)),
             Fault::Once(calls, reason) => Fault::Once(calls.saturating_sub(1), reason),
             fault => fault,
@@ -204,6 +211,11 @@ impl ForgetfulDisk {
                 state.fault = Fault::None;
                 return Err(io::Error::other("the disk is not read"));
             }
+            Fault::AnyOnce(0) => {
+                state.fault = Fault::None;
+                return Err(io::Error::other("the disk refuses"));
+            }
+            Fault::AnyOnce(calls) => Fault::AnyOnce(calls.saturating_sub(1)),
             Fault::BlindOnce(looks) => Fault::BlindOnce(looks.saturating_sub(1)),
             fault => fault,
         };

@@ -109,9 +109,7 @@ impl Directory {
         let mut state = self.state();
         self.end_to_write(&mut state, stream)?;
         let (folder, name) = (layout::blobs(stream), Hash::of_bytes(stored));
-        self.files
-            .has_folder(&folder)
-            .map_err(refused(&self.files, &folder))?;
+        self.files.has_folder(&folder).map_err(refused(&folder))?;
         state.streams.forget_blobs(stream);
         let placed = self.write(&mut state, room.into(), &folder, || {
             self.files.settle(&folder)?;
@@ -134,14 +132,9 @@ impl Directory {
         let mut state = self.state();
         self.look(&mut state, stream)?;
         let folder = layout::blobs(stream);
-        let exists = self
-            .files
-            .has_folder(&folder)
-            .map_err(refused(&self.files, &folder))?;
+        let exists = self.files.has_folder(&folder).map_err(refused(&folder))?;
         if exists && !state.streams.has_blobs_on_disk(stream) {
-            self.files
-                .settle(&folder)
-                .map_err(refused(&self.files, &folder))?;
+            self.files.settle(&folder).map_err(refused(&folder))?;
             state.streams.remember_blobs(stream);
         }
         reading::blob(&self.files, stream, name)
@@ -191,7 +184,7 @@ impl Directory {
         stream: &StreamName,
     ) -> Result<Option<End>, StoreFailure> {
         let folder = layout::stream(stream);
-        let refused = refused(&self.files, &folder);
+        let refused = refused(&folder);
         if !self.files.has_folder(&folder).map_err(&refused)? {
             self.files.settle_missing(&folder).map_err(&refused)?;
             return Ok(None);
@@ -224,6 +217,6 @@ impl Directory {
         let written = state
             .reserve
             .write(&self.files, &self.clock.now(), need, write);
-        written.map_err(|refused| refused.told(&self.files))
+        written.map_err(|refused| refused.told())
     }
 }

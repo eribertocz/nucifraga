@@ -7,6 +7,7 @@ mod forgetful;
 mod invented;
 mod lock;
 mod open;
+mod passing;
 mod paths;
 mod room;
 mod streams;

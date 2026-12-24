@@ -3,7 +3,7 @@
 use std::io::{self, ErrorKind};
 
 use nucifraga_contracts::UtcInstant;
-use nucifraga_ports::{Room, StoreFailure, StoredPath};
+use nucifraga_ports::{Room, StoreFailure};
 
 use crate::disk::Thing;
 use crate::files::{Files, UNFINISHED, found};
@@ -50,13 +50,6 @@ impl From<Room> for Need {
     }
 }
 
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum Part {
-    /// For all the last acts.
-    Most,
-    Last,
-}
-
 /// The folder that keeps some room taken, to have it when there is no more.
 pub(crate) struct Reserve {
     size: ReserveSize,
@@ -65,8 +58,10 @@ pub(crate) struct Reserve {
 
 enum State {
     Whole,
-    /// Some of it is missing, and only the last acts are written.
+    /// Some of it is missing.
     Short {
+        /// Whether it is for lack of room, or because it was given back. Then only the last acts are written.
+        is_needed: bool,
         /// When it was last tried to make it.
         tried: Option<UtcInstant>,
     },
@@ -75,31 +70,29 @@ enum State {
 impl Reserve {
     /// One that nobody has looked at yet. What there is of it may already be released.
     pub(crate) fn new(size: ReserveSize) -> Self {
-        let state = State::Short { tried: None };
+        let state = State::Short {
+            is_needed: true,
+            tried: None,
+        };
         Self { size, state }
     }
 
-    /// Makes what is missing of it. Without room for it, it stays short. It gives the paths of what the disk refuses there,
-    /// in the place of which nothing is kept.
-    ///
-    /// # Errors
-    ///
-    /// The storage does not answer.
-    pub(crate) fn complete(
-        &mut self,
-        files: &Files,
-        now: &UtcInstant,
-    ) -> Result<Vec<StoredPath>, StoreFailure> {
-        self.state = State::Short {
-            tried: Some(now.clone()),
-        };
+    /// Makes what is missing of it. Without room for it, it stays short. It gives what is strange there, in the place of
+    /// which nothing is kept, and what the disk refuses, which is tried again later.
+    pub(crate) fn complete(&mut self, files: &Files, now: &UtcInstant) -> Vec<StoreFailure> {
         let mut told = Vec::new();
-        match self.make(files, &mut told) {
-            Ok(()) => self.state = State::Whole,
-            Err(refused) if refused.is_full() => {}
-            Err(refused) => return Err(refused.told(files)),
-        }
-        Ok(told)
+        let made = self.make(files, &mut told);
+        let is_refused = told
+            .iter()
+            .any(|told| matches!(told, StoreFailure::Refused(_)));
+        self.state = match made {
+            Ok(()) if !is_refused => State::Whole,
+            made => State::Short {
+                is_needed: made.is_err(),
+                tried: Some(now.clone()),
+            },
+        };
+        told
     }
 
     /// Writes. If there is no room, a common write is refused and nothing else changes. For the others what they need is
@@ -115,27 +108,27 @@ impl Reserve {
         need: Need,
         write: impl Fn() -> Result<T, Refused>,
     ) -> Result<T, Refused> {
-        let parts: &[Part] = match need {
-            Need::Common if !self.admits_all(files, now) => {
-                return Err(at(RESERVE)(ErrorKind::StorageFull.into()));
-            }
-            Need::Common => &[],
-            Need::LastAct => &[Part::Most],
-            Need::Upkeep => &[Part::Most, Part::Last],
-        };
+        if need == Need::Common && !self.admits_all(files, now) {
+            return Err(at(RESERVE)(ErrorKind::StorageFull.into()));
+        }
         let mut written = write();
-        for part in parts {
-            if !written.as_ref().is_err_and(Refused::is_full) {
-                break;
-            }
+        let is_full = |written: &Result<T, Refused>| written.as_ref().is_err_and(Refused::is_full);
+        if need != Need::Common && is_full(&written) {
             self.state = State::Short {
+                is_needed: true,
                 tried: Some(now.clone()),
             };
-            if release(files, *part) {
+            if release(files, |name| !name.starts_with(LAST)) {
                 written = write();
             }
         }
         if need == Need::Upkeep && !matches!(self.state, State::Whole) {
+            // Only as many as it needs.
+            for number in 1..=self.size.last_files {
+                if is_full(&written) && release(files, |name| name == format!("{LAST}{number}")) {
+                    written = write();
+                }
+            }
             self.make_last(files);
         }
         written
@@ -151,42 +144,46 @@ impl Reserve {
 
     /// Whether it is whole, after making it again if it is time.
     fn admits_all(&mut self, files: &Files, now: &UtcInstant) -> bool {
-        if let State::Short { tried } = &self.state
+        if let State::Short { tried, .. } = &self.state
             && tried.as_ref().is_none_or(|tried| is_time(tried, now))
         {
-            // What the disk refuses there was told at the start, and will be at the next one.
-            return self.complete(files, now).is_ok() && matches!(self.state, State::Whole);
+            // What there is there that is strange or refused was told at the start, and will be at the next one.
+            self.complete(files, now);
         }
-        matches!(self.state, State::Whole)
+        !matches!(
+            self.state,
+            State::Short {
+                is_needed: true,
+                ..
+            }
+        )
     }
 
     /// Without room for all, what was made stays, and is released like the whole. The folder is flushed also if nothing was
     /// missing: a process that was killed may have left names that are not on disk.
-    fn make(&self, files: &Files, told: &mut Vec<StoredPath>) -> Result<(), Refused> {
+    fn make(&self, files: &Files, told: &mut Vec<StoreFailure>) -> Result<(), Refused> {
         let folder = files
             .has_folder(RESERVE)
             .and_then(|_| files.settle(RESERVE));
         if folder.is_err() {
-            return tell(files, folder.map_err(at(RESERVE)), told);
+            return tell(folder.map_err(at(RESERVE)), told);
         }
         let known: Vec<String> = self.pieces().map(|(name, _)| name).collect();
-        for name in files.names(RESERVE).map_err(at(RESERVE))? {
-            if !known.contains(&name) {
+        let names = files.names(RESERVE).map_err(at(RESERVE));
+        for name in names.iter().flatten() {
+            if !known.contains(name) {
                 let path = format!("{RESERVE}/{name}");
-                let removed = files.disk.remove(&files.at(&path));
-                tell(files, removed.map_err(at(&path)), told)?;
+                let removed = files.remove(&files.at(&path));
+                tell(removed.map_err(at(&path)), told)?;
             }
         }
+        tell(names.map(drop), told)?;
         for (name, length) in self.pieces() {
             let path = format!("{RESERVE}/{name}");
-            tell(
-                files,
-                make_piece(files, &name, length).map_err(at(&path)),
-                told,
-            )?;
+            tell(make_piece(files, &name, length).map_err(at(&path)), told)?;
         }
         let flushed = files.disk.flush_folder(&files.at(RESERVE));
-        tell(files, flushed.map_err(at(RESERVE)), told)
+        tell(flushed.map_err(at(RESERVE)), told)
     }
 
     /// Makes again what only starting and deleting use, when one of them ends. If it cannot, it is tried again after the next
@@ -215,47 +212,38 @@ fn make_piece(files: &Files, name: &str, wanted: usize) -> io::Result<()> {
     }
     if wanted == 0 {
         // Being there is all that it has to do, and the folder is flushed after the last one.
-        found(files.disk.remove(&place))?;
+        found(files.remove(&place))?;
         return files.disk.create(&place, b"").map(drop);
     }
     let unfinished = folder.join(format!("{UNFINISHED}{name}"));
-    found(files.disk.remove(&unfinished))?;
+    found(files.remove(&unfinished))?;
     files
         .disk
         .flush(files.disk.create(&unfinished, &vec![0; wanted])?)?;
-    found(files.disk.remove(&place))?;
+    found(files.remove(&place))?;
     files.disk.link(&unfinished, &place)?;
     files.disk.remove(&unfinished)
 }
 
-/// Takes away whatever there is of a part, and says whether there was something. What the disk refuses stays, and the rest
-/// goes. The folder is flushed because some systems give back the room only then.
-fn release(files: &Files, part: Part) -> bool {
+/// Takes away the files whose name is one of these, and says whether there was something. What the disk refuses stays, and
+/// the rest goes. The folder is flushed because some systems give back the room only then.
+fn release(files: &Files, is_one: impl Fn(&str) -> bool) -> bool {
     let folder = files.at(RESERVE);
     let mut released = false;
-    for name in files.names(RESERVE).unwrap_or_default() {
-        let is_last = name.starts_with(LAST);
-        if is_last == (part == Part::Last) {
-            released |= files.disk.remove(&folder.join(name)).is_ok();
-        }
+    let names = files.names(RESERVE).unwrap_or_default();
+    for name in names.iter().filter(|name| is_one(name)) {
+        released |= files.disk.remove(&folder.join(name)).is_ok();
     }
     released && files.disk.flush_folder(&folder).is_ok()
 }
 
-/// What the disk refuses is told, and the rest goes on. That there is no room, or that the storage does not answer, ends it.
-fn tell(
-    files: &Files,
-    made: Result<(), Refused>,
-    told: &mut Vec<StoredPath>,
-) -> Result<(), Refused> {
-    let Err(refused) = made else { return Ok(()) };
-    match refused.told(files) {
-        StoreFailure::Damaged(path) => {
-            told.push(path);
-            Ok(())
-        }
-        _ => Err(refused),
+/// What is strange or refused is told, and the rest goes on. That there is no room ends it.
+fn tell(made: Result<(), Refused>, told: &mut Vec<StoreFailure>) -> Result<(), Refused> {
+    match made {
+        Err(refused) if refused.told() != StoreFailure::Unavailable => told.push(refused.told()),
+        made => made?,
     }
+    Ok(())
 }
 
 /// Of the day only its seconds are looked at. With a clock that goes back, or on another day, it may be tried before, or up

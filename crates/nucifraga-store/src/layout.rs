@@ -43,8 +43,13 @@ pub(crate) fn number_of_batch(name: &str) -> Option<EventNumber> {
 
 /// That what has this path is damaged, or is missing.
 pub(crate) fn damaged(path: &str) -> StoreFailure {
+    of_path(path, StoreFailure::Damaged)
+}
+
+/// A failure of what has this path.
+pub(crate) fn of_path(path: &str, failure: fn(StoredPath) -> StoreFailure) -> StoreFailure {
     // No path of this layout is longer than what a report admits.
-    StoredPath::ours(path).map_or(StoreFailure::Unavailable, StoreFailure::Damaged)
+    StoredPath::ours(path).map_or(StoreFailure::Unavailable, failure)
 }
 
 #[cfg(test)]

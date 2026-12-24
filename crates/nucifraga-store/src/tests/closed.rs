@@ -19,6 +19,10 @@ fn damaged(text: &str) -> StoreFailure {
     StoreFailure::Damaged(path(text))
 }
 
+fn refused(text: &str) -> StoreFailure {
+    StoreFailure::Refused(path(text))
+}
+
 /// The storage, and the paths that it says that stay closed.
 fn open_closed(storage: &Path, disk: impl Disk + 'static) -> (Directory, Vec<String>) {
     let Opened { directory, closed } = opened(storage, disk, Chance, clock()).unwrap();
@@ -142,7 +146,7 @@ fn sto_4_13_what_is_not_a_file_in_the_place_of_a_blob_closes_only_that_blob() {
 }
 
 #[test]
-fn sto_4_13_what_cannot_be_read_is_damaged_and_not_a_disk_that_does_not_answer() {
+fn sto_4_13_what_the_disk_refuses_is_told_with_its_path_and_not_as_damage() {
     let faults: [fn(&'static str) -> Fault; 2] = [Fault::Denied, Fault::Unreadable];
     for fault in faults {
         for (name, closed) in [("m1/000000000002", SECOND), ("m1", M1)] {
@@ -151,7 +155,7 @@ fn sto_4_13_what_cannot_be_read_is_damaged_and_not_a_disk_that_does_not_answer()
             let (directory, told) = open_closed(scratch.path(), disk);
             // A folder that is not read is seen by the start.
             assert_eq!(told.contains(&M1.to_owned()), name == "m1");
-            assert_eq!(read(&directory, "m1"), Err(damaged(closed)));
+            assert_eq!(read(&directory, "m1"), Err(refused(closed)));
             the_rest_works(&directory);
         }
     }
@@ -165,9 +169,9 @@ fn sto_4_13_every_operation_says_the_path_of_what_it_may_not_touch() {
     let (directory, _) = open_closed(scratch.path(), disk.clone());
     disk.put(Fault::Denied("blobs/mission/m1"));
     let kept = directory.keep(&stream("m1"), Room::Common, b"another");
-    assert_eq!(kept, Err(damaged("blobs/mission/m1")));
+    assert_eq!(kept, Err(refused("blobs/mission/m1")));
     disk.put(Fault::Denied(M1));
-    assert_eq!(directory.delete(&stream("m1")), Err(damaged(M1)));
+    assert_eq!(directory.delete(&stream("m1")), Err(refused(M1)));
 }
 
 /// What was half done in a stream that cannot be read closes only that stream.
@@ -202,18 +206,32 @@ fn sto_4_13_a_file_that_cannot_be_taken_away_does_not_prevent_the_start() {
     }
 }
 
-/// Nothing of it is damaged, so no stream is closed.
+/// Nothing of it is damaged, and when somebody writes again everything goes on.
 #[test]
-fn sto_4_13_a_disk_where_nobody_writes_is_not_damage_of_a_stream() {
+fn sto_4_13_a_disk_where_nobody_writes_damages_nothing() {
     let scratch = storage();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     let (directory, _) = open_closed(scratch.path(), disk.clone());
     disk.put(Fault::ReadOnly);
-    let refused = Err(StoreFailure::Unavailable);
-    assert_eq!(append(&directory, "m1", 3, &["d"]).map(drop), refused);
-    assert_eq!(directory.delete(&stream("m1")), refused);
+    assert_eq!(append(&directory, "m1", 3, &["d"]), Err(refused(M1)));
+    assert_eq!(directory.delete(&stream("m1")), Err(refused(M1)));
     disk.put(Fault::None);
     written(&directory, "m1", 3, &["d"]);
+}
+
+/// The mark goes first, so nobody reads the events any more, and they are taken away.
+#[test]
+fn sto_4_13_a_deletion_takes_the_events_away_although_the_blobs_cannot_be_reached() {
+    let scratch = storage();
+    fs::remove_dir_all(scratch.path().join("blobs")).unwrap();
+    fs::write(scratch.path().join("blobs"), "of somebody").unwrap();
+    let (directory, _) = open_closed(scratch.path(), SystemDisk);
+    let of_blobs = Err(damaged("blobs/mission/m1"));
+    assert_eq!(directory.delete(&stream("m1")), of_blobs);
+    assert!(!scratch.path().join(SECOND).exists());
+    assert_eq!(read(&directory, "m1").map(drop), of_blobs);
+    fs::remove_file(scratch.path().join("blobs")).unwrap();
+    assert_eq!(read(&directory, "m1"), Ok(Vec::new()));
 }
 
 /// They may be of a person who asked for it.
@@ -231,15 +249,15 @@ fn sto_4_13_a_deletion_takes_away_all_that_it_can_before_telling_what_it_could_n
     assert_eq!(left, [&format!("{M1}/gone")]);
 }
 
-/// A disk without room answers, so what it does not read is still damage.
+/// That it is full does not hide which thing it refuses.
 #[test]
-fn sto_4_13_what_cannot_be_read_is_damaged_also_in_a_full_disk() {
+fn sto_4_13_a_full_disk_says_what_it_refuses_too() {
     let scratch = storage();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     let (directory, _) = open_closed(scratch.path(), disk.clone());
     disk.leave_places(0);
     disk.put(Fault::Unreadable("m1/000000000002"));
-    assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)));
+    assert_eq!(read(&directory, "m1"), Err(refused(SECOND)));
 }
 
 /// That there is no room goes before what is strange, because with room more can be taken away.
@@ -290,10 +308,10 @@ fn sto_4_13_what_the_disk_refuses_is_tried_again_by_the_next_operation() {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
         let (directory, _) = open_closed(scratch.path(), disk.clone());
         disk.put(fault);
-        assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)));
-        assert_eq!(append(&directory, "m1", 3, &["d"]), Err(damaged(SECOND)));
+        assert_eq!(read(&directory, "m1"), Err(refused(SECOND)));
+        assert_eq!(append(&directory, "m1", 3, &["d"]), Err(refused(SECOND)));
         let kept = directory.keep(&stream("m1"), Room::Common, b"another");
-        assert_eq!(kept, Err(damaged(SECOND)));
+        assert_eq!(kept, Err(refused(SECOND)));
         disk.put(Fault::None);
         written(&directory, "m1", 3, &["d"]);
         let read_before = disk.bytes_read();
@@ -339,8 +357,8 @@ fn fmt_3_4_a_deletion_that_the_disk_refuses_is_ended_by_the_next_operation() {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
         let (directory, _) = open_closed(scratch.path(), disk.clone());
         disk.put(Fault::Unreadable("m1/000000000002"));
-        assert_eq!(directory.delete(&stream("m1")), Err(damaged(SECOND)));
-        assert_eq!(operation(&directory), Err(damaged(SECOND)));
+        assert_eq!(directory.delete(&stream("m1")), Err(refused(SECOND)));
+        assert_eq!(operation(&directory), Err(refused(SECOND)));
         disk.put(Fault::None);
         assert_eq!(operation(&directory), Ok(()));
         assert!(!scratch.path().join(SECOND).exists());
@@ -358,7 +376,7 @@ fn sto_4_13_a_stream_that_the_start_left_pending_is_used_when_it_passes() {
     assert_eq!(closed, [unfinished.as_str()]);
     assert_eq!(
         append(&directory, "m1", 3, &["d"]),
-        Err(damaged(&unfinished))
+        Err(refused(&unfinished))
     );
     disk.put(Fault::None);
     written(&directory, "m1", 3, &["d"]);
@@ -472,6 +490,17 @@ fn sto_4_13_a_deletion_that_cannot_be_ended_closes_only_its_stream() {
     let (directory, closed) = open_closed(scratch.path(), SystemDisk);
     assert!(closed.is_empty());
     written(&directory, "m1", 0, &["a"]);
+}
+
+/// Some systems say of a folder that it may not be touched, and not that it is one.
+#[test]
+fn sto_4_13_a_folder_in_the_place_of_a_file_is_damage_whatever_the_system_says_of_it() {
+    let scratch = storage();
+    let strange = format!("{M1}/a folder");
+    fs::create_dir(scratch.path().join(&strange)).unwrap();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied("a folder"));
+    let (directory, _) = open_closed(scratch.path(), disk);
+    assert_eq!(directory.delete(&stream("m1")), Err(damaged(&strange)));
 }
 
 /// Deleting it is one of the two ways of solving it.

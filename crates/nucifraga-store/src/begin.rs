@@ -9,7 +9,7 @@ use uuid::Builder;
 use crate::OpenFailure;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::layout::{FORMAT, INSTALLATION, LOCK, RESERVE, damaged};
-use crate::refusal::strange;
+use crate::refusal::is_strange;
 use crate::summed::{content, summed};
 
 /// The version of the layout that this program writes and reads.
@@ -59,7 +59,13 @@ pub(crate) fn make(files: &Files) -> io::Result<()> {
 
 /// Without one of the first files nothing is of use, so a disk that does not give it is not damage of the file.
 fn first_level(path: &str) -> impl Fn(io::Error) -> StoreFailure {
-    move |failure| strange(path, &failure).unwrap_or(StoreFailure::Unavailable)
+    move |failure| {
+        if is_strange(&failure) {
+            damaged(path)
+        } else {
+            StoreFailure::Unavailable
+        }
+    }
 }
 
 /// Reads the version of the layout.

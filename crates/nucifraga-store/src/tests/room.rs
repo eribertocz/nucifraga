@@ -248,6 +248,56 @@ fn sto_1_10_it_is_made_again_at_most_once_every_ten_seconds() {
     assert!(is_whole(&one.reserve));
 }
 
+/// While it does not fit, not even what is small and common is written.
+#[test]
+fn sto_1_10_nothing_common_is_written_until_it_is_whole_again() {
+    let one = tried();
+    one.disk.leave_space(0);
+    assert!(last_act(&one.directory, "m1", 1));
+    one.disk.leave_space(RESERVE.bytes - 1);
+    one.clock.0.put(instant("2026-12-23T10:00:10.000Z"));
+    assert!(append(&one.directory, "m1", 2, &["b"]).is_err());
+    // Neither if there is room an instant later.
+    one.disk.leave_space(usize::MAX);
+    assert!(append(&one.directory, "m1", 2, &["b"]).is_err());
+}
+
+/// It is not for lack of room, so what is common is written, and later it is made.
+#[test]
+fn sto_1_10_what_the_disk_refuses_of_the_reserve_is_tried_again() {
+    let one = tried();
+    let storage = one.reserve.parent().unwrap().to_owned();
+    drop(one.directory);
+    fs::remove_file(one.reserve.join("2")).unwrap();
+    let disk = ForgetfulDisk::over(&storage, Fault::Unreadable("reserve/2"));
+    let opened = opened(&storage, disk.clone(), Chance, one.clock.clone()).unwrap();
+    assert_eq!(opened.closed, [path("reserve/2")]);
+    written(&opened.directory, "m1", 1, &["b"]);
+    disk.put(Fault::None);
+    assert!(!is_whole(&one.reserve));
+    one.clock.0.put(instant("2026-12-23T10:00:10.000Z"));
+    written(&opened.directory, "m1", 2, &["c"]);
+    assert!(is_whole(&one.reserve));
+}
+
+/// A process that is killed in between leaves the others.
+#[test]
+fn sto_1_10_a_deletion_is_given_only_as_many_files_as_it_needs() {
+    for calls in 0.. {
+        let one = tried();
+        one.disk.leave_places(0);
+        let used = (0..).take_while(|number| last_act(&one.directory, &format!("x{number}"), 0));
+        assert!(used.count() > 0);
+        one.disk.put(Fault::Cut(calls));
+        let is_deleted = one.directory.delete(&stream("m1")).is_ok();
+        let last = ["last-1", "last-2"].map(|name| one.reserve.join(name).exists());
+        assert!(last.contains(&true), "{calls} calls");
+        if is_deleted {
+            return;
+        }
+    }
+}
+
 /// What deleting used is made again when it ends, and the rest only when it is needed.
 #[test]
 fn sto_1_10_after_a_deletion_only_the_last_files_are_made_again() {

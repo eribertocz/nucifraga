@@ -68,7 +68,9 @@ impl From<StoreFailure> for OpenFailure {
     fn from(failure: StoreFailure) -> Self {
         match failure {
             StoreFailure::Damaged(path) => Self::Damaged(path),
-            StoreFailure::Unavailable | StoreFailure::TooLarge => Self::Unavailable,
+            StoreFailure::Unavailable | StoreFailure::Refused(_) | StoreFailure::TooLarge => {
+                Self::Unavailable
+            }
         }
     }
 }
@@ -83,7 +85,8 @@ impl From<io::Error> for OpenFailure {
 pub struct Opened {
     /// The storage.
     pub directory: Directory,
-    /// What is damaged and what was half done and cannot be ended, by its path. It stays closed, and all the rest works.
+    /// What is damaged, or refused, or was half done and cannot be ended, by its path. It stays closed, and all the rest
+    /// works.
     pub closed: Vec<StoredPath>,
 }
 
@@ -106,10 +109,7 @@ impl Directory {
         let format = begin::format(&files)?;
         let mut closed = Vec::new();
         let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
-        tell(
-            unfinished.map_err(|refused| refused.told(&files)),
-            &mut closed,
-        )?;
+        tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
         let now = outside.clock.now();
         let mut reserve = Reserve::new(settings.reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
@@ -119,7 +119,9 @@ impl Directory {
             Format::Missing => begin::begin(&files)?,
             Format::Ours => begin::check_installation(&files)?,
         }
-        closed.extend(reserve.complete(&files, &now)?);
+        for refused in reserve.complete(&files, &now) {
+            tell(Err(refused), &mut closed)?;
+        }
         let directory = Self {
             files,
             clock: outside.clock,
@@ -131,6 +133,8 @@ impl Directory {
             _lock: lock,
         };
         directory.end_what_was_cut(&mut closed)?;
+        // If it was the whole disk that refused, it is not of each thing.
+        directory.files.is_there()?;
         Ok(Opened { directory, closed })
     }
 
@@ -148,7 +152,7 @@ impl Directory {
             }
             let ended = tidied.and_then(|()| {
                 let is_gone = self.is_gone(&stream);
-                if is_gone.map_err(refused(&self.files, &folder))? {
+                if is_gone.map_err(refused(&folder))? {
                     self.end_deletion(&mut state, &stream)
                 } else {
                     Ok(())
@@ -171,14 +175,14 @@ impl Directory {
         };
         let now = self.clock.now();
         let tidied = state.reserve.write(&self.files, &now, Need::Upkeep, tidy);
-        tidied.map_err(|refused| refused.told(&self.files))
+        tidied.map_err(|refused| refused.told())
     }
 }
 
-/// Damage closes only what is damaged: it is told, and the start goes on.
+/// What is damaged or refused closes only itself: it is told, and the start goes on.
 fn tell(ended: Result<(), StoreFailure>, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
     match ended {
-        Err(StoreFailure::Damaged(path)) => {
+        Err(StoreFailure::Damaged(path) | StoreFailure::Refused(path)) => {
             closed.push(path);
             Ok(())
         }
@@ -195,7 +199,7 @@ fn streams(
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {
         let folder = format!("{what}/{}", kind.word());
-        let names = files.names(&folder).map_err(refused(files, &folder));
+        let names = files.names(&folder).map_err(refused(&folder));
         let listed = names.map(|names| {
             let ids = names
                 .into_iter()

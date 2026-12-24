@@ -1,14 +1,13 @@
 //! The files of the storage, by their path inside it. Each one comes to be whole and for ever, or not at all (STO-1.4).
 
 use std::io::{self, ErrorKind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use nucifraga_ports::Randomness;
 
 use crate::Disk;
 use crate::disk::Thing;
 use crate::layout::LOCK;
-use crate::refusal::is_full;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
 pub(crate) const UNFINISHED: &str = ".tmp-";
@@ -47,12 +46,6 @@ impl Files {
     /// It is not, or the disk does not answer.
     pub(crate) fn is_there(&self) -> io::Result<()> {
         self.disk.look(&self.storage.join(LOCK)).map(drop)
-    }
-
-    /// Whether the first level can be written, which nobody does where nothing is read. A disk without room answers.
-    pub(crate) fn answers(&self) -> bool {
-        let tried = self.try_links();
-        tried.map_or_else(|failure| is_full(&failure), |()| true)
     }
 
     /// Whether a folder exists.
@@ -178,6 +171,19 @@ impl Files {
             }
         }
         Ok(())
+    }
+
+    /// Takes away the name of a file.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it: with `IsADirectory`, it is a folder. Some systems say only that it may not be touched.
+    pub(crate) fn remove(&self, path: &Path) -> io::Result<()> {
+        let removed = self.disk.remove(path);
+        if removed.is_err() && matches!(self.disk.look(path), Ok(Thing::Folder)) {
+            return Err(ErrorKind::IsADirectory.into());
+        }
+        removed
     }
 
     /// Takes away a folder that is empty, if it is there, and leaves it so on disk.
