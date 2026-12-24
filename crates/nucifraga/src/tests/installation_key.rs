@@ -253,14 +253,9 @@ fn fmt_5_4_each_reason_why_the_key_does_not_change_has_its_text() {
         ),
         (
             |folder| {
-                std::fs::remove_file(folder.path("nucifraga.toml")).unwrap_or_default();
                 std::fs::remove_dir_all(folder.path("data")).unwrap();
             },
-            (
-                "NUC_STO_DAMAGED The storage folder holds something",
-                "format",
-                5,
-            ),
+            ("NUC_STO_UNAVAILABLE The folder ", "storage.path", 4),
         ),
     ];
     for (harm, (said, about, exit)) in cases {

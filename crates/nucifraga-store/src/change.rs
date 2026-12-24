@@ -85,6 +85,11 @@ pub fn change_key(
         disk,
         randomness,
     };
+    // A folder that is not there is not one that is of something else.
+    files
+        .disk
+        .names(&files.storage)
+        .map_err(OpenFailure::from)?;
     // Also before the lock, whose file is not made where there is no storage.
     is_ours(&files)?;
     let _lock = Lock::take(&files)?;
@@ -127,9 +132,7 @@ struct Survey {
     /// Those of the first level that open with the key of before.
     to_wrap: Vec<(KeyPath, Wrapped)>,
     damaged: Vec<StoredPath>,
-    /// Those of the first level that open only with the new key.
-    changed: usize,
-    /// Those that open with neither.
+    /// Those of the first level that open with neither key.
     closed: usize,
 }
 
@@ -191,9 +194,7 @@ impl Survey {
         let opens = |with: &InstallationKey| key.open(&path, &with.0).is_some();
         if opens(change.from) {
             self.to_wrap.push((path, key));
-        } else if opens(change.to) {
-            self.changed = self.changed.saturating_add(1);
-        } else {
+        } else if !opens(change.to) {
             self.closed = self.closed.saturating_add(1);
         }
     }
@@ -203,20 +204,16 @@ impl Survey {
         if damage == Damage::Stops && !self.damaged.is_empty() {
             return Err(ChangeFailure::Damaged(self.damaged.clone()));
         }
-        let changing = files.read(STORAGE, CHANGING, BYTES_OF_CHANGING);
-        let is_of_another = match changing.map_err(refused(CHANGING))? {
-            None if self.closed > 0 => return Err(OpenFailure::Key.into()),
-            None => false,
-            Some(earlier) => earlier != mark.as_bytes(),
-        };
-        // That another change was begun is of no matter while everything still opens with the key of before.
-        if is_of_another && self.changed.saturating_add(self.closed) > 0 {
-            Err(ChangeFailure::AnotherChange)
-        } else if self.closed > 0 {
-            Err(OpenFailure::KeyHalfChanged.into())
-        } else {
-            Ok(())
+        // Whatever `changing` holds, a change whose keys open with one of the two can end.
+        if self.closed == 0 {
+            return Ok(());
         }
+        let changing = files.read(STORAGE, CHANGING, BYTES_OF_CHANGING);
+        Err(match changing.map_err(refused(CHANGING))? {
+            None => OpenFailure::Key.into(),
+            Some(changing) if changing == mark.as_bytes() => OpenFailure::KeyHalfChanged.into(),
+            Some(_) => ChangeFailure::AnotherChange,
+        })
     }
 }
 

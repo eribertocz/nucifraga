@@ -452,11 +452,30 @@ fn fmt_5_4_a_change_half_done_admits_only_the_same_new_key() {
     refused([NEW, ANOTHER], ChangeFailure::AnotherChange);
     assert_eq!(change(scratch.path(), SystemDisk, NEW), Ok(()));
     everything_opens(scratch.path(), NEW, "ended");
-    // Each key opens with one of the two, but `changing` says that they are of another change.
+}
+
+/// Every byte of `changing`, and anything else in its place: each key opens with one of the two, so the change ends.
+#[test]
+fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
     let scratch = half_done();
-    fs::write(scratch.path().join("storage/changing"), "of another").unwrap();
-    let another = Err(ChangeFailure::AnotherChange);
-    assert_eq!(change(scratch.path(), SystemDisk, NEW), another);
+    let changing = scratch.path().join("storage/changing");
+    let whole = fs::read(&changing).unwrap();
+    assert_eq!(whole.len(), 65);
+    let mut contents: Vec<Vec<u8>> = (0..whole.len())
+        .map(|at| {
+            let mut changed = whole.clone();
+            changed[at] ^= 1;
+            changed
+        })
+        .collect();
+    contents.extend([Vec::new(), b"of somebody".to_vec(), vec![b'a'; 5000]]);
+    for content in contents {
+        let scratch = half_done();
+        fs::write(scratch.path().join("storage/changing"), content).unwrap();
+        assert_eq!(change(scratch.path(), SystemDisk, NEW), Ok(()));
+        assert!(!scratch.path().join("storage/changing").exists());
+        everything_opens(scratch.path(), NEW, "ended");
+    }
 }
 
 /// Then nothing of the first one was done, and `changing` is of the second.
@@ -508,7 +527,7 @@ fn fmt_5_4_the_change_asks_for_a_storage_that_nobody_uses() {
     ] {
         let scratch = Scratch::new();
         let storage = scratch.path().join("storage");
-        let missing = ChangeFailure::Storage(OpenFailure::Damaged(path("format")));
+        let missing = ChangeFailure::Storage(OpenFailure::Unavailable);
         assert_eq!(change(scratch.path(), SystemDisk, NEW), Err(missing));
         assert!(!storage.exists());
         fs::create_dir(&storage).unwrap();

@@ -14,6 +14,12 @@ const BOTH: [&str; 2] = ["audit.key", "storage.key"];
 fn fmt_5_5_keys_new_makes_two_different_keys_that_only_their_owner_reads() {
     let scratch = Scratch::new();
     let folder = scratch.path().join("keys");
+    // One with other things, and one that does not exist.
+    fs::write(
+        scratch.path().join("nucifraga.toml"),
+        "of the administrator",
+    )
+    .unwrap();
     for folder in [scratch.path(), &folder] {
         new_key_files(folder, &SystemDisk, &SystemRandomness).unwrap();
         let read = BOTH.map(|name| fs::read(folder.join(name)).unwrap());
