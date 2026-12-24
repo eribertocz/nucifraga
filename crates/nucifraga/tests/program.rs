@@ -1,0 +1,122 @@
+//! The program itself, as whoever operates the computer runs it.
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::net::TcpListener;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Output, Stdio};
+    use std::time::SystemTime;
+
+    const PROGRAM: &str = env!("CARGO_BIN_EXE_nucifraga");
+
+    /// A new folder with a configuration of which every address is that of a door of the test.
+    fn configured(port: u16) -> PathBuf {
+        let folder =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("check-{}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.key"), "0f".repeat(32)).unwrap();
+        let configuration = format!(
+            r#"language = "es"
+models = [{{ name = "a", address = "{address}", format = "messages", outside = true }}]
+[server]
+address = "{address}"
+[storage]
+path = '{path}'
+key = {{ file = "a.key" }}
+[audit]
+signing_key = {{ file = "a.key" }}
+outside_copy = {{ s3 = {{ endpoint = "{address}" }} }}
+[[identity.issuers]]
+id = "a"
+issuer = "{address}"
+client_id = "a"
+client_secret = {{ file = "a.key" }}
+[modules]
+accipiter = {{ address = "{address}" }}
+[telemetry]
+otlp_endpoint = "{address}"
+[limits]
+tokens_per_day = 1000
+"#,
+            address = format_args!("http://localhost:{port}"),
+            path = folder.join("data").display(),
+        );
+        std::fs::write(folder.join("nucifraga.toml"), configuration).unwrap();
+        folder
+    }
+
+    fn check(folder: &Path, file: &str) -> Output {
+        let mut program = Command::new(PROGRAM);
+        program
+            .args(["check", "--config", file])
+            .current_dir(folder);
+        program.output().unwrap()
+    }
+
+    /// Each file with its content and when it was last written; and the folder itself.
+    fn disk(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
+        let written = |path: &Path| path.metadata().unwrap().modified().unwrap();
+        let entries = std::fs::read_dir(folder).unwrap();
+        let mut disk: BTreeMap<_, _> = entries
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                let content = (std::fs::read(&path).unwrap(), written(&path));
+                (path, content)
+            })
+            .collect();
+        disk.insert(folder.to_owned(), (Vec::new(), written(folder)));
+        disk
+    }
+
+    #[test]
+    fn del_2_2_check_opens_no_connection_and_writes_nothing() {
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        door.set_nonblocking(true).unwrap();
+        let folder = configured(door.local_addr().unwrap().port());
+        let before = disk(&folder);
+        let right = check(&folder, "nucifraga.toml");
+        let wrong = check(&folder, "nothing.toml");
+        let after = disk(&folder);
+        let knocked = door.accept();
+        std::fs::remove_dir_all(&folder).unwrap();
+
+        let said = String::from_utf8(right.stdout).unwrap();
+        assert_eq!(right.status.code(), Some(0), "{said}");
+        assert!(said.ends_with("La configuración está bien. No se inició nada.\n"));
+        assert_eq!(wrong.status.code(), Some(3));
+        assert!(right.stderr.is_empty() && wrong.stderr.is_empty());
+        assert_eq!(before, after);
+        assert_eq!(knocked.unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn del_2_3_a_command_that_does_not_exist_ends_with_2() {
+        let run = |system: &str| {
+            let mut program = Command::new(PROGRAM);
+            program.arg("other").env("LC_ALL", system).output().unwrap()
+        };
+        assert_eq!(run("C").status.code(), Some(2));
+        let said = String::from_utf8(run("es_ES.UTF-8").stdout).unwrap();
+        assert!(said.contains("La orden other no existe."), "{said}");
+    }
+
+    /// Whoever waits for the answer has gone: it was not told, so it did not end well.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn eng_1_4_an_answer_that_cannot_be_written_is_a_failure() {
+        let full = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        let mut program = Command::new(PROGRAM);
+        let ended = program
+            .arg("other")
+            .stdout(full)
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        assert_eq!(ended.status.code(), Some(1));
+        assert!(ended.stderr.starts_with(b"NUC_API_INTERNAL"));
+    }
+}

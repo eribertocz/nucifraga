@@ -44,6 +44,19 @@ fn cfg_1_2_an_address_has_only_its_parts() {
 }
 
 #[test]
+fn cfg_1_2_a_path_of_an_address_has_no_person_nor_question() {
+    let folder = Folder::new();
+    let module = |path: &str| {
+        let line = format!("ceyx = {{ address = 'https://a.b/{path}' }}");
+        faults(&folder, &with("modules", &line)).is_empty()
+    };
+    assert!(module("") && module("c/d-e_f~g%20h"));
+    for wrong in ["a@b", "a\\b", "a?b", "a#b", "a b", "á"] {
+        assert!(!module(wrong), "{wrong}");
+    }
+}
+
+#[test]
 fn cfg_3_1_what_goes_inside_each_table_has_its_form() {
     let folder = Folder::new();
     let issuers = "One or more tables, each with id, issuer, client_id and client_secret";

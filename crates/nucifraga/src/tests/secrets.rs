@@ -205,3 +205,23 @@ fn cfg_1_1_a_note_says_which_secret_others_can_read() {
     let notes: Vec<&String> = notes.collect();
     assert_eq!(notes, [&note("server.tls_key"), &note("storage.key")]);
 }
+
+/// What the system says of a file, and where the file is, stay out of the answer.
+#[test]
+fn err_1_4_no_error_holds_a_path_nor_a_text_of_the_system() {
+    let folder = Folder::new();
+    let place = folder.path("").to_string_lossy().replace('\\', "/");
+    let place = place.trim_end_matches('/');
+    let configuration = complete().replace("/etc/nucifraga", "/etc/nucifraga/nowhere");
+    let said = answers(&folder, &configuration);
+    assert!(said.contains("The file of storage.key cannot be read"));
+    let invalid = answers(&folder, &format!("{configuration}\n[server]\n"));
+    assert!(invalid.contains("is not valid TOML at line "));
+    let system = std::fs::read(folder.path("nowhere"))
+        .unwrap_err()
+        .to_string();
+    for outside in [place, &system, "duplicate", "nowhere"] {
+        assert!(!said.contains(outside), "{outside}: {said}");
+        assert!(!invalid.contains(outside), "{outside}: {invalid}");
+    }
+}
