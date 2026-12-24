@@ -22,8 +22,7 @@ State every key that the administrator writes before the start. What is governed
 | `server.listen_address`, `server.listen_port` | `127.0.0.1`, `47403` | Where it listens |
 | `server.tls_certificate`, `server.tls_key` | none | Own certificate and its key; both or neither (DEL-4.3) |
 | `server.tls_trust_bundle` | none | Additional authorities |
-| `storage.path` or `storage.s3` | one required | Absolute path of a directory; or bucket, region, address and credentials |
-| `cache.path` | none; required with `storage.s3`, because the local socket is there (STO-1.8) | Local copies, which can be lost |
+| `storage.path` | required | Absolute path of a directory |
 | `storage.key` | required | Installation key; `ornis` or `nucifraga keys new` makes it (FMT-5.5) |
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
 | `audit.previous_signing_key` | none | The one before, only to sign the change (FMT-4.5); it is removed afterwards |
@@ -66,13 +65,13 @@ tls_key = "/etc/nucifraga/tls.key"     # a path, like the certificate: C6, DLV-6
 tls_trust_bundle = "/etc/nucifraga/ca.pem"
 
 [storage]
-path = "/var/lib/nucifraga"            # or: s3 = { bucket = "", prefix = "", region = "", endpoint = "", access_key_id = { file = "" }, secret_access_key = { file = "" } }
+path = "/var/lib/nucifraga"
 key = { file = "/etc/nucifraga/storage.key" }
 
 [audit]
 signing_key = { file = "/etc/nucifraga/audit.key" }
 # previous_signing_key = { file = "" }   # only while the key changes
-outside_copy = { path = "/mnt/outside/nucifraga" }   # or: { s3 = { ... } }, as above
+outside_copy = { path = "/mnt/outside/nucifraga" }   # or: { s3 = { bucket = "", prefix = "", region = "", endpoint = "", access_key_id = { file = "" }, secret_access_key = { file = "" } } }
 
 [identity]
 mode = "provider"

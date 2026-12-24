@@ -24,7 +24,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 | **THR-3.2** | Hidden text steers a decision without its words appearing in it | What a branch produces is as suspect as what decided it, also in later revisions | FLW-2.5, PLA-4.6 |
 | **THR-3.3** | Taking data out through a link, an image, a mail | There is no such exit; code is tried only without network | FLW-2.3, FLW-3.4, APR-3.5 |
 | **THR-3.4** | Taking data out through the AI provider | Gate by class; closed list of addresses | MOD-5, THR-4.1 |
-| **THR-3.5** | A false figure or a wrong direction | The sentences of an answer are of the kernel; what the AI writes freely goes apart and marked | EVD-3.9 |
+| **THR-3.5** | A false figure or a wrong direction | The sentences of an answer are of the kernel; what the AI writes freely goes apart and marked | EVD-3.8, EVD-3.9 |
 | **THR-3.6** | Deceiving whoever approves | The kernel describes the change | APR-6 |
 | **THR-3.7** | A name that looks like another (letters of other alphabets, invisible characters) | They are shown, and the target is told apart by its place and identifier | THR-4.4 |
 | **THR-3.8** | Tiring whoever approves until they accept everything | Limits, one summary, no slicing | APR-5, APR-1.7 |

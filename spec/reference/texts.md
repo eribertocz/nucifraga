@@ -10,7 +10,7 @@ shows them first. One that is needed and is not here, in a sketch or in a rule i
 ## TXT-1 Rules
 
 - **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end.
-- **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, `storage.path` and `cache.path`. An answer of HTTP never has them.
+- **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, `storage.path` and `cache.path`. An answer of HTTP never has them. {undo} and {keep} are the whole order of STO-4.10, with its `--config`, ready to be copied.
 - **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
 - **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
 - **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
@@ -102,6 +102,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_DAMAGED`, while backing up | happened | What had to be copied is damaged: {path}. | Lo que había que copiar está dañado: {path}. |
 | | not_done | The backup was not made, and what had been written of it was deleted. The data was not touched. | No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron. |
 | | next | Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage. | Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage. |
+| `NUC_STO_DAMAGED`, backing up, essential | happened | A file without which no backup would serve is damaged: {path}. | Está dañado un archivo sin el que ninguna copia serviría: {path}. |
+| | not_done | The backup was not made, and what had been written of it was deleted. The data was not touched. | No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron. |
+| | next | Keep the earlier backups, and restore the last one that verifies. | Conserve las copias anteriores, y restaure la última que se compruebe bien. |
 | `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Write in storage.key the path of the file with which the data was written. Without it, nobody can open them. | Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
@@ -111,15 +114,18 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_KEY`, another change | happened | Another change of key was left half done, with another new file. | Otro cambio de clave quedó a medias, con otro archivo nuevo. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Finish that one first, with the file that was used then. | Termine primero ese, con el archivo que se usó entonces. |
-| `NUC_STO_DAMAGED`, key | happened | The key of one person is damaged: {path}. | La clave de una persona está dañada: {path}. |
+| `NUC_STO_DAMAGED`, key | happened | A key is damaged: {path}. | Una clave está dañada: {path}. |
 | | not_done | No key was changed. | No se cambió ninguna clave. |
 | | next | Restore the last backup that verifies. To change the others and leave this one as it is, repeat it with --with-damage. | Restaure la última copia de seguridad que se compruebe bien. Para cambiar las demás y dejar esta como está, repítalo con --with-damage. |
 | `NUC_STO_LOCKED`, restore | happened | A restore was left half done. | Una restauración quedó a medias. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Start Nucifraga, which finishes it, or repeat the restore with the same backup. Then try again. | Inicie Nucifraga, que la termina, o repita la restauración con la misma copia. Después inténtelo de nuevo. |
+| `NUC_STO_NOTHING_KEPT` | happened | Nothing is kept from before a restore. | No se conserva nada de antes de una restauración. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | To return to an earlier state, restore a backup of then. | Para volver a un estado anterior, restaure una copia de seguridad de entonces. |
 | `NUC_STO_LOCKED`, restored before | happened | There is already a restore, and what there was before it is still kept. | Ya hay una restauración, y todavía se conserva lo que había antes. |
 | | not_done | Nothing was touched. | No se tocó nada. |
-| | next | To go back, use --undo. To keep what was restored, --keep. To restore another backup over it, --again: what there was at first stays kept. | Para volver atrás, use --undo. Para quedarse con lo restaurado, --keep. Para restaurar otra copia encima, --again: lo que había al principio se conserva. |
+| | next | To go back: {undo}. If what was restored is right, first run {keep}, and then restore the other one. | Para volver atrás: {undo}. Si lo restaurado es correcto, ejecute primero {keep}, y después restaure la otra copia. |
 | `NUC_STO_LOCKED` | happened | Another Nucifraga is using the same data. | Otro Nucifraga está usando los mismos datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Wait until it ends, or stop it, and try again. | Espere a que termine, o deténgalo, e inténtelo de nuevo. |
@@ -148,8 +154,6 @@ The key is that of the code in lower case and, if it has several cases, the case
 |---|---|---|
 | `together.tls` | Give both the certificate and its key, or neither. | Indique el certificado y su clave, o ninguno de los dos. |
 | `together.http` | Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address. | Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address. |
-| `together.storage` | Give storage.path or storage.s3, only one. | Indique storage.path o storage.s3, solo uno. |
-| `together.cache` | With storage.s3, give also cache.path. | Con storage.s3, indique también cache.path. |
 | `together.inside` | One cannot be inside the other: use folders apart. | Uno no puede estar dentro del otro: use carpetas aparte. |
 
 ## TXT-3 What the commands of 0.1 say
@@ -181,7 +185,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `restore.damaged` | This was already damaged in the backup: {path}. It stays closed. | Esto ya estaba dañado en la copia: {path}. Queda cerrado. |
 | `notes.more` | There are {count} more like these. | Hay {count} más como estos. |
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
-| `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run nucifraga restore --undo. If it is, nucifraga restore --keep frees that space. | Lo que había antes se conserva en {path} y ocupa {size}. Si no es la copia correcta, ejecute nucifraga restore --undo. Si lo es, nucifraga restore --keep libera ese espacio. |
+| `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}. | Lo que había antes se conserva en {path} y ocupa {size}. Si no es la copia correcta, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}. |
 | `restore.undone` | What there was before the restore is back. | Volvió lo que había antes de la restauración. |
 | `restore.accepted` | The restored state stays, and the one before was deleted. | Queda lo restaurado, y se borró lo anterior. |
 | `restore.apart` | It was restored apart, in {path}. The one in use was not touched. | Se restauró aparte, en {path}. La que está en uso no se tocó. |
@@ -203,8 +207,6 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `server.tls_key` | 0.1 | The path of a file PEM | La ruta de un archivo PEM |
 | `server.tls_trust_bundle` | 0.2 | The path of a file PEM | La ruta de un archivo PEM |
 | `storage.path` | 0.1 | The complete path of a folder | La ruta completa de una carpeta |
-| `storage.s3` | 0.2 | A table with bucket, region and credentials | Una tabla con bucket, región y credenciales |
-| `cache.path` | 0.2 | The complete path of a folder | La ruta completa de una carpeta |
 | `storage.key` | 0.1 | { file = "path" }, with a file made by nucifraga keys new | { file = "ruta" }, con un archivo creado por nucifraga keys new |
 | `audit.signing_key` | 0.2 | { file = "path" }, with a file made by nucifraga keys new | { file = "ruta" }, con un archivo creado por nucifraga keys new |
 | `audit.previous_signing_key` | 0.2 | { file = "path" } | { file = "ruta" } |

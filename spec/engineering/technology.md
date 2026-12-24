@@ -50,7 +50,7 @@ Only for tests: proptest 1.12.0, jsonschema 0.66.0, loom 0.7.3.
 - **TEC-3.1.** **Screens:** Svelte 5, Vite 8, `@ark-ui/svelte` for accessible controls, `@tanstack/virtual-core` for long lists, Lucide icons, with the versions of Ceyx. Vitest, Playwright and axe for tests. No library of charts: figures are drawn by Ceyx (PCE-3.1).
 - **TEC-3.2.** **Models.** Two adapters at first: the Anthropic messages format, and the chat format that local servers offer. Neither the name nor the version of a model is in the code: they are in the configuration, with their exam (MOD-3).
 - **TEC-3.3.** **Local model.** Nucifraga does not include or start one. The administrator points it at a server of the company.
-- **TEC-3.4.** **Storage:** directory or S3-compatible store (STO-1).
+- **TEC-3.4.** **Storage:** a directory (STO-1). An S3-compatible store only for the outside copy (FMT-4.5) and, after 1.0, for the storage (ARC-3.2).
 - **TEC-3.5.** **Search in memory and map:** exact words and synonyms of the model, with the index in memory. Vectors only when an exam shows that they find what this does not.
 
 ## TEC-4 Dependencies

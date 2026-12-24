@@ -30,4 +30,5 @@ All are [Target] until the version that brings each one measures it, except PRF-
 - **PRF-1.5.** With too much load, it queues with a stated turn and rejects early; watches wait before persons do.
 - **PRF-1.6.** Measured on 2026-12-23 with `models/foundations.rs`, on the virtual computer of the specification, one writer, local disk: an encrypted event of 2 KB written for certain, 1.2 ms (95 %); checking a chain of 500 events, 0.8 ms. An approved change writes three events: they fit in the 10 ms. An object store was not measured.
 - **PRF-1.7.** The base of the screens (Svelte, dialogs, tabs, menus, tooltips, long lists) weighs 77 kB compressed, half of the 150 kB of PCE-1.5.
-- **PRF-1.8.** On an object store the targets are other ones: watch or reflex, 600 ms; own time of a read, 50 ms; of a change, 1 s, and 2 s with a high risk; start, 10 s [Target]. A seal, 1 s; expiry of a day, 10 minutes; backup of 10 GB, 30 minutes [Target].
+- **PRF-1.8.** **Of the storage,** in a directory: a seal, 100 ms; expiry of a day, 10 minutes; backup of 10 GB, 30 minutes [Target].
+- **PRF-1.9.** **On an object store, after 1.0,** the targets are other ones: watch or reflex, 600 ms; own time of a read, 50 ms; of a change, 1 s, and 2 s with a high risk; start, 10 s; a seal, 1 s [Target].

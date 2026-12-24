@@ -149,12 +149,12 @@ Written by `tools/index.py`. Do not edit it by hand.
 | ARC-2.7 | The protocol is a function | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-3 | **Growing** | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-3.1 | Every replica is equal and holds no state that only it knows | [`architecture/overview.md`](architecture/overview.md) |
-| ARC-3.2 | With a local directory there is one replica | [`architecture/overview.md`](architecture/overview.md) |
+| ARC-3.2 | Up to 1.0, one replica on a local directory | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-3.3 | Work is divided by mission | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-3.4 | Three lanes, each with its own capacity | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-3.5 | One Nucifraga serves one environment of the platform | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-3.6 | Conformance kit | [`architecture/overview.md`](architecture/overview.md) |
-| ARC-3.7 | Upgrade without stopping | [`architecture/overview.md`](architecture/overview.md) |
+| ARC-3.7 | Upgrade without stopping, after 1.0 | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-4 | **Failing well** | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-4.1 | A connection that fails 5 times in 30 seconds opens its circuit for 30 seconds… | [`architecture/overview.md`](architecture/overview.md) |
 | ARC-5 | **Proving it** | [`architecture/overview.md`](architecture/overview.md) |
@@ -317,7 +317,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | DEL-2.2 | nucifraga check reads only the configuration and its secrets, and passes with what… | [`delivery.md`](delivery.md) |
 | DEL-2.3 | Commands, a closed list | [`delivery.md`](delivery.md) |
 | DEL-3 | **Upgrading** | [`delivery.md`](delivery.md) |
-| DEL-3.1 | With several replicas and without ornis, without stopping | [`delivery.md`](delivery.md) |
+| DEL-3.1 | Up to 1.0 the service stops for seconds to be upgraded, and the missions go on afterwards | [`delivery.md`](delivery.md) |
 | DEL-3.2 | Before it, ornis makes a copy | [`delivery.md`](delivery.md) |
 | DEL-3.3 | Support | [`delivery.md`](delivery.md) |
 | DEL-3.4 | A withdrawn version is marked in its release and has an advisory, which ornis reads… | [`delivery.md`](delivery.md) |
@@ -860,7 +860,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | OPS-2.4 | An alert also leaves the screen | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.5 | What it aspires to | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3 | **Recovering** | [`engineering/operations.md`](engineering/operations.md) |
-| OPS-3.1 | What can be lost is what happened after the last backup, with a directory | [`engineering/operations.md`](engineering/operations.md) |
+| OPS-3.1 | What can be lost is what happened after the last backup | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.2 | To be working again after a restore of 10 GB in 1,000,000 objects | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.3 | The administrator can rehearse a restore apart, with restore --to <empty place>, which… | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.4 | The guide has the steps for | [`engineering/operations.md`](engineering/operations.md) |
@@ -948,7 +948,8 @@ Written by `tools/index.py`. Do not edit it by hand.
 | PRF-1.5 | With too much load, it queues with a stated turn and rejects early | [`engineering/performance.md`](engineering/performance.md) |
 | PRF-1.6 | Measured on 2026-12-23 with models/foundations.rs, on the virtual computer of the… | [`engineering/performance.md`](engineering/performance.md) |
 | PRF-1.7 | The base of the screens (Svelte, dialogs, tabs, menus, tooltips, long lists) weighs 77… | [`engineering/performance.md`](engineering/performance.md) |
-| PRF-1.8 | On an object store the targets are other ones | [`engineering/performance.md`](engineering/performance.md) |
+| PRF-1.8 | Of the storage, in a directory | [`engineering/performance.md`](engineering/performance.md) |
+| PRF-1.9 | On an object store, after 1.0, the targets are other ones | [`engineering/performance.md`](engineering/performance.md) |
 | PRI-1 | The model proposes, the kernel disposes | [`02-principles.md`](02-principles.md) |
 | PRI-2 | Assume a hostile model | [`02-principles.md`](02-principles.md) |
 | PRI-3 | No number without evidence | [`02-principles.md`](02-principles.md) |
@@ -1004,6 +1005,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | RDM-1.8 | What 1.0 does not control | [`roadmap.md`](roadmap.md) |
 | RDM-1.9 | Milestones | [`roadmap.md`](roadmap.md) |
 | RDM-1.10 | What each module has to have, and for what | [`roadmap.md`](roadmap.md) |
+| RDM-1.11 | A real model is tried before the plan of 0.4 is approved, because until 0.7 everything… | [`roadmap.md`](roadmap.md) |
 | RDM-2 | **Gates of every version** | [`roadmap.md`](roadmap.md) |
 | RDM-3 | **Which rules enter each version** | [`roadmap.md`](roadmap.md) |
 | RDM-3.1 | Each rule enters in exactly one version and never leaves it | [`roadmap.md`](roadmap.md) |
@@ -1134,7 +1136,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | RUN-7.2 | The mission starts at the lowest speed that fits and rises when it does not suffice,… | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-7.3 | A reflex never returns a stored figure as current | [`architecture/runtime.md`](architecture/runtime.md) |
 | STO-1 | **One model, two places** | [`architecture/storage.md`](architecture/storage.md) |
-| STO-1.1 | Storage is a local directory (storage.path) or an S3-compatible object store… | [`architecture/storage.md`](architecture/storage.md) |
+| STO-1.1 | Storage is a local directory (storage.path), behind one port with its own test suite | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.2 | A blob is written once, named by the SHA-256 of its stored bytes, and never changed | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.3 | On an object store, "only if it does not exist" is a conditional write | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.4 | On a local directory, a file is written in the same folder with the name… | [`architecture/storage.md`](architecture/storage.md) |
@@ -1288,8 +1290,8 @@ Written by `tools/index.py`. Do not edit it by hand.
 | TST-2.1 | Coverage of regions, which the stable compiler gives | [`engineering/testing.md`](engineering/testing.md) |
 | TST-2.2 | A test that fails sometimes is a defect of the first order | [`engineering/testing.md`](engineering/testing.md) |
 | TST-2.3 | Each defect found gains a test that fails without its correction | [`engineering/testing.md`](engineering/testing.md) |
-| TST-2.4 | The load of the storage gates 0.2, with three replicas against an object store with an… | [`engineering/testing.md`](engineering/testing.md) |
-| TST-2.5 | That of the missions gates 0.4, in the same place | [`engineering/testing.md`](engineering/testing.md) |
+| TST-2.4 | The load of the storage gates 0.2 | [`engineering/testing.md`](engineering/testing.md) |
+| TST-2.5 | That of the missions gates 0.4 | [`engineering/testing.md`](engineering/testing.md) |
 | TST-3 | **Exams of the mind** | [`engineering/testing.md`](engineering/testing.md) |
 | TST-3.1 | Six sets | [`engineering/testing.md`](engineering/testing.md) |
 | TST-3.2 | A part of the tasks is secret for whoever writes prompts, and is changed every quarter | [`engineering/testing.md`](engineering/testing.md) |

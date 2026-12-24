@@ -81,13 +81,13 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
 ## ARC-3 Growing
 
 - **ARC-3.1.** Every replica is equal and holds no state that only it knows. Any replica can continue any mission.
-- **ARC-3.2.** With a local directory there is one replica. With an object store there are one or more. No other server is added to grow.
+- **ARC-3.2.** **Up to 1.0, one replica on a local directory.** That is enough for the reference load (OPS-4.1). Several replicas over an object store come after 1.0 (RDM-1.6). What prepares them is kept, because changing it later would change what is stored: the storage behind a port, events that are created once, the identifier of the replica in each event, and `feed`. **Up to 1.0 these are not built:** `storage.s3` and `cache.path`, the mark `alive-` and the rounds of STO-1.12, taking over the work of a live replica (RUN-2.1), and sharing missions between replicas (ARC-3.4). A replica takes over only the feeds that it finds at its start, when the lock proves that the one before is dead (STO-1.9). Where another rule speaks of an object store for the storage, or of several replicas at once, it speaks of then. No other server is added to grow.
 - **ARC-3.3.** Work is divided by mission: one owner at a time, taken over by an event of its stream (RUN-2).
 - **ARC-3.4.** Three lanes, each with its own capacity: `interactive`, `background` (deep missions), `watch` (watches, routines and rounds). A full lane never delays another. Of the places of a replica, three fifths are of `interactive`, one of `background` and one of `watch` [Default]. `interactive` may use the free places of the others; never the reverse. Each lane has the same share of the connections to each module and to each model. A replica with a free place takes a mission that waits in another: the oldest of the person who has the fewest running.
 - **ARC-3.5.** One Nucifraga serves one environment of the platform: one Accipiter, at most one Ceyx, and the Mergus projects that feed it.
 
 - **ARC-3.6.** **Conformance kit.** Every connection, model adapter and storage passes the same published suite for its port, with a simulated neighbor that fails in every way the port allows. Passing it is the condition to be added, whoever writes it.
-- **ARC-3.7.** **Upgrade without stopping.** With several replicas, versions may be mixed during an upgrade: events are written in the older schema until every live replica announces the newer version. With one replica, the upgrade stops it for seconds and missions continue afterwards.
+- **ARC-3.7.** **Upgrade without stopping, after 1.0.** With several replicas, versions may be mixed during an upgrade: events are written in the older schema until every live replica announces the newer version. With one replica, the upgrade stops it for seconds and missions continue afterwards.
 
 ## ARC-4 Failing well
 
@@ -119,6 +119,6 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
 |---|---|---|---|
 | 1 | Add a dependency from `nucifraga-kernel` to `nucifraga-models` | The build check fails naming both | ARC-1.5, ARC-2.1 |
 | 2 | Start without a model configured | `/readyz` 200; a question answers `NUC_MOD_NONE` | ARC-1.2 |
-| 3 | Stop one of two replicas during a mission | The other continues it; no step repeated with effect | ARC-3.1 |
+| 3 | Kill the process during a mission and start it again | It goes on; no step repeated with effect | ARC-3.1 |
 | 4 | Fill the `watch` lane | A question starts within its normal time | ARC-3.4 |
 | 5 | Stop storage during a mission | No further call to any module | ARC-4 |

@@ -27,9 +27,9 @@ def undo(d, by_index):
     if 'restoring' in d: yield from steps(d, by_index)
     if 'replaced' not in d: return                   # it had already ended
     r = d['replaced']; r['index'] = set(r) - {'index', 'complete'}; r['complete'] = 'undo'; yield
-    d['restoring'] = d.pop('replaced'); yield
-    yield from steps(d, by_index)
+    yield from start(d, by_index)
 def start(d, by_index):
+    if 'complete' in d.get('replaced', {}): d['restoring'] = d.pop('replaced'); yield
     if 'restoring' in d: yield from steps(d, by_index)
 def run(g, cut):
     for i, _ in enumerate(g):
@@ -50,7 +50,7 @@ def explore(by_index=True, keep=True):
     for a in itertools.product(range(-1, 20), range(-1, 20)):          # the order to undo, cut twice
         d = {'lock': 'L', 'lost+found': 'R', **{k: 'old' for k in names}}; run(restore(d, {k: 'new' for k in names}, by_index, keep), 10**6)
         for x in a:
-            if x >= 0: run(undo(d, by_index), x)
+            if x >= 0: run(undo(d, by_index), x); run(start(d, by_index), x // 2)
         run(undo(d, by_index), 10**6); n += 1
         bad += {k: v for k, v in d.items() if k not in KEEP} != {k: 'old' for k in names} or 'restoring' in d or 'replaced' in d
     return n, bad

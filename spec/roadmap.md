@@ -11,11 +11,11 @@ State the order in which it is built, what each version gives and what it waits 
 | Version | Name | A person can | Waits for |
 |---|---|---|---|
 | 0.1 | Foundations | Install it, check it, back it up, restore it and withdraw it. Storage on disk, encryption, formats, delivery | — |
-| 0.2 | Record | Verify the record with a separate program, also with its copy outside; storage on an object store | — |
+| 0.2 | Record | Verify the record with a separate program, also with its copy outside | — |
 | 0.3 | Persons | Sign in, register a passkey, see their control; the brake | REQ-5.8, REQ-5.9, REQ-5.10; REQ-5.11, REQ-5.15 and REQ-5.17 to REQ-5.20 to be installed by `ornis` |
 | 0.4 | Plan | Nothing new to see. Language, labels, envelope and limits pass every attack with a hostile AI | — |
 | 0.5 | Authority | Nothing new to see. Proposals, signatures and mandates, against simulated modules. FMT-6 and its kit are published | — |
-| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126). It does not wait for REQ-2.9 (Menura 1.8): until then it adds nothing by itself. The mark of personal data comes with Accipiter 0.10; until then every text counts as personal |
+| 0.6 | Figures | Ask a precise question, without AI, and receive the figure with its proof | REQ-5.1 (its points 1 and 2) beside `ornis`; Accipiter 0.7 (2026-12-31, estimated by Accipiter), reading a real publication of Mergus (its decision 0126). It does not wait for REQ-2.9 (Menura 1.8): until then it adds nothing by itself. The mark of personal data comes with Accipiter 0.10; until then every text counts as personal |
 | 0.7 | Models | Connect a model, examine it and see what left | On a server installed by `ornis`, REQ-5.21 |
 | 0.8 | First answer | Ask with their own words, and open the page of a metric with what Accipiter knows | — |
 | 0.9 | Investigation | Ask "why": where, compared with what is usual, and grades. Of the data it knows only the freshness, and says so | — |
@@ -39,7 +39,7 @@ State the order in which it is built, what each version gives and what it waits 
 - **RDM-1.3.** Until 0.14, no version makes a change in a module: only drafts and files that a person finishes. That includes Mergus on one computer and trying unreviewed code where APR-3.5 makes it a `change`.
 - **RDM-1.4.** If a neighbor is late, the order changes; a check is not removed to arrive.
 - **RDM-1.5.** Dates are set by the maintainer when 0.1 begins. Here there are only those that neighbors publish, as "not before". `ornis` can install it from its 0.3.0, without a date yet; until then it is installed by hand.
-- **RDM-1.6.** After 1.0: ontology (ONT), documents of the company, voice, and simulations with official definitions (REQ-2.4).
+- **RDM-1.6.** After 1.0: ontology (ONT), documents of the company, voice, several replicas over an object store (ARC-3.2), and simulations with official definitions (REQ-2.4).
 - **RDM-1.7.** **One version, five days at most,** counted from the approval of its plan, as in the other modules. Four are to build and one of freeze, where only fixes enter. If it ends before, the later ones move forward, never before what they need of a neighbor. What does not fit is divided before beginning, never during. **The date gives way, and never a check:** a version with a rule without its test, or with a grave finding open, is not released on the fifth day; the author tells the maintainer as soon as it is seen, with what is missing and a proposed date. Inside Mergus alone it is shown from its version 1.2.
 - **RDM-1.8.** **What 1.0 does not control.** Reach of 100 % depends on what the other modules open. If they are ready later, 1.0 waits for them, unless the maintainer accepts in writing the functions that stay as `handoff` or `guide` (CAP-3.4).
 
@@ -73,8 +73,10 @@ State the order in which it is built, what each version gives and what it waits 
 | Menura | 1.9 to 1.11 | 2027-04-30 on | Quality of 0.9 and 0.17 | It works without it |
 | Ornis | C6 1.2 | Specified on 2026-12-23; its checker comes with its 0.4 (2027-01-04). Until then the release sheet declares 1.1 | 0.3 | Installed by hand |
 | Ornis | One not numbered, with Nucifraga inside | None yet | Being installed by `ornis`, from 0.3; an outside model on a server with containers, 0.7: `ornis` first has to prove a way out only to that address (NET-5.8) | Installed by hand; on such a server, a model inside |
+| Ornis | The one with REQ-5.1, not numbered | None yet | 0.6 | 0.6 is tried with another provider, and beside `ornis` it waits |
 | Ornis | 0.6 | 2027-03-05 | 0.13 and 0.14 with the permission in Ceyx given by itself | The administrator gives it by hand |
 | Ornis | 1.1 | None yet | 0.18 and 0.20 | Without its signals and its thread |
+- **RDM-1.11.** **A real model is tried before the plan of 0.4 is approved,** because until 0.7 everything else is tried with programmed ones, and the language of plans has to be one that a real one can write. It is a short trial of its own issue, with invented data and code that is thrown away: 60 questions, half in each language, with some that have no answer. It counts how many plans are valid the first time, how many after reading their error once (PLA-3), how many are the right one, the time and the cost. With fewer than 8 of each 10 right after one correction [Default], the language of plans is changed before building it. The figures are kept in `decisions/`. It costs money: the maintainer authorizes the models and a maximum before each trial, and nobody else.
 
 ## RDM-2 Gates of every version
 
@@ -90,4 +92,4 @@ State the order in which it is built, what each version gives and what it waits 
 
 - **RDM-3.1.** Each rule enters in exactly one version and never leaves it. `coverage/assignment.json` says which, and `tools/coverage.py` writes from it `coverage/<version>.md`. The CI fails if a rule is in no version or in two, if a list is not up to date, or if a rule of a released version has no test. A rule that needs something of a later version waits, in that part, for it.
 - **RDM-3.2.** **The plan of a version** is `plans/<version>.md`: what enters and what does not, its schemas, a test for each rule that has none, and its issues by area (FLU-1.6). It is written and approved before its first line of code. It lists also the rules of which only a part enters, with what waits and for which version.
-- **RDM-3.3.** Outside the lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-2, THR-3, THR-5, THR-6 and THR-8, which are proved in every version; FLU, except FLU-1 and FLU-3, which is how we work from the first day; RDM and REQ; and ONT, after 1.0.
+- **RDM-3.3.** Outside the lists are: VIS, PRI and CNV, which are fulfilled through other rules; THR-1, THR-2, THR-3, THR-5, THR-6 and THR-8, which are proved in every version; FLU, except FLU-1 and FLU-3, which is how we work from the first day; RDM and REQ; and, after 1.0, ONT, ARC-3.7, STO-1.3, PRF-1.9 and OPS-4.2.

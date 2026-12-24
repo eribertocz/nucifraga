@@ -22,7 +22,7 @@ The first step is a test with the real Pocket ID, that writes the result of each
 - A token asked only to read is refused when it is used to change.
 - On removing the person, the next renewal fails.
 
-**Without it.** Nucifraga works only while the person is there, and a stolen token is worth all that the person may do.
+**Without it.** With the included provider Nucifraga does not ask Accipiter anything: a token to look that can also change is refused, because whoever stole it could do all that the person may. With a provider that gives short scopes, it works.
 
 ### REQ-5.2 A list of functions that a program can read
 

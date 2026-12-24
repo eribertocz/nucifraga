@@ -48,7 +48,7 @@ its **note** is what opens on touching it. The evidence is in `../decisions/0008
 - **NTE-3.1.** One neutral sentence: what, how much, against what. Without a cause unless it was tested (INV-2), without alarm and without praise: a title weighs more than the chart in what people remember.
 - **NTE-3.2.** With checkable data, not with a justification: usual range, period, number of cases and where it comes from. Explaining more does not make people err less; being able to check does.
 - **NTE-3.3.** Doubt goes in words ("I am not sure: ..."), never in a percentage. With low certainty there is no signal: it goes to the summary or nowhere.
-- **NTE-3.4.** **Its origin is always seen:** "Rule" or "Calculated". Signals and notes are sentences of the kernel (EVD-3.9), and are not called AI. The panel, which is, says "You are talking to an AI" once per zone, and what the AI wrote carries the one mark of the platform for it, "Written by AI, not verified" (EVD-3.9).
+- **NTE-3.4.** **Its origin is always seen:** "Rule" or "Calculated". Signals and notes are sentences of the kernel (EVD-3.9), and are not called AI. The panel, which is, says "You are talking to an AI" once per zone, and what the AI wrote carries the one mark of the platform for it, "Written by AI, not verified" (EVD-3.8).
 - **NTE-3.5.** A note belongs to a moment: filters, date of the data and version. If any changes, it disappears at once and is calculated again. It never remains beside a figure it no longer describes.
 
 ## NTE-4 Where, and how it is drawn
