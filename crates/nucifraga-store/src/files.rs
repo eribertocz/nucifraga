@@ -7,6 +7,7 @@ use nucifraga_ports::Randomness;
 
 use crate::Disk;
 use crate::disk::Thing;
+use crate::layout::LOCK;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
 pub(crate) const UNFINISHED: &str = ".tmp-";
@@ -37,11 +38,22 @@ impl Files {
         names.fold(self.storage.clone(), |path, name| path.join(name))
     }
 
+    /// Whether the storage is still in its place. It has the file `lock` from when it is opened. If it is gone, that
+    /// something is not there says nothing.
+    ///
+    /// # Errors
+    ///
+    /// It is not, or the disk does not answer.
+    pub(crate) fn is_there(&self) -> io::Result<()> {
+        self.disk.look(&self.storage.join(LOCK)).map(drop)
+    }
+
     /// Whether a folder exists.
     ///
     /// # Errors
     ///
-    /// The disk refuses it: with `NotADirectory`, it or one that leads to it is something else.
+    /// The disk refuses it: with `NotADirectory`, it or one that leads to it is something else; with `NotFound`, the storage
+    /// is gone.
     pub(crate) fn has_folder(&self, folder: &str) -> io::Result<bool> {
         let mut path = self.storage.clone();
         for name in folder.split('/').filter(|name| !name.is_empty()) {
@@ -49,7 +61,7 @@ impl Files {
             match found(self.disk.look(&path))? {
                 Some(Thing::Folder) => {}
                 Some(_) => return Err(ErrorKind::NotADirectory.into()),
-                None => return Ok(false),
+                None => return self.is_there().map(|()| false),
             }
         }
         Ok(true)
@@ -153,12 +165,13 @@ impl Files {
     /// The disk refuses it.
     pub(crate) fn settle_missing(&self, folder: &str) -> io::Result<()> {
         let path = self.at(folder);
-        for above in path.ancestors().skip(1) {
+        let above = path.ancestors().skip(1);
+        for above in above.take_while(|above| above.starts_with(&self.storage)) {
             if found(self.disk.flush_folder(above))?.is_some() {
-                break;
+                return Ok(());
             }
         }
-        Ok(())
+        Err(ErrorKind::NotFound.into())
     }
 
     /// Takes away a folder that is empty, if it is there, and leaves it so on disk.

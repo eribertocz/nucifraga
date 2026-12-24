@@ -8,7 +8,7 @@ use uuid::Builder;
 use crate::OpenFailure;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::layout::{FORMAT, INSTALLATION, LOCK, RESERVE, damaged};
-use crate::refusal::refused;
+use crate::refusal::not_written;
 use crate::summed::{content, summed};
 
 /// The version of the layout that this program writes and reads.
@@ -48,7 +48,11 @@ pub(crate) fn make(files: &Files) -> io::Result<()> {
         // It may be a link, and what it leads to has to be a folder.
         return files.disk.names(&files.storage).map(drop);
     }
-    files.disk.make_folder(&files.storage)?;
+    match files.disk.make_folder(&files.storage) {
+        // Another one that starts at the same time made it, and the lock says who goes on.
+        Err(made) if made.kind() == ErrorKind::AlreadyExists => {}
+        made => made?,
+    }
     files.disk.flush_folder(above)
 }
 
@@ -59,7 +63,7 @@ pub(crate) fn make(files: &Files) -> io::Result<()> {
 /// It is not one that this program reads.
 pub(crate) fn format(files: &Files) -> Result<Format, OpenFailure> {
     let read = files.read(STORAGE, FORMAT, BYTES_OF_A_FIRST_FILE);
-    let Some(content) = read.map_err(refused(FORMAT))? else {
+    let Some(content) = read.map_err(not_written(FORMAT))? else {
         return Ok(Format::Missing);
     };
     let version = std::str::from_utf8(&content).ok().and_then(version);
@@ -84,7 +88,7 @@ fn version(content: &str) -> Option<u64> {
 /// It is not there, or its line does not match.
 pub(crate) fn check_installation(files: &Files) -> Result<(), OpenFailure> {
     let read = files.read(STORAGE, INSTALLATION, BYTES_OF_A_FIRST_FILE);
-    let read = read.map_err(refused(INSTALLATION))?;
+    let read = read.map_err(not_written(INSTALLATION))?;
     if read.is_some_and(|object| content(&object).is_some()) {
         Ok(())
     } else {

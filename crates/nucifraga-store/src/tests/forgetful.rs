@@ -48,6 +48,8 @@ pub(super) enum Fault {
     NoLinks,
     /// Nobody may read, write nor flush what has this name.
     Denied(&'static str),
+    /// The part of the disk that has what has this name fails.
+    Unreadable(&'static str),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
 }
@@ -234,6 +236,9 @@ impl State {
     fn is_let(&self, path: &Path) -> io::Result<()> {
         match self.fault {
             Fault::Denied(name) if path.ends_with(name) => Err(ErrorKind::PermissionDenied.into()),
+            Fault::Unreadable(name) if path.ends_with(name) => {
+                Err(io::Error::other("this part of the disk fails"))
+            }
             _ => Ok(()),
         }
     }
@@ -393,7 +398,7 @@ impl Disk for ForgetfulDisk {
 
     fn look(&self, path: &Path) -> io::Result<Looked> {
         // Without permission for a thing, what it is can still be seen.
-        if let Fault::Denied(_) = self.state().fault {
+        if let Fault::Denied(_) | Fault::Unreadable(_) = self.state().fault {
             return SystemDisk.look(path);
         }
         let fault = self.see(path)?.fault;

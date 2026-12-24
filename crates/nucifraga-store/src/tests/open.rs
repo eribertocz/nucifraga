@@ -5,17 +5,21 @@ use std::io::ErrorKind;
 use std::sync::atomic::AtomicU64;
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{ChanceFor, Scratch, open, open_on, open_with, paths, said, written};
+use super::invented::{
+    Chance, ChanceFor, Scratch, clock, open, open_on, open_with, opened, paths, said, written,
+};
 use crate::layout;
 use crate::{Disk, OpenFailure, SystemDisk};
 
-const FIRST: [&str; 7] = [
+const FIRST: [&str; 9] = [
     "format",
     "installation",
     "lock",
     "reserve/1",
     "reserve/2",
     "reserve/3",
+    "reserve/last-1",
+    "reserve/last-2",
     "reserve/space",
 ];
 
@@ -152,19 +156,20 @@ fn fmt_3_6_without_format_and_with_anything_else_it_is_damaged() {
     assert_eq!(letter, b"of somebody");
 }
 
-/// What it could not read it does not take for something that is not there.
+/// What it could not read it does not take for something that is not there: it does not open, or it says what stays closed.
 #[test]
-fn eng_1_4_a_storage_that_is_not_read_does_not_open_and_does_not_begin_again() {
+fn eng_1_4_a_storage_that_is_not_read_does_not_begin_again() {
     let scratch = Scratch::new();
     written(&open(scratch.path()).unwrap(), "m1", 0, &["a"]);
     for looks in 0.. {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::BlindOnce(looks));
-        let opened = open_on(scratch.path(), disk.clone()).map(drop);
+        let opened = opened(scratch.path(), disk.clone(), Chance, clock());
+        let is_told = opened.map_or(true, |opened| !opened.closed.is_empty());
         assert_eq!(said(&open(scratch.path()).unwrap(), "m1").unwrap(), ["a"]);
         if !disk.failed() {
             return;
         }
-        assert_eq!(opened, Err(OpenFailure::Unavailable), "{looks} looks");
+        assert!(is_told, "{looks} looks");
     }
 }
 

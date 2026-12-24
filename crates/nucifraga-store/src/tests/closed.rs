@@ -141,15 +141,96 @@ fn sto_4_13_what_is_not_a_file_in_the_place_of_a_blob_closes_only_that_blob() {
 }
 
 #[test]
-fn sto_4_13_what_may_not_be_read_is_damaged_and_not_a_disk_that_does_not_answer() {
-    for (name, closed) in [("m1/000000000002", SECOND), ("m1", M1)] {
+fn sto_4_13_what_cannot_be_read_is_damaged_and_not_a_disk_that_does_not_answer() {
+    let faults: [fn(&'static str) -> Fault; 2] = [Fault::Denied, Fault::Unreadable];
+    for fault in faults {
+        for (name, closed) in [("m1/000000000002", SECOND), ("m1", M1)] {
+            let scratch = storage();
+            let disk = ForgetfulDisk::over(scratch.path(), fault(name));
+            let (directory, told) = open_closed(scratch.path(), disk);
+            // A folder that is not read is seen by the start.
+            assert_eq!(told.contains(&M1.to_owned()), name == "m1");
+            assert_eq!(read(&directory, "m1"), Err(damaged(closed)));
+            the_rest_works(&directory);
+        }
+    }
+}
+
+/// Who writes and who deletes are told which path too.
+#[test]
+fn sto_4_13_every_operation_says_the_path_of_what_it_may_not_touch() {
+    let scratch = storage();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let (directory, _) = open_closed(scratch.path(), disk.clone());
+    disk.put(Fault::Denied("blobs/mission/m1"));
+    let kept = directory.keep(&stream("m1"), Room::Common, b"another");
+    assert_eq!(kept, Err(damaged("blobs/mission/m1")));
+    disk.put(Fault::Denied(M1));
+    assert_eq!(directory.delete(&stream("m1")), Err(damaged(M1)));
+}
+
+/// What was half done in a stream that cannot be read closes only that stream.
+#[test]
+fn sto_4_13_a_deletion_over_a_part_of_the_disk_that_fails_does_not_prevent_the_start() {
+    for name in ["mission/m1", "m1/000000000002", "blobs/mission/m1"] {
         let scratch = storage();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied(name));
-        let (directory, told) = open_closed(scratch.path(), disk);
-        // A folder that may not be read is seen by the start.
-        assert_eq!(told.contains(&M1.to_owned()), name == "m1");
-        assert_eq!(read(&directory, "m1"), Err(damaged(closed)));
+        fs::write(scratch.path().join(M1).join("gone"), "").unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(name));
+        let (directory, closed) = open_closed(scratch.path(), disk);
+        assert!(closed.contains(&M1.to_owned()), "{name}: {closed:?}");
+        assert!(append(&directory, "m1", 0, &["a"]).is_err());
         the_rest_works(&directory);
+    }
+}
+
+/// Otherwise its blobs would go and its events would stay.
+#[test]
+fn fmt_3_4_nothing_is_deleted_if_gone_cannot_be_written() {
+    let scratch = storage();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let (directory, _) = open_closed(scratch.path(), disk.clone());
+    disk.put(Fault::Denied("gone"));
+    assert!(directory.delete(&stream("m1")).is_err());
+    drop(directory);
+    let (directory, _) = open_closed(scratch.path(), SystemDisk);
+    assert_eq!(said(&directory, "m1").unwrap(), ["a", "b", "c"]);
+    let blob = directory.blob(&stream("m1"), &Hash::of_bytes(b"a blob"));
+    assert!(blob.unwrap().is_some());
+}
+
+/// Neither for who had already looked at a stream nor for who had not.
+#[cfg(unix)]
+#[test]
+fn sto_1_4_a_storage_that_is_no_longer_there_is_not_an_empty_one() {
+    let scratch = Scratch::new();
+    let storage = scratch.path().join("storage");
+    let elsewhere = scratch.path().join("elsewhere");
+    let (directory, _) = open_closed(&storage, SystemDisk);
+    written(&directory, "m1", 0, &["a"]);
+    written(&directory, "m2", 0, &["a"]);
+    drop(directory);
+    let (directory, _) = open_closed(&storage, SystemDisk);
+    assert_eq!(said(&directory, "m1").unwrap(), ["a"]);
+    fs::rename(&storage, &elsewhere).unwrap();
+    let refused = Err(StoreFailure::Unavailable);
+    for id in ["m1", "m2", "never"] {
+        let (stream, blob) = (stream(id), Hash::of_bytes(b"a blob"));
+        assert_eq!(read(&directory, id).map(drop), refused, "{id}");
+        assert_eq!(
+            directory.read(&stream, super::invented::known(1)).map(drop),
+            refused
+        );
+        assert_eq!(directory.blob(&stream, &blob).map(drop), refused, "{id}");
+        assert_eq!(
+            directory.keep(&stream, Room::Common, b"b").map(drop),
+            refused
+        );
+        assert_eq!(append(&directory, id, 1, &["b"]).map(drop), refused, "{id}");
+        assert_eq!(directory.delete(&stream), refused, "{id}");
+    }
+    fs::rename(&elsewhere, &storage).unwrap();
+    for id in ["m1", "m2"] {
+        assert_eq!(said(&directory, id).unwrap(), ["a"]);
     }
 }
 

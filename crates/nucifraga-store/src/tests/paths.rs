@@ -25,6 +25,8 @@ fn fmt_3_1_the_paths_written_are_those_of_the_table() {
         "reserve/1",
         "reserve/2",
         "reserve/3",
+        "reserve/last-1",
+        "reserve/last-2",
         "reserve/space",
         "streams/mission/m1/000000000001",
         "streams/mission/m1/000000000003",

@@ -39,7 +39,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let settings = Settings {
         path: path.clone(),
         replica: good!(Identifier::ours("r1")),
-        reserve: ReserveSize { bytes: 0, files: 0 },
+        reserve: ReserveSize {
+            bytes: 0,
+            files: 0,
+            last_files: 0,
+            last_bytes: 0,
+        },
     };
     let now = good!(UtcInstant::ours("2026-12-23T10:00:00.000Z"));
     let outside = Outside {

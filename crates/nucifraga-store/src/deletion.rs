@@ -2,13 +2,14 @@
 
 use std::io;
 
-use nucifraga_ports::{Room, StoreFailure, StreamName};
+use nucifraga_ports::{StoreFailure, StreamName};
 
 use crate::Directory;
 use crate::directory::State;
 use crate::files::{Files, found};
 use crate::layout::{self, GONE};
-use crate::refusal::{refused, unavailable};
+use crate::refusal::{not_read, not_written};
+use crate::room::Need;
 
 impl Directory {
     /// Deletes a stream whole, with its blobs, also if it is damaged. From when it begins, the stream does not exist for
@@ -21,28 +22,35 @@ impl Directory {
     pub fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {
         let mut state = self.state();
         state.streams.open_again(stream);
-        let deleted = self.delete_all(&mut state, stream);
-        deleted.map_err(|failure| state.streams.close(stream, failure))?;
+        self.delete_all(&mut state, stream)?;
         // The stream is deleted. If the reserve is not made, the next one who needs it says why.
         let now = self.clock.now();
-        state.reserve.complete(&self.files, &now).or(Ok(()))
+        let completed = state.reserve.complete(&self.files, &now);
+        completed.map(drop).or(Ok(()))
     }
 
     fn delete_all(&self, state: &mut State, stream: &StreamName) -> Result<(), StoreFailure> {
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
-        let has = |folder: &str| self.files.has_folder(folder).map_err(refused(folder));
+        let has = |folder: &str| {
+            self.files
+                .has_folder(folder)
+                .map_err(not_read(&self.files, folder))
+        };
         let is_there = [has(&events)?, has(&blobs)?].contains(&true);
         if !is_there {
-            return self.files.settle_missing(&events).map_err(unavailable);
+            return self
+                .files
+                .settle_missing(&events)
+                .map_err(not_written(&events));
         }
-        self.write(state, Room::LastActs, || {
+        self.write(state, Need::Upkeep, &events, || {
             self.files.settle(&events)?;
             self.files.place(&events, GONE, b"")
         })?;
-        self.delete_what_it_held(stream)
+        self.end_deletion(state, stream)
     }
 
-    /// Goes on with the deletion of a stream that has the mark `gone`.
+    /// Goes on with the deletion of a stream that has the mark `gone`. If something in it prevents ending it, it is closed.
     ///
     /// # Errors
     ///
@@ -66,10 +74,12 @@ impl Directory {
     /// when no name of the rest is left there.
     fn delete_what_it_held(&self, stream: &StreamName) -> Result<(), StoreFailure> {
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
-        let of_events = refused(&events);
+        let of_events = not_written(&events);
         self.files.settle(&events).map_err(&of_events)?;
         remove(&self.files, &blobs, |_| true)?;
-        self.files.remove_folder(&blobs).map_err(refused(&blobs))?;
+        self.files
+            .remove_folder(&blobs)
+            .map_err(not_written(&blobs))?;
         remove(&self.files, &events, |name| name != GONE)?;
         let folder = self.files.at(&events);
         self.files.disk.flush_folder(&folder).map_err(&of_events)?;
@@ -88,7 +98,7 @@ pub(crate) fn remove(
     folder: &str,
     is_one: impl Fn(&str) -> bool,
 ) -> Result<(), StoreFailure> {
-    let names = files.names(folder).map_err(refused(folder))?;
+    let names = files.names(folder).map_err(not_written(folder))?;
     for name in names.iter().filter(|name| is_one(name)) {
         let path = if folder.is_empty() {
             name.clone()
@@ -98,7 +108,7 @@ pub(crate) fn remove(
         files
             .disk
             .remove(&files.at(&path))
-            .map_err(refused(&path))?;
+            .map_err(not_written(&path))?;
     }
     Ok(())
 }

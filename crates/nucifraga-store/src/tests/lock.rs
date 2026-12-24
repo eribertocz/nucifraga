@@ -3,6 +3,7 @@
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Barrier;
 
 use super::invented::{Chance, Scratch, open};
 use crate::files::Files;
@@ -66,4 +67,24 @@ fn sto_1_9_the_lock_ends_although_another_process_has_its_file() {
     drop(lock);
     assert!(Lock::take(&files(&scratch)).is_ok());
     drop(copy);
+}
+
+#[test]
+fn sto_1_9_of_several_that_begin_at_once_one_wins_and_the_others_are_locked() {
+    for _ in 0..50 {
+        let scratch = Scratch::new();
+        let storage = scratch.path().join("storage");
+        let all = Barrier::new(6);
+        let opened = std::thread::scope(|threads| {
+            let start = || {
+                all.wait();
+                open(&storage)
+            };
+            let starts = [(); 6].map(|()| threads.spawn(start));
+            starts.map(|start| start.join().unwrap())
+        });
+        let refused = opened.iter().filter_map(|opened| opened.as_ref().err());
+        let refused: Vec<_> = refused.collect();
+        assert_eq!(refused, [&OpenFailure::Locked; 5]);
+    }
 }

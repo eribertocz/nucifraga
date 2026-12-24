@@ -75,6 +75,8 @@ impl Randomness for ChanceFor {
 pub(super) const RESERVE: ReserveSize = ReserveSize {
     bytes: 1000,
     files: 3,
+    last_files: 2,
+    last_bytes: 100,
 };
 
 pub(super) fn open(path: &Path) -> Result<Directory, OpenFailure> {

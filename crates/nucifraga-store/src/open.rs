@@ -6,16 +6,16 @@ use std::sync::Mutex;
 
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::{Code, Identifier, Word};
-use nucifraga_ports::{Clock, Randomness, Room, StoreFailure, StoredPath, StreamName};
+use nucifraga_ports::{Clock, Randomness, StoreFailure, StoredPath, StreamName};
 
 use crate::begin::{self, Format};
 use crate::deletion::remove;
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
-use crate::layout::{self, RESERVE};
+use crate::layout::{self, damaged};
 use crate::lock::Lock;
-use crate::refusal::{refused, unavailable};
-use crate::room::{Reserve, ReserveSize};
+use crate::refusal::{not_read, not_written, unavailable};
+use crate::room::{Need, Reserve, ReserveSize};
 use crate::streams::Streams;
 use crate::{Directory, Disk};
 
@@ -109,13 +109,12 @@ impl Directory {
         tell(unfinished, &mut closed)?;
         let now = outside.clock.now();
         let mut reserve = Reserve::new(settings.reserve);
-        reserve.write(&files, &now, Room::LastActs, || files.try_links())?;
+        reserve.write(&files, &now, Need::Upkeep, || files.try_links())?;
         match format {
             Format::Missing => begin::begin(&files)?,
             Format::Ours => begin::check_installation(&files)?,
         }
-        let completed = reserve.complete(&files, &now);
-        tell(completed.map_err(refused(RESERVE)), &mut closed)?;
+        closed.extend(reserve.complete(&files, &now)?);
         let directory = Self {
             files,
             clock: outside.clock,
@@ -134,21 +133,32 @@ impl Directory {
     fn end_what_was_cut(&self, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
         let mut state = self.state();
         for stream in streams(&self.files, layout::BLOBS, closed)? {
-            tell(self.tidy(&layout::blobs(&stream)), closed)?;
+            let folder = layout::blobs(&stream);
+            tell(self.or_closed(&folder, self.tidy(&folder)), closed)?;
         }
         for stream in streams(&self.files, layout::STREAMS, closed)? {
-            let ended = self.tidy(&layout::stream(&stream)).and_then(|()| {
-                let is_gone = self.is_gone(&stream).map_err(unavailable)?;
-                if is_gone {
+            let folder = layout::stream(&stream);
+            let ended = self.tidy(&folder).and_then(|()| {
+                let is_gone = self.is_gone(&stream);
+                if is_gone.map_err(not_read(&self.files, &folder))? {
                     self.end_deletion(&mut state, &stream)
                 } else {
                     Ok(())
                 }
             });
+            let ended = self.or_closed(&folder, ended);
             let ended = ended.map_err(|failure| state.streams.close(&stream, failure));
             tell(ended, closed)?;
         }
         Ok(())
+    }
+
+    /// Whatever prevents ending what was half done in this folder is damage of it, if the storage is still there.
+    fn or_closed(&self, folder: &str, ended: Result<(), StoreFailure>) -> Result<(), StoreFailure> {
+        match ended {
+            Err(StoreFailure::Unavailable) if self.files.is_there().is_ok() => Err(damaged(folder)),
+            ended => ended,
+        }
     }
 
     /// Deletes the files of a folder that were never whole, and the folder if nothing is left: a deletion that was cut at
@@ -158,10 +168,12 @@ impl Directory {
         if self
             .files
             .names(folder)
-            .map_err(refused(folder))?
+            .map_err(not_read(&self.files, folder))?
             .is_empty()
         {
-            self.files.remove_folder(folder).map_err(refused(folder))?;
+            self.files
+                .remove_folder(folder)
+                .map_err(not_written(folder))?;
         }
         Ok(())
     }
@@ -187,7 +199,7 @@ fn streams(
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {
         let folder = format!("{what}/{}", kind.word());
-        let names = files.names(&folder).map_err(refused(&folder));
+        let names = files.names(&folder).map_err(not_read(files, &folder));
         let listed = names.map(|names| {
             let ids = names
                 .into_iter()

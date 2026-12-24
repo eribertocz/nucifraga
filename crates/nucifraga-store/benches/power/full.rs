@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
 use nucifraga_ports::Room;
-use nucifraga_store::{ReserveSize, SystemDisk};
+use nucifraga_store::{Directory, ReserveSize, SystemDisk};
 
 use super::storage;
 use super::volume::Volume;
@@ -14,6 +14,8 @@ use crate::Outcome;
 const RESERVE: ReserveSize = ReserveSize {
     bytes: 8 << 20,
     files: 100,
+    last_files: 16,
+    last_bytes: 64 << 10,
 };
 /// More than what a full file system still finds among its own things.
 const LARGE: usize = 1 << 20;
@@ -42,7 +44,17 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
     }
     keep(Room::LastActs).map_err(|failure| format!("{failure:?}"))?;
     storage::append(&directory, 0, 1, Room::LastActs)?;
-    storage::append(&directory, 1, 0, Room::LastActs)?;
+    // Until the last acts have no more room either.
+    let mut streams = 1;
+    while storage::append(&directory, streams, 0, Room::LastActs).is_ok() {
+        streams = streams.saturating_add(1);
+        if keep_one(&directory, streams).is_err() {
+            break;
+        }
+    }
+    if streams == 1 {
+        return Err("the last acts have no room in a new stream".into());
+    }
     drop(directory);
 
     let directory = open()?;
@@ -50,6 +62,14 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
     deleted.map_err(|failure| format!("{failure:?}"))?;
     drop(directory);
     volume.close()
+}
+
+/// A large thing in a stream of its own.
+fn keep_one(directory: &Directory, place: usize) -> Outcome<()> {
+    let content = vec![1; LARGE];
+    let kept = directory.keep(&storage::stream(place)?, Room::LastActs, &content);
+    kept.map(drop)
+        .map_err(|failure| format!("{failure:?}").into())
 }
 
 /// It ends when there is no more.

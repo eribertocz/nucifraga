@@ -14,7 +14,8 @@ use super::invented::{
     Chance, RESERVE, Scratch, append, clock, events, instant, known, open_on, opened, said, stream,
     written,
 };
-use crate::{Directory, SystemDisk};
+use crate::layout::path;
+use crate::{Directory, Opened, SystemDisk};
 
 /// A clock that the test and the storage share.
 #[derive(Clone)]
@@ -63,7 +64,8 @@ fn tried() -> Tried {
 fn is_whole(reserve: &Path) -> bool {
     let space = fs::metadata(reserve.join("space")).map(|space| space.len());
     let names = fs::read_dir(reserve).unwrap().count();
-    space.is_ok_and(|space| space == RESERVE.bytes as u64) && names == RESERVE.files + 1
+    let wanted = RESERVE.files + RESERVE.last_files + 1;
+    space.is_ok_and(|space| space == RESERVE.bytes as u64) && names == wanted
 }
 
 fn last_act(directory: &Directory, id: &str, after: i64) -> bool {
@@ -89,6 +91,98 @@ fn sto_1_10_a_full_disk_takes_only_the_last_acts() {
         assert!(kept(Room::Common).is_err());
         assert!(last_act(&one.directory, "m1", 1), "{full:?}");
         assert_eq!(said(&one.directory, "m1").unwrap(), ["a", "the end"]);
+    }
+}
+
+/// It is refused alone: whoever has something smaller may still write it.
+#[test]
+fn sto_1_10_a_common_write_that_does_not_fit_changes_nothing_for_the_others() {
+    let one = tried();
+    one.disk.leave_space(1000);
+    let kept = one.directory.keep(&stream("m1"), Room::Common, &[1; 2000]);
+    assert_eq!(kept, Err(StoreFailure::Unavailable));
+    assert!(is_whole(&one.reserve));
+    written(&one.directory, "m1", 1, &["b"]);
+}
+
+/// The last acts use up all that is given back to them, and it is still possible to delete and to start.
+#[test]
+fn sto_1_10_the_last_files_are_only_for_deleting_and_starting() {
+    for (fill, _) in FULL {
+        for is_opened_again in [true, false] {
+            let one = tried();
+            let storage = one.reserve.parent().unwrap().to_owned();
+            fill(&one.disk, 0);
+            let used =
+                (0..).take_while(|number| last_act(&one.directory, &format!("x{number}"), 0));
+            assert!(used.count() > 0);
+            let last = ["last-1", "last-2"].map(|name| one.reserve.join(name).exists());
+            assert_eq!(last, [true, true]);
+            let directory = if is_opened_again {
+                drop(one.directory);
+                open_on(&storage, one.disk.clone()).unwrap()
+            } else {
+                one.directory
+            };
+            assert_eq!(directory.delete(&stream("m1")), Ok(()));
+        }
+    }
+}
+
+/// What is strange is told and stays, and the rest of the reserve serves.
+#[test]
+fn sto_1_10_something_strange_in_the_reserve_prevents_neither_releasing_nor_making_the_rest() {
+    for strange in [
+        "reserve/0",
+        "reserve/2",
+        "reserve/space",
+        "reserve/zz",
+        "reserve/last-1",
+    ] {
+        for (fill, _) in FULL {
+            let one = tried();
+            let storage = one.reserve.parent().unwrap().to_owned();
+            drop(one.directory);
+            let place = storage.join(strange);
+            if place.exists() {
+                fs::remove_file(&place).unwrap();
+            }
+            fs::create_dir(&place).unwrap();
+            let disk = ForgetfulDisk::over(&storage, Fault::None);
+            let Opened { directory, closed } =
+                opened(&storage, disk.clone(), Chance, one.clock).unwrap();
+            assert_eq!(closed, [path(strange)]);
+            written(&directory, "m1", 1, &["b"]);
+            fill(&disk, 0);
+            assert!(append(&directory, "m1", 2, &["c"]).is_err());
+            assert!(
+                last_act(&directory, "m1", 2) || strange == "reserve/space",
+                "{strange}"
+            );
+            assert_eq!(directory.delete(&stream("m1")), Ok(()), "{strange}");
+        }
+    }
+}
+
+/// A file, and what may not be read.
+#[test]
+fn sto_1_10_something_strange_in_the_place_of_the_reserve_closes_nothing_else() {
+    for is_denied in [true, false] {
+        let one = tried();
+        let storage = one.reserve.parent().unwrap().to_owned();
+        drop(one.directory);
+        let fault = if is_denied {
+            Fault::Denied("reserve")
+        } else {
+            fs::remove_dir_all(&one.reserve).unwrap();
+            fs::write(&one.reserve, "of somebody").unwrap();
+            Fault::None
+        };
+        let disk = ForgetfulDisk::over(&storage, fault);
+        let Opened { directory, closed } = opened(&storage, disk, Chance, one.clock).unwrap();
+        assert_eq!(closed, [path("reserve")]);
+        written(&directory, "m1", 1, &["b"]);
+        assert_eq!(directory.delete(&stream("m1")), Ok(()));
     }
 }
 
@@ -128,13 +222,13 @@ fn sto_1_10_it_is_made_again_at_most_once_every_ten_seconds() {
     let put = |time| one.clock.0.put(instant(time));
     put("2026-12-23T23:59:55.000Z");
     one.disk.leave_space(0);
-    assert!(!common(1));
+    assert!(last_act(&one.directory, "m1", 1));
     one.disk.leave_space(usize::MAX);
     put("2026-12-24T00:00:04.999Z");
-    assert!(!common(1), "nine seconds later");
+    assert!(!common(2), "nine seconds later");
     assert!(!is_whole(&one.reserve));
     put("2026-12-24T00:00:05.000Z");
-    assert!(common(1));
+    assert!(common(2));
     assert!(is_whole(&one.reserve));
 }
 
@@ -143,11 +237,12 @@ fn sto_1_10_it_is_made_again_after_a_deletion() {
     let one = tried();
     written(&one.directory, "m2", 0, &["a"]);
     one.disk.leave_space(0);
-    assert!(append(&one.directory, "m1", 1, &["b"]).is_err());
+    assert!(last_act(&one.directory, "m1", 1));
     one.disk.leave_space(usize::MAX);
+    assert!(!is_whole(&one.reserve));
     assert_eq!(one.directory.delete(&stream("m2")), Ok(()));
     assert!(is_whole(&one.reserve));
-    written(&one.directory, "m1", 1, &["b"]);
+    written(&one.directory, "m1", 2, &["b"]);
 }
 
 /// A failure at each call while it is made leaves some of it, and then the disk is full.
@@ -157,21 +252,24 @@ fn sto_1_10_a_reserve_that_was_half_made_is_released_too() {
         for calls in 0.. {
             let one = tried();
             one.disk.leave_space(0);
-            assert!(append(&one.directory, "m1", 1, &["b"]).is_err());
+            assert!(last_act(&one.directory, "m1", 1));
             one.disk.leave_space(usize::MAX);
             one.clock.0.put(instant("2026-12-23T10:00:10.000Z"));
             one.disk.put(Fault::Once(calls, ErrorKind::Other));
-            let written = append(&one.directory, "m1", 1, &["b"]).is_ok();
-            let whole = is_whole(&one.reserve);
+            let is_written = append(&one.directory, "m1", 2, &["b"]).is_ok();
             one.disk.put(Fault::None);
-            let has_some = fs::read_dir(&one.reserve).unwrap().count() > 0;
+            let names = fs::read_dir(&one.reserve).unwrap();
+            let names = names.map(|name| name.unwrap().file_name());
+            // The empty ones give back no space.
+            let has_some = names.into_iter().any(|name| name == "space");
             fill(&one.disk, 0);
             let after = i64::try_from(said(&one.directory, "m1").unwrap().len()).unwrap();
             assert!(
                 last_act(&one.directory, "m1", after) || !has_some,
                 "{calls} calls"
             );
-            if written && whole {
+            assert_eq!(one.directory.delete(&stream("m1")), Ok(()), "{calls} calls");
+            if is_written {
                 break;
             }
         }

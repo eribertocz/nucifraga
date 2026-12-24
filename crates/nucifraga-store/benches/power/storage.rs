@@ -16,6 +16,8 @@ use crate::Outcome;
 pub(crate) const RESERVE: ReserveSize = ReserveSize {
     bytes: 1000,
     files: 3,
+    last_files: 2,
+    last_bytes: 100,
 };
 /// Of many blocks. An event is short, and a file system may keep it beside its name.
 static BLOB: [u8; 100_000] = [7; 100_000];
