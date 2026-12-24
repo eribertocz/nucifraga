@@ -531,13 +531,13 @@ fn sto_4_13_a_name_that_is_not_text_is_told_when_its_stream_is_deleted() {
 }
 
 #[cfg(unix)]
-fn link(target: &Path, place: &Path) {
+pub(super) fn link(target: &Path, place: &Path) {
     std::os::unix::fs::symlink(target, place).unwrap();
 }
 
 /// A junction, which any user can make.
 #[cfg(windows)]
-fn link(target: &Path, place: &Path) {
+pub(super) fn link(target: &Path, place: &Path) {
     // `mklink` takes for an option what follows a `/`.
     let paths = [place, target].map(|path| path.components().collect::<std::path::PathBuf>());
     let mut command = std::process::Command::new("cmd");

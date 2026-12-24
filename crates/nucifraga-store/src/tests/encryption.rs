@@ -9,7 +9,7 @@ use nucifraga_ports::{Content, NoRandomness, Owner, Randomness, StoreFailure};
 
 use super::invented::{KEY, Scratch, Stored, key, known, paths};
 use super::owned::{
-    BLOB, SAID, ana, append, blob, conversation, kept, open_on, said, talk, written,
+    BLOB, SAID, ana, append, blob, conversation, keep, kept, open_on, said, talk, written,
 };
 use crate::cipher::{InstallationKey, Key};
 use crate::layout::path;
@@ -315,7 +315,11 @@ fn sto_3_3_an_event_in_another_place_does_not_open() {
         let damaged = StoreFailure::Damaged(path(&first));
         assert_eq!(said(&other, id), Err(damaged.clone()));
         // Nobody writes in it once it is seen.
-        assert_eq!(append(&other, id, 1, &Owner::Company, "b"), Err(damaged));
+        assert_eq!(
+            append(&other, id, 1, &Owner::Company, "b"),
+            Err(damaged.clone())
+        );
+        assert_eq!(keep(&other, id, &Owner::Company), Err(damaged));
     }
 }
 

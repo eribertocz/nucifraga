@@ -207,13 +207,10 @@ impl Directory {
         key.map(Found::Open).ok_or_else(|| damaged(path.as_str()))
     }
 
-    /// One that the installation key wraps. The start has seen that this key is the right one, so if it does not open, it is
-    /// not of this place.
+    /// One that the installation key has to wrap. The start has seen that this key is the right one, so if it does not open,
+    /// it is not of this place, or another one wraps it.
     fn open_first_level(&self, path: &KeyPath, wrapped: &Wrapped) -> Result<DataKey, StoreFailure> {
-        let key = match wrapped.by {
-            Wrapper::Installation => wrapped.open(path, &self.key.0),
-            Wrapper::Key(_) => None,
-        };
+        let key = wrapped.open(path, &self.key.0);
         key.ok_or_else(|| damaged(path.as_str()))
     }
 
@@ -272,12 +269,10 @@ impl Directory {
     /// Takes away what a call that failed left there, which may be another name of a key.
     fn tidy_keys(&self, folder: &str) -> Result<(), Refused> {
         remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
-        let settled = if self.files.has_folder(folder).map_err(at(folder))? {
-            self.files.settle(folder)
-        } else {
-            self.files.settle_missing(folder)
-        };
-        settled.map_err(at(folder))
+        if self.files.has_folder(folder).map_err(at(folder))? {
+            self.files.settle(folder).map_err(at(folder))?;
+        }
+        Ok(())
     }
 
     /// If it cannot be read it is replaced all the same: that is how it is solved.

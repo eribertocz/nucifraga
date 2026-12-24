@@ -309,8 +309,19 @@ enum Before {
     Conversation,
 }
 
+/// What happens after so many calls.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Failure {
+    /// One of them fails.
+    Once,
+    /// The disk answers nothing for a while, to the same process.
+    AWhile,
+    /// The process is killed, and another one begins.
+    Killed,
+}
+
 /// Fails after so many calls, asks for one thing and cuts the power. It gives whether there were so many.
-fn try_one(calls: usize, asked: Asked, before: Before, is_killed: bool) -> bool {
+fn try_one(calls: usize, asked: Asked, before: Before, failure: Failure) -> bool {
     let scratch = Scratch::new();
     let storage = scratch.path();
     let name = {
@@ -324,23 +335,22 @@ fn try_one(calls: usize, asked: Asked, before: Before, is_killed: bool) -> bool 
     };
     let disk = ForgetfulDisk::over(storage, Fault::None);
     let mut store = open_on(storage, disk.clone());
-    disk.put(if is_killed {
-        Fault::Cut(calls)
-    } else {
-        Fault::Once(calls, ErrorKind::Other)
+    disk.put(match failure {
+        Failure::Once => Fault::Once(calls, ErrorKind::Other),
+        Failure::AWhile | Failure::Killed => Fault::Cut(calls),
     });
     if live(&store).is_ok() && !disk.failed() {
         return false;
     }
     disk.put(Fault::None);
-    if is_killed {
+    if failure == Failure::Killed {
         drop(store);
         store = open_on(storage, disk.clone());
     }
     let told = ask(&store, asked, &name);
     for left in [Left::Nothing, Left::Some(1)] {
         let found = disk.after_a_cut(storage, left);
-        let when = format!("{calls} calls, {asked:?}, {before:?}, {is_killed}, {left:?}");
+        let when = format!("{calls} calls, {asked:?}, {before:?}, {failure:?}, {left:?}");
         look(found.path(), (&told, &name), &when);
     }
     true
@@ -350,7 +360,9 @@ fn try_one(calls: usize, asked: Asked, before: Before, is_killed: bool) -> bool 
 fn fmt_5_8_what_is_told_of_a_key_after_a_call_that_failed_is_on_disk() {
     for asked in ASKED {
         for before in [Before::Nothing, Before::Conversation] {
-            assert!((0..).any(|calls| !try_one(calls, asked, before, false)));
+            for failure in [Failure::Once, Failure::AWhile] {
+                assert!((0..).any(|calls| !try_one(calls, asked, before, failure)));
+            }
         }
     }
 }
@@ -359,7 +371,7 @@ fn fmt_5_8_what_is_told_of_a_key_after_a_call_that_failed_is_on_disk() {
 fn fmt_5_8_what_is_told_of_a_key_after_a_process_was_killed_is_on_disk() {
     for asked in ASKED {
         for before in [Before::Nothing, Before::Conversation] {
-            assert!((0..).any(|calls| !try_one(calls, asked, before, true)));
+            assert!((0..).any(|calls| !try_one(calls, asked, before, Failure::Killed)));
         }
     }
 }

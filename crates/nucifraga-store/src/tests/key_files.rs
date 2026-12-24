@@ -78,6 +78,18 @@ fn fmt_5_5_the_keys_are_on_disk_when_they_are_told_and_none_stays_after_a_failur
     }
 }
 
+/// The one that they made stays, and the other one, which is of nobody, goes.
+#[test]
+fn fmt_5_5_a_key_that_somebody_makes_at_the_same_time_is_not_taken_away() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::KeyAtFolder);
+    let refused = new_key_files(scratch.path(), &disk, &Chance).unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::AlreadyExists);
+    assert_eq!(paths(scratch.path()), ["audit.key"]);
+    let kept = fs::read(scratch.path().join("audit.key")).unwrap();
+    assert_eq!(kept, b"of somebody");
+}
+
 /// Cut between the two, or in one of them, whoever repeats it loses nothing: it is refused, and gives another folder.
 #[test]
 fn eng_1_15_keys_new_that_was_cut_is_never_written_over() {

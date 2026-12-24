@@ -7,6 +7,7 @@ use std::path::Path;
 use nucifraga_contracts::Code;
 use nucifraga_ports::{Appended, Content, Kept, Owner, PersonalKey, Store, StoreFailure};
 
+use super::closed::link;
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{KEY, Scratch, paths};
 use super::owned::{
@@ -119,8 +120,8 @@ fn fmt_5_8_what_a_destroyed_key_closed_is_destroyed_and_not_damaged() {
     let expected = summed(format!("destroyed {TODAY}\n").as_bytes());
     assert_eq!(marker, expected);
     drop(store);
-    for _ in ["the first time", "again"] {
-        let store = open_on(scratch.path(), SystemDisk);
+    for now in [TODAY, NEXT_YEAR] {
+        let store = open_at(scratch.path(), now);
         assert_eq!(said(&store, "c1").unwrap(), [None]);
         let read = blob(&store, "c1", &name).unwrap();
         assert!(read == Some(Content::Destroyed));
@@ -411,4 +412,24 @@ fn fmt_5_8_a_damaged_key_is_destroyed() {
         format!("destroyed {TODAY}")
     );
     assert_eq!(said(&store, "c1").unwrap(), [None]);
+}
+
+#[test]
+fn sto_1_4_no_key_is_destroyed_nor_made_where_a_link_leads() {
+    let elsewhere = Scratch::new();
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    let folder = scratch.path().join("keys");
+    fs::rename(&folder, elsewhere.path().join("kept")).unwrap();
+    link(elsewhere.path(), &folder);
+    let is_damaged = |answer: Result<(), StoreFailure>| {
+        assert!(
+            matches!(answer, Err(StoreFailure::Damaged(_))),
+            "{answer:?}"
+        );
+    };
+    is_damaged(store.destroy(&ana(Some("c1"))));
+    is_damaged(store.destroy(&ana(None)));
+    is_damaged(append(&store, "c1", 0, &talk(), SAID).map(drop));
+    assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 1);
 }

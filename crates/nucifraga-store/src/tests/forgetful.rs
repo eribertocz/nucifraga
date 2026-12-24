@@ -58,6 +58,8 @@ pub(super) enum Fault {
     FullAtFlush(usize),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
+    /// Somebody else makes `audit.key` when a folder that was already there is made.
+    KeyAtFolder,
 }
 
 #[derive(Clone, Copy)]
@@ -402,6 +404,9 @@ impl Disk for ForgetfulDisk {
 
     fn make_folder(&self, path: &Path) -> io::Result<()> {
         let mut state = self.change(path)?;
+        if state.fault == Fault::KeyAtFolder {
+            fs::write(path.join("audit.key"), "of somebody")?;
+        }
         state.has_place()?;
         SystemDisk.make_folder(path)?;
         state.seen.insert(path.to_owned(), Thing::Folder);

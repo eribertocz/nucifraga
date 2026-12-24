@@ -291,7 +291,10 @@ fn fmt_5_4_a_full_disk_is_told_as_such_and_the_same_change_goes_on() {
     let mut told = 0;
     for calls in 0.. {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::StorageFull));
-        match change(scratch.path(), disk, NEW) {
+        let answer = change(scratch.path(), disk, NEW);
+        let left = paths(scratch.path());
+        assert!(!left.iter().any(|path| path.contains(".tmp-")), "{left:?}");
+        match answer {
             Ok(()) => break,
             Err(ChangeFailure::Full) => told += 1,
             // Before the first write.
@@ -449,6 +452,11 @@ fn fmt_5_4_a_change_half_done_admits_only_the_same_new_key() {
     refused([NEW, ANOTHER], ChangeFailure::AnotherChange);
     assert_eq!(change(scratch.path(), SystemDisk, NEW), Ok(()));
     everything_opens(scratch.path(), NEW, "ended");
+    // Each key opens with one of the two, but `changing` says that they are of another change.
+    let scratch = half_done();
+    fs::write(scratch.path().join("storage/changing"), "of another").unwrap();
+    let another = Err(ChangeFailure::AnotherChange);
+    assert_eq!(change(scratch.path(), SystemDisk, NEW), another);
 }
 
 /// Then nothing of the first one was done, and `changing` is of the second.
@@ -512,6 +520,15 @@ fn fmt_5_4_the_change_asks_for_a_storage_that_nobody_uses() {
         assert_eq!(answer, Err(ChangeFailure::Storage(expected)));
         assert_eq!(paths(&storage), earlier);
     }
+}
+
+#[test]
+fn sto_4_6_a_later_version_that_writes_before_the_lock_stops_the_change() {
+    let scratch = before();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::NewerAtLock);
+    let newer = Err(ChangeFailure::Storage(OpenFailure::Newer));
+    assert_eq!(change(scratch.path(), disk, NEW), newer);
+    assert!(!scratch.path().join("storage/changing").exists());
 }
 
 /// What a killed process left, which may be another name of a key of before.
