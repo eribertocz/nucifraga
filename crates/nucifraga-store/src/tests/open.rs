@@ -15,7 +15,7 @@ use crate::{Disk, OpenFailure, Opened, SystemDisk};
 const FIRST: [&str; 11] = [
     "format",
     "installation",
-    "keys/_/company-1",
+    "keys/_/company-1798020000",
     "keys/_/names",
     "lock",
     "reserve/1",

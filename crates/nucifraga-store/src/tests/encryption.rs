@@ -9,7 +9,7 @@ use nucifraga_ports::{Batch, Content, NoRandomness, Owner, Randomness, Room, Sto
 
 use super::invented::{KEY, Scratch, Stored, events, key, known, paths, stream};
 use super::owned::{
-    BLOB, SAID, ana, append, blob, conversation, keep, kept, open_on, said, talk, written,
+    BLOB, SAID, ana, append, blob, contents, conversation, keep, kept, open_on, said, talk, written,
 };
 use crate::cipher::{InstallationKey, Key};
 use crate::layout::path;
@@ -202,8 +202,8 @@ fn fmt_5_2_the_kind_of_the_stream_is_in_what_is_associated() {
     let StoredEventBody::Encrypted(body) = stored.body else {
         panic!("it is in clear")
     };
-    let (_, closed) = parts_of_key(scratch.path(), "keys/_/company-1");
-    let company = "key\0keys/_/company-1\x002026-12-23T10:00:00.000Z";
+    let (_, closed) = parts_of_key(scratch.path(), "keys/_/company-1798020000");
+    let company = "key\0keys/_/company-1798020000\x002026-12-23T10:00:00.000Z";
     let company = key(KEY).0.open(&closed, company.as_bytes()).unwrap();
     let company = Key::of_bytes(&company).unwrap();
     let opens = |associated: &[u8]| company.open(&body.data.bytes(), associated).is_some();
@@ -225,14 +225,14 @@ fn fmt_5_2_the_associated_data_is_that_of_the_rule() {
     };
     let installation = key(KEY).0;
     open_key("keys/_/names", &installation, "storage");
-    let company = open_key("keys/_/company-1", &installation, "storage");
-    let person = open_key("keys/ana/person-1", &installation, "storage");
-    let talk = open_key("keys/ana/c1", &person, "keys/ana/person-1");
+    let company = open_key("keys/_/company-1798020000", &installation, "storage");
+    let person = open_key("keys/ana/person-1798020000", &installation, "storage");
+    let talk = open_key("keys/ana/c1", &person, "keys/ana/person-1798020000");
     let store = open_on(scratch.path(), SystemDisk);
     for (id, key, path) in [
         ("c1", &talk, "keys/ana/c1"),
-        ("words", &person, "keys/ana/person-1"),
-        ("company", &company, "keys/_/company-1"),
+        ("words", &person, "keys/ana/person-1798020000"),
+        ("company", &company, "keys/_/company-1798020000"),
     ] {
         written(&store, id, 1, &owner_of(id), "more");
         let events = Stored::read(&store, &conversation(id), known(0)).unwrap();
@@ -290,7 +290,6 @@ fn fmt_5_3_a_blob_that_does_not_begin_as_one_is_damaged() {
         b"keys/ana\nclosed",
         b"streams/ana/c1\nclosed",
         b"\xff\nclosed",
-        b"keys/_/company-1\nclosed",
     ] {
         let scratch = storage();
         let store = open_on(scratch.path(), SystemDisk);
@@ -330,7 +329,7 @@ fn sto_3_3_an_event_in_another_place_does_not_open() {
             nucifraga_contracts::Json::List(vec![nucifraga_contracts::Shape::to_json(&events[0])]);
         let elsewhere = Scratch::new();
         drop(open_on(elsewhere.path(), SystemDisk));
-        for key in ["names", "company-1"] {
+        for key in ["names", "company-1798020000"] {
             let key = format!("keys/_/{key}");
             fs::copy(scratch.path().join(&key), elsewhere.path().join(&key)).unwrap();
         }
@@ -340,33 +339,25 @@ fn sto_3_3_an_event_in_another_place_does_not_open() {
         assert!(said(&open_on(elsewhere.path(), SystemDisk), id).is_ok());
         fs::write(folder.join(FIRST), summed(&list.canonical())).unwrap();
         let other = open_on(elsewhere.path(), SystemDisk);
-        let damaged = StoreFailure::Damaged(path(&first));
-        assert_eq!(said(&other, id), Err(damaged.clone()));
-        // Nobody writes in it once it is seen.
-        assert_eq!(
-            append(&other, id, 1, &Owner::Company, "b"),
-            Err(damaged.clone())
-        );
-        assert_eq!(keep(&other, id, &Owner::Company), Err(damaged));
+        // The chain and the line are right, so the stream goes on, and only that event is closed.
+        written(&other, id, 1, &Owner::Company, "b");
+        let expected = [
+            Content::Damaged(path("keys/_/company-1798020000")),
+            Content::Readable("b".to_owned()),
+        ];
+        assert!(contents(&other, id).unwrap() == expected);
     }
 }
 
-/// The batch that is told is the one that holds the event, and not the first one.
 #[test]
-fn sto_3_3_what_does_not_open_is_told_with_the_path_of_its_batch() {
-    let scratch = Scratch::new();
+fn sto_4_13_nothing_with_a_key_is_written_in_a_stream_that_is_damaged() {
+    let scratch = storage();
+    let first = format!("streams/conversation/c1/{FIRST}");
+    fs::write(scratch.path().join(&first), "half").unwrap();
     let store = open_on(scratch.path(), SystemDisk);
-    written(&store, "c1", 0, &talk(), SAID);
-    written(&store, "c1", 1, &Owner::Company, "more");
-    drop(store);
-    // The key of the company, made again as if somebody had changed it, line included.
-    let elsewhere = Scratch::new();
-    drop(open_on(elsewhere.path(), SystemDisk));
-    let company = "keys/_/company-1";
-    fs::copy(elsewhere.path().join(company), scratch.path().join(company)).unwrap();
-    let store = open_on(scratch.path(), SystemDisk);
-    let second = path("streams/conversation/c1/000000000002");
-    assert_eq!(said(&store, "c1"), Err(StoreFailure::Damaged(second)));
+    let damaged = StoreFailure::Damaged(path(&first));
+    assert_eq!(append(&store, "c1", 1, &talk(), "b"), Err(damaged.clone()));
+    assert_eq!(keep(&store, "c1", &talk()), Err(damaged));
 }
 
 #[test]
@@ -392,14 +383,14 @@ fn sto_3_3_a_key_in_another_path_does_not_open() {
     written(&store, "c2", 0, &Owner::Person(ana(Some("c2"))), SAID);
     drop(store);
     fs::copy(place("c2"), place("c1")).unwrap();
-    let company = scratch.path().join("keys/_/company-1");
-    fs::copy(company, place("person-2")).unwrap();
+    let company = scratch.path().join("keys/_/company-1798020000");
+    fs::copy(company, place("person-1829556000")).unwrap();
     let store = open_on(scratch.path(), SystemDisk);
     let damaged = |key: &str| StoreFailure::Damaged(path(&format!("keys/ana/{key}")));
     assert_eq!(said(&store, "c1"), Err(damaged("c1")));
     assert_eq!(append(&store, "c1", 1, &talk(), "b"), Err(damaged("c1")));
     let own = append(&store, "words", 1, &Owner::Person(ana(None)), "b");
-    assert_eq!(own, Err(damaged("person-2")));
+    assert_eq!(own, Err(damaged("person-1829556000")));
     // The rest opens and is written.
     assert_eq!(said(&store, "c2").unwrap(), [Some(SAID.to_owned())]);
     written(&store, "company", 1, &Owner::Company, "b");
@@ -411,7 +402,7 @@ fn sto_3_3_a_chain_of_keys_that_turns_is_damaged() {
     let scratch = storage();
     let place = scratch.path().join("keys/ana/c1");
     let (line, closed) = parts_of_key(scratch.path(), "keys/ana/c1");
-    let turned = line.replace("keys/ana/person-1", "keys/ana/c1");
+    let turned = line.replace("keys/ana/person-1798020000", "keys/ana/c1");
     fs::write(
         &place,
         summed(&[turned.as_bytes(), b"\n", &closed].concat()),
@@ -420,6 +411,23 @@ fn sto_3_3_a_chain_of_keys_that_turns_is_damaged() {
     let store = open_on(scratch.path(), SystemDisk);
     let damaged = StoreFailure::Damaged(path("keys/ana/c1"));
     assert_eq!(said(&store, "c1"), Err(damaged));
+}
+
+#[test]
+fn fmt_5_8_the_seconds_of_an_instant_are_counted_from_1970() {
+    for (text, expected) in [
+        ("1970-01-01T00:00:00.000", 0),
+        ("1970-01-01T00:00:01.999", 1),
+        ("1972-03-01T00:00:00.000", 68_256_000),
+        ("2000-02-29T23:59:59.000", 951_868_799),
+        ("2001-09-09T01:46:40.000", 1_000_000_000),
+        ("2026-12-23T10:00:00.000", 1_798_020_000),
+        ("2100-03-01T00:00:00.000", 4_107_542_400),
+        ("9999-12-31T23:59:59.999", 253_402_300_799),
+    ] {
+        let instant = UtcInstant::ours(&format!("{text}Z")).unwrap();
+        assert_eq!(crate::keys::second_of(&instant), expected, "{text}");
+    }
 }
 
 #[test]

@@ -2,12 +2,13 @@
 //! written with a key that was destroyed meanwhile.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use nucifraga_contracts::Hash;
 use nucifraga_contracts::types::stored_event_1::{StoredEvent, StoredEventBody};
 use nucifraga_ports::{
     Appended, Batch, Blob, Content, Event, Kept, Known, PersonalKey, Store, StoreFailure,
-    StreamName,
+    StoredPath, StreamName,
 };
 
 use crate::Directory;
@@ -16,7 +17,6 @@ use crate::closed::{close_blob, close_event, open_blob, open_event, parts_of_blo
 use crate::directory::State;
 use crate::keys::DataKey;
 use crate::layout::{self, KeyPath, damaged};
-use crate::reading;
 
 /// The keys of what is read in one call, each one opened once.
 type Opened = BTreeMap<KeyPath, Content<DataKey>>;
@@ -41,7 +41,7 @@ impl Store for Directory {
         if end.last != batch.after {
             return Ok(Appended::EndsElsewhere);
         }
-        let key = self.key_to_write(&mut state, stream, key, need)?;
+        let key = self.key_to_write(&mut state, key, need)?;
         let signature = Signature {
             at: self.clock.now(),
             replica: self.replica.clone(),
@@ -65,7 +65,7 @@ impl Store for Directory {
         };
         // Nobody writes in a stream that is damaged.
         self.end_to_write(&mut state, blob.stream)?;
-        let key = self.key_to_write(&mut state, blob.stream, key, need)?;
+        let key = self.key_to_write(&mut state, key, need)?;
         let stored = close_blob(&*self.files.randomness, key.as_ref(), blob.content)?;
         let name = self.keep_stored(&mut state, blob.stream, need, &stored)?;
         Ok(Kept::As(name))
@@ -85,13 +85,8 @@ impl Store for Directory {
         let Some(path) = path else {
             return Ok(Some(Content::Readable(content.to_vec())));
         };
-        Ok(Some(match self.key_to_open(&mut state, &path)? {
-            Content::Readable(key) => {
-                Content::Readable(open_blob(&key, content).ok_or_else(wrong)?)
-            }
-            Content::Destroyed => Content::Destroyed,
-            Content::Damaged(path) => Content::Damaged(path),
-        }))
+        let key = self.key_to_open(&mut state, &path)?;
+        opened(&key, |key| open_blob(key, content)).map(Some)
     }
 
     fn destroy(&self, key: &PersonalKey) -> Result<(), StoreFailure> {
@@ -110,20 +105,11 @@ impl Directory {
         let body = match event.body {
             StoredEventBody::Clear(body) => Content::Readable(body),
             StoredEventBody::Encrypted(body) => {
-                if !keys.contains_key(&body.key) {
-                    keys.insert(body.key.clone(), self.key_to_open(state, &body.key)?);
-                }
-                match keys.get(&body.key) {
-                    Some(Content::Readable(key)) => {
-                        let opened = open_event(key, (stream, event.n), &body);
-                        Content::Readable(opened.ok_or_else(|| {
-                            let unread = reading::does_not_open(&self.files, stream, event.n);
-                            state.streams.unread(stream, unread)
-                        })?)
-                    }
-                    Some(Content::Damaged(path)) => Content::Damaged(path.clone()),
-                    Some(Content::Destroyed) | None => Content::Destroyed,
-                }
+                let key = match keys.entry(body.key.clone()) {
+                    Entry::Occupied(known) => known.into_mut(),
+                    Entry::Vacant(new) => new.insert(self.key_to_open(state, &body.key)?),
+                };
+                opened(key, |key| open_event(key, (stream, event.n), &body))?
             }
         };
         Ok(Event {
@@ -133,5 +119,23 @@ impl Directory {
             schema_version: event.schema_version,
             body,
         })
+    }
+}
+
+/// What a key closed. If this one does not open it, it is not the one that closed it: that one is what is missing.
+fn opened<T>(
+    key: &Content<DataKey>,
+    open: impl Fn(&DataKey) -> Option<T>,
+) -> Result<Content<T>, StoreFailure> {
+    let key = match key {
+        Content::Readable(key) => key,
+        Content::Destroyed => return Ok(Content::Destroyed),
+        Content::Damaged(path) => return Ok(Content::Damaged(path.clone())),
+    };
+    match open(key) {
+        Some(content) => Ok(Content::Readable(content)),
+        None => StoredPath::ours(key.path.as_str())
+            .map(Content::Damaged)
+            .map_err(|_| StoreFailure::Unavailable),
     }
 }

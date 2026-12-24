@@ -11,7 +11,7 @@ use crate::OpenFailure;
 use crate::cipher::{InstallationKey, Key};
 use crate::deletion::remove;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
-use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper};
+use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, second_of};
 use crate::layout::{
     self, CHANGING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES, RESERVE,
     Series, damaged,
@@ -156,11 +156,13 @@ pub(crate) fn first_level_key(files: &Files, path: &KeyPath) -> Result<Wrapped, 
     }
 }
 
-/// Of the names of the keys of nobody, those without which nothing works: also if they are missing.
+/// Of the names of the keys of nobody, those without which nothing works. That of the company has no number if there is
+/// none, because nobody knows it.
 pub(crate) fn essential(names: &[String]) -> [String; 2] {
     let company = Series::Company;
-    let last = company.last(names).unwrap_or(1);
-    [NAMES.to_owned(), company.name(last)]
+    let last = company.last(names);
+    let last = last.map_or_else(|| company.word().to_owned(), |last| company.name(last));
+    [NAMES.to_owned(), last]
 }
 
 /// Writes the first files. `format` is the last one, so without it nothing was ever confirmed here, and it begins again.
@@ -200,7 +202,7 @@ fn begin_keys(files: &Files, key: &InstallationKey, now: &UtcInstant) -> Result<
     let removed = remove(files, KEYS_OF_NOBODY, |_| true);
     removed.map_err(|refused| refused.told())?;
     files.settle(KEYS_OF_NOBODY)?;
-    for name in essential(&[]) {
+    for name in [NAMES.to_owned(), Series::Company.name(second_of(now))] {
         let path = layout::key(KEYS_OF_NOBODY, &name).ok_or(OpenFailure::Unavailable)?;
         let new = Key::new(&*files.randomness).map_err(|_| OpenFailure::Unavailable)?;
         let new = DataKey { path, key: new };

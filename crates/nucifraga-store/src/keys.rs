@@ -12,6 +12,8 @@ use crate::summed::{content, first_line, summed};
 /// More than what any of them has.
 const BYTES_OF_A_KEY: usize = 1000;
 
+const SECONDS_OF_DAY: u64 = 86_400;
+
 /// The first word of one that nobody can use again.
 const DESTROYED: &str = "destroyed";
 /// How the installation key is named, in what it wraps.
@@ -123,32 +125,49 @@ fn associated(path: &KeyPath, born: &UtcInstant) -> String {
 pub(crate) fn is_of_now(born: &UtcInstant, now: &UtcInstant) -> bool {
     let (year, rest) = year_and_rest(born);
     let is_old = (year.saturating_add(1), rest) <= year_and_rest(now);
-    let is_ahead = a_day_later(now).is_some_and(|tomorrow| *born > tomorrow);
-    !is_old && !is_ahead
+    !is_old && second_of(born) <= second_of(now).saturating_add(SECONDS_OF_DAY)
 }
 
 /// Of `YYYY-MM-DDTHH:MM:SS.mmmZ`.
-fn year_and_rest(instant: &UtcInstant) -> (u32, &str) {
+fn year_and_rest(instant: &UtcInstant) -> (u64, &str) {
     let (year, rest) = instant.as_str().split_once('-').unwrap_or_default();
     (year.parse().unwrap_or_default(), rest)
 }
 
-/// The first of the next days that exists: that of the same month, the first one of the next month or of the next year.
-fn a_day_later(now: &UtcInstant) -> Option<UtcInstant> {
-    let (day, time) = now.as_str().split_once('T')?;
-    let mut parts = day
-        .split('-')
-        .map(|part| part.parse::<u32>().unwrap_or_default());
-    let mut next = || parts.next().unwrap_or_default().saturating_add(1);
+/// How many seconds have passed since 1970, in UTC, which has no other days than those of the calendar.
+pub(crate) fn second_of(instant: &UtcInstant) -> u64 {
+    let numbers = instant.as_str().split(['-', 'T', ':', '.']);
+    let mut numbers = numbers.map(|number| number.parse::<u64>().unwrap_or_default());
+    let mut next = || numbers.next().unwrap_or_default();
     let (year, month, day) = (next(), next(), next());
-    let this_year = year.saturating_sub(1);
-    let this_month = month.saturating_sub(1);
-    let days = [
-        (this_year, this_month, day),
-        (this_year, month, 1),
-        (year, 1, 1),
+    let years = (1970..year).map(|year| with_leap_day(365, year));
+    let months = [
+        31,
+        with_leap_day(28, year),
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
     ];
-    days.iter().find_map(|(year, month, day)| {
-        UtcInstant::as_it_came(format!("{year:04}-{month:02}-{day:02}T{time}")).ok()
-    })
+    let months = (1..month).zip(months).map(|(_, days)| days);
+    let days = years.chain(months).sum::<u64>().saturating_add(day);
+    let parts = [
+        (days.saturating_sub(1), SECONDS_OF_DAY),
+        (next(), 3600),
+        (next(), 60),
+        (next(), 1),
+    ];
+    let parts = parts.map(|(count, seconds): (u64, u64)| count.saturating_mul(seconds));
+    parts.iter().sum()
+}
+
+/// These days, and one more in a leap year.
+fn with_leap_day(days: u64, year: u64) -> u64 {
+    let is_leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    days.saturating_add(is_leap.into())
 }

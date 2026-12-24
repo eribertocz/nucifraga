@@ -35,7 +35,7 @@ pub(crate) enum Series {
 }
 
 impl Series {
-    fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Company => "company",
             Self::Person => "person",

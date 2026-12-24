@@ -13,7 +13,7 @@ use super::invented::{KEY, Scratch, paths};
 use super::owned::{
     SAID, TODAY, ana, append, blob, contents, keep, kept, open_as, open_on, said, talk, written,
 };
-use crate::layout::path;
+use crate::layout::{Series, path};
 use crate::summed::{content, summed};
 use crate::{Directory, OpenFailure, SystemDisk};
 
@@ -59,17 +59,16 @@ fn sto_3_2_after_a_year_a_new_key_begins_and_what_the_old_one_closed_still_opens
             written(&store, id, number, owner, now);
         }
     }
-    let expected = ["company", "person"].map(|series| {
-        let folder = if series == "company" { "_" } else { "ana" };
-        [1, 2, 3].map(|number| format!("{folder}/{series}-{number}"))
-    });
+    // Each one has the second in which it was born.
+    let numbers = [1_798_020_000, 1_829_556_000, 1_861_178_400_u64];
+    let expected = [("_", "company"), ("ana", "person")];
+    let expected = expected
+        .map(|(folder, series)| numbers.map(|number| format!("{folder}/{series}-{number}")));
     let made = keys(scratch.path());
     let made: Vec<_> = made.iter().filter(|key| *key != "_/names").collect();
     assert_eq!(made, expected.iter().flatten().collect::<Vec<_>>());
-    assert_eq!(
-        line_of(scratch.path(), "ana/person-2"),
-        format!("storage {NEXT_YEAR}")
-    );
+    let line = line_of(scratch.path(), "ana/person-1829556000");
+    assert_eq!(line, format!("storage {NEXT_YEAR}"));
     let store = open_at(scratch.path(), NEXT_YEAR);
     for (id, _) in &owners {
         let said = said(&store, id).unwrap();
@@ -88,8 +87,11 @@ fn sto_3_2_a_new_conversation_is_wrapped_by_the_key_in_use_of_its_person() {
     let other = Owner::Person(ana(Some("c2")));
     written(&store, "c2", 0, &other, SAID);
     let by = |key: &str| line_of(scratch.path(), key);
-    assert_eq!(by("ana/c1"), format!("keys/ana/person-1 {TODAY}"));
-    assert_eq!(by("ana/c2"), format!("keys/ana/person-2 {NEXT_YEAR}"));
+    assert_eq!(by("ana/c1"), format!("keys/ana/person-1798020000 {TODAY}"));
+    assert_eq!(
+        by("ana/c2"),
+        format!("keys/ana/person-1829556000 {NEXT_YEAR}")
+    );
     assert_eq!(said(&store, "c1").unwrap().iter().flatten().count(), 2);
     // Without any other thing, that of the person takes them both.
     store.destroy(&ana(None)).unwrap();
@@ -97,14 +99,25 @@ fn sto_3_2_a_new_conversation_is_wrapped_by_the_key_in_use_of_its_person() {
     assert_eq!(said(&store, "c2").unwrap(), [None]);
 }
 
+/// By their numbers, and not as the disk lists them. Those of an earlier storage may be short.
 #[test]
-fn fmt_5_1_the_tenth_key_follows_the_ninth() {
-    let scratch = Scratch::new();
-    for year in 2026..2037 {
-        let store = open_at(scratch.path(), &format!("{year}-12-23T10:00:00.000Z"));
-        written(&store, "words", i64::from(year) - 2026, &ana_herself(), "a");
-    }
-    assert!(keys(scratch.path()).contains(&"ana/person-11".to_owned()));
+fn fmt_5_8_the_last_key_of_a_series_has_the_greatest_number() {
+    let last = |names: &[&str]| {
+        let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+        Series::Person.last(&names)
+    };
+    assert_eq!(
+        last(&["person-10", "person-9", "c1", "company-11"]),
+        Some(10)
+    );
+    assert_eq!(
+        last(&["person-1798020000", "person-2"]),
+        Some(1_798_020_000)
+    );
+    assert_eq!(
+        last(&["person-01", "person-", "person-+1", "person-x"]),
+        None
+    );
 }
 
 #[test]
@@ -155,7 +168,7 @@ fn fmt_5_8_a_person_who_comes_back_begins_with_the_next_number() {
     written(&store, "c1", 0, &talk(), SAID);
     store.destroy(&ana(None)).unwrap();
     written(&store, "words", 1, &ana_herself(), "back");
-    let expected = ["ana/c1", "ana/person-1", "ana/person-2"];
+    let expected = ["ana/c1", "ana/person-1798020000", "ana/person-1798020001"];
     assert_eq!(keys(scratch.path())[2..], expected);
     for key in &expected[..2] {
         assert_eq!(line_of(scratch.path(), key), format!("destroyed {TODAY}"));
@@ -188,8 +201,8 @@ fn fmt_5_8_a_key_of_the_company_or_of_a_person_that_is_not_there_is_damage() {
     let scratch = Scratch::new();
     let store = open_on(scratch.path(), SystemDisk);
     for (id, owner, key) in [
-        ("company", Owner::Company, "keys/_/company-1"),
-        ("words", ana_herself(), "keys/ana/person-1"),
+        ("company", Owner::Company, "keys/_/company-1798020000"),
+        ("words", ana_herself(), "keys/ana/person-1798020000"),
     ] {
         written(&store, id, 0, &owner, SAID);
         let name = kept(&store, id, &owner);
@@ -198,144 +211,97 @@ fn fmt_5_8_a_key_of_the_company_or_of_a_person_that_is_not_there_is_damage() {
         let read = blob(&store, id, &name).unwrap();
         assert!(read == Some(Content::Damaged(path(key))));
     }
-    let missing = Err(damaged("keys/_/company-1"));
+    let missing = Err(damaged("keys/_/company"));
     assert_eq!(append(&store, "company", 1, &Owner::Company, "b"), missing);
 }
 
-/// The file is put back from a backup, with the service stopped, and nothing of before nor of after is lost.
+/// The file is put back from a backup, with the service stopped, and nothing of before nor of after is lost, wherever it was
+/// written: in the same stream, in another one or in a blob.
 #[test]
-fn fmt_5_8_the_number_of_a_lost_key_of_a_person_is_not_given_again() {
-    // Which stream is written after the loss: only its last batch names the key, or only a conversation does.
-    for (id, owner) in [("words", ana_herself()), ("c1", talk())] {
+fn fmt_5_8_the_number_of_a_lost_key_is_not_given_again() {
+    let later = "2026-12-23T10:00:01.000Z";
+    let owners = [
+        (ana_herself(), "keys/ana/person-1798020000"),
+        // The start does not go on without the only one of the company, so it is the last of two.
+        (Owner::Company, "keys/_/company-1829556000"),
+    ];
+    for (owner, key) in owners {
+        let (born, later) = match owner {
+            Owner::Company => (NEXT_YEAR, "2027-12-23T10:00:01.000Z"),
+            _ => (TODAY, later),
+        };
         let scratch = Scratch::new();
-        let store = open_on(scratch.path(), SystemDisk);
-        written(&store, id, 0, &owner, SAID);
-        let place = scratch.path().join("keys/ana/person-1");
+        drop(open_at(scratch.path(), TODAY));
+        written(&open_at(scratch.path(), born), "one", 0, &owner, SAID);
+        let place = scratch.path().join(key);
         let lost = fs::read(&place).unwrap();
         fs::remove_file(&place).unwrap();
-        let (new, after) = if id == "words" { (id, 1) } else { ("other", 0) };
-        written(&store, new, after, &ana_herself(), "later");
-        written(&store, "c2", 0, &Owner::Person(ana(Some("c2"))), "later");
-        assert!(!place.exists());
-        assert_eq!(
-            line_of(scratch.path(), "ana/c2"),
-            format!("keys/ana/person-2 {TODAY}")
-        );
+        let store = open_at(scratch.path(), later);
+        written(&store, "one", 1, &owner, "later");
+        written(&store, "other", 0, &owner, "later");
+        let name = kept(&store, "blobs", &owner);
+        assert!(!place.exists(), "{key}");
         // What the lost one closed is damaged, and the rest is not.
-        let first = contents(&store, id).unwrap().remove(0);
-        assert!(first == Content::Damaged(path("keys/ana/person-1")));
-        assert_eq!(said(&store, "c2").unwrap().len(), 1);
+        let found = contents(&store, "one").unwrap();
+        let expected = [
+            Content::Damaged(path(key)),
+            Content::Readable("later".to_owned()),
+        ];
+        assert!(found == expected, "{found:?}");
         drop(store);
         fs::write(&place, lost).unwrap();
-        let store = open_on(scratch.path(), SystemDisk);
-        for id in [id, new, "c2"] {
-            assert!(
-                said(&store, id).unwrap().iter().all(Option::is_some),
-                "{id}"
-            );
+        let store = open_at(scratch.path(), later);
+        for (id, count) in [("one", 2), ("other", 1)] {
+            assert_eq!(said(&store, id).unwrap().iter().flatten().count(), count);
         }
+        let read = blob(&store, "blobs", &name).unwrap();
+        assert!(matches!(read, Some(Content::Readable(_))));
     }
 }
 
-/// If the disk does not say which keys are named, no number is given.
+/// Two in the same second, and one after a clock that went back.
 #[test]
-fn fmt_5_8_no_number_is_given_while_the_disk_refuses_a_key_of_the_person() {
+fn fmt_5_8_a_new_key_has_always_a_greater_number_than_the_ones_that_are_there() {
+    let scratch = Scratch::new();
+    for (now, number) in [(TODAY, 0), (TODAY, 1), ("2020-01-01T00:00:00.000Z", 2)] {
+        let store = open_at(scratch.path(), now);
+        written(&store, "words", number, &ana_herself(), SAID);
+        store.destroy(&ana(None)).unwrap();
+    }
+    let expected = [
+        "ana/person-1798020000",
+        "ana/person-1798020001",
+        "ana/person-1798020002",
+    ];
+    assert_eq!(keys(scratch.path())[2..], expected);
+}
+
+/// The key of a conversation is made again with the same path, and closes only the events of before.
+#[test]
+fn sto_4_13_an_event_that_its_key_does_not_open_does_not_close_the_others() {
     let scratch = Scratch::new();
     let store = open_on(scratch.path(), SystemDisk);
-    written(&store, "c1", 0, &talk(), SAID);
-    drop(store);
-    fs::remove_file(scratch.path().join("keys/ana/person-1")).unwrap();
-    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-    let store = open_on(scratch.path(), disk.clone());
-    disk.put(Fault::Unreadable("ana/c1"));
-    let refused = Err(StoreFailure::Refused(path("keys/ana/c1")));
-    assert_eq!(append(&store, "words", 0, &ana_herself(), "b"), refused);
-    disk.put(Fault::None);
-    written(&store, "words", 0, &ana_herself(), "b");
-    assert!(keys(scratch.path()).contains(&"ana/person-2".to_owned()));
-}
-
-/// Otherwise its file, put back, would open what the person deleted.
-#[test]
-fn fmt_5_8_a_lost_key_of_a_person_is_destroyed_with_the_others() {
-    for is_named in [true, false] {
-        let scratch = Scratch::new();
-        let store = open_on(scratch.path(), SystemDisk);
-        written(&store, "words", 0, &ana_herself(), SAID);
-        if is_named {
-            written(&store, "c1", 0, &talk(), SAID);
-        }
-        fs::remove_file(scratch.path().join("keys/ana/person-1")).unwrap();
-        store.destroy(&ana(None)).unwrap();
-        assert_eq!(
-            line_of(scratch.path(), "ana/person-1"),
-            format!("destroyed {TODAY}")
-        );
-        assert_eq!(said(&store, "words").unwrap(), [None]);
-        written(&store, "words", 1, &ana_herself(), "back");
-        assert!(keys(scratch.path()).contains(&"ana/person-2".to_owned()));
-    }
-}
-
-/// No key names it, and a greater one is there.
-#[test]
-fn fmt_5_8_every_lost_key_of_a_person_is_destroyed_up_to_the_greatest() {
-    let scratch = Scratch::new();
-    written(
-        &open_at(scratch.path(), TODAY),
-        "words",
-        0,
-        &ana_herself(),
-        SAID,
+    written(&store, "c1", 0, &Owner::Company, "a");
+    written(&store, "c1", 1, &talk(), "b");
+    let name = kept(&store, "c1", &talk());
+    fs::remove_file(scratch.path().join("keys/ana/c1")).unwrap();
+    written(&store, "c1", 2, &talk(), "c");
+    written(&store, "c1", 3, &Owner::Company, "d");
+    let readable = |text: &str| Content::Readable(text.to_owned());
+    let found = contents(&store, "c1").unwrap();
+    let closed = Content::Damaged(path("keys/ana/c1"));
+    assert!(
+        found == [readable("a"), closed, readable("c"), readable("d")],
+        "{found:?}"
     );
-    let store = open_at(scratch.path(), NEXT_YEAR);
-    written(&store, "words", 1, &ana_herself(), SAID);
-    let place = scratch.path().join("keys/ana/person-1");
-    fs::remove_file(&place).unwrap();
-    store.destroy(&ana(None)).unwrap();
-    assert_eq!(
-        line_of(scratch.path(), "ana/person-1"),
-        format!("destroyed {NEXT_YEAR}")
-    );
-    assert_eq!(said(&store, "words").unwrap(), [None, None]);
-}
-
-#[test]
-fn fmt_5_8_the_number_of_a_lost_key_of_the_company_is_not_given_again() {
-    let scratch = Scratch::new();
-    written(
-        &open_at(scratch.path(), TODAY),
-        "company",
-        0,
-        &Owner::Company,
-        SAID,
-    );
-    written(
-        &open_at(scratch.path(), NEXT_YEAR),
-        "company",
-        1,
-        &Owner::Company,
-        SAID,
-    );
-    let place = scratch.path().join("keys/_/company-2");
-    let lost = fs::read(&place).unwrap();
-    fs::remove_file(&place).unwrap();
-    let store = open_at(scratch.path(), NEXT_YEAR);
-    written(&store, "company", 2, &Owner::Company, SAID);
-    drop(store);
-    assert_eq!(
-        keys(scratch.path()),
-        ["_/company-1", "_/company-3", "_/names"]
-    );
-    fs::write(place, lost).unwrap();
-    let store = open_at(scratch.path(), NEXT_YEAR);
-    assert_eq!(said(&store, "company").unwrap().iter().flatten().count(), 3);
+    let read = blob(&store, "c1", &name).unwrap();
+    assert!(read == Some(Content::Damaged(path("keys/ana/c1"))));
 }
 
 /// Where the lock is not to be trusted. What it closed would never be read.
 #[test]
 fn sto_1_2_nothing_is_written_with_a_key_whose_name_somebody_took() {
-    for name in ["ana/person-1", "ana/c1"] {
+    for name in ["ana/person-1798020000", "ana/c1"] {
         let scratch = Scratch::new();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
         let store = open_on(scratch.path(), disk.clone());
@@ -385,11 +351,11 @@ fn sto_3_2_a_key_that_was_born_years_ahead_is_followed_by_another() {
         }
     }
     let expected = [
-        "_/company-1",
-        "_/company-2",
+        "_/company-253339264800",
+        "_/company-253339264801",
         "_/names",
-        "ana/person-1",
-        "ana/person-2",
+        "ana/person-253339264800",
+        "ana/person-253339264801",
     ];
     assert_eq!(keys(scratch.path()), expected);
 }
@@ -403,7 +369,7 @@ fn sto_1_2_a_batch_that_ends_elsewhere_makes_no_key() {
         append(&store, "c1", 5, &talk(), "a"),
         Ok(Appended::EndsElsewhere)
     );
-    assert_eq!(keys(scratch.path()), ["_/company-1", "_/names"]);
+    assert_eq!(keys(scratch.path()), ["_/company-1798020000", "_/names"]);
 }
 
 /// Every byte of a key: its sum, who wraps it, when it was born and what is closed.
@@ -449,7 +415,7 @@ fn fmt_5_1_a_key_that_does_not_have_its_form_is_damaged() {
         "storage 2026-02-30T10:00:00.000Z\n",
         "storage 2026-12-23T10:00:00.000Z\nshort",
         "keys/ana 2026-12-23T10:00:00.000Z\nshort",
-        "keys/ana/person-1 2026-12-23T10:00:00.000Z\nshort",
+        "keys/ana/person-1798020000 2026-12-23T10:00:00.000Z\nshort",
         "destroyed 2026-12-23T10:00:00.000Z\nmore",
         "destroyed\n",
     ] {
@@ -518,8 +484,8 @@ fn fmt_5_4_the_start_looks_at_the_keys_without_which_nothing_works() {
     let names = fs::read(folder.join("names")).unwrap();
     for (key, ends) in [
         ("names", true),
-        ("company-1", false),
-        ("company-2", true),
+        ("company-1798020000", false),
+        ("company-1829556000", true),
         ("secrets-1", true),
         ("secrets-2", true),
     ] {
@@ -536,7 +502,11 @@ fn fmt_5_4_the_start_looks_at_the_keys_without_which_nothing_works() {
         }
         if ends {
             // The line is right, and it is the key of another place.
-            let other = folder.join(if key == "names" { "company-1" } else { "names" });
+            let other = folder.join(if key == "names" {
+                "company-1798020000"
+            } else {
+                "names"
+            });
             fs::copy(other, &place).unwrap();
             assert_eq!(opens(scratch.path(), KEY), Err(OpenFailure::Key), "{key}");
         }
@@ -566,10 +536,10 @@ fn fmt_3_6_a_beginning_with_keys_and_without_format_begins_again() {
     );
     fs::remove_file(scratch.path().join("format")).unwrap();
     fs::create_dir(scratch.path().join("keys/ana")).unwrap();
-    fs::write(scratch.path().join("keys/ana/person-1"), "of her").unwrap();
+    fs::write(scratch.path().join("keys/ana/person-1798020000"), "of her").unwrap();
     let damaged = OpenFailure::Damaged(path("format"));
     assert_eq!(opens(scratch.path(), KEY), Err(damaged));
-    assert!(scratch.path().join("keys/ana/person-1").exists());
+    assert!(scratch.path().join("keys/ana/person-1798020000").exists());
 }
 
 /// What a killed process left, which may be another name of a key.
@@ -608,7 +578,7 @@ fn fmt_5_8_a_key_that_cannot_be_replaced_does_not_save_the_others() {
     let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied("ana/c2"));
     let store = open_on(scratch.path(), disk);
     assert_eq!(store.destroy(&ana(None)), Err(damaged("keys/ana/c2")));
-    for key in ["c1", "c3", "person-1"] {
+    for key in ["c1", "c3", "person-1798020000"] {
         let line = line_of(scratch.path(), &format!("ana/{key}"));
         assert!(line.starts_with("destroyed"), "{key}");
     }

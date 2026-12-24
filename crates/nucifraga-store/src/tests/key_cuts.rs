@@ -157,7 +157,7 @@ fn check_keys(storage: &Path, held: &Held, when: &str) {
         let path = KeyPath::as_it_came(format!("keys/ana/{name}"));
         assert!(path.is_ok(), "{when}: {name}");
         let has_to_be = (name == "c1" && held.is_talk_over)
-            || (["c2", "person-1"].contains(&name.as_str()) && held.is_other_over);
+            || (["c2", "person-1798020000"].contains(&name.as_str()) && held.is_other_over);
         assert!(!has_to_be || is_destroyed(&name), "{when}: {name}");
     }
 }

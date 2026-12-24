@@ -24,11 +24,11 @@ const NEXT_YEAR: &str = "2027-12-23T10:00:00.000Z";
 
 /// Of the first level, in the storage of these tests.
 const FIRST_LEVEL: [&str; 5] = [
-    "keys/_/company-1",
-    "keys/_/company-2",
+    "keys/_/company-1798020000",
+    "keys/_/company-1829556000",
     "keys/_/names",
-    "keys/ana/person-1",
-    "keys/ana/person-2",
+    "keys/ana/person-1798020000",
+    "keys/ana/person-1829556000",
 ];
 
 const STREAMS: [&str; 4] = ["company", "words", "c1", "c2"];
@@ -183,15 +183,17 @@ fn sto_3_2_the_year_of_a_key_is_counted_from_its_birth_also_after_a_change() {
     let scratch = before();
     change(scratch.path(), SystemDisk, NEW).unwrap();
     let storage = scratch.path().join("storage");
-    for (now, last) in [("2028-12-22", 2), ("2028-12-23", 3)] {
-        let now = format!("{now}T10:00:00.000Z");
+    let company = || {
+        let names = paths(&storage.join("keys/_")).into_iter();
+        names.filter(|name| name.starts_with("company-")).count()
+    };
+    for (day, expected) in [("2028-12-22", 2), ("2028-12-23", 3)] {
+        let now = format!("{day}T10:00:00.000Z");
         let store = open_as(&storage, SystemDisk, NEW, &now).unwrap().directory;
         let after = i64::try_from(said(&store, "company").unwrap().len()).unwrap();
         written(&store, "company", after, &Owner::Company, "later");
-        let place = storage.join(format!("keys/_/company-{last}"));
-        assert!(place.exists() && !storage.join("keys/_/company-4").exists());
+        assert_eq!(company(), expected, "{day}");
     }
-    assert!(storage.join("keys/_/company-3").exists());
 }
 
 #[test]
@@ -327,9 +329,9 @@ fn fmt_5_4_any_byte_changed_in_a_key_stops_the_change_and_nothing_is_written() {
     let scratch = before();
     for (path, is_essential) in [
         ("keys/_/names", true),
-        ("keys/_/company-2", true),
-        ("keys/_/company-1", false),
-        ("keys/ana/person-1", false),
+        ("keys/_/company-1829556000", true),
+        ("keys/_/company-1798020000", false),
+        ("keys/ana/person-1798020000", false),
         ("keys/ana/c1", false),
         ("keys/ana/c2", false),
     ] {
@@ -363,7 +365,11 @@ fn fmt_5_4_with_damage_the_others_change_and_what_is_damaged_stays() {
         let answer = change_from(scratch.path(), SystemDisk, [KEY, NEW], Damage::Stays);
         (scratch, place, answer)
     };
-    for path in ["keys/_/company-1", "keys/ana/person-1", "keys/ana/c1"] {
+    for path in [
+        "keys/_/company-1798020000",
+        "keys/ana/person-1798020000",
+        "keys/ana/c1",
+    ] {
         let (scratch, place, answer) = stays(path);
         assert_eq!(answer, Ok(()), "{path}");
         assert_eq!(fs::read(place).unwrap(), b"half");
@@ -371,7 +377,7 @@ fn fmt_5_4_with_damage_the_others_change_and_what_is_damaged_stays() {
         nothing_opens(scratch.path(), KEY, path);
     }
     // Without these nothing works, and the option does not help.
-    for path in ["keys/_/names", "keys/_/company-2"] {
+    for path in ["keys/_/names", "keys/_/company-1829556000"] {
         let (_, _, answer) = stays(path);
         let expected = ChangeFailure::Storage(OpenFailure::Damaged(layout::path(path)));
         assert_eq!(answer, Err(expected));
@@ -380,12 +386,15 @@ fn fmt_5_4_with_damage_the_others_change_and_what_is_damaged_stays() {
 
 #[test]
 fn fmt_5_4_a_key_that_is_not_there_or_is_something_else_stops_the_change() {
-    for missing in ["keys/_/names", "keys/_/company-1"] {
+    for (missing, told) in [
+        ("keys/_/names", "keys/_/names"),
+        ("keys/_/company-1798020000", "keys/_/company"),
+    ] {
         let scratch = Scratch::new();
         drop(open_as(&scratch.path().join("storage"), SystemDisk, KEY, TODAY).unwrap());
         fs::write(scratch.path().join("new.key"), file(NEW)).unwrap();
         fs::remove_file(scratch.path().join("storage").join(missing)).unwrap();
-        let expected = ChangeFailure::Storage(OpenFailure::Damaged(path(missing)));
+        let expected = ChangeFailure::Storage(OpenFailure::Damaged(path(told)));
         assert_eq!(change(scratch.path(), SystemDisk, NEW), Err(expected));
     }
     let scratch = before();
@@ -484,7 +493,7 @@ fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
 #[test]
 fn fmt_5_4_the_keys_that_everything_needs_are_damaged_if_the_installation_key_does_not_wrap_them() {
     let destroyed = summed(b"destroyed 2026-12-23T10:00:00.000Z\n");
-    for key in ["keys/_/names", "keys/_/company-2"] {
+    for key in ["keys/_/names", "keys/_/company-1829556000"] {
         for is_destroyed in [true, false] {
             let scratch = before();
             let storage = scratch.path().join("storage");
@@ -506,7 +515,7 @@ fn fmt_5_4_the_keys_that_everything_needs_are_damaged_if_the_installation_key_do
 /// `person-1` as it was before a change to `NEW`, put back in a storage that has already changed.
 fn with_a_key_of_before() -> Scratch {
     let scratch = before();
-    let place = scratch.path().join("storage/keys/ana/person-1");
+    let place = scratch.path().join("storage/keys/ana/person-1798020000");
     let earlier = fs::read(&place).unwrap();
     change(scratch.path(), SystemDisk, NEW).unwrap();
     fs::write(place, earlier).unwrap();
@@ -516,7 +525,7 @@ fn with_a_key_of_before() -> Scratch {
 #[test]
 fn fmt_5_4_a_sound_key_that_does_not_open_counts_as_damaged_if_the_others_do() {
     let scratch = with_a_key_of_before();
-    let person = "keys/ana/person-1";
+    let person = "keys/ana/person-1798020000";
     let earlier = content_of(scratch.path());
     let to_another =
         |damage, disk: ForgetfulDisk| change_from(scratch.path(), disk, [NEW, ANOTHER], damage);
@@ -627,6 +636,22 @@ fn fmt_5_4_the_file_of_the_new_key_is_on_disk_also_through_links() {
     assert_eq!(answer, Err(ChangeFailure::File));
 }
 
+/// Until it ends, and then it is one more change.
+#[test]
+fn fmt_5_4_a_change_half_done_is_not_undone_by_its_contrary() {
+    let scratch = half_done();
+    let earlier = content_of(scratch.path());
+    for damage in [Damage::Stops, Damage::Stays] {
+        let answer = change_from(scratch.path(), SystemDisk, [NEW, KEY], damage);
+        assert_eq!(answer, Err(ChangeFailure::AnotherChange));
+    }
+    assert!(content_of(scratch.path()) == earlier);
+    assert_eq!(change(scratch.path(), SystemDisk, NEW), Ok(()));
+    let answer = change_from(scratch.path(), SystemDisk, [NEW, KEY], Damage::Stops);
+    assert_eq!(answer, Ok(()));
+    everything_opens(scratch.path(), KEY, "back");
+}
+
 /// Then nothing of the first one was done, and `changing` is of the second.
 #[test]
 fn fmt_5_4_another_change_is_admitted_while_every_key_opens_with_the_one_of_before() {
@@ -706,7 +731,7 @@ fn sto_4_6_a_later_version_that_writes_before_the_lock_stops_the_change() {
 fn fmt_5_4_what_was_never_whole_does_not_keep_the_key_of_before() {
     let scratch = before();
     let folder = scratch.path().join("storage/keys/ana");
-    fs::hard_link(folder.join("person-1"), folder.join(".tmp-1")).unwrap();
+    fs::hard_link(folder.join("person-1798020000"), folder.join(".tmp-1")).unwrap();
     change(scratch.path(), SystemDisk, NEW).unwrap();
     assert!(!folder.join(".tmp-1").exists());
     nothing_opens(scratch.path(), KEY, "changed");
@@ -735,8 +760,8 @@ fn fmt_5_1_with_the_random_bytes_of_the_system_everything_opens_too() {
 #[test]
 fn fmt_5_4_a_key_with_another_form_is_damaged_also_here() {
     let scratch = before();
-    let place = scratch.path().join("storage/keys/ana/person-1");
+    let place = scratch.path().join("storage/keys/ana/person-1798020000");
     fs::write(place, summed(b"storage\n")).unwrap();
-    let expected = ChangeFailure::Damaged(vec![path("keys/ana/person-1")]);
+    let expected = ChangeFailure::Damaged(vec![path("keys/ana/person-1798020000")]);
     assert_eq!(change(scratch.path(), SystemDisk, NEW), Err(expected));
 }

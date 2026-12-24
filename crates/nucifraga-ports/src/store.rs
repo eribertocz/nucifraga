@@ -146,7 +146,8 @@ pub enum Content<T> {
     Readable(T),
     /// Its key was destroyed, and nobody can read it again. It is not damage.
     Destroyed,
-    /// Its key is damaged or missing, and has this path. If it is put back, this can be read again.
+    /// The key that it names, which has this path, is damaged or missing, or is not the one that closed it. If that one is
+    /// put back, this can be read again.
     Damaged(StoredPath),
 }
 

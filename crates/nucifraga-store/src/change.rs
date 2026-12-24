@@ -156,6 +156,8 @@ struct Survey {
     /// Those of the first level that open with the key of before.
     to_wrap: Vec<(KeyPath, Wrapped)>,
     damaged: Vec<StoredPath>,
+    /// Whether one of the first level opens only with the new key.
+    has_changed: bool,
     /// Those of the first level that open with neither key.
     closed: Vec<KeyPath>,
     /// Whether one of those is needed for everything.
@@ -220,7 +222,9 @@ impl Survey {
         let opens = |with: &InstallationKey| key.open(&path, &with.0).is_some();
         if opens(change.from) {
             self.to_wrap.push((path, key));
-        } else if !opens(change.to) {
+        } else if opens(change.to) {
+            self.has_changed = true;
+        } else {
             self.closed.push(path);
         }
     }
@@ -232,10 +236,20 @@ impl Survey {
         change: &KeyChange<'_>,
         mark: &str,
     ) -> Result<(), ChangeFailure> {
-        // Whatever `changing` holds, a change whose keys open with one of the two can end.
+        let changing = match files.read(STORAGE, CHANGING, BYTES_OF_CHANGING) {
+            // It is of no change.
+            Err(long) if long.kind() == io::ErrorKind::FileTooLarge => Some(Vec::new()),
+            read => read.map_err(refused(CHANGING))?,
+        };
+        // A change is not undone by its contrary: first it ends.
+        let from = change.from.hash();
+        let new = changing.as_deref().and_then(new_key);
+        if self.has_changed && new == Some(from.as_str().as_bytes()) {
+            return Err(ChangeFailure::AnotherChange);
+        }
+        // Whatever else it holds, a change whose keys open with one of the two can end.
         if !self.closed.is_empty() {
-            let changing = files.read(STORAGE, CHANGING, BYTES_OF_CHANGING);
-            match changing.map_err(refused(CHANGING))? {
+            match changing {
                 None if self.is_closed_whole => return Err(OpenFailure::Key.into()),
                 None => {}
                 Some(changing) if new_key(&changing) != new_key(mark.as_bytes()) => {

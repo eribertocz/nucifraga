@@ -33,6 +33,10 @@ fn place_of(storage: &str) -> PathBuf {
 }
 
 fn open(storage: &Path, key: InstallationKey) -> Result<Directory, OpenFailure> {
+    open_at(storage, key, TODAY)
+}
+
+fn open_at(storage: &Path, key: InstallationKey, now: &str) -> Result<Directory, OpenFailure> {
     let settings = Settings {
         path: storage.to_owned(),
         replica: Identifier::ours("r1").unwrap(),
@@ -41,7 +45,7 @@ fn open(storage: &Path, key: InstallationKey) -> Result<Directory, OpenFailure> 
     };
     let outside = Outside {
         disk: Box::new(SystemDisk),
-        clock: Box::new(FixedClock::at(instant(TODAY))),
+        clock: Box::new(FixedClock::at(instant(now))),
         // The same bytes in every run, so what is written is always the same.
         randomness: Box::new(CountedRandomness::default()),
     };
@@ -86,7 +90,7 @@ fn open_model(scratch: &Scratch) -> Directory {
     // The model writes only what its reader needs, and every storage has these two.
     let mine = Scratch::new();
     drop(open(mine.path(), key()).unwrap());
-    for missing in ["installation", "keys/_/company-1"] {
+    for missing in ["installation", "keys/_/company-1798020000"] {
         assert!(!storage.join(missing).exists());
         fs::copy(mine.path().join(missing), storage.join(missing)).unwrap();
     }
@@ -135,13 +139,15 @@ fn write_ours(folder: &Path) {
     let scratch = Scratch::new();
     let model = open_model(&scratch);
     fs::create_dir_all(folder).unwrap();
-    let store = open(&folder.join("storage"), key(KEY)).unwrap();
+    // The reader looks for the key `person-1`, which is that of whoever writes in the first second of all (FMT-5.8).
+    let first = "1970-01-01T00:00:01.000Z";
+    let mut store = open_at(&folder.join("storage"), key(KEY), first).unwrap();
     fs::write(folder.join("outside.storage.key"), &*key(KEY).file()).unwrap();
     // Of the seals, which are signed there.
     let public = place_of("model").join("outside.audit.pub");
     fs::copy(public, folder.join("outside.audit.pub")).unwrap();
-    let key = PersonalKey::new(ana_as_named_by(&store), Some(talk().id));
-    let owner = Owner::Person(key.unwrap());
+    let hers = PersonalKey::new(ana_as_named_by(&store), Some(talk().id));
+    let owner = Owner::Person(hers.unwrap());
     for (stream, owner) in [
         (talk(), owner),
         (stream(StreamKind::Authority, "_"), Owner::Nobody),
@@ -152,6 +158,11 @@ fn write_ours(folder: &Path) {
             schema_version: Whole::new(1).unwrap(),
             body,
         });
+        if owner == Owner::Nobody {
+            // The seals name the hashes of these, and so their instant.
+            drop(store);
+            store = open(&folder.join("storage"), key(KEY)).unwrap();
+        }
         let batch = Batch {
             stream,
             after: Known::Nothing,

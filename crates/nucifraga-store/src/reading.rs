@@ -1,13 +1,13 @@
 //! Reads what is stored, and never gives something damaged (FMT-3.2, FMT-3.9, STO-4.12).
 
 use nucifraga_contracts::Hash;
-use nucifraga_contracts::types::stored_event_1::{StoredEvent, StoredEventBody};
+use nucifraga_contracts::types::stored_event_1::StoredEvent;
 use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::{self, BYTES_OF_BATCH, End};
 use crate::disk::Thing;
 use crate::files::{Files, found};
-use crate::layout::{self, KeyPath, damaged};
+use crate::layout::{self, damaged};
 use crate::refusal::refused;
 use crate::streams::LastBatch;
 
@@ -69,23 +69,6 @@ pub(crate) fn end(files: &Files, stream: &StreamName) -> Result<Option<LastBatch
     last.transpose()
 }
 
-/// The keys that closed the events of the last batch of a stream.
-pub(crate) fn keys_of_last_batch(
-    files: &Files,
-    stream: &StreamName,
-) -> Result<Vec<KeyPath>, Unread> {
-    let batches = batches(files, stream)?;
-    let Some(last) = batches.last() else {
-        return Ok(Vec::new());
-    };
-    let events = batch(files, stream, *last, None)?.events.into_iter();
-    let keys = events.filter_map(|event| match event.body {
-        StoredEventBody::Encrypted(body) => Some(body.key),
-        StoredEventBody::Clear(_) => None,
-    });
-    Ok(keys.collect())
-}
-
 /// Sees that a batch that was there still is.
 pub(crate) fn is_there(
     files: &Files,
@@ -97,17 +80,6 @@ pub(crate) fn is_there(
     match looked.map_err(refused(&path))? {
         Some(Thing::File { .. }) => Ok(()),
         _ => Err(wrong(&path)),
-    }
-}
-
-/// That the event with this number was read and does not open: its batch is wrong.
-pub(crate) fn does_not_open(files: &Files, stream: &StreamName, number: EventNumber) -> Unread {
-    match batches(files, stream) {
-        Ok(batches) => {
-            let before = batches.into_iter().take_while(|from| *from <= number);
-            wrong(&path_of(stream, before.last().unwrap_or(number)))
-        }
-        Err(unread) => unread,
     }
 }
 
