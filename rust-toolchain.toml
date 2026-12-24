@@ -1,0 +1,5 @@
+# The compiler of TEC-1. rustup installs it by itself.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy", "llvm-tools"]

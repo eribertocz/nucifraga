@@ -1,0 +1,320 @@
+use super::{
+    check_catalogs, check_citations, check_language, check_links, check_names, check_required,
+    check_secrets, check_secrets_of_history, defined_rules,
+};
+use crate::repository::Page;
+use crate::tests::invented::{Invented, assert_one, page, told};
+use crate::tests::whole::whole;
+
+const PATH: &str = "docs/page.md";
+
+/// The pages of the specification that define these rules.
+fn specification() -> Page {
+    page(
+        "spec/a.md",
+        "## ENG-1 Code\n\n- **ENG-1.1.** One.\n| **PRI-3** | Three |\n",
+    )
+}
+
+#[test]
+fn cin_1_4_a_rule_that_does_not_exist_is_refused() {
+    let rules = defined_rules(&[specification()]);
+    assert_eq!(
+        rules.iter().collect::<Vec<_>>(),
+        ["ENG-1", "ENG-1.1", "PRI-3"]
+    );
+    let missing = format!("{}-9.9", "ENG");
+    let line = format!("See ENG-1.1, PRI-3 (AES-256, ISO-8601)\nand `{missing}`.");
+    assert_one(
+        &check_citations(&[page(PATH, &line)], &rules),
+        &["CIN-1.4", "docs/page.md:2", &missing],
+    );
+    let test = format!("{}-1.10", "ENG");
+    assert_one(&check_citations(&[page(PATH, &test)], &rules), &[&test]);
+    assert!(check_citations(&[page("spec/b.md", &missing)], &rules).is_empty());
+    let of_others = format!("{}-24", "PRI");
+    assert!(check_citations(&[page("tools/a.py", &of_others)], &rules).is_empty());
+    assert_one(
+        &check_citations(&[page("tools/a.py", &missing)], &rules),
+        &[&missing],
+    );
+}
+
+#[test]
+fn cin_1_4_a_secret_is_refused_by_its_form() {
+    for secret in secrets() {
+        let content = format!("one\ntoken = \"{secret}\"\n");
+        let findings = check_secrets(&[page(PATH, &content)]);
+        assert_one(&findings, &["CIN-1.4", "docs/page.md:2", "secret"]);
+    }
+    let innocent = "https://someone@example.com https://a.b/c:d ftask-force_ghp ghp_ and sk-something-that-is-only-a-long-name-of-a-thing AKIA eyJ.eyJ.a";
+    assert!(check_secrets(&[page(PATH, innocent)]).is_empty());
+}
+
+#[test]
+fn eng_1_13_a_secret_that_is_found_is_never_shown() {
+    for secret in secrets() {
+        let findings = check_secrets(&[page(PATH, &secret)]);
+        let shown = format!("{} {findings:?}", told(&findings)[0]);
+        let body: String = secret
+            .chars()
+            .rev()
+            .take(12)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
+        assert!(!shown.contains(&body), "a part of what was found is shown");
+    }
+}
+
+/// Invented ones, made here so that this file holds none.
+fn secrets() -> Vec<String> {
+    let long = "a1B2".repeat(12);
+    vec![
+        format!("ghp_{long}"),
+        format!("github_pat_{long}"),
+        format!("sk-{long}"),
+        format!("AKIA{}", "A1B2".repeat(4)),
+        format!("eyJ{long}.eyJ{long}.{long}"),
+        format!("xapp-{long}"),
+        format!("hf_{long}"),
+        format!("rk_live_{long}"),
+        format!("key_ghp_{long}"),
+        format!("https://someone:{long}{}example.com/a", "@"),
+        format!("-----BEGIN {} KEY-----", "RSA PRIVATE"),
+    ]
+}
+
+#[test]
+fn cin_1_4_a_text_in_another_language_is_refused() {
+    let spanish = ["Esto", "es", "una", "prueba", "que", "no", "pasa"].join(" ");
+    let german = ["Das", "ist", "nicht", "gut"].join(" ");
+    let cyrillic = String::from_iter(['\u{43f}', '\u{440}', '\u{438}']);
+    for text in [&spanish, &german, &cyrillic] {
+        assert_one(
+            &check_language(&[page(PATH, &format!("One.\n{text}"))]),
+            &["CIN-1.4", "docs/page.md:2", "English"],
+        );
+        let code = format!("// {text}");
+        assert_eq!(
+            check_language(&[page("crates/a/src/lib.rs", &code)]).len(),
+            1
+        );
+        for path in [
+            "exams/a.md",
+            "crates/nucifraga/texts/es.toml",
+            "docs/es/guide.md",
+            "spec/reference/texts.md",
+        ] {
+            assert!(check_language(&[page(path, text)]).is_empty(), "{path}");
+        }
+        let quoted = format!(
+            "The users' page says '{text}', \"{text}\", `{text}` and «{text}», and it's all."
+        );
+        assert!(check_language(&[page(PATH, &quoted)]).is_empty());
+    }
+}
+
+#[test]
+fn cin_1_4_a_text_that_is_not_in_both_catalogs_is_refused() {
+    let english = page(
+        "crates/nucifraga/texts/en.toml",
+        "[route]\nhappened = \"One\"\nnext = \"Two\"",
+    );
+    let spanish = page(
+        "crates/nucifraga/texts/es.toml",
+        "[route]\nhappened = \"Uno\"",
+    );
+    let findings = check_catalogs(&[english, spanish]);
+    assert_one(
+        &findings,
+        &["CIN-1.4", "en.toml", "`route.next`", "es.toml"],
+    );
+
+    let alone = page("crates/nucifraga/texts/es.json", "{\"a\": \"Uno\"}");
+    assert_one(&check_catalogs(&[alone]), &["es.json", "`a`", "en.json"]);
+
+    let empty = |language: &str| page(&format!("crates/a/{language}.json"), "{\"a\": \" \"}");
+    assert_eq!(check_catalogs(&[empty("en"), empty("es")]).len(), 2);
+    let broken = page("crates/a/en.json", "{");
+    assert_one(&check_catalogs(&[broken]), &["crates/a/en.json"]);
+}
+
+#[test]
+fn eng_2_2_a_link_that_goes_nowhere_is_refused() {
+    let invented = Invented::new(&[
+        (
+            "docs/page.md",
+            "# One thing: here\n[a](../README.md) [b](#one-thing-here) [c](https://example.com/x)",
+        ),
+        (
+            "README.md",
+            "[a](docs/page.md#one-thing-here)\n[b](docs/other.md)\n[c](docs/page.md#two)",
+        ),
+    ]);
+    let findings = check_links(&invented.repository, &invented.repository.pages().unwrap());
+    let told = told(&findings);
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(told[0].starts_with("README.md:2: ") && told[0].contains("docs/other.md"));
+    assert!(told[1].starts_with("README.md:3: ") && told[1].contains("#two"));
+}
+
+/// What is found in the smallest whole repository without this page or with another content.
+fn required(changed: &str, content: Option<&str>) -> Vec<String> {
+    let mut files = whole();
+    files.retain(|(path, _)| *path != changed);
+    files.extend(content.map(|content| (changed, content)));
+    told(&check_required(&Invented::new(&files).repository).unwrap())
+}
+
+#[test]
+fn eng_2_2_each_page_of_the_root_and_each_template_exists() {
+    assert_eq!(required("", None), [""; 0]);
+    for page in [
+        "README.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "NOTICES",
+        ".github/ISSUE_TEMPLATE/failure.md",
+    ] {
+        let told = required(page, None);
+        assert!(
+            told.contains(&format!("{page}: it does not exist (ENG-2.2)")),
+            "{told:?}"
+        );
+    }
+}
+
+#[test]
+fn eng_2_1_the_page_of_the_agents_is_one_and_names_what_exists() {
+    let names = "`.claude/handoff.md` `.claude/lessons.md` `cargo xtask check`";
+    assert_eq!(required("AGENTS.md", Some(names)), [""; 0]);
+    let told = required("AGENTS.md", Some(&format!("{names} `spec/none.md`")));
+    assert_eq!(
+        told,
+        ["AGENTS.md: it names spec/none.md, which does not exist (ENG-2.1)"]
+    );
+    let told = required("AGENTS.md", Some(&format!("{names}{}", "\n".repeat(61))));
+    assert_eq!(
+        told,
+        ["AGENTS.md: it has 61 lines, and a page has 60 (ENG-2.1)"]
+    );
+}
+
+#[test]
+fn flu_1_1_the_template_of_an_issue_has_its_rules_and_when_it_is_ready() {
+    let told = required(".github/ISSUE_TEMPLATE/implementation.md", Some("## Files"));
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(told.iter().all(|one| one.ends_with("(FLU-1.1)")));
+}
+
+#[test]
+fn flu_1_6_the_template_of_an_issue_has_its_files() {
+    let told = required(
+        ".github/ISSUE_TEMPLATE/implementation.md",
+        Some("## Rules ## Tests"),
+    );
+    assert_eq!(
+        told,
+        [".github/ISSUE_TEMPLATE/implementation.md: it does not say `## Files` (FLU-1.6)"]
+    );
+}
+
+#[test]
+fn flu_1_3_the_template_of_a_change_asks_for_the_reviews() {
+    let told = required(".github/PULL_REQUEST_TEMPLATE.md", Some("## Reviews"));
+    assert_eq!(told.len(), 1);
+    assert!(told[0].contains("| Session | Commit | Result |") && told[0].contains("FLU-1.3"));
+}
+
+#[test]
+fn flu_1_8_the_three_files_exist_and_are_named() {
+    for page in ["AGENTS.md", ".claude/handoff.md", ".claude/lessons.md"] {
+        let told = required(page, None);
+        assert!(
+            told.contains(&format!("{page}: it does not exist (FLU-1.8)")),
+            "{told:?}"
+        );
+    }
+    let told = required("AGENTS.md", Some("`.claude/handoff.md`"));
+    assert_eq!(
+        told,
+        ["AGENTS.md: it does not say `.claude/lessons.md` (FLU-1.8)"]
+    );
+}
+
+#[test]
+fn flu_3_4_one_line_gives_everything_to_the_maintainer() {
+    let owners = ".github/CODEOWNERS";
+    assert!(required(owners, None)[0].contains("FLU-3.4"));
+    for content in ["", "spec/ @somebody", "* @somebody\nxtask/ @other", "*"] {
+        let told = required(owners, Some(content));
+        assert!(
+            told.len() == 1 && told[0].contains("FLU-3.4"),
+            "{content}: {told:?}"
+        );
+    }
+}
+
+#[test]
+fn cin_1_4_a_secret_beside_a_byte_that_is_not_text_is_found() {
+    let invented = Invented::new(&[]);
+    let mut content = format!("ghp_{}", "a1B2".repeat(12)).into_bytes();
+    content.push(0xff);
+    std::fs::write(invented.repository.root().join("a.txt"), content).unwrap();
+    assert!(invented.repository.pages().unwrap().is_empty());
+    assert_one(
+        &check_secrets(&invented.repository.everything().unwrap()),
+        &["CIN-1.4", "a.txt:1"],
+    );
+}
+
+#[test]
+fn cin_1_4_a_secret_that_a_commit_adds_and_another_deletes_is_found() {
+    let secret = format!("ghp_{}", "a1B2".repeat(12));
+    let patches = format!(
+        "commit abc\n+++ b/a\n+one\ncommit def\n+key {secret}\ncommit fed\n-key {secret}\n"
+    );
+    assert_one(
+        &check_secrets_of_history(&patches),
+        &["CIN-1.4", "commit def"],
+    );
+}
+
+#[test]
+fn cin_1_4_a_name_that_a_tool_may_read_in_another_way_is_refused() {
+    let invented = Invented::new(&[("a.md", ""), ("b-1_2/c.rs", "")]);
+    assert!(check_names(&invented.repository.files().unwrap()).is_empty());
+    for name in ["a b.md", "a\"b.rs", "\u{e1}.md", "a\tb"] {
+        assert_one(&check_names(&[name.to_owned()]), &["CIN-1.4"]);
+    }
+}
+
+/// Windows has no such name.
+#[cfg(unix)]
+#[test]
+fn cin_1_4_a_file_with_a_strange_name_is_seen() {
+    let invented = Invented::new(&[("a\"b.txt", "")]);
+    assert_eq!(invented.repository.files().unwrap(), ["a\"b.txt"]);
+}
+
+#[test]
+fn cin_1_4_a_short_text_in_spanish_is_found_by_its_letters() {
+    for text in [
+        String::from_iter(["Error: la clave no es v", "\u{e1}", "lida"]),
+        String::from_iter(["\u{bf}", "Quieres continuar?"]),
+        String::from_iter(["Ma", "\u{f1}", "ana"]),
+    ] {
+        assert_one(&check_language(&[page(PATH, &text)]), &["CIN-1.4"]);
+        assert!(check_language(&[page(PATH, &format!("It says \"{text}\""))]).is_empty());
+    }
+    let formula = String::from_iter([
+        "It took 5 \u{b5}s. The sum of ",
+        "\u{3b1}",
+        " and 2 \u{d7} 3 \u{2264} 7 \u{2014} yes",
+    ]);
+    assert!(check_language(&[page(PATH, &formula)]).is_empty());
+}

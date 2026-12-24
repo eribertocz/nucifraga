@@ -1,0 +1,39 @@
+# It names every library of the workspace, so that `Cargo.lock` holds each version with its hash from the first day and
+# the five platforms build them together (TEC-2.1). It has no code and nothing is delivered from it.
+[package]
+name = "nucifraga-libraries"
+description = "The libraries of TEC-2, built together"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+axum = { workspace = true, features = ["http1", "tokio"] }
+bigdecimal.workspace = true
+hyper = { workspace = true, features = ["client", "http1", "server"] }
+hyper-rustls = { workspace = true, features = ["aws-lc-rs", "http1", "tls12"] }
+hyper-util = { workspace = true, features = ["client-legacy", "server", "tokio"] }
+icu_normalizer.workspace = true
+jiff.workspace = true
+rustls = { workspace = true, features = ["aws-lc-rs", "std", "tls12"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["full"] }
+tokio-rustls = { workspace = true, features = ["aws-lc-rs", "tls12"] }
+toml.workspace = true
+tracing.workspace = true
+unicode-security.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+jsonschema.workspace = true
+loom.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true
