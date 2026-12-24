@@ -578,6 +578,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FMT-5.5 | storage.key and audit.signing_key are files with 32 random bytes in 64 hexadecimal… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5.6 | When something passes to another person (DEL-4.1, APR-4.17), its key keeps its path,… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5.7 | The keys that an administrator keeps | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-5.8 | A destroyed key leaves its place taken | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-6 | **The proof, for the module that checks it** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-6.1 | It travels in the header Person-Proof | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-6.2 | The envelope holds, in order, the hash (FMT-2.1) of each call, a document person.call | [`architecture/formats.md`](architecture/formats.md) |
