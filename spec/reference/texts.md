@@ -13,7 +13,7 @@ shows them first. One that is needed and is not here, in a sketch or in a rule i
 - **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, `storage.path` and `cache.path`. An answer of HTTP never has them.
 - **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
 - **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
-- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands}, {admitted} and the paths inside the storage are never cut. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
+- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
 
 ## TXT-2 Errors of 0.1
 
@@ -101,7 +101,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | next | Use another backup. | Use otra copia de seguridad. |
 | `NUC_STO_DAMAGED`, while backing up | happened | What had to be copied is damaged: {path}. | Lo que había que copiar está dañado: {path}. |
 | | not_done | The backup was not made, and what had been written of it was deleted. The data was not touched. | No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron. |
-| | next | Keep the earlier backups. To copy the rest and leave a note of what is damaged, repeat it with --with-damage. | Conserve las copias anteriores. Para copiar lo demás y dejar anotado lo dañado, repítalo con --with-damage. |
+| | next | Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage. | Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage. |
 | `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Write in storage.key the path of the file with which the data was written. Without it, nobody can open them. | Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
@@ -172,10 +172,11 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `keys.change.keep` | Do not delete or replace the old file: the backups made with it need it. | No borre ni reemplace el archivo anterior: las copias de seguridad hechas con él lo necesitan. |
 | `backup.done` | The backup is complete: {path}, {size}. | La copia de seguridad está completa: {path}, {size}. |
 | `backup.key` | It does not include storage.key. Keep that one apart. | No incluye storage.key. Guárdela aparte. |
-| `backup.with-damage` | It was copied without what is damaged. Items: {count}. | Se copió sin lo que está dañado. Elementos: {count}. |
+| `backup.with-damage` | It was copied as it is, also what is damaged. Damaged items: {count}. | Se copió como está, también lo dañado. Elementos dañados: {count}. |
 | `verify.ok` | The backup of {date} is complete and unaltered. | La copia de seguridad del {date} está completa y sin alteraciones. |
-| `verify.missing` | It was made without this, which was damaged: {path}. | Se hizo sin esto, que estaba dañado: {path}. |
-| `restore.missing` | This was not in the backup, because it was damaged: {path}. It stays closed. | Esto no estaba en la copia, porque estaba dañado: {path}. Queda cerrado. |
+| `verify.damaged` | This was already damaged when the backup was made: {path}. | Esto ya estaba dañado cuando se hizo la copia: {path}. |
+| `restore.damaged` | This was already damaged in the backup: {path}. It stays closed. | Esto ya estaba dañado en la copia: {path}. Queda cerrado. |
+| `notes.more` | There are {count} more like these. | Hay {count} más como estos. |
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
 | `restore.apart` | It was restored apart, in {path}. The one in use was not touched. | Se restauró aparte, en {path}. La que está en uso no se tocó. |
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
@@ -233,6 +234,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 |---|---|---|---|
 | `new key file` | 0.1 | A file made by nucifraga keys new | Un archivo creado por nucifraga keys new |
 | `source` | 0.1 | The folder of a backup | La carpeta de una copia de seguridad |
+| `directory` | 0.1 | An empty folder, or one that does not exist yet | Una carpeta vacía, o una que todavía no exista |
 | `destination` | 0.1 | An empty folder, or one that does not exist yet | Una carpeta vacía, o una que todavía no exista |
 
 - **TXT-4.2.** The commands that come later, for `NUC_DEL_COMMAND_LATER`: `audit verify`, 0.2; `enroll`, `brake`, `sessions`, `aliases`, `persons`, `support`, `withdraw` and `verify-authority`, 0.3; `replay`, 0.4; `recalculate`, 0.6; `exam`, 0.7. And `check --connections`, 0.2.

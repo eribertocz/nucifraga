@@ -13,6 +13,7 @@
     "layout",
     "seal",
     "left_out",
+    "damaged",
     "files"
   ],
   "properties": {
@@ -81,6 +82,17 @@
         "pattern": "^streams/[a-z]+/[a-z0-9_-]+$"
       }
     },
+    "damaged": {
+      "description": "What was already damaged, or not there, when the backup was made (STO-4.12). Empty without --with-damage, but for losses already accepted.",
+      "type": "array",
+      "maxItems": 1000000,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$"
+      }
+    },
     "files": {
       "type": "array",
       "minItems": 2,
@@ -97,7 +109,7 @@
           "path": {
             "type": "string",
             "maxLength": 300,
-            "pattern": "^(format|installation|missing|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
+            "pattern": "^(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
           },
           "size": {
             "type": "integer",

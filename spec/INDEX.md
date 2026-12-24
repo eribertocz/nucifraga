@@ -1167,7 +1167,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-4.9 | A restore never repeats an effect | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.10 | How it is restored on disk | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.11 | A restore that was cut is ended by the next start, which takes copying exclusive while… | [`architecture/storage.md`](architecture/storage.md) |
-| STO-4.12 | A copy is not made of what is damaged without saying so | [`architecture/storage.md`](architecture/storage.md) |
+| STO-4.12 | A backup is a faithful copy, and says what is damaged | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.13 | Damage stays where it is | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.14 | No place inside another | [`architecture/storage.md`](architecture/storage.md) |
 | TEC-1 | **Languages** | [`engineering/technology.md`](engineering/technology.md) |
