@@ -188,7 +188,7 @@ fn host(context: &Context) -> Result<Answer, Problem> {
         ));
     }
     let slug = context.slug()?;
-    check_host(|address| context.ask(&format!("repos/{slug}/{address}"))).map(Answer::Found)
+    check_host(|address| (context.ask)(&format!("repos/{slug}/{address}"))).map(Answer::Found)
 }
 
 fn lints(context: &Context) -> Result<Answer, Problem> {

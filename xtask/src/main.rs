@@ -22,7 +22,7 @@ mod version;
 mod workflows;
 
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 use std::time::SystemTime;
 
 use checks::{Context, Place};
@@ -53,6 +53,6 @@ fn context() -> Context {
         cargo_home: written("CARGO_HOME").map_or(home, PathBuf::from),
         branch: written("GITHUB_HEAD_REF"),
         number: written("CHANGE_NUMBER").and_then(|number| number.parse().ok()),
-        client: PathBuf::from("gh"),
+        ask: |address| process::read(Command::new("gh").args(["api", address])),
     }
 }

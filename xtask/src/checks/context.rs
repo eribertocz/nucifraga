@@ -1,7 +1,6 @@
 //! What the checks know of where they run. It is read once, when the program begins.
 
 use std::path::PathBuf;
-use std::process::Command;
 
 use serde::Deserialize;
 
@@ -28,8 +27,8 @@ pub(crate) struct Context {
     pub(crate) branch: Option<String>,
     /// The number of the change in the host, once it is open.
     pub(crate) number: Option<u64>,
-    /// The program that asks the host.
-    pub(crate) client: PathBuf,
+    /// Reads an address of the interface of the host.
+    pub(crate) ask: fn(&str) -> Result<String, Problem>,
 }
 
 /// The main branch as the host has it.
@@ -63,18 +62,13 @@ impl Context {
     }
 
     fn body(&self, address: &str) -> Result<Option<String>, Problem> {
-        let answer = match self.ask(&format!("repos/{}/{address}", self.slug()?)) {
+        let answer = match (self.ask)(&format!("repos/{}/{address}", self.slug()?)) {
             Err(_) if self.place == Place::Here => return Ok(None),
             answer => answer?,
         };
         let text: Text =
             serde_json::from_str(&answer).map_err(|error| Problem::new(address, error))?;
         Ok(Some(text.body.unwrap_or_default().replace("\r\n", "\n")))
-    }
-
-    /// Reads an address of the interface of the host.
-    pub(super) fn ask(&self, address: &str) -> Result<String, Problem> {
-        process::read(Command::new(&self.client).args(["api", address]))
     }
 
     /// The owner and the name of the repository in the host.

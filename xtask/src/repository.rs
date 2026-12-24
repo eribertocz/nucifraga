@@ -23,6 +23,7 @@ impl Page {
 }
 
 /// A repository, by its root.
+#[derive(Clone)]
 pub(crate) struct Repository {
     root: PathBuf,
 }
