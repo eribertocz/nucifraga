@@ -3,7 +3,8 @@ use super::{
     check_secrets, check_secrets_of_history, defined_rules,
 };
 use crate::repository::Page;
-use crate::tests::invented::{Invented, assert_one, page, this_repository, told};
+use crate::tests::invented::{Invented, assert_one, page, told};
+use crate::tests::whole::whole;
 
 const PATH: &str = "docs/page.md";
 
@@ -159,13 +160,10 @@ fn eng_2_2_a_link_that_goes_nowhere_is_refused() {
     assert!(told[1].starts_with("README.md:3: ") && told[1].contains("#two"));
 }
 
-/// What is found in a copy of this repository without this page or with another content.
+/// What is found in the smallest whole repository without this page or with another content.
 fn required(changed: &str, content: Option<&str>) -> Vec<String> {
-    let pages = this_repository().pages().unwrap();
-    let kept = pages.iter().filter(|page| page.path != changed);
-    let mut files: Vec<_> = kept
-        .map(|page| (page.path.as_str(), page.content.as_str()))
-        .collect();
+    let mut files = whole();
+    files.retain(|(path, _)| *path != changed);
     files.extend(content.map(|content| (changed, content)));
     told(&check_required(&Invented::new(&files).repository).unwrap())
 }

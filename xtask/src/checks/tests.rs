@@ -6,6 +6,7 @@ use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::repository::Repository;
 use crate::tests::invented::{Invented, this_repository};
+use crate::tests::whole::{MANIFEST, ORDER, OVERVIEW, TECHNOLOGY, whole};
 
 pub(crate) fn context(repository: Repository, place: Place) -> Context {
     Context {
@@ -118,19 +119,25 @@ fn flu_3_1_the_jobs_that_the_host_asks_for_exist_and_wait_for_the_others() {
     }
 }
 
-/// A copy of this repository, with these files changed.
+/// The smallest whole repository, in the branch of an issue, with these files changed.
 fn copy(changed: &[(&str, &str)]) -> Invented {
-    let this = this_repository();
-    let pages = this.pages().unwrap();
-    let files: Vec<(&str, &str)> = pages
-        .iter()
-        .map(|page| (page.path.as_str(), page.content.as_str()))
-        .collect();
-    let invented = Invented::new(&files);
+    let invented = Invented::new(&whole());
     invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     invented.git(&["checkout", "--quiet", "-b", "issue-3-a"]);
     invented.write(changed);
     invented
+}
+
+#[test]
+fn cin_1_4_a_whole_repository_has_no_fault() {
+    let invented = copy(&[]);
+    assert_eq!(
+        judge(
+            "repository",
+            &context(invented.repository.clone(), Place::Ci)
+        ),
+        [""; 0]
+    );
 }
 
 fn judge(name: &str, context: &Context) -> Vec<String> {
@@ -154,10 +161,9 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
     );
     let secret = format!("key = \"ghp_{}\"", "a1B2".repeat(12));
     let kernel = "[package]\nname = \"nucifraga-kernel\"\n[dependencies]\nreqwest = \"1\"\njiff = \"=1.1.1\"\nnucifraga = { path = \"../nucifraga\" }\n";
-    let technology = this_repository()
-        .read("spec/engineering/technology.md")
-        .unwrap();
-    let technology = technology.replace("| axum |", "| object_store | 1.0.0 | a | b |\n| axum |");
+    let technology = TECHNOLOGY
+        .1
+        .replace("| jiff | 1", "| object_store | 1.0.0 | a | b |\n| jiff | 1");
     let invented = copy(&[
         ("crates/nucifraga-kernel/Cargo.toml", kernel),
         ("crates/nucifraga-kernel/src/lib.rs", &code),
@@ -184,14 +190,14 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         (".github/CODEOWNERS", ""),
         ("docs/a b.md", ""),
         ("crates/helper/a.txt", ""),
-        ("spec/engineering/technology.md", &technology),
+        (TECHNOLOGY.0, &technology),
         (
             "crates/nucifraga-memory/Cargo.toml",
             "[package]\nname = \"nucifraga-map\"\n",
         ),
         ("crates/nucifraga-memory/src/lib.rs", ""),
         ("rustfmt.toml", ""),
-        ("contracts/schemas/nucifraga.error-1.schema.json", "{}"),
+        ("contracts/schemas/a-1.schema.json", "{}"),
     ]);
     invented.git(&["tag", "v0.1.0"]);
     let told = judge(
@@ -211,7 +217,8 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         "ENG-2.2",
         "TEC-1.3",
         "TEC-4.1",
-        "TEC-4.2",
+        "is not an exact version",
+        "it does not come from crates.io",
         "TEC-4.4",
         "CIN-1.2",
         "TST-2.2",
@@ -582,38 +589,46 @@ fn assert_goes_first(table: (&str, &str), code: (&str, &str), name: &str) {
     assert_told(judged(Some("issue-3-a"), &[table], &[code]), false);
 }
 
-/// A page of this repository with one thing changed.
-fn changed(path: &str, from: &str, to: &str) -> String {
-    let text = this_repository().read(path).unwrap();
-    assert!(text.contains(from), "{path}: {from}");
+/// A text with one thing changed.
+fn changed(text: &str, from: &str, to: &str) -> String {
+    assert!(text.contains(from), "{from}");
     text.replacen(from, to, 1)
 }
 
-const TECHNOLOGY: &str = "spec/engineering/technology.md";
-
 #[test]
 fn flu_1_2_a_version_changes_first_in_the_specification() {
-    let table = changed(TECHNOLOGY, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
-    let code = changed("Cargo.toml", "zeroize = \"=1.9.2\"", "zeroize = \"=1.9.1\"");
-    assert_goes_first((TECHNOLOGY, &table), ("Cargo.toml", &code), "zeroize");
+    let table = changed(TECHNOLOGY.1, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
+    let code = changed(MANIFEST.1, "=1.9.2", "=1.9.1");
+    assert_goes_first((TECHNOLOGY.0, &table), (MANIFEST.0, &code), "zeroize");
 }
 
 #[test]
 fn flu_1_2_a_crate_changes_first_in_the_specification() {
-    let overview = "spec/architecture/overview.md";
     let table = changed(
-        overview,
+        OVERVIEW.1,
         "| 7 | `nucifraga-engine` |",
         "| 6 | `nucifraga-engine` |",
     );
-    let order = "architecture/order.toml";
-    let code = changed(order, "crates = [\"nucifraga-engine\"]", "crates = []");
-    assert_goes_first((overview, &table), (order, &code), "nucifraga-engine");
+    let code = changed(ORDER.1, "crates = [\"nucifraga-engine\"]", "crates = []");
+    assert_goes_first((OVERVIEW.0, &table), (ORDER.0, &code), "nucifraga-engine");
+}
+
+/// What the table says, brought by the code, leaves nothing to tell.
+#[test]
+fn flu_1_2_the_change_that_brings_it_passes() {
+    let table = changed(TECHNOLOGY.1, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
+    let code = changed(MANIFEST.1, "=1.9.2", "=1.9.3");
+    let brought = judged(
+        Some("issue-3-a"),
+        &[(TECHNOLOGY.0, &table)],
+        &[(MANIFEST.0, &code)],
+    );
+    assert_eq!(brought, (true, Vec::new()));
 }
 
 #[test]
 fn flu_1_2_a_difference_is_looked_at_each_week() {
-    let table = changed(TECHNOLOGY, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
+    let table = changed(TECHNOLOGY.1, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
     let differences = |changed: &[(&str, &str)]| {
         let invented = copy(changed);
         let [differences, ..] = &super::WATCH;
@@ -627,7 +642,7 @@ fn flu_1_2_a_difference_is_looked_at_each_week() {
         (failed, String::from_utf8(screen).unwrap())
     };
     assert_eq!(differences(&[]).0, 0);
-    let (failed, told) = differences(&[(TECHNOLOGY, &table)]);
+    let (failed, told) = differences(&[(TECHNOLOGY.0, &table)]);
     assert!(
         failed == 1 && told.contains("zeroize: it asks for 1.9.2"),
         "{told}"

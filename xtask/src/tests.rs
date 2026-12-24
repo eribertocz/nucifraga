@@ -3,3 +3,4 @@
 mod agents;
 pub(crate) mod invented;
 mod lints;
+pub(crate) mod whole;
