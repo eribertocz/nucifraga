@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use nucifraga_contracts::Hash;
-use nucifraga_ports::{Appended, Content, Kept, Owner, Store, StoreFailure};
+use nucifraga_ports::{Appended, Content, Kept, Known, Owner, Store, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{Scratch, paths};
@@ -433,22 +433,31 @@ fn sto_1_10_destroying_a_key_has_the_room_of_the_reserve_in_every_call() {
 fn eng_1_4_without_random_bytes_nothing_is_written_with_a_key() {
     use super::invented::{ChanceFor, open_with};
     use std::sync::atomic::AtomicU64;
-    let scratch = Scratch::new();
-    drop(open_on(scratch.path(), SystemDisk));
-    for times in 0.. {
-        let randomness = ChanceFor(AtomicU64::new(times));
-        let Ok(store) = open_with(scratch.path(), SystemDisk, randomness) else {
-            continue;
+    type Operation = fn(&Directory) -> Result<bool, StoreFailure>;
+    let operations: [Operation; 2] = [
+        |store| append(store, "c1", 0, &talk(), "a").map(|answer| answer != Appended::KeyDestroyed),
+        |store| keep(store, "c1", &talk()).map(|answer| answer != Kept::KeyDestroyed),
+    ];
+    for operation in operations {
+        let scratch = Scratch::new();
+        let is_written = |times| {
+            let randomness = ChanceFor(AtomicU64::new(times));
+            let Ok(store) = open_with(scratch.path(), SystemDisk, randomness) else {
+                return false;
+            };
+            let answer = operation(&store);
+            assert!(!matches!(answer, Err(StoreFailure::Damaged(_))));
+            let files = paths(scratch.path());
+            let is_there = files.iter().any(|path| path.contains("/c1/"));
+            assert_eq!(is_there, answer.is_ok(), "{times} times");
+            answer.is_ok()
         };
-        let answer = append(&store, "c1", 0, &talk(), "a");
-        drop(store);
-        let store = open_on(scratch.path(), SystemDisk);
-        let expected = usize::from(answer.is_ok());
-        assert_eq!(said(&store, "c1").unwrap().len(), expected, "{times} times");
-        if answer.is_ok() {
-            return;
-        }
-        assert!(!matches!(answer, Err(StoreFailure::Damaged(_))));
+        assert!((0..).any(is_written));
+        assert!(
+            open_on(scratch.path(), SystemDisk)
+                .read(&conversation("c1"), Known::Nothing)
+                .is_ok()
+        );
     }
 }
 

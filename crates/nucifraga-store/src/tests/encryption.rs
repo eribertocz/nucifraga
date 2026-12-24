@@ -414,3 +414,16 @@ fn sto_3_2_an_instant_is_a_year_later() {
         assert_eq!(is_old(born, now), expected, "{born} {now}");
     }
 }
+
+/// Longer than what a closed body admits, which is more than an event does.
+#[test]
+fn fmt_3_2_an_event_that_is_too_large_once_closed_is_not_written() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    for length in [800_000, 1_200_000] {
+        let long = "a".repeat(length);
+        let answer = append(&store, "c1", 0, &talk(), &long);
+        assert_eq!(answer, Err(StoreFailure::TooLarge));
+    }
+    written(&store, "c1", 0, &talk(), &"a".repeat(700_000));
+}

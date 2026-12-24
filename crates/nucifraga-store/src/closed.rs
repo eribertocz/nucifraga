@@ -9,6 +9,7 @@ use nucifraga_ports::{EventNumber, Randomness, StoreFailure, StreamName};
 
 use crate::keys::DataKey;
 use crate::layout::KeyPath;
+use crate::summed::first_line;
 
 /// The body of an event, as it is stored. Without a key it is in clear.
 ///
@@ -68,9 +69,7 @@ pub(crate) fn close_blob(
 
 /// The path of the key of a stored blob, if it has one, and what it holds. Nothing, if it does not begin as one.
 pub(crate) fn parts_of_blob(stored: &[u8]) -> Option<(Option<KeyPath>, &[u8])> {
-    let end = stored.iter().position(|byte| *byte == b'\n')?;
-    let (line, content) = stored.split_at_checked(end)?;
-    let (_, content) = content.split_first()?;
+    let (line, content) = first_line(stored)?;
     if line.is_empty() {
         return Some((None, content));
     }

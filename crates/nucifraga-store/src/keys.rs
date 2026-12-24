@@ -7,7 +7,7 @@ use crate::cipher::Key;
 use crate::files::Files;
 use crate::layout::{KeyPath, damaged, place_of_key};
 use crate::refusal::refused;
-use crate::summed::{content, summed};
+use crate::summed::{content, first_line, summed};
 
 /// More than what any of them has.
 const BYTES_OF_A_KEY: usize = 1000;
@@ -104,10 +104,8 @@ pub(crate) fn read(files: &Files, path: &KeyPath) -> Result<Option<StoredKey>, S
 }
 
 fn stored(content: &[u8]) -> Option<StoredKey> {
-    let end = content.iter().position(|byte| *byte == b'\n')?;
-    let (line, closed) = content.split_at_checked(end)?;
+    let (line, closed) = first_line(content)?;
     let (first, instant) = std::str::from_utf8(line).ok()?.split_once(' ')?;
-    let (_, closed) = closed.split_first()?;
     let born = UtcInstant::as_it_came(instant.to_owned()).ok()?;
     let by = match first {
         DESTROYED => return closed.is_empty().then_some(StoredKey::Destroyed),
@@ -124,10 +122,12 @@ fn associated(path: &KeyPath, born: &UtcInstant) -> String {
 
 /// Whether a key that was born then has to be followed by a new one: they are used for a year (STO-3.2).
 pub(crate) fn is_old(born: &UtcInstant, now: &UtcInstant) -> bool {
-    let parts = |instant: &UtcInstant| {
-        let (year, rest) = instant.as_str().split_once('-')?;
-        Some((year.parse::<u32>().ok()?, rest.to_owned()))
-    };
-    let next = parts(born).map(|(year, rest)| (year.saturating_add(1), rest));
-    next <= parts(now)
+    let (year, rest) = year_and_rest(born);
+    (year.saturating_add(1), rest) <= year_and_rest(now)
+}
+
+/// Of `YYYY-MM-DDTHH:MM:SS.mmmZ`.
+fn year_and_rest(instant: &UtcInstant) -> (u32, &str) {
+    let (year, rest) = instant.as_str().split_once('-').unwrap_or_default();
+    (year.parse().unwrap_or_default(), rest)
 }
