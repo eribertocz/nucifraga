@@ -165,13 +165,12 @@ impl Files {
     /// The disk refuses it.
     pub(crate) fn settle_missing(&self, folder: &str) -> io::Result<()> {
         let path = self.at(folder);
-        let above = path.ancestors().skip(1);
-        for above in above.take_while(|above| above.starts_with(&self.storage)) {
+        for above in path.ancestors().skip(1) {
             if found(self.disk.flush_folder(above))?.is_some() {
-                return Ok(());
+                break;
             }
         }
-        Err(ErrorKind::NotFound.into())
+        Ok(())
     }
 
     /// Takes away a folder that is empty, if it is there, and leaves it so on disk.

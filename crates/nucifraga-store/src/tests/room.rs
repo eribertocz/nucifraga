@@ -129,6 +129,22 @@ fn sto_1_10_the_last_files_are_only_for_deleting_and_starting() {
     }
 }
 
+/// If there is not room for all, that is made first.
+#[test]
+fn sto_1_10_a_reserve_that_does_not_fit_still_keeps_what_deleting_needs() {
+    let one = tried();
+    let storage = one.reserve.parent().unwrap().to_owned();
+    drop(one.directory);
+    fs::remove_dir_all(&one.reserve).unwrap();
+    let disk = ForgetfulDisk::over(&storage, Fault::None);
+    // The folder and three files.
+    disk.leave_places(4);
+    let directory = open_on(&storage, disk).unwrap();
+    let used = (1..).take_while(|after| last_act(&directory, "m1", *after));
+    assert!(used.count() > 0);
+    assert_eq!(directory.delete(&stream("m1")), Ok(()));
+}
+
 /// What is strange is told and stays, and the rest of the reserve serves.
 #[test]
 fn sto_1_10_something_strange_in_the_reserve_prevents_neither_releasing_nor_making_the_rest() {

@@ -200,6 +200,7 @@ fn make_piece(files: &Files, path: &str, wanted: usize) -> io::Result<()> {
     }
     let created = files.disk.create(&place, &vec![0; wanted])?;
     if wanted > 0 {
+        // Some systems take the space only then.
         files.disk.flush(created)?;
     }
     // Being there is all that an empty one has to do, and the folder is flushed after the last one.

@@ -276,6 +276,7 @@ fn sto_4_13_a_deletion_that_cannot_be_ended_closes_only_its_stream() {
     let (directory, closed) = open_closed(scratch.path(), SystemDisk);
     assert!(closed.is_empty(), "nothing was half done");
     assert_eq!(directory.delete(&stream("m1")), Err(damaged(&strange)));
+    assert_eq!(read(&directory, "m1"), Err(damaged(&strange)));
     drop(directory);
     for _ in ["the first time", "again"] {
         let (directory, closed) = open_closed(scratch.path(), SystemDisk);
