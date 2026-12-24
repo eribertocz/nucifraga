@@ -13,7 +13,7 @@ State how something that went wrong is told.
 - **ERR-1.3.** The sentence says three things without technical words: what happened, what did **not** happen, and what to do. "I could not publish. Nothing changed. Somebody edited the dashboard: look at it again."
 - **ERR-1.4.** Never shown: internal paths, texts of other systems without their label, or whether something hidden exists.
 - **ERR-1.5.** An error never becomes an empty answer or a zero.
-- **ERR-1.6.** The code of a module is kept with its name, inside that of Nucifraga.
+- **ERR-1.6.** The code of a module is kept with its name, inside that of Nucifraga. The contract says the form of that name and not the list of modules, so that a new module changes no contract (ARC-2.6).
 - **ERR-1.7.** Every code is in a generated list with its cause and its remedy, in Spanish and English. One without them does not pass CI.
 
 - **ERR-1.8.** The class decides the answer of HTTP, and an answer of HTTP never says more than the class:
