@@ -254,8 +254,8 @@ fn tst_2_2_a_step_does_not_choose_its_shell() {
         assert_one(&of_step, &["TST-2.2", "ci.yml", "`shell`", "first failure"]);
     }
     let with_a_capital = after(
-        "      - name: Tell\n",
-        "      - name: Tell\n        Shell: bash {0}\n",
+        "    needs: linux\n",
+        "    needs: linux\n    defaults:\n      run:\n        Shell: bash {0}\n",
     );
     assert_one(&with_a_capital, &["TST-2.2", "`shell`"]);
     let of_job = after(
@@ -292,7 +292,7 @@ fn tst_2_2_a_step_that_may_run_outside_linux_has_only_one_command() {
     assert!(step("ubuntu-24.04-arm", several).is_empty());
 }
 
-/// `bash -e` does not see the failure of what is left behind.
+/// `bash -e` does not see the failure of what is left behind, nor that of the left of `&&`.
 #[test]
 fn tst_2_2_a_command_is_not_left_behind() {
     for run in [
@@ -301,6 +301,7 @@ fn tst_2_2_a_command_is_not_left_behind() {
         "cargo test &",
         "cargo test 2>&1& echo done",
         "cargo test \\&& echo done",
+        "cargo test && echo done",
     ] {
         for (from, to) in [
             ("cargo test\n", format!("{run}\n")),
@@ -312,30 +313,33 @@ fn tst_2_2_a_command_is_not_left_behind() {
             assert_one(&after(from, &to), &["TST-2.2", "`&`", "hides a failure"]);
         }
     }
-    for run in ["cargo build && cargo test", "cargo test > a.txt 2>&1"] {
-        assert!(
-            after("cargo test\n", &format!("{run}\n")).is_empty(),
-            "{run}"
-        );
-    }
+    assert!(after("cargo test\n", "cargo test > a.txt 2>&1\n").is_empty());
 }
 
 #[test]
-fn tst_2_2_a_run_with_a_capital_is_looked_at_as_any_other() {
-    let step = |system: &str, run: &str| {
-        let job = format!("    runs-on: {system}\n    steps:\n      - {run}\n");
-        after("    runs-on: ${{ matrix.system }}\n", &job)
-    };
-    for key in ["Run", "RUN"] {
-        let hides = step("ubuntu-24.04", &format!("{key}: cargo test || echo done"));
-        assert_one(&hides, &["TST-2.2", "others", "hides a failure"]);
-        let several = step("windows-2025", &format!("{key}: cargo test; echo done"));
-        assert_one(&several, &["TST-2.2", "others", "one command"]);
-        assert!(step("windows-2025", &format!("{key}: cargo test")).is_empty());
+fn tst_2_2_a_key_with_a_capital_is_refused() {
+    let command = "      - run: cargo xtask check\n";
+    for step in ["Run: cargo test", "RUN: cargo test", "Uses: a/b@v1"] {
+        let key = step.split_once(':').unwrap().0;
+        assert_one(
+            &after(command, &format!("      - {step}\n")),
+            &["TST-2.2", "linux", &format!("`{key}`"), "capital"],
+        );
     }
-    // A name of `env` is only a text.
-    let name = after("COMMIT: ${{ github.sha }}", "RUN: ${{ github.sha }}");
-    assert!(name.is_empty());
+    for job in ["Steps:\n      - run: a", "Continue-On-Error: true"] {
+        let key = job.split_once(':').unwrap().0;
+        assert_one(
+            &after(
+                "    needs: linux\n",
+                &format!("    needs: linux\n    {job}\n"),
+            ),
+            &["TST-2.2", "others", &format!("`{key}`"), "capital"],
+        );
+    }
+    let of_env = after("COMMIT: ${{ github.sha }}", "RUN: ${{ github.sha }}");
+    assert!(of_env.is_empty());
+    let with = "          persist-credentials: false\n";
+    assert!(after(with, &format!("{with}          Name: a\n")).is_empty());
 }
 
 #[test]
