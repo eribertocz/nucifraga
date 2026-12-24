@@ -5,7 +5,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::net::TcpListener;
     use std::path::{Path, PathBuf};
-    use std::process::{Command, Output, Stdio};
+    use std::process::{Command, Output};
     use std::time::SystemTime;
 
     const PROGRAM: &str = env!("CARGO_BIN_EXE_nucifraga");
@@ -113,7 +113,7 @@ tokens_per_day = 1000
         let ended = program
             .arg("other")
             .stdout(full)
-            .stderr(Stdio::piped())
+            .stderr(std::process::Stdio::piped())
             .output()
             .unwrap();
         assert_eq!(ended.status.code(), Some(1));

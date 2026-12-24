@@ -1,6 +1,6 @@
 use toml::Value;
 
-use super::folder::{Folder, INVENTED, REQUIRED, complete, faults, said, with};
+use super::folder::{Folder, INVENTED, REQUIRED, complete, faults, said};
 use crate::check::check;
 use crate::texts::{Catalog, Language};
 
@@ -184,6 +184,7 @@ fn cfg_1_1_a_secret_says_only_its_file() {
 #[cfg(unix)]
 #[test]
 fn cfg_1_1_a_note_says_which_secret_others_can_read() {
+    use super::folder::with;
     use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new();
     let file = with(
