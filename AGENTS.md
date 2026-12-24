@@ -7,7 +7,7 @@ read before touching anything. If an issue contradicts a rule, the rule wins: st
 
 | You are | You do | You do not |
 |---|---|---|
-| **Author of the specification**, one for each version | Decide everything technical. Create one new session for each issue and archive it at the end. Edit the specification on `spec/<topic>`, write plans and issues, answer doubts, review. Speak with the maintainer, in Spanish, short and plain | Write code of the product |
+| **Author of the specification**, one for each version: a new session, or the same with its context erased | Decide everything technical. Create one new session for each issue and archive it at the end. Edit the specification on `spec/<topic>`, write plans and issues, answer doubts, review. Speak with the maintainer, in Spanish, short and plain | Write code of the product |
 | **Implementer**, a new session for each issue | One issue and never another: tests, code, change, on `issue-<number>-<name>` | Change `spec/`, speak with the maintainer, touch a file that is not in "Files" |
 | **Reviewer** | Read, try and write findings | Correct, approve |
 

@@ -92,7 +92,7 @@ change passes through from the idea to the release.
 
 ## FLU-7 From one version to the next
 
-- **FLU-7.1.** **One author for each version.** When the maintainer has created the tag and the hand-over is merged, that session ends. The next version begins in a new one, which reads only the repository: `AGENTS.md`, `.claude/handoff.md`, `.claude/lessons.md`, and the plan with its files. It reviews what is prepared and corrects it; it does not do it again.
+- **FLU-7.1.** **One author for each version.** When the maintainer has created the tag and the hand-over is merged, that session ends. The next version begins in a new one, or in the same one with its context erased whole, never with a summary of it: nothing of the earlier conversation passes. It reads only the repository: `AGENTS.md`, `.claude/handoff.md`, `.claude/lessons.md`, and the plan with its files. It reviews what is prepared and corrects it; it does not do it again.
 - **FLU-7.2.** Before the plan is approved, somebody without context attacks it as if they had to build it, and attacks the corrections too. The real releases of the neighbors are read again that day (RDM-1.10).
 - **FLU-7.3.** On closing it, the author leaves the plan of the next one with its issues written, and `.claude/handoff.md` rewritten in one page: what was released, what comes, neighbors, what is open and what it waits for, requests, decisions taken and pending, and what is not proved.
 - **FLU-7.4.** A mistake enters `.claude/lessons.md` the day it is found, as a rule that would have avoided it. It leaves only when it no longer holds. What can be checked by a machine becomes a check and not a lesson.
