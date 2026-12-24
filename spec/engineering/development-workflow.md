@@ -107,7 +107,7 @@ It is an AI built by AIs, so these are stricter than in the other modules.
 - **FLU-8.2.** Whoever writes prompts or packs does not see the secret tasks of the exams (TST-3.2). They are kept outside the repository by the maintainer, and the CI returns only the number by set.
 - **FLU-8.3.** An exam, its answers or its minimum is never changed in the same change as what it measures.
 - **FLU-8.4.** Tests, exams, issues and examples have only invented data. A conversation or datum of a real company never enters the repository, not even without names.
-- **FLU-8.5.** Real models are called only by the job of the exams, and once by that of the trial of RDM-1.11, each with its own key and the maximum of the maintainer; on reaching it, it stops and says what was not measured. No development session has that key.
+- **FLU-8.5.** Real models are called only by the job of the exams, and by that of the trial of RDM-1.11 each time that the maintainer authorizes it, each with its own key and the maximum of the maintainer; on reaching it, it stops and says what was not measured. No development session has that key.
 - **FLU-8.6.** What the development agents wrote is not proof that it works. Proof is a test, a model that was run, or a person who tried it.
 
 ## FLU-9 When something goes wrong

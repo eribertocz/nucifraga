@@ -57,7 +57,7 @@ The brake pauses an act without changing its state (RUN-6.1, RUN-6.2). The other
 - **APR-3.2.** A rehearsal that shows a failure closes the way: the proposal does not open, and the mission says why.
 - **APR-3.3.** Without a rehearsal, the first line of the proposal states "Not rehearsed" and why. A mandate never covers such a change. A capability the registry marks as "needs no rehearsal", because repeating it does no harm (loading a day again), does not count as unrehearsed, here or in APR-6.4.
 - **APR-3.4.** Impact is measured, not described: how many rows, dashboards, metrics, schedules and people, each from a module's answer. A count is complete only if the module says so. Otherwise the sheet says "at least 3, of those you may see", and the reach counts as unknown (APR-6.4). What cannot be measured is stated as unknown.
-- **APR-3.5.** **Trying code is running it.** Code written by an AI is tried without asking only where the module states that the trial has no network, no secrets, no real destination, and only data that person may read (REQ-1.7). Elsewhere, trying it is a `change`: the person sees the code whole first and authorizes the trial.
+- **APR-3.5.** **Trying code is running it.** Code written by an AI is tried without asking only where the module states that the trial has no network, no secrets, no real destination, and only data that person may read, and has a permission for it that changes nothing (REQ-1.7). Elsewhere, trying it is a `change`: the person sees the code whole first and authorizes the trial.
 
 ## APR-4 Carrying it out
 

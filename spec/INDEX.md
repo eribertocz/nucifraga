@@ -494,7 +494,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FLU-8.2 | Whoever writes prompts or packs does not see the secret tasks of the exams (TST-3.2) | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-8.3 | An exam, its answers or its minimum is never changed in the same change as what it… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-8.4 | Tests, exams, issues and examples have only invented data | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
-| FLU-8.5 | Real models are called only by the job of the exams, and once by that of the trial of… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
+| FLU-8.5 | Real models are called only by the job of the exams, and by that of the trial of… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-8.6 | What the development agents wrote is not proof that it works | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-9 | **When something goes wrong** | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-9.1 | Weights | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
