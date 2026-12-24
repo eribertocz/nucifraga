@@ -70,7 +70,7 @@ change passes through from the idea to the release.
 
 - **FLU-4.1.** An issue passes through those six steps in that order. One that is not ready is not begun.
 - **FLU-4.2.** At most two implementers at once, only on issues whose "Files" do not meet; and never two on the kernel [Default].
-- **FLU-4.3.** An implementer sends its work after each step that passes, so that a session that ends loses nothing. It ends with one line: the change, or what blocks it.
+- **FLU-4.3.** An implementer sends its work after each step that passes, so that a session that ends loses nothing: to its branch, where the CI does not run until the change is opened; from then on, one push for each round (FLU-1.7). It ends with one line: the change, or what blocks it.
 - **FLU-4.4.** An issue that grows is not widened while it is worked on: what is new goes to another one, or the plan is changed first.
 - **FLU-4.5.** One blocked for more than one working session is told by the author to the maintainer with the reason, and not by waiting.
 

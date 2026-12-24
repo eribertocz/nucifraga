@@ -1199,6 +1199,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | TEC-4.2 | Exact versions with their hash | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4.3 | Licenses | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4.4 | Each week a robot proposes the updates | [`engineering/technology.md`](engineering/technology.md) |
+| TEC-4.5 | No library can leave us alone | [`engineering/technology.md`](engineering/technology.md) |
 | THG-1 | **The principle** | [`doors/things.md`](doors/things.md) |
 | THG-1.1 | A signal belongs to a thing, not to a screen | [`doors/things.md`](doors/things.md) |
 | THG-1.2 | The screens of Menura and Accipiter are of Ceyx (PRI-25 of Ceyx) | [`doors/things.md`](doors/things.md) |

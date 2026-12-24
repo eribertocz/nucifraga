@@ -59,3 +59,14 @@ Only for tests: proptest 1.12.0, jsonschema 0.66.0, loom 0.7.3.
 - **TEC-4.2.** Exact versions with their hash. A new one waits 7 days, except for a security fix.
 - **TEC-4.3.** Licenses: Apache-2.0, MIT, BSD, ISC, Zlib, Unicode-3.0, CC0, and MPL-2.0 only in tools.
 - **TEC-4.4.** Each week a robot proposes the updates; none enters without the whole CI. The dependency table of the platform, kept by `ornis`, is followed.
+- **TEC-4.5.** **No library can leave us alone.** Each week the CI looks at every direct one: a security notice, a notice that it is abandoned, or a year without a release and without an answer to its issues opens an issue of the area at once. **Those that depend on one person** have their way out written, and are used in one single crate, behind a type of ours, so that changing them touches one place:
+
+| Library | Way out |
+|---|---|
+| jiff (also of Menura and `ornis`) | Its fixed version kept by us, or by the platform, until another one is chosen: chrono is already declared abandoned |
+| bigdecimal | A whole number of 128 bits with its scale, which holds 38 digits, written by us |
+| hyper-util | The client of hyper with a small set of connections of ours |
+| uuid (one owner in the registry, in an organization of several) | 16 random bytes with their form, written by us |
+| jsonschema (only tests) | Another validator: no user has it |
+
+  On 2026-12-24 every direct library, of the service and of the screens, had published in the last twelve months, and the public base of vulnerabilities (OSV) had none for the versions of TEC-2.

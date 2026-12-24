@@ -8,7 +8,7 @@ State how code is written so that anybody can change it without fear.
 
 ## ENG-1 Code
 
-- **ENG-1.1.** One responsibility by file and by function; at most 500 lines and 60 lines [Default], without counting tests. An exception is in a list with its reason, and only the maintainer accepts it. A function that needs a comment to say what it does is divided or renamed.
+- **ENG-1.1.** One responsibility by file and by function; at most 400 lines and 50 lines, without counting tests, as in the other modules; and no file passes 600, not even with an exception. An exception is in a list with its reason, and only the maintainer accepts it. A function that needs a comment to say what it does is divided or renamed.
 - **ENG-1.2.** Names say what a thing is in the words of the glossary. No abbreviations.
 - **ENG-1.3.** Impossible states cannot be written: own types for each identifier, unit and label; no `bool` in public parameters.
 - **ENG-1.4.** Errors are values with a code of ERR. None is swallowed.
