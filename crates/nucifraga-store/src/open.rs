@@ -16,7 +16,7 @@ use crate::layout;
 use crate::lock::Lock;
 use crate::refusal::{at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
-use crate::streams::Streams;
+use crate::streams::{Pending, Streams};
 use crate::{Directory, Disk};
 
 /// Which directory, and as whom it is written.
@@ -143,6 +143,9 @@ impl Directory {
         for stream in streams(&self.files, layout::STREAMS, closed)? {
             let folder = layout::stream(&stream);
             let tidied = self.tidy(&mut state, &folder);
+            if tidied.is_err() {
+                state.streams.leave_pending(&stream, Pending::Tidying);
+            }
             let ended = tidied.and_then(|()| {
                 let is_gone = self.is_gone(&stream);
                 if is_gone.map_err(refused(&self.files, &folder))? {
@@ -151,7 +154,6 @@ impl Directory {
                     Ok(())
                 }
             });
-            let ended = ended.map_err(|failure| state.streams.close(&stream, failure));
             tell(ended, closed)?;
         }
         Ok(())
@@ -159,7 +161,7 @@ impl Directory {
 
     /// Deletes the files of a folder that were never whole, and the folder if nothing is left: a deletion that was cut at
     /// its end leaves it so.
-    fn tidy(&self, state: &mut State, folder: &str) -> Result<(), StoreFailure> {
+    pub(crate) fn tidy(&self, state: &mut State, folder: &str) -> Result<(), StoreFailure> {
         let tidy = || {
             remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
             if self.files.names(folder).map_err(at(folder))?.is_empty() {

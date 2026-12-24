@@ -245,12 +245,6 @@ fn fails_once(fault: Fault) -> bool {
             held = next;
             continue;
         }
-        if let Act::Delete(_) = act {
-            // What was half deleted is closed until it is asked for again.
-            ask(&directory, act, &held, Room::LastActs).unwrap();
-            held = next;
-            continue;
-        }
         let found = Held::look(&directory).unwrap();
         assert!(
             [&held, &next].contains(&&found),

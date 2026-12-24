@@ -12,12 +12,32 @@ use crate::refusal::refused;
 /// The name of the first batch of any stream.
 const FIRST: &str = "000000000001";
 
+/// Why a stream is not read.
+#[derive(Debug)]
+pub(crate) enum Unread {
+    /// It was read, and it is wrong. It will not be right again by itself.
+    Wrong(StoreFailure),
+    /// The disk refuses it, which may pass.
+    Refused(StoreFailure),
+}
+
+impl From<StoreFailure> for Unread {
+    fn from(refused: StoreFailure) -> Self {
+        Self::Refused(refused)
+    }
+}
+
+/// That what has this path was read and is wrong, or is missing.
+fn wrong(path: &str) -> Unread {
+    Unread::Wrong(damaged(path))
+}
+
 /// The events after what is known. They are read by whole batches, until they are as much as the largest one.
 pub(crate) fn events(
     files: &Files,
     stream: &StreamName,
     after: Known,
-) -> Result<Vec<StoredEvent>, StoreFailure> {
+) -> Result<Vec<StoredEvent>, Unread> {
     let batches = batches(files, stream)?;
     let known = batches.partition_point(|from| Known::UpTo(*from) <= after);
     let mut events = Vec::new();
@@ -38,7 +58,7 @@ pub(crate) fn events(
 }
 
 /// Where a stream ends. Nothing, if it has no events.
-pub(crate) fn end(files: &Files, stream: &StreamName) -> Result<Option<End>, StoreFailure> {
+pub(crate) fn end(files: &Files, stream: &StreamName) -> Result<Option<End>, Unread> {
     let batches = batches(files, stream)?;
     let last = batches.last().map(|from| batch(files, stream, *from, None));
     Ok(last.transpose()?.map(|read| read.end))
@@ -66,7 +86,7 @@ struct Read {
 }
 
 /// The numbers of the batches of a stream, in their order. The first one is 1, or something is missing.
-fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, StoreFailure> {
+fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Unread> {
     let folder = layout::stream(stream);
     let names = files.names(&folder).map_err(refused(files, &folder))?;
     let batches = names
@@ -74,7 +94,7 @@ fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Store
         .filter_map(|name| layout::number_of_batch(name));
     let batches: Vec<EventNumber> = batches.collect();
     match batches.first() {
-        Some(first) if first.get() != 1 => Err(damaged(&format!("{folder}/{FIRST}"))),
+        Some(first) if first.get() != 1 => Err(wrong(&format!("{folder}/{FIRST}"))),
         _ => Ok(batches),
     }
 }
@@ -85,13 +105,13 @@ fn batch(
     stream: &StreamName,
     from: EventNumber,
     before: Option<&End>,
-) -> Result<Read, StoreFailure> {
+) -> Result<Read, Unread> {
     let folder = layout::stream(stream);
     let path = |number| format!("{folder}/{}", layout::batch(number));
     if let Some(next) = before.and_then(|end| end.next().ok())
         && next < from
     {
-        return Err(damaged(&path(next)));
+        return Err(wrong(&path(next)));
     }
     let object = files.read(&folder, &layout::batch(from), BYTES_OF_BATCH);
     let object = object.map_err(refused(files, &path(from)))?;
@@ -101,7 +121,7 @@ fn batch(
         let bytes = object.len();
         Some(Read { events, end, bytes })
     });
-    read.ok_or_else(|| damaged(&path(from)))
+    read.ok_or_else(|| wrong(&path(from)))
 }
 
 /// The end that a batch has to follow. That of nothing is always known; another one is believed if nobody gives it.

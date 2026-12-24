@@ -2,51 +2,74 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use nucifraga_ports::{StoreFailure, StoredPath, StreamName};
+use nucifraga_ports::{Known, StoreFailure, StreamName};
 
 use crate::batch::End;
+use crate::reading::Unread;
 
 /// Of how many streams it remembers something. Beyond it, it forgets them all and looks at them again.
 pub(crate) const REMEMBERED: usize = 10_000;
 
-/// What there is of a stream, and is on disk.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Seen {
-    /// It has no events.
-    Nothing,
-    /// Its events end here.
-    Ends(End),
-    /// It is being deleted: it does not exist for anybody, and its files are still there.
-    Gone,
+/// What the disk refused of a stream. Nobody uses the stream until it no longer does.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Pending {
+    /// Reading its events after what was known.
+    Reading(Known),
+    /// Deleting its files that were never whole.
+    Tidying,
 }
 
 #[derive(Default)]
 pub(crate) struct Streams {
-    seen: BTreeMap<StreamName, Seen>,
+    /// Where they end, or that they have no events. It is on disk.
+    ends: BTreeMap<StreamName, Option<End>>,
     /// Those whose blobs that are seen are on disk.
     with_blobs: BTreeSet<StreamName>,
-    /// Those that are damaged, with the path that is. They are never forgotten, because nobody writes in one again.
-    closed: BTreeMap<StreamName, StoredPath>,
+    /// Those that were read and are wrong, with the path that is. They are never forgotten: nobody writes in one again.
+    damaged: BTreeMap<StreamName, StoreFailure>,
+    /// Those of which something has to be tried again. They are not forgotten either.
+    pending: BTreeMap<StreamName, Pending>,
 }
 
 impl Streams {
-    /// What is remembered of a stream.
-    ///
-    /// # Errors
-    ///
-    /// It is damaged.
-    pub(crate) fn recall(&self, stream: &StreamName) -> Result<Option<Seen>, StoreFailure> {
-        match self.closed.get(stream) {
-            Some(path) => Err(StoreFailure::Damaged(path.clone())),
-            None => Ok(self.seen.get(stream).cloned()),
+    /// Where a stream ends, if it is remembered.
+    pub(crate) fn end(&self, stream: &StreamName) -> Option<Option<End>> {
+        self.ends.get(stream).cloned()
+    }
+
+    pub(crate) fn remember(&mut self, stream: &StreamName, end: Option<End>) {
+        if self.ends.len() >= REMEMBERED {
+            self.ends.clear();
+        }
+        self.ends.insert(stream.clone(), end);
+    }
+
+    /// The damage of a stream that was read and is wrong.
+    pub(crate) fn damage(&self, stream: &StreamName) -> Option<StoreFailure> {
+        self.damaged.get(stream).cloned()
+    }
+
+    /// The failure of reading a stream. If it is wrong, it is remembered.
+    pub(crate) fn unread(&mut self, stream: &StreamName, unread: Unread) -> StoreFailure {
+        match unread {
+            Unread::Wrong(failure) => {
+                self.damaged.insert(stream.clone(), failure.clone());
+                failure
+            }
+            Unread::Refused(failure) => failure,
         }
     }
 
-    pub(crate) fn remember(&mut self, stream: &StreamName, seen: Seen) {
-        if self.seen.len() >= REMEMBERED {
-            self.seen.clear();
-        }
-        self.seen.insert(stream.clone(), seen);
+    pub(crate) fn pending(&self, stream: &StreamName) -> Option<Pending> {
+        self.pending.get(stream).copied()
+    }
+
+    pub(crate) fn leave_pending(&mut self, stream: &StreamName, pending: Pending) {
+        self.pending.insert(stream.clone(), pending);
+    }
+
+    pub(crate) fn no_longer_pending(&mut self, stream: &StreamName) {
+        self.pending.remove(stream);
     }
 
     pub(crate) fn has_blobs_on_disk(&self, stream: &StreamName) -> bool {
@@ -62,7 +85,7 @@ impl Streams {
 
     /// A call is going to change its events. If it fails, what it left is not known.
     pub(crate) fn forget(&mut self, stream: &StreamName) {
-        self.seen.remove(stream);
+        self.ends.remove(stream);
     }
 
     /// The same, of its blobs.
@@ -70,18 +93,10 @@ impl Streams {
         self.with_blobs.remove(stream);
     }
 
-    /// Closes a stream if this failure is that it is damaged, and gives the same failure.
-    pub(crate) fn close(&mut self, stream: &StreamName, failure: StoreFailure) -> StoreFailure {
-        if let StoreFailure::Damaged(path) = &failure {
-            self.closed.insert(stream.clone(), path.clone());
-        }
-        failure
-    }
-
-    /// It is going to be deleted, which is how damage is solved.
-    pub(crate) fn open_again(&mut self, stream: &StreamName) {
+    /// It is going to be deleted, which is how damage is solved. What was pending is tried again and finds nothing.
+    pub(crate) fn forget_all(&mut self, stream: &StreamName) {
         self.forget(stream);
         self.forget_blobs(stream);
-        self.closed.remove(stream);
+        self.damaged.remove(stream);
     }
 }

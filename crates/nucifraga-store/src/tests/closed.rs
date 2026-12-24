@@ -279,6 +279,92 @@ fn sto_1_4_the_reserve_is_not_made_where_a_link_leads() {
     assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0);
 }
 
+/// While it lasts, everybody is told which path and nobody writes there. When it passes, the stream is as it was.
+#[test]
+fn sto_4_13_what_the_disk_refuses_is_tried_again_by_the_next_operation() {
+    for fault in [
+        Fault::Denied("m1/000000000002"),
+        Fault::Unreadable("m1/000000000002"),
+    ] {
+        let scratch = storage();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let (directory, _) = open_closed(scratch.path(), disk.clone());
+        disk.put(fault);
+        assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)));
+        assert_eq!(append(&directory, "m1", 3, &["d"]), Err(damaged(SECOND)));
+        let kept = directory.keep(&stream("m1"), Room::Common, b"another");
+        assert_eq!(kept, Err(damaged(SECOND)));
+        disk.put(Fault::None);
+        written(&directory, "m1", 3, &["d"]);
+        let read_before = disk.bytes_read();
+        written(&directory, "m1", 4, &["e"]);
+        assert_eq!(disk.bytes_read(), read_before, "it is tried only once");
+        assert_eq!(said(&directory, "m1").unwrap(), ["a", "b", "c", "d", "e"]);
+    }
+}
+
+/// It may be right the next time that it is read, and nobody knows which one to believe.
+#[test]
+fn sto_4_13_what_was_read_and_is_wrong_is_remembered() {
+    for number in [2, 3] {
+        let scratch = storage();
+        let wrong = format!("{M1}/{number:012}");
+        let place = scratch.path().join(&wrong);
+        let right = fs::read(&place).unwrap();
+        fs::write(&place, "").unwrap();
+        let (directory, _) = open_closed(scratch.path(), SystemDisk);
+        assert_eq!(read(&directory, "m1"), Err(damaged(&wrong)));
+        fs::write(&place, right).unwrap();
+        assert_eq!(read(&directory, "m1"), Err(damaged(&wrong)));
+        assert_eq!(append(&directory, "m1", 3, &["d"]), Err(damaged(&wrong)));
+    }
+}
+
+/// One that somebody asks for.
+type Operation = fn(&Directory) -> Result<(), StoreFailure>;
+
+#[test]
+fn fmt_3_4_a_deletion_that_the_disk_refuses_is_ended_by_the_next_operation() {
+    let next: [Operation; 4] = [
+        |directory| read(directory, "m1").map(|events| assert_eq!(events, [])),
+        |directory| {
+            let blob = directory.blob(&stream("m1"), &Hash::of_bytes(b"a blob"));
+            blob.map(|blob| assert_eq!(blob, None))
+        },
+        |directory| append(directory, "m1", 0, &["new"]).map(drop),
+        |directory| directory.delete(&stream("m1")),
+    ];
+    for operation in next {
+        let scratch = storage();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let (directory, _) = open_closed(scratch.path(), disk.clone());
+        disk.put(Fault::Unreadable("m1/000000000002"));
+        assert_eq!(directory.delete(&stream("m1")), Err(damaged(SECOND)));
+        assert_eq!(operation(&directory), Err(damaged(SECOND)));
+        disk.put(Fault::None);
+        assert_eq!(operation(&directory), Ok(()));
+        assert!(!scratch.path().join(SECOND).exists());
+    }
+}
+
+/// The start could not delete what was never whole, and later it can.
+#[test]
+fn sto_4_13_a_stream_that_the_start_left_pending_is_used_when_it_passes() {
+    let scratch = storage();
+    let unfinished = format!("{M1}/.tmp-1");
+    fs::write(scratch.path().join(&unfinished), "").unwrap();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(".tmp-1"));
+    let (directory, closed) = open_closed(scratch.path(), disk.clone());
+    assert_eq!(closed, [unfinished.as_str()]);
+    assert_eq!(
+        append(&directory, "m1", 3, &["d"]),
+        Err(damaged(&unfinished))
+    );
+    disk.put(Fault::None);
+    written(&directory, "m1", 3, &["d"]);
+    assert!(!scratch.path().join(&unfinished).exists());
+}
+
 /// Otherwise its blobs would go and its events would stay.
 #[test]
 fn fmt_3_4_nothing_is_deleted_if_gone_cannot_be_written() {

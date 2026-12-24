@@ -14,7 +14,7 @@ use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{at, refused, unavailable};
 use crate::room::{Need, Reserve};
-use crate::streams::{Seen, Streams};
+use crate::streams::{Pending, Streams};
 
 /// The storage of one replica, whose it is until it is dropped.
 pub struct Directory {
@@ -44,11 +44,16 @@ impl Directory {
         after: Known,
     ) -> Result<Vec<StoredEvent>, StoreFailure> {
         let mut state = self.state();
-        match self.look(&mut state, stream)? {
-            Seen::Ends(end) if end.last > after => reading::events(&self.files, stream, after)
-                .map_err(|failure| state.streams.close(stream, failure)),
-            _ => Ok(Vec::new()),
+        let end = self.look(&mut state, stream)?;
+        if end.is_none_or(|end| end.last <= after) {
+            return Ok(Vec::new());
         }
+        reading::events(&self.files, stream, after).map_err(|unread| {
+            // Nobody writes there while this is refused.
+            let streams = &mut state.streams;
+            streams.leave_pending(stream, Pending::Reading(after));
+            streams.unread(stream, unread)
+        })
     }
 
     /// Writes events at the end of a stream. Of two that continue the same event, one is written.
@@ -86,7 +91,7 @@ impl Directory {
         let (Placed::New, Known::UpTo(last)) = (placed, new_end.last) else {
             return Ok(Appended::EndsElsewhere);
         };
-        state.streams.remember(stream, Seen::Ends(new_end));
+        state.streams.remember(stream, Some(new_end));
         Ok(Appended::Written(last))
     }
 
@@ -127,9 +132,7 @@ impl Directory {
     /// The storage cannot be read, or the blob is damaged.
     pub fn blob(&self, stream: &StreamName, name: &Hash) -> Result<Option<Vec<u8>>, StoreFailure> {
         let mut state = self.state();
-        if self.look(&mut state, stream)? == Seen::Gone {
-            return Ok(None);
-        }
+        self.look(&mut state, stream)?;
         let folder = layout::blobs(stream);
         let exists = self
             .files
@@ -148,44 +151,65 @@ impl Directory {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What there is of a stream. It is on disk: whoever is told of it acts on it.
+    /// Where a stream ends, if it has events. It is on disk: whoever is told of it acts on it.
     ///
     /// # Errors
     ///
-    /// The storage cannot be read, or the stream is damaged.
-    fn look(&self, state: &mut State, stream: &StreamName) -> Result<Seen, StoreFailure> {
+    /// The storage cannot be read, or the stream is damaged, or the disk still refuses something of it.
+    fn look(&self, state: &mut State, stream: &StreamName) -> Result<Option<End>, StoreFailure> {
         self.files.is_there().map_err(unavailable)?;
-        if let Some(seen) = state.streams.recall(stream)? {
-            return Ok(seen);
+        if let Some(damage) = state.streams.damage(stream) {
+            return Err(damage);
         }
-        let seen = self.look_at_disk(stream)?;
-        state.streams.remember(stream, seen.clone());
-        Ok(seen)
+        self.try_again(state, stream)?;
+        if let Some(end) = state.streams.end(stream) {
+            return Ok(end);
+        }
+        let end = self.look_at_disk(state, stream)?;
+        state.streams.remember(stream, end.clone());
+        Ok(end)
     }
 
-    fn look_at_disk(&self, stream: &StreamName) -> Result<Seen, StoreFailure> {
+    /// Does what the disk refused before, if there is something.
+    fn try_again(&self, state: &mut State, stream: &StreamName) -> Result<(), StoreFailure> {
+        match state.streams.pending(stream) {
+            None => return Ok(()),
+            Some(Pending::Reading(after)) => {
+                let read = reading::events(&self.files, stream, after).map(drop);
+                read.map_err(|unread| state.streams.unread(stream, unread))?;
+            }
+            Some(Pending::Tidying) => self.tidy(state, &layout::stream(stream))?,
+        }
+        state.streams.no_longer_pending(stream);
+        Ok(())
+    }
+
+    /// A deletion that began is ended first.
+    fn look_at_disk(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+    ) -> Result<Option<End>, StoreFailure> {
         let folder = layout::stream(stream);
         let refused = refused(&self.files, &folder);
         if !self.files.has_folder(&folder).map_err(&refused)? {
             self.files.settle_missing(&folder).map_err(&refused)?;
-            return Ok(Seen::Nothing);
+            return Ok(None);
         }
         self.files.settle(&folder).map_err(&refused)?;
         if self.is_gone(stream).map_err(&refused)? {
-            return Ok(Seen::Gone);
+            return self.end_deletion(state, stream).map(|()| None);
         }
-        let end = reading::end(&self.files, stream)?;
-        Ok(end.map_or(Seen::Nothing, Seen::Ends))
+        let end = reading::end(&self.files, stream);
+        end.map_err(|unread| state.streams.unread(stream, unread))
     }
 
-    /// Where a stream ends for whoever is going to write in it. One that is being deleted is first deleted whole.
+    /// What whoever writes in a stream has to follow.
     fn end_to_write(&self, state: &mut State, stream: &StreamName) -> Result<End, StoreFailure> {
         match self.look(state, stream)? {
-            Seen::Ends(end) => return Ok(end),
-            Seen::Nothing => {}
-            Seen::Gone => self.end_deletion(state, stream)?,
+            Some(end) => Ok(end),
+            None => End::of_nothing(stream).map_err(|_| StoreFailure::Unavailable),
         }
-        End::of_nothing(stream).map_err(|_| StoreFailure::Unavailable)
     }
 
     /// Writes in a folder of a stream, with the room that this need has.

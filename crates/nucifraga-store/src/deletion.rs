@@ -18,10 +18,10 @@ impl Directory {
     /// # Errors
     ///
     /// The storage cannot be written, or the stream holds something that cannot be taken away: all the rest of it is. The
-    /// deletion may have begun: whoever asks for it again, or the next start, goes on with it.
+    /// deletion may have begun: whoever uses the stream next, or the next start, goes on with it.
     pub fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {
         let mut state = self.state();
-        state.streams.open_again(stream);
+        state.streams.forget_all(stream);
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
         let has = |folder: &str| {
             let has = self.files.has_folder(folder);
@@ -43,7 +43,8 @@ impl Directory {
         self.end_deletion(&mut state, stream)
     }
 
-    /// Goes on with the deletion of a stream that has the mark `gone`. If something in it prevents ending it, it is closed.
+    /// Goes on with the deletion of a stream that has the mark `gone`. If something in it prevents ending it, it stays
+    /// pending: whoever uses the stream next goes on with it, and until it ends nobody reads or writes there.
     ///
     /// # Errors
     ///
@@ -53,12 +54,11 @@ impl Directory {
         state: &mut State,
         stream: &StreamName,
     ) -> Result<(), StoreFailure> {
-        state.streams.open_again(stream);
+        state.streams.forget_all(stream);
         let delete = || self.delete_what_it_held(stream);
         let now = self.clock.now();
         let deleted = state.reserve.write(&self.files, &now, Need::Upkeep, delete);
-        let deleted = deleted.map_err(|refused| refused.told(&self.files));
-        deleted.map_err(|failure| state.streams.close(stream, failure))
+        deleted.map_err(|refused| refused.told(&self.files))
     }
 
     pub(crate) fn is_gone(&self, stream: &StreamName) -> io::Result<bool> {
