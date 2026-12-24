@@ -1,0 +1,16 @@
+{
+  "format": "1.0",
+  "module": "nucifraga",
+  "version": "0.1.0",
+  "functions": [
+    {
+      "id": "command.check",
+      "kind": "command",
+      "name": "nucifraga check",
+      "effect": "read",
+      "permissions": [],
+      "since": "0.1.0",
+      "programs": "yes"
+    }
+  ]
+}

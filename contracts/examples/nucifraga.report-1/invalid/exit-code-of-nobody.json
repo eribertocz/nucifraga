@@ -1,0 +1,17 @@
+{
+  "contract": "nucifraga.report",
+  "contract_version": "1.0.0",
+  "command": "check",
+  "version": "0.1.0",
+  "exit_code": 9,
+  "findings": [
+    {
+      "code": "NUC_DEL_CONFIGURATION",
+      "class": "invalid",
+      "about": "storge.path",
+      "message": "That key does not exist.",
+      "what_to_do": "Did you mean storage.path?"
+    }
+  ],
+  "notes": []
+}

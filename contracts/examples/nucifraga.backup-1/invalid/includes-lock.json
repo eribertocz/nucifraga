@@ -1,0 +1,28 @@
+{
+  "contract": "nucifraga.backup",
+  "contract_version": "1.0.0",
+  "made_by": "0.1.0",
+  "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+  "at": "2026-12-23T10:00:00.000Z",
+  "layout": "nucifraga 1",
+  "seal": null,
+  "left_out": [],
+  "damaged": [],
+  "files": [
+    {
+      "path": "format",
+      "size": 12,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "path": "installation",
+      "size": 102,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "path": "lock",
+      "size": 0,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    }
+  ]
+}

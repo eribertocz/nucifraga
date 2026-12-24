@@ -1,0 +1,10 @@
+{
+  "contract": "nucifraga.error",
+  "contract_version": "1.0.0",
+  "class": "conflict",
+  "code": "NUC_STO_LOCKED",
+  "message": "Another Nucifraga is using this storage.",
+  "did_not_happen": "Nothing was touched.",
+  "retry": "no",
+  "request_id": "q1"
+}
