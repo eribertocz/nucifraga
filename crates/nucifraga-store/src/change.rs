@@ -1,7 +1,6 @@
 //! How the installation key changes (FMT-5.4): every key that it wraps is wrapped again, and nothing else is written. Until
 //! it ends, each of them opens with one of the two, and the same change goes on with it.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -16,6 +15,7 @@ use crate::keys::{self, StoredKey, Wrapped, Wrapper};
 use crate::layout::{self, CHANGING, FORMAT, KEYS, KEYS_OF_NOBODY, KeyPath, damaged, place_of_key};
 use crate::lock::Lock;
 use crate::refusal::{is_full, refused};
+use crate::summed::first_line;
 use crate::{Disk, OpenFailure};
 
 /// More than what `changing` has.
@@ -99,7 +99,7 @@ pub fn change_key(
     let _lock = Lock::take(&files)?;
     is_ours(&files)?;
     let survey = Survey::of(&files, change)?;
-    let mark = format!("{}\n", change.to.hash().as_str());
+    let mark = mark(change);
     survey.admits(&files, change, &mark)?;
     flush(&*files.disk, change.file).map_err(|_| ChangeFailure::File)?;
     for folder in &survey.folders {
@@ -123,15 +123,26 @@ fn is_ours(files: &Files) -> Result<(), OpenFailure> {
     }
 }
 
+/// What `changing` holds: a line with the hash of the new key, and another one with that of the old one.
+fn mark(change: &KeyChange<'_>) -> String {
+    let [to, from] = [change.to, change.from].map(InstallationKey::hash);
+    format!("{}\n{}\n", to.as_str(), from.as_str())
+}
+
+/// The line that names the new key.
+fn new_key(changing: &[u8]) -> Option<&[u8]> {
+    first_line(changing).map(|(line, _)| line)
+}
+
 /// The file of the new key and its folder, and those of each link that leads to it.
 fn flush(disk: &dyn Disk, file: &Path) -> io::Result<()> {
     let mut file = file.to_owned();
     for _ in 0..MOST_LINKS {
         let folder = above(&file).ok_or(io::ErrorKind::IsADirectory)?;
         disk.flush_folder(&folder)?;
-        match fs::read_link(&file) {
-            Ok(target) => file = folder.join(target),
-            Err(_) => return disk.flush_file(&file),
+        match disk.target(&file)? {
+            Some(target) => file = folder.join(target),
+            None => return disk.flush_file(&file),
         }
     }
     Err(io::ErrorKind::InvalidInput.into())
@@ -224,20 +235,21 @@ impl Survey {
         // Whatever `changing` holds, a change whose keys open with one of the two can end.
         if !self.closed.is_empty() {
             let changing = files.read(STORAGE, CHANGING, BYTES_OF_CHANGING);
-            let is_half_done = match changing.map_err(refused(CHANGING))? {
-                None => false,
-                Some(changing) if changing == mark.as_bytes() => true,
-                Some(_) => return Err(ChangeFailure::AnotherChange),
-            };
-            // Whoever has already put the new key in `storage.key` would leave closed what only the other one opens.
-            let is_too_early = change.from.hash() == change.to.hash();
-            if is_half_done
-                && (self.is_closed_whole || is_too_early || change.damage == Damage::Stops)
-            {
-                return Err(OpenFailure::KeyHalfChanged.into());
-            }
-            if self.is_closed_whole {
-                return Err(OpenFailure::Key.into());
+            match changing.map_err(refused(CHANGING))? {
+                None if self.is_closed_whole => return Err(OpenFailure::Key.into()),
+                None => {}
+                Some(changing) if new_key(&changing) != new_key(mark.as_bytes()) => {
+                    return Err(ChangeFailure::AnotherChange);
+                }
+                // With another old key, all that is still to be changed would be left closed.
+                Some(changing)
+                    if changing != mark.as_bytes()
+                        || self.is_closed_whole
+                        || change.damage == Damage::Stops =>
+                {
+                    return Err(OpenFailure::KeyHalfChanged.into());
+                }
+                Some(_) => {}
             }
         }
         let closed = self.closed.iter();

@@ -88,6 +88,13 @@ pub trait Disk: Send + Sync {
     /// The system refuses it: with `NotFound`, there is no such file.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
 
+    /// Where a link leads, as it says it. Nothing, if this is not a link.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it: with `NotFound`, nothing has this name.
+    fn target(&self, path: &Path) -> io::Result<Option<PathBuf>>;
+
     /// What has this name, without following it if it is a link.
     ///
     /// # Errors
@@ -181,6 +188,11 @@ impl Disk for SystemDisk {
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         fs::read(path)
+    }
+
+    fn target(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+        let is_link = fs::symlink_metadata(path)?.is_symlink();
+        is_link.then(|| fs::read_link(path)).transpose()
     }
 
     fn look(&self, path: &Path) -> io::Result<Thing> {

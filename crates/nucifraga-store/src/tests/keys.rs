@@ -277,6 +277,76 @@ fn fmt_5_8_a_lost_key_of_a_person_is_destroyed_with_the_others() {
     }
 }
 
+/// No key names it, and a greater one is there.
+#[test]
+fn fmt_5_8_every_lost_key_of_a_person_is_destroyed_up_to_the_greatest() {
+    let scratch = Scratch::new();
+    written(
+        &open_at(scratch.path(), TODAY),
+        "words",
+        0,
+        &ana_herself(),
+        SAID,
+    );
+    let store = open_at(scratch.path(), NEXT_YEAR);
+    written(&store, "words", 1, &ana_herself(), SAID);
+    let place = scratch.path().join("keys/ana/person-1");
+    fs::remove_file(&place).unwrap();
+    store.destroy(&ana(None)).unwrap();
+    assert_eq!(
+        line_of(scratch.path(), "ana/person-1"),
+        format!("destroyed {NEXT_YEAR}")
+    );
+    assert_eq!(said(&store, "words").unwrap(), [None, None]);
+}
+
+#[test]
+fn fmt_5_8_the_number_of_a_lost_key_of_the_company_is_not_given_again() {
+    let scratch = Scratch::new();
+    written(
+        &open_at(scratch.path(), TODAY),
+        "company",
+        0,
+        &Owner::Company,
+        SAID,
+    );
+    written(
+        &open_at(scratch.path(), NEXT_YEAR),
+        "company",
+        1,
+        &Owner::Company,
+        SAID,
+    );
+    let place = scratch.path().join("keys/_/company-2");
+    let lost = fs::read(&place).unwrap();
+    fs::remove_file(&place).unwrap();
+    let store = open_at(scratch.path(), NEXT_YEAR);
+    written(&store, "company", 2, &Owner::Company, SAID);
+    drop(store);
+    assert_eq!(
+        keys(scratch.path()),
+        ["_/company-1", "_/company-3", "_/names"]
+    );
+    fs::write(place, lost).unwrap();
+    let store = open_at(scratch.path(), NEXT_YEAR);
+    assert_eq!(said(&store, "company").unwrap().iter().flatten().count(), 3);
+}
+
+/// Where the lock is not to be trusted. What it closed would never be read.
+#[test]
+fn sto_1_2_nothing_is_written_with_a_key_whose_name_somebody_took() {
+    for name in ["ana/person-1", "ana/c1"] {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let store = open_on(scratch.path(), disk.clone());
+        disk.put(Fault::TakenAtLink(name));
+        let refused = StoreFailure::Refused(path(&format!("keys/{name}")));
+        assert_eq!(append(&store, "c1", 0, &talk(), SAID), Err(refused));
+        disk.put(Fault::None);
+        assert_eq!(said(&store, "c1").unwrap(), []);
+    }
+}
+
 /// Of the conversation, and not those of the company, before it and after it.
 #[test]
 fn sto_4_13_a_damaged_key_does_not_close_the_other_events_of_its_stream() {

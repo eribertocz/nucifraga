@@ -272,10 +272,8 @@ fn fmt_5_4_each_reason_why_the_key_does_not_change_has_its_text() {
 
 /// What `changing` holds during a change to the key with these bytes.
 fn mark(byte: u8) -> String {
-    format!(
-        "{}\n",
-        nucifraga_contracts::Hash::of_bytes(&[byte; 32]).as_str()
-    )
+    let line = |byte: u8| nucifraga_contracts::Hash::of_bytes(&[byte; 32]);
+    format!("{}\n{}\n", line(byte).as_str(), line(0x0f).as_str())
 }
 
 fn report(folder: &Folder) -> Report {

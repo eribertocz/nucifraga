@@ -165,6 +165,10 @@ impl Disk for CuttingDisk {
         SystemDisk.read(path)
     }
 
+    fn target(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+        SystemDisk.target(path)
+    }
+
     fn look(&self, path: &Path) -> io::Result<Thing> {
         SystemDisk.look(path)
     }

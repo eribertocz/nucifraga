@@ -58,6 +58,8 @@ pub(super) enum Fault {
     FullAtFlush(usize),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
+    /// Somebody else takes this name just before it is given to a file.
+    TakenAtLink(&'static str),
     /// Somebody else makes `audit.key` when a folder that was already there is made.
     KeyAtFolder,
 }
@@ -389,6 +391,11 @@ impl Disk for ForgetfulDisk {
         if state.fault == Fault::NoLinks {
             return Err(ErrorKind::Unsupported.into());
         }
+        if let Fault::TakenAtLink(name) = state.fault
+            && to.ends_with(name)
+        {
+            fs::write(to, "of somebody")?;
+        }
         SystemDisk.link(from, to)?;
         let file = state.seen[from];
         state.seen.insert(to.to_owned(), file);
@@ -437,6 +444,11 @@ impl Disk for ForgetfulDisk {
         let read = SystemDisk.read(path)?;
         state.read = state.read.saturating_add(read.len());
         Ok(read)
+    }
+
+    fn target(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+        drop(self.see(path)?);
+        SystemDisk.target(path)
     }
 
     fn look(&self, path: &Path) -> io::Result<Looked> {

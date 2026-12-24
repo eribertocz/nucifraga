@@ -2,6 +2,7 @@
 //! the lock, so a key is not destroyed between looking at it and using it.
 
 use std::collections::BTreeSet;
+use std::io::ErrorKind;
 
 use nucifraga_ports::{Content, Owner, PersonalKey, StoreFailure, StreamName};
 
@@ -9,7 +10,7 @@ use crate::Directory;
 use crate::cipher::Key;
 use crate::deletion::remove;
 use crate::directory::State;
-use crate::files::UNFINISHED;
+use crate::files::{Placed, UNFINISHED};
 use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, is_of_now};
 use crate::layout::{self, KEYS_OF_NOBODY, KeyPath, Series, damaged, place_of_key};
 use crate::reading;
@@ -155,7 +156,11 @@ impl Directory {
         state.keys.on_disk.remove(folder);
         self.write(state, need, key.path.as_str(), || {
             self.files.settle(folder)?;
-            self.files.place(folder, name, &object)
+            match self.files.place(folder, name, &object)? {
+                Placed::New => Ok(()),
+                // What this one closed would never be read.
+                Placed::Taken => Err(ErrorKind::AlreadyExists.into()),
+            }
         })?;
         state.keys.remember(folder);
         Ok(key)
@@ -263,10 +268,10 @@ impl Directory {
             return Err(damaged(path.as_str()));
         }
         let (folder, _) = place_of_key(path);
-        if !self.files.has_folder(folder).map_err(refused(folder))? {
-            return Ok(None);
-        }
         if !state.keys.on_disk.contains(folder) {
+            if !self.files.has_folder(folder).map_err(refused(folder))? {
+                return Ok(None);
+            }
             self.files.settle(folder).map_err(refused(folder))?;
             state.keys.remember(folder);
         }
@@ -289,17 +294,23 @@ impl Directory {
         key: &PersonalKey,
     ) -> Result<(), StoreFailure> {
         let folder = layout::keys(key.person());
-        let (mut names, refused) = match key.thing() {
+        let (names, refused) = match key.thing() {
             Some(thing) => (vec![thing.as_str().to_owned()], None),
             None => self.known_names(&folder)?,
         };
-        // One that is not known takes its place too: if it was lost, whoever puts it back opens nothing.
-        if key.thing().is_none() && Series::Person.last(&names).is_none() {
-            names.push(Series::Person.name(1));
-        }
-        names.sort_by_key(|name| Series::Person.number(name).is_none());
+        // Each one that is missing was lost, and its place is taken too: whoever puts it back opens nothing.
+        let last = match key.thing() {
+            Some(_) => 0,
+            None => Series::Person.last(&names).unwrap_or(1),
+        };
+        let persons = (1..=last).map(|number| Series::Person.name(number));
+        let things = names.into_iter();
+        let things = things.filter(|name| Series::Person.number(name).is_none());
         let mut destroyed = refused.map_or(Ok(()), Err);
-        for path in names.iter().filter_map(|name| layout::key(&folder, name)) {
+        for path in persons
+            .chain(things)
+            .filter_map(|name| layout::key(&folder, &name))
+        {
             destroyed = destroyed.and(self.destroy_one(state, &path));
         }
         let now = self.clock.now();

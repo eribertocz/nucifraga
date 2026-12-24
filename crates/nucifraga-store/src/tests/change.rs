@@ -461,7 +461,7 @@ fn copy(from: &Path, to: &Path) {
 fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
     let half_done = half_done();
     let whole = fs::read(half_done.path().join("storage/changing")).unwrap();
-    assert_eq!(whole.len(), 65);
+    assert_eq!(whole.len(), 130);
     let mut contents: Vec<Vec<u8>> = (0..whole.len())
         .map(|at| {
             let mut changed = whole.clone();
@@ -564,12 +564,13 @@ fn fmt_5_4_whoever_puts_the_new_key_too_early_is_told_that_the_change_is_half_do
     let scratch = (0..).find_map(cut_after).unwrap();
     let earlier = content_of(scratch.path());
     let half_done = ChangeFailure::Storage(OpenFailure::KeyHalfChanged);
-    for damage in [Damage::Stops, Damage::Stays] {
-        let answer = change_from(scratch.path(), SystemDisk, [NEW, NEW], damage);
-        assert_eq!(answer.as_ref(), Err(&half_done));
+    // Neither with the new one, nor with a third one.
+    for from in [NEW, ANOTHER] {
+        for damage in [Damage::Stops, Damage::Stays] {
+            let answer = change_from(scratch.path(), SystemDisk, [from, NEW], damage);
+            assert_eq!(answer.as_ref(), Err(&half_done));
+        }
     }
-    let answer = change_from(scratch.path(), SystemDisk, [ANOTHER, NEW], Damage::Stops);
-    assert_eq!(answer, Err(half_done));
     for damage in [Damage::Stops, Damage::Stays] {
         let answer = change_from(scratch.path(), SystemDisk, [NEW, ANOTHER], damage);
         assert_eq!(answer, Err(ChangeFailure::AnotherChange));
@@ -600,6 +601,23 @@ fn fmt_5_4_the_file_of_the_new_key_is_on_disk_also_through_links() {
     let found = disk.after_a_cut(scratch.path(), Left::Nothing);
     let kept = fs::read_to_string(found.path().join("real/kept.key")).unwrap();
     assert_eq!(kept, file(NEW));
+    // Whatever the disk does not say of the links is not taken for their end.
+    for looks in 0.. {
+        fs::remove_file(&place).unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        drop(disk.create(&place, file(NEW).as_bytes()).unwrap());
+        disk.put(Fault::BlindOnce(looks));
+        let is_changed = change(scratch.path(), disk.clone(), NEW).is_ok();
+        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+        let kept = fs::read_to_string(found.path().join("real/kept.key"));
+        assert!(
+            !is_changed || kept.is_ok_and(|kept| kept == file(NEW)),
+            "{looks}"
+        );
+        if !disk.failed() {
+            break;
+        }
+    }
     // One that leads to itself is not followed for ever.
     fs::remove_file(&new).unwrap();
     symlink(&new, &new).unwrap();
@@ -612,7 +630,9 @@ fn fmt_5_4_the_file_of_the_new_key_is_on_disk_also_through_links() {
 fn fmt_5_4_another_change_is_admitted_while_every_key_opens_with_the_one_of_before() {
     let scratch = before();
     let changing = scratch.path().join("storage/changing");
-    let mark = |byte: u8| format!("{}\n", Hash::of_bytes(&[byte; 32]).as_str());
+    let line = |byte: u8| format!("{}\n", Hash::of_bytes(&[byte; 32]).as_str());
+    // The new key and the old one.
+    let mark = |byte: u8| format!("{}{}", line(byte), line(KEY));
     fs::write(&changing, mark(ANOTHER)).unwrap();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     // Until the first key.
