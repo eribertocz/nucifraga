@@ -190,16 +190,12 @@ impl Reserve {
     }
 
     /// Makes again what only starting and deleting use, when one of them ends. If it cannot, it is tried again after the next
-    /// one, or with the rest.
-    fn make_last(&self, files: &Files) {
+    /// one, or with the rest. Nobody believes the reserve whole for this, so its folder is not flushed. It gives whether all
+    /// of it is there.
+    fn make_last(&self, files: &Files) -> bool {
         let mut last = self.pieces().take(self.size.last_files);
-        let mut make = |(name, length): (String, usize)| make_piece(files, &name, length).is_ok();
-        if files.has_folder(RESERVE).unwrap_or_default() && last.all(&mut make) {
-            files
-                .disk
-                .flush_folder(&files.at(RESERVE))
-                .unwrap_or_default();
-        }
+        let has_folder = files.has_folder(RESERVE).unwrap_or_default();
+        has_folder && last.all(|(name, length)| make_piece(files, &name, length).is_ok())
     }
 }
 

@@ -49,15 +49,10 @@ impl Files {
         self.disk.look(&self.storage.join(LOCK)).map(drop)
     }
 
-    /// Whether the first level can be read and written. A disk without room answers.
+    /// Whether the first level can be written, which nobody does where nothing is read. A disk without room answers.
     pub(crate) fn answers(&self) -> bool {
-        let is_read = self
-            .is_there()
-            .and_then(|()| self.disk.names(&self.storage));
-        is_read.is_ok()
-            && self
-                .try_links()
-                .map_or_else(|failure| is_full(&failure), |()| true)
+        let tried = self.try_links();
+        tried.map_or_else(|failure| is_full(&failure), |()| true)
     }
 
     /// Whether a folder exists.

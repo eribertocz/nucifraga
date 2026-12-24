@@ -1,6 +1,7 @@
 //! Damage stays where it is (STO-4.13): it closes only what is damaged, with its path, and never prevents the start.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use nucifraga_contracts::Hash;
@@ -228,6 +229,54 @@ fn sto_4_13_a_deletion_takes_away_all_that_it_can_before_telling_what_it_could_n
     let left = super::invented::paths(scratch.path());
     let left: Vec<_> = left.iter().filter(|path| path.contains("m1/")).collect();
     assert_eq!(left, [&format!("{M1}/gone")]);
+}
+
+/// A disk without room answers, so what it does not read is still damage.
+#[test]
+fn sto_4_13_what_cannot_be_read_is_damaged_also_in_a_full_disk() {
+    let scratch = storage();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let (directory, _) = open_closed(scratch.path(), disk.clone());
+    disk.leave_places(0);
+    disk.put(Fault::Unreadable("m1/000000000002"));
+    assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)));
+}
+
+/// That there is no room goes before what is strange, because with room more can be taken away.
+#[test]
+fn sto_4_13_a_deletion_with_something_strange_has_its_room_too() {
+    let blobs = "blobs/mission/m1/a folder";
+    for calls in 0.. {
+        let scratch = storage();
+        fs::create_dir(scratch.path().join(blobs)).unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let (directory, _) = open_closed(scratch.path(), disk.clone());
+        disk.put(Fault::Once(calls, ErrorKind::StorageFull));
+        assert_eq!(
+            directory.delete(&stream("m1")),
+            Err(damaged(blobs)),
+            "{calls} calls"
+        );
+        let left = super::invented::paths(scratch.path());
+        let left = left.iter().filter(|path| path.contains("m1/"));
+        assert_eq!(left.count(), 1, "{calls} calls");
+        if !disk.failed() {
+            return;
+        }
+    }
+}
+
+#[test]
+fn sto_1_4_the_reserve_is_not_made_where_a_link_leads() {
+    let scratch = storage();
+    let elsewhere = Scratch::new();
+    let reserve = scratch.path().join("reserve");
+    fs::remove_dir_all(&reserve).unwrap();
+    link(elsewhere.path(), &reserve);
+    let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+    assert_eq!(closed, ["reserve"]);
+    the_rest_works(&directory);
+    assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0);
 }
 
 /// Otherwise its blobs would go and its events would stay.

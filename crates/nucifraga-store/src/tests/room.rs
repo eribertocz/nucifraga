@@ -262,11 +262,13 @@ fn sto_1_10_after_a_deletion_only_the_last_files_are_made_again() {
     assert_eq!(last(), [false, false], "nothing fits any more");
     one.disk.put(Fault::None);
     one.disk.leave_space(usize::MAX);
+    assert!(last_act(&one.directory, "m1", 1));
+    assert_eq!(last(), [false, false], "it was not one of theirs");
     assert_eq!(one.directory.delete(&stream("m2")), Ok(()));
     assert_eq!(last(), [true, true]);
     assert!(!one.reserve.join("space").exists());
     one.clock.0.put(instant("2026-12-23T10:00:10.000Z"));
-    written(&one.directory, "m1", 1, &["b"]);
+    written(&one.directory, "m1", 2, &["b"]);
     assert!(is_whole(&one.reserve));
 }
 
@@ -353,8 +355,10 @@ fn sto_1_10_a_reserve_that_lacks_a_file_is_made_again() {
     let storage = one.reserve.parent().unwrap().to_owned();
     drop(one.directory);
     fs::remove_file(one.reserve.join("2")).unwrap();
+    fs::write(one.reserve.join("3"), "it is not empty").unwrap();
     drop(open_on(&storage, SystemDisk).unwrap());
     assert!(is_whole(&one.reserve));
+    assert_eq!(fs::read(one.reserve.join("3")).unwrap(), b"");
 }
 
 /// Of the right length, and nothing kept: as a copy leaves it that passes over the zeros.
@@ -371,4 +375,18 @@ fn sto_1_10_a_reserve_without_its_space_is_made_again() {
     assert_eq!(fs::metadata(&space).unwrap().blocks(), 0);
     drop(open_on(scratch.path(), SystemDisk).unwrap());
     assert!(fs::metadata(&space).unwrap().blocks() > 0);
+}
+
+/// Not even when it is told after the file has its name: then nothing is written again.
+#[test]
+fn sto_1_10_that_there_is_no_room_is_never_told_as_damage() {
+    for calls in 0.. {
+        let one = tried();
+        one.disk.put(Fault::Once(calls, ErrorKind::StorageFull));
+        let answer = append(&one.directory, "m1", 1, &["b"]);
+        if answer.is_ok() {
+            return;
+        }
+        assert_eq!(answer, Err(StoreFailure::Unavailable), "{calls} calls");
+    }
 }
