@@ -64,27 +64,43 @@ fn folder(place: &Path) {
     fs::create_dir(place).unwrap();
 }
 
+fn link_to_a_folder(place: &Path) {
+    fs::remove_file(place).unwrap();
+    link(place.parent().unwrap(), place);
+}
+
 /// Everything that may be in the place of a file on this system.
 fn exchanges() -> Vec<(&'static str, Exchange)> {
-    let mut exchanges: Vec<(&str, Exchange)> = vec![("a folder", folder)];
-    #[cfg(unix)]
-    {
-        exchanges.push(("a link to nothing", |place| {
+    let everywhere: [(&str, Exchange); 2] = [
+        ("a folder", folder),
+        ("a link to a folder", link_to_a_folder),
+    ];
+    everywhere.into_iter().chain(only_here()).collect()
+}
+
+#[cfg(windows)]
+fn only_here() -> [(&'static str, Exchange); 0] {
+    []
+}
+
+#[cfg(unix)]
+fn only_here() -> [(&'static str, Exchange); 3] {
+    [
+        ("a link to nothing", |place| {
             fs::remove_file(place).unwrap();
-            std::os::unix::fs::symlink("nothing", place).unwrap();
-        }));
-        exchanges.push(("a link to a good batch", |place| {
+            link(Path::new("nothing"), place);
+        }),
+        ("a link to a good batch", |place| {
             let good = place.with_file_name(".kept");
             fs::rename(place, &good).unwrap();
-            std::os::unix::fs::symlink(good, place).unwrap();
-        }));
-        exchanges.push(("a pipe", |place| {
+            link(&good, place);
+        }),
+        ("a pipe", |place| {
             fs::remove_file(place).unwrap();
             let made = std::process::Command::new("mkfifo").arg(place).status();
             assert!(made.unwrap().success());
-        }));
-    }
-    exchanges
+        }),
+    ]
 }
 
 #[test]
