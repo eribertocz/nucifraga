@@ -8,12 +8,15 @@ use nucifraga_contracts::types::stored_event_1::{StoredEventBody, StoredEventBod
 use nucifraga_contracts::{Hash, Identifier, Json, List, Object, Refusal, UtcInstant, Whole};
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{Appended, EventNumber, Known, NoRandomness, Randomness, Room, StreamName};
-use nucifraga_store::{ClosedEvent, Directory, Disk, Outside, Settings};
+use nucifraga_store::{ClosedEvent, Directory, Disk, Outside, ReserveSize, Settings};
 
 use crate::Outcome;
 
 /// Small, so that each copy has little to write.
-pub(crate) const RESERVE: usize = 1000;
+pub(crate) const RESERVE: ReserveSize = ReserveSize {
+    bytes: 1000,
+    files: 3,
+};
 /// Of many blocks. An event is short, and a file system may keep it beside its name.
 static BLOB: [u8; 100_000] = [7; 100_000];
 
@@ -129,7 +132,11 @@ impl Randomness for Chance {
     }
 }
 
-pub(crate) fn open(folder: &Path, disk: impl Disk + 'static, reserve: usize) -> Outcome<Directory> {
+pub(crate) fn open(
+    folder: &Path,
+    disk: impl Disk + 'static,
+    reserve: ReserveSize,
+) -> Outcome<Directory> {
     let settings = Settings {
         path: folder.join("storage"),
         replica: Identifier::ours("r1").map_err(refused)?,
@@ -141,7 +148,11 @@ pub(crate) fn open(folder: &Path, disk: impl Disk + 'static, reserve: usize) -> 
         clock: Box::new(FixedClock::at(now)),
         randomness: Box::new(Chance),
     };
-    Directory::open(settings, outside).map_err(|failure| format!("{failure:?}").into())
+    let opened = Directory::open(settings, outside).map_err(|failure| format!("{failure:?}"))?;
+    match opened.closed.first() {
+        Some(path) => Err(format!("{} stays closed", path.as_str()).into()),
+        None => Ok(opened.directory),
+    }
 }
 
 pub(crate) fn stream(place: usize) -> Outcome<StreamName> {

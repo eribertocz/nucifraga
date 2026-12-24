@@ -2,90 +2,156 @@
 
 use std::io::{self, ErrorKind};
 
+use nucifraga_contracts::UtcInstant;
 use nucifraga_ports::Room;
 
-use crate::files::{Files, STORAGE, found};
+use crate::disk::Thing;
+use crate::files::{Files, found};
 use crate::layout::RESERVE;
 
-/// The file that keeps some space taken, to have it when there is no more.
+/// Between two times that it is made again because something else has to be written.
+const SECONDS_BETWEEN_TIMES: i64 = 10;
+const SECONDS_OF_DAY: i64 = 86_400;
+
+/// The file with the space. The others are empty and are named by their number.
+const SPACE: &str = "space";
+
+/// How much room is kept.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ReserveSize {
+    /// The space.
+    pub bytes: usize,
+    /// How many files, because a disk may have no more of them and still have space.
+    pub files: usize,
+}
+
+/// The folder that keeps some room taken, to have it when there is no more.
 pub(crate) struct Reserve {
-    bytes: usize,
+    size: ReserveSize,
     state: State,
 }
 
-#[derive(Clone, Copy, Eq, PartialEq)]
 enum State {
-    Kept,
-    Released,
+    Whole,
+    /// Some of it is missing, and only the last acts are written.
+    Short {
+        /// When it was last tried to make it.
+        tried: Option<UtcInstant>,
+    },
 }
 
 impl Reserve {
-    /// Makes it of this size, if it was not, or if there is space.
+    /// One that nobody has looked at yet. What there is of it may already be released.
+    pub(crate) fn new(size: ReserveSize) -> Self {
+        let state = State::Short { tried: None };
+        Self { size, state }
+    }
+
+    /// Makes it if it is not whole. Without room for it, it stays short.
     ///
     /// # Errors
     ///
     /// The disk refuses it for another reason.
-    pub(crate) fn open(files: &Files, bytes: usize) -> io::Result<Self> {
-        let path = files.at(RESERVE);
-        let length = found(files.disk.length(&path))?;
-        let is_whole = length.is_some_and(|length| usize::try_from(length) == Ok(bytes));
-        let mut reserve = Self {
-            bytes,
-            state: State::Kept,
+    pub(crate) fn complete(&mut self, files: &Files, now: &UtcInstant) -> io::Result<()> {
+        if matches!(self.state, State::Whole) {
+            return Ok(());
+        }
+        if self.is_whole(files)? {
+            self.state = State::Whole;
+            return Ok(());
+        }
+        self.state = State::Short {
+            tried: Some(now.clone()),
         };
-        if is_whole {
-            return Ok(reserve);
-        }
-        if length.is_some() {
-            files.disk.remove(&path)?;
-        }
-        reserve.state = State::Released;
-        match reserve.make(files) {
-            Err(full) if is_full(&full) => Ok(reserve),
-            made => made.map(|()| reserve),
+        match self.make(files) {
+            Err(full) if is_full(&full) => Ok(()),
+            made => made.map(|()| self.state = State::Whole),
         }
     }
 
-    /// Writes, and if there is no space releases the file. From then on only the last acts are written, until there is
-    /// space to make it again.
+    /// Writes. If there is no room, it releases all that it keeps, and from then on only the last acts are written, until
+    /// it is whole again.
     ///
     /// # Errors
     ///
-    /// Those of what is written, or there is no space for it.
+    /// Those of what is written, or there is no room for it.
     pub(crate) fn write<T>(
         &mut self,
         files: &Files,
+        now: &UtcInstant,
         room: Room,
         write: impl Fn() -> io::Result<T>,
     ) -> io::Result<T> {
-        if self.state == State::Released && room == Room::Common {
-            self.make(files)?;
+        if room == Room::Common && !self.admits_all(files, now)? {
+            return Err(ErrorKind::StorageFull.into());
         }
         match write() {
-            Err(full) if is_full(&full) && self.state == State::Kept => {
-                self.release(files)?;
+            Err(full) if is_full(&full) => {
+                self.state = State::Short {
+                    tried: Some(now.clone()),
+                };
+                let released = release(files)?;
                 match room {
-                    Room::Common => Err(full),
-                    Room::LastActs => write(),
+                    Room::LastActs if released => write(),
+                    _ => Err(full),
                 }
             }
             written => written,
         }
     }
 
-    /// Its bytes are written: a file of only a size takes no space.
-    fn make(&mut self, files: &Files) -> io::Result<()> {
-        files.place(STORAGE, RESERVE, &vec![0; self.bytes])?;
-        self.state = State::Kept;
-        Ok(())
+    /// Whether it is whole, after making it again if it is time.
+    fn admits_all(&mut self, files: &Files, now: &UtcInstant) -> io::Result<bool> {
+        if let State::Short { tried } = &self.state
+            && tried.as_ref().is_none_or(|tried| is_time(tried, now))
+        {
+            self.complete(files, now)?;
+        }
+        Ok(matches!(self.state, State::Whole))
     }
 
-    /// The folder is flushed because some systems give back the space only then.
-    fn release(&mut self, files: &Files) -> io::Result<()> {
-        found(files.disk.remove(&files.at(RESERVE)))?;
-        self.state = State::Released;
-        files.disk.flush_folder(&files.storage)
+    /// Its size is not enough: a copy may have left out what is empty, and then it keeps nothing.
+    fn is_whole(&self, files: &Files) -> io::Result<bool> {
+        let names = files.names(RESERVE)?;
+        let space = found(files.disk.look(&files.at(RESERVE).join(SPACE)))?;
+        let bytes = u64::try_from(self.size.bytes).map_err(io::Error::other)?;
+        let has_space = matches!(space, Some(Thing::File { length, allocated })
+            if length == bytes && allocated >= bytes);
+        Ok(has_space && names.len() == self.size.files.saturating_add(1))
     }
+
+    /// Without room for all, what was made stays, and is released like the whole.
+    fn make(&self, files: &Files) -> io::Result<()> {
+        files.settle(RESERVE)?;
+        release(files)?;
+        let folder = files.at(RESERVE);
+        let space = files
+            .disk
+            .create(&folder.join(SPACE), &vec![0; self.size.bytes])?;
+        files.disk.flush(space)?;
+        for number in 1..=self.size.files {
+            // Being there is all that it has to do, and the folder is flushed after the last one.
+            files
+                .disk
+                .create(&folder.join(number.to_string()), b"")
+                .map(drop)?;
+        }
+        files.disk.flush_folder(&folder)
+    }
+}
+
+/// Takes away whatever there is, and says whether there was something. The folder is flushed because some systems give back
+/// the room only then.
+fn release(files: &Files) -> io::Result<bool> {
+    let names = files.names(RESERVE)?;
+    let folder = files.at(RESERVE);
+    for name in &names {
+        files.disk.remove(&folder.join(name))?;
+    }
+    if !names.is_empty() {
+        files.disk.flush_folder(&folder)?;
+    }
+    Ok(!names.is_empty())
 }
 
 fn is_full(failure: &io::Error) -> bool {
@@ -93,4 +159,19 @@ fn is_full(failure: &io::Error) -> bool {
         failure.kind(),
         ErrorKind::StorageFull | ErrorKind::QuotaExceeded
     )
+}
+
+/// Of the day only its seconds are looked at. A clock that goes back, or another day, only makes it be tried before.
+fn is_time(tried: &UtcInstant, now: &UtcInstant) -> bool {
+    let passed = second_of_day(now).saturating_sub(second_of_day(tried));
+    passed.rem_euclid(SECONDS_OF_DAY) >= SECONDS_BETWEEN_TIMES
+}
+
+/// Of `YYYY-MM-DDTHH:MM:SS.mmmZ`.
+fn second_of_day(instant: &UtcInstant) -> i64 {
+    let time = instant.as_str().get(11..19).unwrap_or_default();
+    let parts = time.split(':').filter_map(|part| part.parse::<i64>().ok());
+    parts.fold(0, |total, part| {
+        total.saturating_mul(60).saturating_add(part)
+    })
 }

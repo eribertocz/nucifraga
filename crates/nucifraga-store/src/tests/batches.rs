@@ -7,7 +7,8 @@ use nucifraga_contracts::types::stored_event_1::StoredEvent;
 use nucifraga_contracts::{Hash, Identifier, List, Shape, UtcInstant};
 use nucifraga_ports::{Appended, StoreFailure};
 
-use super::invented::{Scratch, append, events, known, open, read, stream, written};
+use super::forgetful::{Fault, ForgetfulDisk};
+use super::invented::{Scratch, append, events, known, open, open_on, read, stream, written};
 use crate::batch::{self, End, Signature};
 use crate::summed::summed;
 
@@ -139,17 +140,20 @@ fn fmt_3_2_an_event_has_at_most_1_mib_as_it_is_stored() {
     }
 }
 
-/// It is not read whole to know it.
+/// It is not read to know it.
 #[test]
 fn fmt_3_2_a_file_longer_than_any_batch_is_damaged() {
     let scratch = Scratch::new();
-    let directory = open(scratch.path()).unwrap();
-    written(&directory, "m1", 0, &["a"]);
-    drop(directory);
     let path = format!("{FOLDER}/000000000001");
-    fs::write(scratch.path().join(&path), vec![b'a'; (8 << 20) + 1]).unwrap();
-    let damaged = StoreFailure::Damaged(crate::layout::path(&path));
-    assert_eq!(read(&open(scratch.path()).unwrap(), "m1"), Err(damaged));
+    written(&open(scratch.path()).unwrap(), "m1", 0, &["a"]);
+    for (length, is_read) in [(8 << 20, true), ((8 << 20) + 1, false)] {
+        fs::write(scratch.path().join(&path), vec![b'a'; length]).unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        let damaged = StoreFailure::Damaged(crate::layout::path(&path));
+        assert_eq!(read(&directory, "m1"), Err(damaged));
+        assert_eq!(disk.bytes_read() >= length, is_read);
+    }
 }
 
 /// A long stream comes in several answers, and each one follows the one before it.

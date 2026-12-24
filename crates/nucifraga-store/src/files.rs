@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use nucifraga_ports::Randomness;
 
 use crate::Disk;
+use crate::disk::Thing;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
 pub(crate) const UNFINISHED: &str = ".tmp-";
@@ -22,6 +23,7 @@ pub(crate) enum Placed {
     Taken,
 }
 
+/// The folder of the storage may be a link. Inside it none is followed.
 pub(crate) struct Files {
     pub(crate) storage: PathBuf,
     pub(crate) disk: Box<dyn Disk>,
@@ -35,6 +37,65 @@ impl Files {
         names.fold(self.storage.clone(), |path, name| path.join(name))
     }
 
+    /// Whether a folder exists.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it: with `NotADirectory`, it or one that leads to it is something else.
+    pub(crate) fn has_folder(&self, folder: &str) -> io::Result<bool> {
+        let mut path = self.storage.clone();
+        for name in folder.split('/').filter(|name| !name.is_empty()) {
+            path.push(name);
+            match found(self.disk.look(&path))? {
+                Some(Thing::Folder) => {}
+                Some(_) => return Err(ErrorKind::NotADirectory.into()),
+                None => return Ok(false),
+            }
+        }
+        Ok(true)
+    }
+
+    /// What a folder holds. One that does not exist holds nothing.
+    ///
+    /// # Errors
+    ///
+    /// Those of `has_folder`.
+    pub(crate) fn names(&self, folder: &str) -> io::Result<Vec<String>> {
+        if self.has_folder(folder)? {
+            self.disk.names(&self.at(folder))
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    /// What a file holds, if it exists.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it, or it is something else, which is not opened because it may never answer; with
+    /// `FileTooLarge`, it has more than `most` bytes, and it is not read.
+    pub(crate) fn read(
+        &self,
+        folder: &str,
+        name: &str,
+        most: usize,
+    ) -> io::Result<Option<Vec<u8>>> {
+        if !self.has_folder(folder)? {
+            return Ok(None);
+        }
+        let path = self.at(folder).join(name);
+        match found(self.disk.look(&path))? {
+            None => Ok(None),
+            Some(Thing::File { length, .. })
+                if usize::try_from(length).is_ok_and(|it| it <= most) =>
+            {
+                self.disk.read(&path).map(Some)
+            }
+            Some(Thing::File { .. }) => Err(ErrorKind::FileTooLarge.into()),
+            Some(Thing::Folder | Thing::Strange) => Err(ErrorKind::IsADirectory.into()),
+        }
+    }
+
     /// Writes a file with a name that nobody has, in a folder that is on disk.
     ///
     /// # Errors
@@ -42,6 +103,9 @@ impl Files {
     /// The disk refuses it. If it is because it has no space, nothing was written. Otherwise the file was not confirmed,
     /// although it may be there, and then it is whole.
     pub(crate) fn place(&self, folder: &str, name: &str, content: &[u8]) -> io::Result<Placed> {
+        if !self.has_folder(folder)? {
+            return Err(ErrorKind::NotFound.into());
+        }
         let folder = self.at(folder);
         let unfinished = folder.join(self.unfinished_name()?);
         let written = self.disk.create(&unfinished, content);
@@ -63,7 +127,8 @@ impl Files {
     }
 
     /// Makes what is missing of a folder, and leaves on disk all its names and those that lead to it. A process that was
-    /// killed may have left names that everybody sees and that a cut of the power would take.
+    /// killed, or a call that failed, may have left names that everybody sees and that a cut of the power would take. Whoever
+    /// calls has looked with `has_folder` at what there is.
     ///
     /// # Errors
     ///
@@ -73,47 +138,40 @@ impl Files {
         for name in folder.split('/') {
             let above = path.clone();
             path.push(name);
-            match self.disk.make_folder(&path) {
-                Err(made) if made.kind() == ErrorKind::AlreadyExists => {}
-                made => made?,
+            if found(self.disk.look(&path))?.is_none() {
+                self.disk.make_folder(&path)?;
             }
             self.disk.flush_folder(&above)?;
         }
         self.disk.flush_folder(&path)
     }
 
-    /// What a folder holds. One that does not exist holds nothing.
+    /// Leaves on disk that a folder does not exist: another one that was there may only seem to have gone.
     ///
     /// # Errors
     ///
     /// The disk refuses it.
-    pub(crate) fn names(&self, folder: &str) -> io::Result<Vec<String>> {
-        Ok(found(self.disk.names(&self.at(folder)))?.unwrap_or_default())
+    pub(crate) fn settle_missing(&self, folder: &str) -> io::Result<()> {
+        let path = self.at(folder);
+        for above in path.ancestors().skip(1) {
+            if found(self.disk.flush_folder(above))?.is_some() {
+                break;
+            }
+        }
+        Ok(())
     }
 
-    /// Whether there is a file or a folder with this path.
-    ///
-    /// # Errors
-    ///
-    /// The disk refuses it.
-    pub(crate) fn has(&self, inside: &str) -> io::Result<bool> {
-        Ok(found(self.disk.length(&self.at(inside)))?.is_some())
-    }
-
-    /// Takes away a folder that is empty, if it is there, and leaves it so on disk. It may have been taken away before by a
-    /// process that was killed, and then a cut of the power would bring it back.
+    /// Takes away a folder that is empty, if it is there, and leaves it so on disk.
     ///
     /// # Errors
     ///
     /// The disk refuses it.
     pub(crate) fn remove_folder(&self, folder: &str) -> io::Result<()> {
-        let path = self.at(folder);
-        found(self.disk.remove_folder(&path))?;
-        let above = path.parent().unwrap_or(&self.storage);
-        found(self.disk.flush_folder(above)).map(drop)
+        found(self.disk.remove_folder(&self.at(folder)))?;
+        self.settle_missing(folder)
     }
 
-    /// Shows whether the disk gives a second name to a file, without which nothing is placed.
+    /// Shows whether the disk gives a second name to a file, without which nothing is placed. It leaves nothing behind.
     ///
     /// # Errors
     ///
@@ -121,10 +179,13 @@ impl Files {
     pub(crate) fn try_links(&self) -> io::Result<()> {
         let [one, other] = [self.unfinished_name()?, self.unfinished_name()?];
         let [one, other] = [self.at(&one), self.at(&other)];
-        self.disk.flush(self.disk.create(&one, b"")?)?;
-        self.disk.link(&one, &other)?;
-        self.disk.remove(&one)?;
-        self.disk.remove(&other)
+        let created = self.disk.create(&one, b"");
+        let linked = created
+            .and_then(|file| self.disk.flush(file))
+            .and_then(|()| self.disk.link(&one, &other));
+        let removed = [&one, &other].map(|path| found(self.disk.remove(path)));
+        linked?;
+        removed.into_iter().try_for_each(|one| one.map(drop))
     }
 
     fn unfinished_name(&self) -> io::Result<String> {

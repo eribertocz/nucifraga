@@ -1,0 +1,280 @@
+//! Damage stays where it is (STO-4.13): it closes only what is damaged, with its path, and never prevents the start.
+
+use std::fs;
+use std::path::Path;
+
+use nucifraga_contracts::Hash;
+use nucifraga_ports::{Appended, EventNumber, Room, StoreFailure};
+
+use super::forgetful::{Fault, ForgetfulDisk};
+use super::invented::{Chance, Scratch, append, clock, opened, read, said, stream, written};
+use crate::layout::path;
+use crate::{Directory, Disk, Opened, SystemDisk};
+
+const M1: &str = "streams/mission/m1";
+const SECOND: &str = "streams/mission/m1/000000000002";
+
+fn damaged(text: &str) -> StoreFailure {
+    StoreFailure::Damaged(path(text))
+}
+
+/// The storage, and the paths that it says that stay closed.
+fn open_closed(storage: &Path, disk: impl Disk + 'static) -> (Directory, Vec<String>) {
+    let Opened { directory, closed } = opened(storage, disk, Chance, clock()).unwrap();
+    let closed = closed.iter().map(|path| path.as_str().to_owned());
+    (directory, closed.collect())
+}
+
+/// Two streams, of which `m1` has three batches, and a blob each.
+fn storage() -> Scratch {
+    let scratch = Scratch::new();
+    let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+    assert!(closed.is_empty());
+    for text in ["a", "b", "c"].iter().enumerate() {
+        written(&directory, "m1", i64::try_from(text.0).unwrap(), &[text.1]);
+    }
+    written(&directory, "m2", 0, &["a"]);
+    for id in ["m1", "m2"] {
+        directory
+            .keep(&stream(id), Room::Common, b"a blob")
+            .unwrap();
+    }
+    scratch
+}
+
+/// The other stream is read, written and deleted.
+fn the_rest_works(directory: &Directory) {
+    let after = i64::try_from(said(directory, "m2").unwrap().len()).unwrap();
+    written(directory, "m2", after, &["more"]);
+    assert!(
+        directory
+            .blob(&stream("m2"), &Hash::of_bytes(b"a blob"))
+            .unwrap()
+            .is_some()
+    );
+    written(directory, "m3", 0, &["a"]);
+    assert_eq!(directory.delete(&stream("m3")), Ok(()));
+}
+
+/// Puts something else in the place of a file or of a folder.
+type Exchange = fn(&Path);
+
+fn folder(place: &Path) {
+    fs::remove_file(place).unwrap();
+    fs::create_dir(place).unwrap();
+}
+
+/// Everything that may be in the place of a file on this system.
+fn exchanges() -> Vec<(&'static str, Exchange)> {
+    let mut exchanges: Vec<(&str, Exchange)> = vec![("a folder", folder)];
+    #[cfg(unix)]
+    {
+        exchanges.push(("a link to nothing", |place| {
+            fs::remove_file(place).unwrap();
+            std::os::unix::fs::symlink("nothing", place).unwrap();
+        }));
+        exchanges.push(("a link to a good batch", |place| {
+            let good = place.with_file_name(".kept");
+            fs::rename(place, &good).unwrap();
+            std::os::unix::fs::symlink(good, place).unwrap();
+        }));
+        exchanges.push(("a pipe", |place| {
+            fs::remove_file(place).unwrap();
+            let made = std::process::Command::new("mkfifo").arg(place).status();
+            assert!(made.unwrap().success());
+        }));
+    }
+    exchanges
+}
+
+#[test]
+fn sto_4_13_what_is_not_a_file_in_the_place_of_a_batch_closes_only_its_stream() {
+    for (what, exchange) in exchanges() {
+        let scratch = storage();
+        exchange(&scratch.path().join(SECOND));
+        let (directory, _) = open_closed(scratch.path(), SystemDisk);
+        assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)), "{what}");
+        // From when it is seen, nobody writes in it.
+        assert_eq!(
+            append(&directory, "m1", 3, &["d"]),
+            Err(damaged(SECOND)),
+            "{what}"
+        );
+        let kept = directory.keep(&stream("m1"), Room::LastActs, b"other");
+        assert_eq!(kept, Err(damaged(SECOND)), "{what}");
+        the_rest_works(&directory);
+    }
+}
+
+#[test]
+fn sto_4_13_what_is_not_a_file_in_the_place_of_a_blob_closes_only_that_blob() {
+    let name = Hash::of_bytes(b"a blob");
+    let blob = format!("blobs/mission/m1/{}", name.as_str());
+    for (what, exchange) in exchanges() {
+        let scratch = storage();
+        exchange(&scratch.path().join(&blob));
+        let (directory, _) = open_closed(scratch.path(), SystemDisk);
+        assert_eq!(
+            directory.blob(&stream("m1"), &name),
+            Err(damaged(&blob)),
+            "{what}"
+        );
+        written(&directory, "m1", 3, &["d"]);
+        the_rest_works(&directory);
+    }
+}
+
+#[test]
+fn sto_4_13_what_may_not_be_read_is_damaged_and_not_a_disk_that_does_not_answer() {
+    for (name, closed) in [("m1/000000000002", SECOND), ("m1", M1)] {
+        let scratch = storage();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied(name));
+        let (directory, told) = open_closed(scratch.path(), disk);
+        // A folder that may not be read is seen by the start.
+        assert_eq!(told.contains(&M1.to_owned()), name == "m1");
+        assert_eq!(read(&directory, "m1"), Err(damaged(closed)));
+        the_rest_works(&directory);
+    }
+}
+
+/// Of a stream, of a kind, of what was never whole and of the first level.
+#[test]
+fn sto_4_13_nothing_strange_prevents_the_start_and_it_tells_which_one() {
+    for (strange, is_folder) in [
+        (M1, false),
+        ("streams/mission/x9", false),
+        ("blobs/mission/m1", false),
+        ("streams/watch", false),
+        ("blobs/watch", false),
+        ("streams/mission/m1/.tmp-1", true),
+        ("blobs/mission/m1/.tmp-1", true),
+        (".tmp-1", true),
+    ] {
+        let scratch = storage();
+        let place = scratch.path().join(strange);
+        if is_folder {
+            fs::create_dir(&place).unwrap();
+        } else {
+            if place.is_dir() {
+                fs::remove_dir_all(&place).unwrap();
+            }
+            fs::write(&place, "of somebody").unwrap();
+        }
+        for _ in ["the first time", "again"] {
+            let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+            assert_eq!(closed, [strange]);
+            if strange.starts_with(M1) {
+                assert_eq!(append(&directory, "m1", 3, &["d"]), Err(damaged(strange)));
+            }
+            the_rest_works(&directory);
+        }
+    }
+}
+
+#[test]
+fn sto_4_13_a_deletion_that_cannot_be_ended_closes_only_its_stream() {
+    let scratch = storage();
+    let strange = format!("{M1}/a folder");
+    fs::create_dir(scratch.path().join(&strange)).unwrap();
+    let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+    assert!(closed.is_empty(), "nothing was half done");
+    assert_eq!(directory.delete(&stream("m1")), Err(damaged(&strange)));
+    drop(directory);
+    for _ in ["the first time", "again"] {
+        let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+        assert_eq!(closed, [strange.as_str()]);
+        assert_eq!(read(&directory, "m1"), Err(damaged(&strange)));
+        assert_eq!(append(&directory, "m1", 0, &["a"]), Err(damaged(&strange)));
+        the_rest_works(&directory);
+    }
+    // Whoever takes away what is strange can delete it.
+    fs::remove_dir(scratch.path().join(&strange)).unwrap();
+    let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+    assert!(closed.is_empty());
+    written(&directory, "m1", 0, &["a"]);
+}
+
+/// Deleting it is one of the two ways of solving it.
+#[test]
+fn sto_4_13_a_damaged_stream_is_deleted_and_begins_again() {
+    let scratch = storage();
+    fs::write(scratch.path().join(SECOND), "").unwrap();
+    let (directory, _) = open_closed(scratch.path(), SystemDisk);
+    assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)));
+    assert_eq!(directory.delete(&stream("m1")), Ok(()));
+    let answer = append(&directory, "m1", 0, &["a"]).unwrap();
+    assert_eq!(answer, Appended::Written(EventNumber::new(1).unwrap()));
+}
+
+/// A name that is not text is not one of ours, and it does not hide that the folder is still there.
+#[cfg(target_os = "linux")]
+#[test]
+fn sto_4_13_a_name_that_is_not_text_is_told_when_its_stream_is_deleted() {
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = storage();
+    let name = std::ffi::OsStr::from_bytes(b"a\xff");
+    fs::write(scratch.path().join(M1).join(name), "").unwrap();
+    let (directory, _) = open_closed(scratch.path(), SystemDisk);
+    assert_eq!(directory.delete(&stream("m1")), Err(damaged(M1)));
+}
+
+#[cfg(unix)]
+fn link(target: &Path, place: &Path) {
+    std::os::unix::fs::symlink(target, place).unwrap();
+}
+
+/// A junction, which any user can make.
+#[cfg(windows)]
+fn link(target: &Path, place: &Path) {
+    // `mklink` takes for an option what follows a `/`.
+    let paths = [place, target].map(|path| path.components().collect::<std::path::PathBuf>());
+    let mut command = std::process::Command::new("cmd");
+    let made = command.args(["/c", "mklink", "/J"]).args(paths).output();
+    assert!(made.unwrap().status.success());
+}
+
+#[test]
+fn sto_1_4_no_link_is_followed_inside_the_storage() {
+    for linked in ["streams/mission", "blobs/mission"] {
+        for at_start in [true, false] {
+            let scratch = storage();
+            let folder = scratch.path().join(linked);
+            let exchange = || {
+                fs::remove_dir_all(folder.join("m1")).unwrap();
+                link(&folder.join("m2"), &folder.join("m1"));
+            };
+            if at_start {
+                exchange();
+            }
+            let (directory, closed) = open_closed(scratch.path(), SystemDisk);
+            let path = format!("{linked}/m1");
+            if at_start {
+                assert_eq!(closed, [path.as_str()]);
+            } else {
+                written(&directory, "m1", 3, &["d"]);
+                exchange();
+            }
+            let blob = directory.keep(&stream("m1"), Room::Common, b"never");
+            let event = append(&directory, "m1", 4, &["never"]);
+            if linked.starts_with("blobs") {
+                assert_eq!(blob, Err(damaged(&path)));
+            } else {
+                assert!(event.is_err());
+            }
+            assert_eq!(directory.delete(&stream("m1")), Err(damaged(&path)));
+            assert_eq!(said(&directory, "m2").unwrap(), ["a"]);
+            the_rest_works(&directory);
+        }
+    }
+}
+
+#[test]
+fn sto_1_4_the_folder_of_the_storage_may_be_a_link() {
+    let scratch = Scratch::new();
+    let [place, linked] = ["place", "linked"].map(|name| scratch.path().join(name));
+    fs::create_dir(&place).unwrap();
+    link(&place, &linked);
+    let (directory, _) = open_closed(&linked, SystemDisk);
+    written(&directory, "m1", 0, &["a"]);
+    assert!(place.join("streams/mission/m1").exists());
+}

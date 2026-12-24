@@ -49,8 +49,10 @@ fn main() -> Outcome<()> {
         }
         match (forgets, faults.is_empty()) {
             (Forgets::Nothing, false) => return Err("this system loses what it confirmed".into()),
-            (Forgets::ToFlush, true) => {
-                return Err("nothing is lost without flushing: these cuts prove nothing".into());
+            (Forgets::ToFlushFolders | Forgets::ToFlush, true) => {
+                return Err(
+                    "nothing is lost without flushing the folders: these cuts prove nothing".into(),
+                );
             }
             _ => {}
         }

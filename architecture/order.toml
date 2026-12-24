@@ -107,14 +107,18 @@ maximum = 12000
 [marked]
 files = [
     "crates/nucifraga-store/src/batch.rs",
+    "crates/nucifraga-store/src/begin.rs",
     "crates/nucifraga-store/src/deletion.rs",
     "crates/nucifraga-store/src/directory.rs",
     "crates/nucifraga-store/src/disk.rs",
     "crates/nucifraga-store/src/files.rs",
+    "crates/nucifraga-store/src/layout.rs",
     "crates/nucifraga-store/src/lock.rs",
     "crates/nucifraga-store/src/open.rs",
     "crates/nucifraga-store/src/reading.rs",
+    "crates/nucifraga-store/src/refusal.rs",
     "crates/nucifraga-store/src/room.rs",
+    "crates/nucifraga-store/src/streams.rs",
     "crates/nucifraga-store/src/summed.rs",
 ]
 maximum = 6000

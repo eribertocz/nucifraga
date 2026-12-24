@@ -1,28 +1,23 @@
-//! How the storage begins, the first time and the others (STO-1.4, FMT-3.6).
+//! How the storage is opened (STO-1.4, STO-4.13).
 
-use std::collections::BTreeMap;
-use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::io;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::{Code, Identifier, Word};
-use nucifraga_ports::{Clock, Randomness, StoreFailure, StoredPath, StreamName};
-use uuid::Builder;
+use nucifraga_ports::{Clock, Randomness, Room, StoreFailure, StoredPath, StreamName};
 
-use crate::directory::{State, unavailable};
-use crate::files::{Files, STORAGE, UNFINISHED, found};
-use crate::layout::{self, FORMAT, INSTALLATION, LOCK, RESERVE, damaged};
+use crate::begin::{self, Format};
+use crate::deletion::remove;
+use crate::directory::State;
+use crate::files::{Files, STORAGE, UNFINISHED};
+use crate::layout::{self, RESERVE};
 use crate::lock::Lock;
-use crate::room::Reserve;
-use crate::summed::summed;
+use crate::refusal::{refused, unavailable};
+use crate::room::{Reserve, ReserveSize};
+use crate::streams::Streams;
 use crate::{Directory, Disk};
-
-/// The version of the layout that this program writes and reads.
-const LAYOUT: u64 = 1;
-
-/// What the first level may hold before the storage begins, besides what was half done.
-const BEFORE_THE_BEGINNING: [&str; 5] = [LOCK, RESERVE, INSTALLATION, "copying", "lost+found"];
 
 /// Which directory, and as whom it is written.
 pub struct Settings {
@@ -30,8 +25,8 @@ pub struct Settings {
     pub path: PathBuf,
     /// Who writes.
     pub replica: Identifier,
-    /// How many bytes are kept for the last acts of a full disk.
-    pub reserve: usize,
+    /// What is kept for the last acts of a full disk.
+    pub reserve: ReserveSize,
 }
 
 /// What it asks of the outside.
@@ -84,11 +79,12 @@ impl From<io::Error> for OpenFailure {
     }
 }
 
-/// Whether the storage has already begun.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Format {
-    Missing,
-    Ours,
+/// A storage that is open.
+pub struct Opened {
+    /// The storage.
+    pub directory: Directory,
+    /// What is damaged and what was half done and cannot be ended, by its path. It stays closed, and all the rest works.
+    pub closed: Vec<StoredPath>,
 }
 
 impl Directory {
@@ -97,126 +93,108 @@ impl Directory {
     /// # Errors
     ///
     /// Those of `OpenFailure`.
-    pub fn open(settings: Settings, outside: Outside) -> Result<Self, OpenFailure> {
+    pub fn open(settings: Settings, outside: Outside) -> Result<Opened, OpenFailure> {
         let files = Files {
             storage: settings.path,
             disk: outside.disk,
             randomness: outside.randomness,
         };
-        make(&files)?;
+        begin::make(&files)?;
         // Also before the lock, whose file is not made where a later version writes.
-        format(&files)?;
-        let lock = Lock::take(&files.at(LOCK))?;
-        files.try_links()?;
-        delete_unfinished(&files, STORAGE)?;
-        if format(&files)? == Format::Missing {
-            begin(&files)?;
+        begin::format(&files)?;
+        let lock = Lock::take(&files)?;
+        let format = begin::format(&files)?;
+        let mut closed = Vec::new();
+        let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
+        tell(unfinished, &mut closed)?;
+        let now = outside.clock.now();
+        let mut reserve = Reserve::new(settings.reserve);
+        reserve.write(&files, &now, Room::LastActs, || files.try_links())?;
+        match format {
+            Format::Missing => begin::begin(&files)?,
+            Format::Ours => begin::check_installation(&files)?,
         }
-        let state = State {
-            reserve: Reserve::open(&files, settings.reserve)?,
-            ends: BTreeMap::new(),
-        };
+        let completed = reserve.complete(&files, &now);
+        tell(completed.map_err(refused(RESERVE)), &mut closed)?;
         let directory = Self {
             files,
             clock: outside.clock,
             replica: settings.replica,
-            state: Mutex::new(state),
+            state: Mutex::new(State {
+                reserve,
+                streams: Streams::default(),
+            }),
             _lock: lock,
         };
-        directory.end_what_was_cut()?;
-        Ok(directory)
+        directory.end_what_was_cut(&mut closed)?;
+        Ok(Opened { directory, closed })
     }
 
-    /// Deletes the files that were never whole, and goes on with the deletions that were cut.
-    fn end_what_was_cut(&self) -> Result<(), OpenFailure> {
-        for stream in streams(&self.files, layout::BLOBS)? {
-            delete_unfinished(&self.files, &layout::blobs(&stream))?;
+    /// Looks at each stream and at each folder of blobs, and ends what was half done in it.
+    fn end_what_was_cut(&self, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
+        let mut state = self.state();
+        for stream in streams(&self.files, layout::BLOBS, closed)? {
+            tell(self.tidy(&layout::blobs(&stream)), closed)?;
         }
-        for stream in streams(&self.files, layout::STREAMS)? {
-            delete_unfinished(&self.files, &layout::stream(&stream))?;
-            self.end_deletion(&self.state(), &stream)?;
+        for stream in streams(&self.files, layout::STREAMS, closed)? {
+            let ended = self.tidy(&layout::stream(&stream)).and_then(|()| {
+                let is_gone = self.is_gone(&stream).map_err(unavailable)?;
+                if is_gone {
+                    self.end_deletion(&mut state, &stream)
+                } else {
+                    Ok(())
+                }
+            });
+            let ended = ended.map_err(|failure| state.streams.close(&stream, failure));
+            tell(ended, closed)?;
+        }
+        Ok(())
+    }
+
+    /// Deletes the files of a folder that were never whole, and the folder if nothing is left: a deletion that was cut at
+    /// its end leaves it so.
+    fn tidy(&self, folder: &str) -> Result<(), StoreFailure> {
+        remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
+        if self
+            .files
+            .names(folder)
+            .map_err(refused(folder))?
+            .is_empty()
+        {
+            self.files.remove_folder(folder).map_err(refused(folder))?;
         }
         Ok(())
     }
 }
 
-/// Makes the folder of the storage if the one above exists.
-fn make(files: &Files) -> io::Result<()> {
-    let made = files.disk.make_folder(&files.storage);
-    let existed = match made {
-        Err(made) if made.kind() == ErrorKind::AlreadyExists => true,
-        made => made.map(|()| false)?,
-    };
-    let above = match files.storage.parent() {
-        Some(above) if above == Path::new("") => Path::new("."),
-        Some(above) => above,
-        None => return Ok(()),
-    };
-    match files.disk.flush_folder(above) {
-        // Whoever may not write there did not make it now, nor in an earlier start that was cut.
-        Err(refused) if existed && refused.kind() == ErrorKind::PermissionDenied => Ok(()),
-        flushed => flushed,
+/// Damage closes only what is damaged: it is told, and the start goes on.
+fn tell(ended: Result<(), StoreFailure>, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
+    match ended {
+        Err(StoreFailure::Damaged(path)) => {
+            closed.push(path);
+            Ok(())
+        }
+        ended => ended,
     }
-}
-
-/// Reads the version of the layout.
-fn format(files: &Files) -> Result<Format, OpenFailure> {
-    let Some(content) = found(files.disk.read(&files.at(FORMAT)))? else {
-        return Ok(Format::Missing);
-    };
-    let version = std::str::from_utf8(&content).ok().and_then(version);
-    match version {
-        Some(LAYOUT) => Ok(Format::Ours),
-        Some(newer) if newer > LAYOUT => Err(OpenFailure::Newer),
-        _ => Err(damaged(FORMAT).into()),
-    }
-}
-
-/// The number of `nucifraga <n>` and a line feed, written in its only way.
-fn version(content: &str) -> Option<u64> {
-    let version = content.strip_prefix("nucifraga ")?.strip_suffix('\n')?;
-    let number: u64 = version.parse().ok()?;
-    (number.to_string() == version).then_some(number)
-}
-
-/// Writes the first files. `format` is the last one, so without it nothing was ever confirmed here, and it begins again.
-fn begin(files: &Files) -> Result<(), OpenFailure> {
-    let names = files.names(STORAGE)?;
-    if names
-        .iter()
-        .any(|name| !BEFORE_THE_BEGINNING.contains(&name.as_str()))
-    {
-        return Err(damaged(FORMAT).into());
-    }
-    if names.iter().any(|name| name == INSTALLATION) {
-        files.disk.remove(&files.at(INSTALLATION))?;
-    }
-    let mut random = [0; 16];
-    let filled = files.randomness.fill(&mut random);
-    filled.map_err(|_| OpenFailure::Unavailable)?;
-    let installation = Builder::from_random_bytes(random).into_uuid();
-    let installation = summed(format!("{installation}\n").as_bytes());
-    files.place(STORAGE, INSTALLATION, &installation)?;
-    let format = format!("nucifraga {LAYOUT}\n");
-    files.place(STORAGE, FORMAT, format.as_bytes())?;
-    Ok(())
-}
-
-fn delete_unfinished(files: &Files, folder: &str) -> io::Result<()> {
-    let names = files.names(folder)?;
-    let mut unfinished = names.iter().filter(|name| name.starts_with(UNFINISHED));
-    unfinished.try_for_each(|name| files.disk.remove(&files.at(&format!("{folder}/{name}"))))
 }
 
 /// The streams that have a folder in `streams` or in `blobs`.
-fn streams(files: &Files, what: &str) -> io::Result<Vec<StreamName>> {
+fn streams(
+    files: &Files,
+    what: &str,
+    closed: &mut Vec<StoredPath>,
+) -> Result<Vec<StreamName>, StoreFailure> {
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {
-        let names = files.names(&format!("{what}/{}", kind.word()))?;
-        let ids = names
-            .into_iter()
-            .filter_map(|id| Identifier::as_it_came(id).ok());
-        streams.extend(ids.map(|id| StreamName { kind: *kind, id }));
+        let folder = format!("{what}/{}", kind.word());
+        let names = files.names(&folder).map_err(refused(&folder));
+        let listed = names.map(|names| {
+            let ids = names
+                .into_iter()
+                .filter_map(|id| Identifier::as_it_came(id).ok());
+            streams.extend(ids.map(|id| StreamName { kind: *kind, id }));
+        });
+        tell(listed, closed)?;
     }
     Ok(streams)
 }

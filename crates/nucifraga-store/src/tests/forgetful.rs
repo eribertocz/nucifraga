@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use super::invented::Scratch;
-use crate::{Created, Disk, SystemDisk};
+use crate::{Created, Disk, SystemDisk, Thing as Looked};
 
 /// Who keeps one of its copies sees what the storage does with the others.
 #[derive(Clone)]
@@ -19,6 +19,12 @@ struct State {
     fault: Fault,
     /// How many bytes its files may have together.
     space: usize,
+    /// How many files and folders it may have.
+    places: usize,
+    /// What a full disk says.
+    full: ErrorKind,
+    /// How many bytes were read.
+    read: usize,
     /// What the system shows, by its path.
     seen: Names,
     /// The names that each folder had when it was flushed.
@@ -40,6 +46,10 @@ pub(super) enum Fault {
     BlindOnce(usize),
     /// No file has two names.
     NoLinks,
+    /// Nobody may read, write nor flush what has this name.
+    Denied(&'static str),
+    /// A later version writes its number when the lock is looked at.
+    NewerAtLock,
 }
 
 #[derive(Clone, Copy)]
@@ -107,6 +117,9 @@ impl ForgetfulDisk {
         let mut state = State {
             fault,
             space: usize::MAX,
+            places: usize::MAX,
+            full: ErrorKind::StorageFull,
+            read: 0,
             seen: Names::new(),
             flushed: BTreeMap::new(),
             files: Vec::new(),
@@ -123,6 +136,22 @@ impl ForgetfulDisk {
     pub(super) fn leave_space(&self, bytes: usize) {
         let mut state = self.state();
         state.space = state.used().saturating_add(bytes);
+    }
+
+    /// From now on it has room only for so many files and folders more.
+    pub(super) fn leave_places(&self, places: usize) {
+        let mut state = self.state();
+        state.places = state.places_used().saturating_add(places);
+    }
+
+    /// From now on, this is what it says when it is full.
+    pub(super) fn say_when_full(&self, full: ErrorKind) {
+        self.state().full = full;
+    }
+
+    /// How many bytes were read of it.
+    pub(super) fn bytes_read(&self) -> usize {
+        self.state().read
     }
 
     /// Whether what had to go wrong did.
@@ -142,8 +171,9 @@ impl ForgetfulDisk {
     }
 
     /// Counts a call that changes something, and refuses it if it is its turn.
-    fn change(&self) -> io::Result<MutexGuard<'_, State>> {
+    fn change(&self, path: &Path) -> io::Result<MutexGuard<'_, State>> {
         let mut state = self.state();
+        state.is_let(path)?;
         state.fault = match state.fault {
             Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
             Fault::Once(0, reason) => {
@@ -157,8 +187,10 @@ impl ForgetfulDisk {
         Ok(state)
     }
 
-    fn look(&self) -> io::Result<()> {
+    /// The same, of one that only reads.
+    fn see(&self, path: &Path) -> io::Result<MutexGuard<'_, State>> {
         let mut state = self.state();
+        state.is_let(path)?;
         state.fault = match state.fault {
             Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
             Fault::BlindOnce(0) => {
@@ -168,7 +200,7 @@ impl ForgetfulDisk {
             Fault::BlindOnce(looks) => Fault::BlindOnce(looks.saturating_sub(1)),
             fault => fault,
         };
-        Ok(())
+        Ok(state)
     }
 }
 
@@ -199,15 +231,37 @@ impl State {
         self.flushed.insert(folder.to_owned(), names);
     }
 
-    /// The space of a file comes back only when the disk no longer has its name.
-    fn used(&self) -> usize {
+    fn is_let(&self, path: &Path) -> io::Result<()> {
+        match self.fault {
+            Fault::Denied(name) if path.ends_with(name) => Err(ErrorKind::PermissionDenied.into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// The names of all that takes a place, and the files, each one once.
+    fn places_used(&self) -> usize {
+        let folders = self.seen.values().filter(|thing| thing.file().is_none());
+        folders.count().saturating_add(self.files_used().len())
+    }
+
+    /// What a file takes comes back only when the disk no longer has its name.
+    fn files_used(&self) -> BTreeSet<usize> {
         let flushed = self.flushed.values().flat_map(Names::values);
         let things = self.seen.values().chain(flushed);
-        let files: BTreeSet<usize> = things.filter_map(Thing::file).collect();
-        files
-            .iter()
-            .map(|file| self.files[*file].content.len())
-            .sum()
+        things.filter_map(Thing::file).collect()
+    }
+
+    fn has_place(&self) -> io::Result<()> {
+        if self.places_used() < self.places {
+            Ok(())
+        } else {
+            Err(self.full.into())
+        }
+    }
+
+    fn used(&self) -> usize {
+        let files = self.files_used().into_iter();
+        files.map(|file| self.files[file].content.len()).sum()
     }
 
     /// Copies what is left of a folder. A name that is there now and was not when it was flushed, or the contrary, may be
@@ -265,19 +319,20 @@ fn inside<'a>(
 
 impl Disk for ForgetfulDisk {
     fn create(&self, path: &Path, content: &[u8]) -> io::Result<Created> {
-        let mut state = self.change()?;
+        let mut state = self.change(path)?;
+        state.has_place()?;
         let free = state.space.saturating_sub(state.used());
         let written = &content[..content.len().min(free)];
         let created = SystemDisk.create(path, written)?;
         state.add(path, written.to_vec(), false);
         if written.len() < content.len() {
-            return Err(ErrorKind::StorageFull.into());
+            return Err(state.full.into());
         }
         Ok(created)
     }
 
     fn flush(&self, file: Created) -> io::Result<()> {
-        let mut state = self.change()?;
+        let mut state = self.change(file.path())?;
         if let Some(Thing::File(file)) = state.seen.get(file.path()).copied() {
             state.files[file].flushed = true;
         }
@@ -285,7 +340,7 @@ impl Disk for ForgetfulDisk {
     }
 
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let mut state = self.change()?;
+        let mut state = self.change(to)?;
         if state.fault == Fault::NoLinks {
             return Err(ErrorKind::Unsupported.into());
         }
@@ -296,14 +351,15 @@ impl Disk for ForgetfulDisk {
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.change()?;
+        let mut state = self.change(path)?;
         SystemDisk.remove(path)?;
         state.seen.remove(path);
         Ok(())
     }
 
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.change()?;
+        let mut state = self.change(path)?;
+        state.has_place()?;
         SystemDisk.make_folder(path)?;
         state.seen.insert(path.to_owned(), Thing::Folder);
         // What an earlier folder with this name held is not of this one.
@@ -312,29 +368,38 @@ impl Disk for ForgetfulDisk {
     }
 
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.change()?;
+        let mut state = self.change(path)?;
         SystemDisk.remove_folder(path)?;
         state.seen.remove(path);
         Ok(())
     }
 
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
-        self.change()?.flush(path);
+        self.change(path)?.flush(path);
         Ok(())
     }
 
     fn names(&self, path: &Path) -> io::Result<Vec<String>> {
-        self.look()?;
+        drop(self.see(path)?);
         SystemDisk.names(path)
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        self.look()?;
-        SystemDisk.read(path)
+        let mut state = self.see(path)?;
+        let read = SystemDisk.read(path)?;
+        state.read = state.read.saturating_add(read.len());
+        Ok(read)
     }
 
-    fn length(&self, path: &Path) -> io::Result<u64> {
-        self.look()?;
-        SystemDisk.length(path)
+    fn look(&self, path: &Path) -> io::Result<Looked> {
+        // Without permission for a thing, what it is can still be seen.
+        if let Fault::Denied(_) = self.state().fault {
+            return SystemDisk.look(path);
+        }
+        let fault = self.see(path)?.fault;
+        if fault == Fault::NewerAtLock && path.ends_with("lock") {
+            fs::write(path.with_file_name("format"), "nucifraga 2\n")?;
+        }
+        SystemDisk.look(path)
     }
 }

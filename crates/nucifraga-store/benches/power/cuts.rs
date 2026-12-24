@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use nucifraga_store::{Created, Disk, SystemDisk};
+use nucifraga_store::{Created, Disk, SystemDisk, Thing};
 
 use super::storage::Held;
 use super::volume::Volume;
@@ -155,7 +155,7 @@ impl Disk for CuttingDisk {
         SystemDisk.read(path)
     }
 
-    fn length(&self, path: &Path) -> io::Result<u64> {
-        SystemDisk.length(path)
+    fn look(&self, path: &Path) -> io::Result<Thing> {
+        SystemDisk.look(path)
     }
 }

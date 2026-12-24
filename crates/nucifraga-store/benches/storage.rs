@@ -10,7 +10,7 @@ use nucifraga_contracts::types::stored_event_1::{StoredEventBody, StoredEventBod
 use nucifraga_contracts::{Identifier, Json, List, Object, UtcInstant, Whole};
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{Known, NoRandomness, Randomness, Room, StreamName};
-use nucifraga_store::{ClosedEvent, Directory, Outside, Settings, SystemDisk};
+use nucifraga_store::{ClosedEvent, Directory, Outside, ReserveSize, Settings, SystemDisk};
 
 const EVENTS: usize = 500;
 /// The length of a body, as in the measure of the specification.
@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let settings = Settings {
         path: path.clone(),
         replica: good!(Identifier::ours("r1")),
-        reserve: 0,
+        reserve: ReserveSize { bytes: 0, files: 0 },
     };
     let now = good!(UtcInstant::ours("2026-12-23T10:00:00.000Z"));
     let outside = Outside {
@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         clock: Box::new(FixedClock::at(now)),
         randomness: Box::new(Chance),
     };
-    let directory = good!(Directory::open(settings, outside));
+    let directory = good!(Directory::open(settings, outside)).directory;
     let stream = StreamName {
         kind: StreamKind::Mission,
         id: good!(Identifier::ours("m1")),

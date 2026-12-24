@@ -11,10 +11,12 @@ use nucifraga_contracts::types::stored_event_1::{
 use nucifraga_contracts::{Identifier, Json, List, Object, UtcInstant, Whole};
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{
-    Appended, EventNumber, Known, NoRandomness, Randomness, Room, StoreFailure, StreamName,
+    Appended, Clock, EventNumber, Known, NoRandomness, Randomness, Room, StoreFailure, StreamName,
 };
 
-use crate::{ClosedEvent, Directory, Disk, OpenFailure, Outside, Settings, SystemDisk};
+use crate::{
+    ClosedEvent, Directory, Disk, OpenFailure, Opened, Outside, ReserveSize, Settings, SystemDisk,
+};
 
 static MADE: AtomicU64 = AtomicU64::new(0);
 
@@ -70,7 +72,10 @@ impl Randomness for ChanceFor {
     }
 }
 
-pub(super) const RESERVE: usize = 1000;
+pub(super) const RESERVE: ReserveSize = ReserveSize {
+    bytes: 1000,
+    files: 3,
+};
 
 pub(super) fn open(path: &Path) -> Result<Directory, OpenFailure> {
     open_on(path, SystemDisk)
@@ -80,11 +85,24 @@ pub(super) fn open_on(path: &Path, disk: impl Disk + 'static) -> Result<Director
     open_with(path, disk, Chance)
 }
 
+/// Where nothing is damaged.
 pub(super) fn open_with(
     path: &Path,
     disk: impl Disk + 'static,
     randomness: impl Randomness + 'static,
 ) -> Result<Directory, OpenFailure> {
+    let Opened { directory, closed } = opened(path, disk, randomness, clock())?;
+    assert_eq!(closed, []);
+    Ok(directory)
+}
+
+/// With the list of what stays closed.
+pub(super) fn opened(
+    path: &Path,
+    disk: impl Disk + 'static,
+    randomness: impl Randomness + 'static,
+    clock: impl Clock + 'static,
+) -> Result<Opened, OpenFailure> {
     let settings = Settings {
         path: path.to_owned(),
         replica: Identifier::ours("r1").unwrap(),
@@ -92,12 +110,18 @@ pub(super) fn open_with(
     };
     let outside = Outside {
         disk: Box::new(disk),
-        clock: Box::new(FixedClock::at(
-            UtcInstant::ours("2026-12-23T10:00:00.000Z").unwrap(),
-        )),
+        clock: Box::new(clock),
         randomness: Box::new(randomness),
     };
     Directory::open(settings, outside)
+}
+
+pub(super) fn instant(text: &str) -> UtcInstant {
+    UtcInstant::ours(text).unwrap()
+}
+
+pub(super) fn clock() -> FixedClock {
+    FixedClock::at(instant("2026-12-23T10:00:00.000Z"))
 }
 
 /// The mission with this identifier.

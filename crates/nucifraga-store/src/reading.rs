@@ -5,9 +5,9 @@ use nucifraga_contracts::types::stored_event_1::StoredEvent;
 use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::{self, BYTES_OF_BATCH, End};
-use crate::directory::unavailable;
-use crate::files::{Files, found};
+use crate::files::Files;
 use crate::layout::{self, damaged};
+use crate::refusal::refused;
 
 /// The name of the first batch of any stream.
 const FIRST: &str = "000000000001";
@@ -50,8 +50,9 @@ pub(crate) fn blob(
     stream: &StreamName,
     name: &Hash,
 ) -> Result<Option<Vec<u8>>, StoreFailure> {
-    let path = layout::blob(stream, name);
-    let stored = found(files.disk.read(&files.at(&path))).map_err(unavailable)?;
+    let (folder, path) = (layout::blobs(stream), layout::blob(stream, name));
+    let stored = files.read(&folder, name.as_str(), usize::MAX);
+    let stored = stored.map_err(refused(&path))?;
     match stored {
         Some(stored) if Hash::of_bytes(&stored) != *name => Err(damaged(&path)),
         stored => Ok(stored),
@@ -67,7 +68,7 @@ struct Read {
 /// The numbers of the batches of a stream, in their order. The first one is 1, or something is missing.
 fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, StoreFailure> {
     let folder = layout::stream(stream);
-    let names = files.names(&folder).map_err(unavailable)?;
+    let names = files.names(&folder).map_err(refused(&folder))?;
     let batches = names
         .iter()
         .filter_map(|name| layout::number_of_batch(name));
@@ -85,25 +86,22 @@ fn batch(
     from: EventNumber,
     before: Option<&End>,
 ) -> Result<Read, StoreFailure> {
-    let path = |number| format!("{}/{}", layout::stream(stream), layout::batch(number));
+    let folder = layout::stream(stream);
+    let path = |number| format!("{folder}/{}", layout::batch(number));
     if let Some(next) = before.and_then(|end| end.next().ok())
         && next < from
     {
         return Err(damaged(&path(next)));
     }
-    let (path, place) = (path(from), files.at(&path(from)));
-    let length = files.disk.length(&place).map_err(unavailable)?;
-    if usize::try_from(length).is_ok_and(|length| length <= BYTES_OF_BATCH) {
-        let object = files.disk.read(&place).map_err(unavailable)?;
-        let events = batch::read(stream.kind, &object);
-        let read = events.and_then(|events| {
-            let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;
-            let bytes = object.len();
-            Some(Read { events, end, bytes })
-        });
-        return read.ok_or_else(|| damaged(&path));
-    }
-    Err(damaged(&path))
+    let object = files.read(&folder, &layout::batch(from), BYTES_OF_BATCH);
+    let object = object.map_err(refused(&path(from)))?;
+    let read = object.and_then(|object| {
+        let events = batch::read(stream.kind, &object)?;
+        let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;
+        let bytes = object.len();
+        Some(Read { events, end, bytes })
+    });
+    read.ok_or_else(|| damaged(&path(from)))
 }
 
 /// The end that a batch has to follow. That of nothing is always known; another one is believed if nobody gives it.

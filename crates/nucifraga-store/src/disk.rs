@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -74,12 +74,28 @@ pub trait Disk: Send + Sync {
     /// The system refuses it: with `NotFound`, there is no such file.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
 
-    /// How many bytes a file has. A folder has some number.
+    /// What has this name, without following it if it is a link.
     ///
     /// # Errors
     ///
-    /// The system refuses it: with `NotFound`, there is no such file.
-    fn length(&self, path: &Path) -> io::Result<u64>;
+    /// The system refuses it: with `NotFound`, nothing has it.
+    fn look(&self, path: &Path) -> io::Result<Thing>;
+}
+
+/// What a name of the disk is of.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Thing {
+    /// A file.
+    File {
+        /// How many bytes it has.
+        length: u64,
+        /// How many the disk keeps for it: fewer, if some were never written.
+        allocated: u64,
+    },
+    /// A folder.
+    Folder,
+    /// A link, a pipe, a device: nothing that the storage makes.
+    Strange,
 }
 
 /// A file just written, which nobody has flushed.
@@ -145,15 +161,32 @@ impl Disk for SystemDisk {
         fs::read(path)
     }
 
-    fn length(&self, path: &Path) -> io::Result<u64> {
-        Ok(fs::metadata(path)?.len())
+    fn look(&self, path: &Path) -> io::Result<Thing> {
+        let found = fs::symlink_metadata(path)?;
+        Ok(if found.is_dir() {
+            Thing::Folder
+        } else if found.is_file() {
+            Thing::File {
+                length: found.len(),
+                allocated: system::allocated(&found),
+            }
+        } else {
+            Thing::Strange
+        })
     }
 }
 
 #[cfg(unix)]
 mod system {
-    use super::{DirBuilder, File, OpenOptions, Path, io};
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    use super::{DirBuilder, File, Metadata, OpenOptions, Path, io};
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+
+    /// In which the system counts, whatever the size of its blocks is.
+    const BYTES_OF_BLOCK: u64 = 512;
+
+    pub(super) fn allocated(found: &Metadata) -> u64 {
+        found.blocks().saturating_mul(BYTES_OF_BLOCK)
+    }
 
     pub(crate) fn only_ours(options: &mut OpenOptions) -> &mut OpenOptions {
         options.mode(0o600)
@@ -173,11 +206,16 @@ mod system {
 /// Files and folders take the permissions of the folder above.
 #[cfg(windows)]
 mod system {
-    use super::{DirBuilder, File, OpenOptions, Path, io};
+    use super::{DirBuilder, File, Metadata, OpenOptions, Path, io};
     use std::os::windows::fs::OpenOptionsExt;
 
     /// `FILE_FLAG_BACKUP_SEMANTICS`: without it, Windows opens no folder.
     const FOLDERS_TOO: u32 = 0x0200_0000;
+
+    /// A file has holes only if whoever writes it asks for them, and here nobody does.
+    pub(super) fn allocated(found: &Metadata) -> u64 {
+        found.len()
+    }
 
     pub(crate) fn only_ours(options: &mut OpenOptions) -> &mut OpenOptions {
         options

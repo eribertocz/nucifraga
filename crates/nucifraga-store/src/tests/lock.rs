@@ -4,19 +4,24 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use super::invented::{Scratch, open};
-use crate::OpenFailure;
+use super::invented::{Chance, Scratch, open};
+use crate::files::Files;
+use crate::lock::Lock;
+use crate::{OpenFailure, SystemDisk};
 
 /// With it, this test is the other process: it opens this directory and waits to be killed.
 const HELD: &str = "NUCIFRAGA_TEST_HOLDS";
 const OPENED: &str = "it is open";
 
 #[test]
-fn sto_1_9_a_lock_that_cannot_be_opened_is_not_one_that_is_held() {
+fn sto_1_9_something_else_in_the_place_of_the_lock_is_damage() {
     let scratch = Scratch::new();
     std::fs::create_dir(scratch.path().join("lock")).unwrap();
     let refused = open(scratch.path()).map(drop);
-    assert_eq!(refused, Err(OpenFailure::Unavailable));
+    assert_eq!(
+        refused,
+        Err(OpenFailure::Damaged(crate::layout::path("lock")))
+    );
 }
 
 #[test]
@@ -45,4 +50,20 @@ fn sto_1_9_a_second_process_is_refused_until_the_first_one_is_killed() {
     // The file stays, and says nothing: what counts is the lock of the system.
     assert!(scratch.path().join("lock").exists());
     assert_eq!(open(scratch.path()).map(drop), Ok(()));
+}
+
+/// A process that is being started has for an instant the files of the one that starts it.
+#[test]
+fn sto_1_9_the_lock_ends_although_another_process_has_its_file() {
+    let scratch = Scratch::new();
+    let files = |scratch: &Scratch| Files {
+        storage: scratch.path().to_owned(),
+        disk: Box::new(SystemDisk),
+        randomness: Box::new(Chance),
+    };
+    let lock = Lock::take(&files(&scratch)).unwrap();
+    let copy = lock.file.try_clone().unwrap();
+    drop(lock);
+    assert!(Lock::take(&files(&scratch)).is_ok());
+    drop(copy);
 }

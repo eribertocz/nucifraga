@@ -6,6 +6,7 @@ use nucifraga_ports::{EventNumber, StoreFailure, StoredPath, StreamName};
 pub(crate) const FORMAT: &str = "format";
 pub(crate) const INSTALLATION: &str = "installation";
 pub(crate) const LOCK: &str = "lock";
+/// A folder.
 pub(crate) const RESERVE: &str = "reserve";
 pub(crate) const STREAMS: &str = "streams";
 pub(crate) const BLOBS: &str = "blobs";

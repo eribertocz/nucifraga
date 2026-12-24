@@ -9,7 +9,15 @@ use super::invented::{ChanceFor, Scratch, open, open_on, open_with, paths, said,
 use crate::layout;
 use crate::{Disk, OpenFailure, SystemDisk};
 
-const FIRST: [&str; 4] = ["format", "installation", "lock", "reserve"];
+const FIRST: [&str; 7] = [
+    "format",
+    "installation",
+    "lock",
+    "reserve/1",
+    "reserve/2",
+    "reserve/3",
+    "reserve/space",
+];
 
 #[test]
 fn fmt_3_6_format_has_its_twelve_bytes() {
@@ -175,7 +183,7 @@ fn eng_1_4_the_disk_says_what_the_system_refuses() {
         disk.flush_folder(&missing),
         disk.names(&missing).map(drop),
         disk.read(&missing).map(drop),
-        disk.length(&missing).map(drop),
+        disk.look(&missing).map(drop),
     ];
     for answer in refused {
         assert_eq!(answer.unwrap_err().kind(), ErrorKind::NotFound);
@@ -197,6 +205,77 @@ fn eng_1_4_without_random_bytes_it_does_not_open_and_leaves_nothing_half_done() 
             return;
         }
         assert_eq!(opened, Err(OpenFailure::Unavailable), "{times} times");
-        assert!(!left.contains(&"reserve".to_owned()));
+        assert!(!left.iter().any(|path| path.starts_with("reserve")));
+    }
+}
+
+#[test]
+fn sto_4_6_a_later_version_that_writes_before_the_lock_is_noticed_after_it() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::NewerAtLock);
+    let refused = open_on(scratch.path(), disk).map(drop);
+    assert_eq!(refused, Err(OpenFailure::Newer));
+    assert_eq!(paths(scratch.path()), ["format", "lock"]);
+}
+
+#[test]
+fn fmt_3_9_an_installation_that_is_missing_or_damaged_ends_the_start() {
+    let scratch = Scratch::new();
+    drop(open(scratch.path()).unwrap());
+    let place = scratch.path().join("installation");
+    let whole = fs::read(&place).unwrap();
+    let damaged = || OpenFailure::Damaged(layout::path("installation"));
+    for at in 0..whole.len() {
+        let mut changed = whole.clone();
+        changed[at] ^= 1;
+        fs::write(&place, changed).unwrap();
+        assert_eq!(open(scratch.path()).map(drop), Err(damaged()), "{at}");
+    }
+    fs::remove_file(&place).unwrap();
+    assert_eq!(open(scratch.path()).map(drop), Err(damaged()));
+    fs::write(&place, whole).unwrap();
+    assert_eq!(open(scratch.path()).map(drop), Ok(()));
+}
+
+/// Without it, a cut would take away the storage with all that it confirmed.
+#[test]
+fn sto_1_4_the_folder_is_made_only_where_the_one_above_can_be_flushed() {
+    let scratch = Scratch::new();
+    let above = scratch.path().join("above");
+    fs::create_dir(&above).unwrap();
+    let storage = above.join("storage");
+    let denied = || ForgetfulDisk::over(scratch.path(), Fault::Denied("above"));
+    let refused = Err(OpenFailure::Unavailable);
+    for _ in ["the first time", "again"] {
+        assert_eq!(open_on(&storage, denied()).map(drop), refused);
+        assert!(!storage.exists());
+    }
+    // Somebody else made it, and only they may write above.
+    fs::create_dir(&storage).unwrap();
+    assert_eq!(open_on(&storage, denied()).map(drop), Ok(()));
+    // Any other failure is of the disk.
+    let failing = ForgetfulDisk::over(scratch.path(), Fault::Once(0, ErrorKind::Other));
+    assert_eq!(open_on(&storage, failing).map(drop), refused);
+}
+
+#[test]
+fn sto_1_4_a_start_that_is_refused_leaves_nothing_behind() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::NoLinks);
+    assert!(open_on(scratch.path(), disk).is_err());
+    assert_eq!(paths(scratch.path()), ["lock"]);
+}
+
+/// The empty folder that a cut leaves at the end of a deletion still has the name of the stream.
+#[test]
+fn fmt_3_4_the_start_takes_away_the_empty_folder_of_a_deleted_stream() {
+    let scratch = Scratch::new();
+    drop(open(scratch.path()).unwrap());
+    for folder in ["streams/mission/m1", "blobs/mission/m1"] {
+        fs::create_dir_all(scratch.path().join(folder)).unwrap();
+    }
+    drop(open(scratch.path()).unwrap());
+    for folder in ["streams/mission/m1", "blobs/mission/m1"] {
+        assert!(!scratch.path().join(folder).exists());
     }
 }

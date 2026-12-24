@@ -7,6 +7,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -36,6 +37,14 @@ impl Volume {
         Self::attach(image, work)
     }
 
+    /// One that has few files.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn with_few_files(work: &Path) -> Outcome<Self> {
+        let image = work.join(format!("volume.{}", system::EXTENSION));
+        system::format_with(&image, &["-N", "512"])?;
+        Self::attach(image, work)
+    }
+
     /// Mounts an image, as the system does when it starts again. No other one is mounted then: all the copies of one say
     /// that they are the same disk.
     pub(crate) fn attach(image: PathBuf, work: &Path) -> Outcome<Self> {
@@ -51,13 +60,24 @@ impl Volume {
         &self.folder
     }
 
-    /// Copies what the disk has received until now, below the file system.
+    /// Copies what the disk has received until now, below the file system. If the system writes by itself meanwhile, the copy
+    /// could be of no instant, so it is made until two are the same. Freezing the file system would be worse: it writes
+    /// first all that was not flushed, and that is what a cut has to lose.
     pub(crate) fn copy(&self, number: usize) -> io::Result<PathBuf> {
-        let copy = self
-            .image
-            .with_file_name(format!("cut-{number}.{}", system::EXTENSION));
-        system::copy(&self.image, &self.attached, &copy)?;
-        Ok(copy)
+        let copy_named = |name: &str| {
+            let name = format!("{name}-{number}.{}", system::EXTENSION);
+            let copy = self.image.with_file_name(name);
+            system::copy(&self.image, &self.attached, &copy).map(|()| copy)
+        };
+        let copy = copy_named("cut")?;
+        loop {
+            let again = copy_named("again")?;
+            if fs::read(&copy)? == fs::read(&again)? {
+                fs::remove_file(again)?;
+                return Ok(copy);
+            }
+            fs::rename(again, &copy)?;
+        }
     }
 
     pub(crate) fn close(&self) -> Outcome<()> {

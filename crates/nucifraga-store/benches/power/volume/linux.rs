@@ -14,12 +14,17 @@ pub(super) const EXTENSION: &str = "ext4";
 pub(super) struct Attached;
 
 pub(super) fn format(image: &Path) -> Outcome<()> {
+    format_with(image, &[])
+}
+
+pub(super) fn format_with(image: &Path, options: &[&str]) -> Outcome<()> {
     let file = File::create(image)?;
     file.set_len(u64::from(MEBIBYTES) << 20)?;
     let owner = file.metadata()?;
     let owner = format!("root_owner={}:{}", owner.uid(), owner.gid());
     run(Command::new("mkfs.ext4")
         .args(["-q", "-F", "-E", &owner])
+        .args(options)
         .arg(image))
     .map(drop)
 }

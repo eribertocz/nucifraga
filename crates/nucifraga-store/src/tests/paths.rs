@@ -22,7 +22,10 @@ fn fmt_3_1_the_paths_written_are_those_of_the_table() {
         "format",
         "installation",
         "lock",
-        "reserve",
+        "reserve/1",
+        "reserve/2",
+        "reserve/3",
+        "reserve/space",
         "streams/mission/m1/000000000001",
         "streams/mission/m1/000000000003",
     ];

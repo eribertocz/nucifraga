@@ -214,31 +214,6 @@ fn sto_1_4_a_cut_while_it_starts_after_being_killed_loses_nothing() {
     }
 }
 
-/// A process that is killed leaves what everybody sees and is not on disk. Whoever reads it acts on it, so from then on no
-/// cut takes it away.
-#[test]
-fn sto_1_4_what_a_killed_process_left_is_given_only_once_it_is_on_disk() {
-    for calls in 0.. {
-        let scratch = Scratch::new();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
-        write(scratch.path(), &disk);
-        let was_killed = disk.failed();
-        disk.put(Fault::None);
-        let directory = open_on(scratch.path(), disk.clone()).unwrap();
-        let seen = Held::look(&directory).unwrap();
-        for left in [Left::Nothing, Left::Some(1)] {
-            let found = disk.after_a_cut(scratch.path(), left);
-            let after = Held::look(&open(found.path()).unwrap()).unwrap();
-            assert_eq!(after.said, seen.said, "{calls} calls, {left:?}");
-            // A blob that no confirmed event names may go, and one that was deleted does not come back.
-            assert!(seen.blob || !after.blob, "{calls} calls, {left:?}");
-        }
-        if !was_killed {
-            return;
-        }
-    }
-}
-
 /// Whoever asks reads again and goes on. What they read is kept, and so is what follows. A disk that is full only once is
 /// tried again with the space of the last acts, and never writes a thing twice.
 #[test]
@@ -264,12 +239,6 @@ fn fails_once(fault: Fault) -> bool {
     for act in ACTS {
         let next = held.after(act);
         if ask(&directory, act, &held, Room::LastActs).is_ok() {
-            held = next;
-            continue;
-        }
-        if let Act::Keep(_) = act {
-            // Its name was not given, so no event has it: whoever asks can only ask again.
-            ask(&directory, act, &held, Room::LastActs).unwrap();
             held = next;
             continue;
         }

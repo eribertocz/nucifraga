@@ -1,58 +1,76 @@
-//! A disk without space (STO-1.10): what each system says when it is full, and that it gives back what is released.
+//! A disk without room (STO-1.10): what each system says when it is full, and that it gives back what is released.
 
 use std::fs::File;
-use std::io::{ErrorKind, Write};
+use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
 use nucifraga_ports::Room;
-use nucifraga_store::SystemDisk;
+use nucifraga_store::{ReserveSize, SystemDisk};
 
 use super::storage;
 use super::volume::Volume;
 use crate::Outcome;
 
-const RESERVE: usize = 8 << 20;
+const RESERVE: ReserveSize = ReserveSize {
+    bytes: 8 << 20,
+    files: 100,
+};
 /// More than what a full file system still finds among its own things.
 const LARGE: usize = 1 << 20;
 
+/// A disk without space on every system, and on Linux one that has space and no more files.
 pub(crate) fn only_the_last_acts(work: &Path) -> Outcome<()> {
-    let volume = Volume::create(work)?;
-    let directory = storage::open(volume.folder(), SystemDisk, RESERVE)?;
-    let reserve = volume.folder().join("storage").join("reserve");
-    storage::append(&directory, 0, 0, Room::Common)?;
-    fill(&volume.folder().join("of somebody else"))?;
+    try_on(&Volume::create(work)?, take_the_space)?;
+    #[cfg(target_os = "linux")]
+    try_on(&Volume::with_few_files(work)?, take_the_files)?;
+    Ok(())
+}
 
-    let keep = |room| {
-        directory
-            .keep(&storage::stream(0)?, room, &vec![1; LARGE])
-            .map_err(|failure| format!("{failure:?}").into())
-    };
-    let common: Outcome<_> = keep(Room::Common);
-    if common.is_ok() || reserve.exists() {
+fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
+    let open = || storage::open(volume.folder(), SystemDisk, RESERVE);
+    let directory = open()?;
+    storage::append(&directory, 0, 0, Room::Common)?;
+    let filled = fill(volume.folder());
+    if !filled.is_err_and(|failure| failure.kind() == ErrorKind::StorageFull) {
+        return Err("this disk is not full".into());
+    }
+
+    let stream = storage::stream(0)?;
+    let keep = |room| directory.keep(&stream, room, &vec![1; LARGE]);
+    if keep(Room::Common).is_ok() || storage::append(&directory, 0, 1, Room::Common).is_ok() {
         return Err("a full disk took what is not of the last acts".into());
     }
-    if storage::append(&directory, 0, 1, Room::Common).is_ok() {
-        return Err("the space of the last acts was taken by another one".into());
-    }
-    let last: Outcome<_> = keep(Room::LastActs);
-    last?;
+    keep(Room::LastActs).map_err(|failure| format!("{failure:?}"))?;
     storage::append(&directory, 0, 1, Room::LastActs)?;
+    storage::append(&directory, 1, 0, Room::LastActs)?;
+    drop(directory);
+
+    let directory = open()?;
+    let deleted = directory.delete(&storage::stream(1)?);
+    deleted.map_err(|failure| format!("{failure:?}"))?;
     drop(directory);
     volume.close()
 }
 
-/// Takes all the space.
-fn fill(path: &Path) -> Outcome<()> {
-    let mut file = File::create(path)?;
-    for part in [LARGE, 4096] {
-        let part = vec![1; part];
-        loop {
-            match file.write_all(&part).and_then(|()| file.sync_all()) {
-                Ok(()) => {}
-                Err(full) if full.kind() == ErrorKind::StorageFull => break,
-                Err(failure) => return Err(failure.into()),
+/// It ends when there is no more.
+fn take_the_space(folder: &Path) -> io::Result<()> {
+    let mut file = File::create(folder.join("of somebody else"))?;
+    let mut part = vec![1; LARGE];
+    loop {
+        match file.write_all(&part).and_then(|()| file.sync_all()) {
+            Err(full) if full.kind() == ErrorKind::StorageFull && part.len() > 4096 => {
+                part.truncate(4096);
             }
+            written => written?,
         }
+    }
+}
+
+/// The same, of files.
+#[cfg(target_os = "linux")]
+fn take_the_files(folder: &Path) -> io::Result<()> {
+    for number in 0_u32.. {
+        File::create(folder.join(number.to_string()))?;
     }
     Ok(())
 }
