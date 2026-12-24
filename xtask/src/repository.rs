@@ -51,6 +51,15 @@ impl Repository {
         toml::from_str(&self.read(path)?).map_err(|error| Problem::new(path, error))
     }
 
+    /// The text of a file in a commit, or nothing if that commit does not have it.
+    pub(crate) fn read_at(&self, commit: &str, path: &str) -> Result<Option<String>, Problem> {
+        let place = format!("{commit}:{path}");
+        if !process::run(&mut self.git(["cat-file", "-e", &place]))?.success {
+            return Ok(None);
+        }
+        process::read(&mut self.git(["show", &place])).map(Some)
+    }
+
     /// A call to git in this repository.
     pub(crate) fn git<const N: usize>(&self, arguments: [&str; N]) -> Command {
         let mut command = Command::new("git");

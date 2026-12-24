@@ -9,8 +9,10 @@ fn order() -> Order {
     Order::read(&this_repository()).unwrap()
 }
 
-/// The findings of the suite of a repository with one crate of the kernel and this code.
+/// The findings of the suite of a repository with one crate of the kernel, this code and this feature.
 fn check(code: &str) -> Vec<String> {
+    let manifest =
+        "[package]\nname = \"nucifraga-kernel\"\nedition = \"2024\"\n[features]\nextra = []\n";
     let invented = Invented::new(&[
         (
             "Cargo.toml",
@@ -20,10 +22,7 @@ fn check(code: &str) -> Vec<String> {
             "Cargo.lock",
             "version = 4\n\n[[package]]\nname = \"nucifraga-kernel\"\nversion = \"0.0.0\"\n",
         ),
-        (
-            "crates/nucifraga-kernel/Cargo.toml",
-            "[package]\nname = \"nucifraga-kernel\"\nedition = \"2024\"\n",
-        ),
+        ("crates/nucifraga-kernel/Cargo.toml", manifest),
         ("crates/nucifraga-kernel/src/lib.rs", code),
     ]);
     let sources = sources(&invented.repository.pages().unwrap(), &[]);
@@ -44,6 +43,17 @@ fn tst_1_1_a_failing_test_stops_the_change() {
     assert_eq!(found.len(), 1);
     assert!(
         found[0].contains("(TST-1.1)") && found[0].contains("tests::one"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn tst_1_1_a_failing_test_of_a_feature_stops_the_change() {
+    let found = check(
+        "#[cfg(feature = \"extra\")]\nmod more {\n    #[test]\n    fn one() {\n        panic!();\n    }\n}\n",
+    );
+    assert!(
+        found.len() == 1 && found[0].contains("more::one"),
         "{found:?}"
     );
 }

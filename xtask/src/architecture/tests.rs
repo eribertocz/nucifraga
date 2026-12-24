@@ -1,6 +1,6 @@
 use super::{
-    Member, Order, check_crates, check_libraries, check_module_names, check_pure_crates,
-    check_purity, check_table, check_trusted, read_members,
+    Member, Order, check_crates, check_folders, check_libraries, check_module_names,
+    check_pure_crates, check_purity, check_trusted, compare_crates, read_members,
 };
 use crate::finding::Finding;
 use crate::tests::invented::{Invented, assert_one, page, source, this_repository, told};
@@ -105,22 +105,59 @@ fn arc_2_1_the_order_is_that_of_the_table_of_the_specification() {
         let (_, rest) = text.split_once("# Libraries that more").unwrap();
         Order::of_text(&format!("[[layer]]\nnumber = 0\ncrates = [\"nucifraga-contracts\"]\n[[layer]]\nnumber = {layer}\ncrates = [\"nucifraga-store\", \"nucifraga-audit\"]\n#{rest}")).unwrap()
     };
-    assert!(check_table(&order(8), overview).is_empty());
-    assert_one(
-        &check_table(&order(8), &overview.replace(", `-audit`", "")),
-        &["ARC-2.1", "nucifraga-audit", "layer 8"],
+    let compare = |now: u8, before: Option<u8>, overview: &str| {
+        let before = before.map(&order);
+        let differences = compare_crates(&order(now), before.as_ref(), overview);
+        differences
+            .into_iter()
+            .map(|one| (one.finding.to_string(), one.touched))
+            .collect::<Vec<_>>()
+    };
+    assert!(compare(8, None, overview).is_empty());
+    let without = compare(8, Some(8), &overview.replace(", `-audit`", ""));
+    assert!(
+        without.len() == 1 && without[0].0.contains("nucifraga-audit in layer 8") && !without[0].1,
+        "{without:?}"
     );
-    assert_eq!(check_table(&order(7), overview).len(), 4);
-    let real = this_repository()
-        .read("spec/architecture/overview.md")
-        .unwrap();
-    assert_eq!(
-        told(&check_table(
-            &super::Order::read(&this_repository()).unwrap(),
-            &real
-        )),
-        [""; 0]
+    // The two crates of another layer are told by each side, and only a change that moves them answers for it.
+    let moved = compare(7, Some(8), overview);
+    assert!(
+        moved.len() == 4 && moved.iter().all(|(_, touched)| *touched),
+        "{moved:?}"
     );
+    assert!(
+        compare(7, Some(7), overview)
+            .iter()
+            .all(|(_, touched)| !touched)
+    );
+    assert!(
+        compare(7, None, overview)
+            .iter()
+            .all(|(_, touched)| *touched)
+    );
+}
+
+#[test]
+fn arc_2_1_each_folder_of_the_crates_has_the_name_of_one() {
+    let files = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>()
+    };
+    let good = files(&[
+        "crates/nucifraga-kernel/src/lib.rs",
+        "crates/README.md",
+        "docs/a/b.md",
+    ]);
+    assert!(check_folders(&order(), &good).is_empty());
+    for folder in ["crates/kernel", "crates/helper"] {
+        let bad = files(&[
+            &format!("{folder}/Cargo.toml"),
+            &format!("{folder}/src/lib.rs"),
+        ]);
+        assert_one(&check_folders(&order(), &bad), &["ARC-2.1", folder]);
+    }
 }
 
 #[test]

@@ -83,7 +83,7 @@ fn cin_1_1_what_could_not_be_proved_never_passes_in_the_ci() {
         told(not_here, Place::Here),
         (
             0,
-            "ok     one, not proved here: nobody answers\nok     two\n".to_owned()
+            "ok     one\n       not proved here: nobody answers\nok     two\n".to_owned()
         )
     );
     let (failed, text) = told(not_here, Place::Ci);
@@ -136,7 +136,9 @@ fn copy(changed: &[(&str, &str)]) -> Invented {
 fn judge(name: &str, context: &Context) -> Vec<String> {
     let check = LIST.iter().find(|check| check.name == name).unwrap();
     match (check.judge)(context).unwrap() {
-        Answer::Found(findings) => findings.iter().map(Finding::to_string).collect(),
+        Answer::Found(findings) | Answer::Told(findings) => {
+            findings.iter().map(Finding::to_string).collect()
+        }
         Answer::NotHere(reason) => vec![reason],
     }
 }
@@ -156,13 +158,6 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         .read("spec/engineering/technology.md")
         .unwrap();
     let technology = technology.replace("| axum |", "| object_store | 1.0.0 | a | b |\n| axum |");
-    let overview = this_repository()
-        .read("spec/architecture/overview.md")
-        .unwrap();
-    let overview = overview.replace(
-        "| 0 | `nucifraga-contracts` |",
-        "| 1 | `nucifraga-contracts` |",
-    );
     let invented = copy(&[
         ("crates/nucifraga-kernel/Cargo.toml", kernel),
         ("crates/nucifraga-kernel/src/lib.rs", &code),
@@ -188,8 +183,8 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         ),
         (".github/CODEOWNERS", ""),
         ("docs/a b.md", ""),
+        ("crates/helper/a.txt", ""),
         ("spec/engineering/technology.md", &technology),
-        ("spec/architecture/overview.md", &overview),
         (
             "crates/nucifraga-memory/Cargo.toml",
             "[package]\nname = \"nucifraga-map\"\n",
@@ -234,9 +229,9 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         "so nobody builds it",
         "a name of a file has only",
         "the format is that of the tool",
-        "it has nucifraga-contracts in layer 0",
         "TEC-2.2",
         "its only place",
+        "a folder of crates/ has the name",
         "(TEC-4.5)",
         "(ENG-3.1)",
     ] {
@@ -496,8 +491,8 @@ fn tec_4_5_what_is_looked_at_each_week_is_seen_to_fail_by_its_own_call() {
     let mut told = |days: u64| {
         context.today = day(days);
         let mut screen = Vec::new();
-        let checks: Vec<&Check> = super::WATCH.iter().collect();
-        let failed = run(&checks, &context, &mut screen).unwrap();
+        let [_, abandoned, advisories] = &super::WATCH;
+        let failed = run(&[abandoned, advisories], &context, &mut screen).unwrap();
         (failed, String::from_utf8(screen).unwrap())
     };
     let (failed, text) = told(IN_2028);
@@ -513,4 +508,128 @@ fn tec_4_5_what_is_looked_at_each_week_is_seen_to_fail_by_its_own_call() {
     let (failed, text) = told(IN_2026);
     assert!(failed == 1 && text.contains("ok     abandoned"), "{text}");
     assert!(LIST.iter().any(|check| check.name == "advisories"));
+}
+
+/// `cargo deny` is another program here, that finds one thing: so nothing needs the network, nor the real one.
+#[test]
+fn tec_4_5_what_cargo_deny_finds_comes_out_of_its_part() {
+    let line = r#"{"type":"diagnostic","fields":{"severity":"error","code":"unmaintained","message":"nobody answers","graphs":[{"Krate":{"name":"abcd","version":"1.0.0"}}]}}"#;
+    let version = crate::dependencies::VERSION;
+    let program = format!(
+        "fn main() {{\n    if std::env::args().any(|one| one == \"--version\") {{\n        println!(\"cargo-deny {version}\");\n        return;\n    }}\n    eprintln!(\"{{}}\", {line:?});\n    std::process::exit(1);\n}}\n"
+    );
+    let invented = small(&[
+        (
+            ".cargo/config.toml",
+            "[alias]\ndeny = \"run --quiet --package deny --\"\n",
+        ),
+        (
+            "xtask/deny/Cargo.toml",
+            "[package]\nname = \"deny\"\nedition = \"2024\"\n",
+        ),
+        ("xtask/deny/src/main.rs", &program),
+    ]);
+    let context = context(invented.repository.clone(), Place::Ci);
+    assert_eq!(
+        judge("advisories", &context),
+        ["abcd 1.0.0: unmaintained: nobody answers (TEC-4.5)"]
+    );
+}
+
+/// Whether `repository` passes, and what it tells, after a change of the main branch and another of this branch.
+fn judged(
+    branch: Option<&str>,
+    in_main: &[(&str, &str)],
+    in_branch: &[(&str, &str)],
+) -> (bool, Vec<String>) {
+    let invented = copy(&[]);
+    invented.git(&["checkout", "--quiet", "main"]);
+    invented.write(in_main);
+    invented.commit("docs: change the main branch");
+    invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    invented.write(in_branch);
+    let mut context = context(invented.repository.clone(), Place::Ci);
+    context.branch = branch.map(str::to_owned);
+    let check = LIST
+        .iter()
+        .find(|check| check.name == "repository")
+        .unwrap();
+    let mut screen = Vec::new();
+    let failed = run(&[check], &context, &mut screen).unwrap();
+    let told = String::from_utf8(screen).unwrap();
+    (
+        failed == 0,
+        told.lines().skip(1).map(str::to_owned).collect(),
+    )
+}
+
+/// For something that both sides say: a change of the table alone, one of the code alone, and its name.
+fn assert_goes_first(table: (&str, &str), code: (&str, &str), name: &str) {
+    let assert_told = |(passes, told): (bool, Vec<String>), expected: bool| {
+        assert!(
+            passes == expected && told.iter().any(|one| one.contains(name)),
+            "{expected}: {told:#?}"
+        );
+    };
+    // The table alone, in its branch, and then in the main one: it passes, and tells what is to be brought.
+    assert_told(judged(Some("spec/a"), &[], &[table]), true);
+    assert_told(judged(None, &[table], &[]), true);
+    // A change of the code that does not touch it, and one that gives it another value.
+    assert_told(
+        judged(Some("issue-3-a"), &[table], &[("docs/a.md", "One")]),
+        true,
+    );
+    assert_told(judged(Some("issue-3-a"), &[table], &[code]), false);
+}
+
+/// A page of this repository with one thing changed.
+fn changed(path: &str, from: &str, to: &str) -> String {
+    let text = this_repository().read(path).unwrap();
+    assert!(text.contains(from), "{path}: {from}");
+    text.replacen(from, to, 1)
+}
+
+const TECHNOLOGY: &str = "spec/engineering/technology.md";
+
+#[test]
+fn flu_1_2_a_version_changes_first_in_the_specification() {
+    let table = changed(TECHNOLOGY, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
+    let code = changed("Cargo.toml", "zeroize = \"=1.9.2\"", "zeroize = \"=1.9.1\"");
+    assert_goes_first((TECHNOLOGY, &table), ("Cargo.toml", &code), "zeroize");
+}
+
+#[test]
+fn flu_1_2_a_crate_changes_first_in_the_specification() {
+    let overview = "spec/architecture/overview.md";
+    let table = changed(
+        overview,
+        "| 7 | `nucifraga-engine` |",
+        "| 6 | `nucifraga-engine` |",
+    );
+    let order = "architecture/order.toml";
+    let code = changed(order, "crates = [\"nucifraga-engine\"]", "crates = []");
+    assert_goes_first((overview, &table), (order, &code), "nucifraga-engine");
+}
+
+#[test]
+fn flu_1_2_a_difference_is_looked_at_each_week() {
+    let table = changed(TECHNOLOGY, "| zeroize | 1.9.2 |", "| zeroize | 1.9.3 |");
+    let differences = |changed: &[(&str, &str)]| {
+        let invented = copy(changed);
+        let [differences, ..] = &super::WATCH;
+        let mut screen = Vec::new();
+        let failed = run(
+            &[differences],
+            &context(invented.repository.clone(), Place::Ci),
+            &mut screen,
+        )
+        .unwrap();
+        (failed, String::from_utf8(screen).unwrap())
+    };
+    assert_eq!(differences(&[]).0, 0);
+    let (failed, told) = differences(&[(TECHNOLOGY, &table)]);
+    assert!(
+        failed == 1 && told.contains("zeroize: it asks for 1.9.2"),
+        "{told}"
+    );
 }

@@ -3,10 +3,11 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::advisories::VERSION;
 use super::{
-    Day, Index, Lock, Manifest, check_abandoned, check_ages, check_closed_list, check_hashes,
-    check_notices, check_own_work, check_single_crate, write_notices,
+    Day, Index, Lock, Manifest, check_abandoned, check_ages, check_exact, check_hashes,
+    check_notices, check_own_work, check_single_crate, compare_libraries, write_notices,
 };
 use crate::architecture::{Member, read_members};
+use crate::finding::Finding;
 use crate::tests::invented::{Invented, assert_one, this_repository, told};
 
 const TECHNOLOGY: &str = "\
@@ -48,6 +49,42 @@ fn members(crates: &[(&str, &str)]) -> Vec<Member> {
         ]);
     }
     read_members(&invented.repository).unwrap()
+}
+
+/// What a change that makes everything has to correct.
+fn check_closed_list(technology: &str, now: &Manifest, members: &[Member]) -> Vec<Finding> {
+    let files: Vec<String> = members.iter().map(Member::manifest).collect();
+    let differences = compare_libraries(technology, now, None, members, &files);
+    assert!(differences.iter().all(|one| one.touched));
+    differences.into_iter().map(|one| one.finding).collect()
+}
+
+#[test]
+fn tec_2_1_only_the_change_that_touches_a_library_answers_for_its_difference() {
+    let touched = |now: &str, before: &str| {
+        let differences = compare_libraries(
+            TECHNOLOGY,
+            &manifest(now),
+            Some(&manifest(before)),
+            &[],
+            &[],
+        );
+        differences
+            .into_iter()
+            .map(|one| one.touched)
+            .collect::<Vec<_>>()
+    };
+    let (old, other) = ("hyper = \"=1.13.0\"", "hyper = \"=1.12.0\"");
+    assert_eq!(touched(old, old), [false]);
+    assert_eq!(touched(old, other), [true]);
+    assert_eq!(touched(old, ""), [true]);
+    assert!(touched("hyper = \"=1.13.1\"", old).is_empty());
+    let uses = members(&[("nucifraga-a", "[dependencies]\nloom = \"=0.7.3\"")]);
+    let of_crate = |files: &[String]| {
+        compare_libraries(TECHNOLOGY, &manifest(""), None, &uses, files)[0].touched
+    };
+    assert!(!of_crate(&["docs/a.md".to_owned()]));
+    assert!(of_crate(&["crates/nucifraga-a/Cargo.toml".to_owned()]));
 }
 
 #[test]
@@ -121,14 +158,35 @@ fn tec_2_2_the_table_admits_no_library_that_does_what_is_written_by_us() {
 #[test]
 fn tec_4_2_a_version_that_is_not_exact_is_refused() {
     assert_one(
-        &check_closed_list(TECHNOLOGY, &manifest("hyper = \"1.13.1\""), &[]),
-        &["TEC-4.2", "hyper"],
+        &check_exact(&manifest("hyper = \"1.13.1\""), &[]),
+        &["TEC-4.2", "Cargo.toml, hyper"],
     );
     let loose = members(&[("nucifraga-a", "[dependencies]\nhyper = \"1\"")]);
     assert_one(
-        &check_closed_list(TECHNOLOGY, &manifest(""), &loose),
-        &["TEC-4.2", "nucifraga-a", "hyper"],
+        &check_exact(&manifest(""), &loose),
+        &["TEC-4.2", "crates/nucifraga-a/Cargo.toml, hyper"],
     );
+    let exact = members(&[("nucifraga-a", "[dependencies]\nhyper = \"=1.13.1\"")]);
+    assert!(check_exact(&manifest("hyper = \"=1.13.1\""), &exact).is_empty());
+}
+
+/// Its answer would depend on the computer: `tz-system` and `tzdb-zoneinfo` read the files of the system.
+#[test]
+fn arc_2_2_the_time_zones_come_only_from_the_program() {
+    let manifest: toml::Table = this_repository()
+        .read("Cargo.toml")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let jiff = &manifest["workspace"]["dependencies"]["jiff"];
+    assert_eq!(jiff["default-features"].as_bool(), Some(false));
+    let features: Vec<_> = jiff["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    assert_eq!(features, ["std", "tzdb-bundle-always"]);
 }
 
 fn lock(rest: &str) -> Lock {

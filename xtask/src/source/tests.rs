@@ -180,3 +180,45 @@ fn cin_1_1_a_test_proves_only_if_the_suite_runs_it() {
         assert!(!proves(code), "{code}");
     }
 }
+
+#[test]
+fn cin_1_1_a_test_inside_a_module_with_a_condition_proves_nothing() {
+    let proves = |code: &str| source("crates/a/src/tests.rs", code).functions()[0].proves;
+    assert!(proves(
+        "#[cfg(test)]\npub(crate) mod t {\n    #[test]\n    fn a() {}\n}"
+    ));
+    assert!(proves("#[cfg(unix)]\nmod t {}\n#[test]\nfn a() {}"));
+    for condition in ["feature = \"extra\"", "unix", "all(test, unix)"] {
+        let code = format!(
+            "#[cfg({condition})]\npub(crate) mod t {{\n    mod u {{\n        #[test]\n        fn a() {{}}\n    }}\n}}"
+        );
+        assert!(!proves(&code), "{condition}");
+        let pages = [
+            page(
+                "crates/a/src/lib.rs",
+                &format!("#[cfg({condition})]\nmod t;"),
+            ),
+            page("crates/a/src/t.rs", "#[test]\nfn a() {}"),
+        ];
+        assert!(
+            !sources(&pages, &[])[1].functions()[0].proves,
+            "{condition}"
+        );
+    }
+}
+
+#[test]
+fn eng_1_8_a_file_is_found_where_cargo_and_the_compiler_look() {
+    let pages = [
+        page(
+            "crates/a/src/lib.rs",
+            "mod one {\n    mod two;\n}\nmod three;",
+        ),
+        page("crates/a/src/one/two.rs", ""),
+        page("crates/a/src/three.rs", "mod four {\n    mod five;\n}"),
+        page("crates/a/src/three/four/five.rs", ""),
+        page("crates/a/src/bin/six/main.rs", "mod seven;"),
+        page("crates/a/src/bin/six/seven.rs", ""),
+    ];
+    assert!(check_reached(&sources(&pages, &[])).is_empty());
+}

@@ -29,3 +29,11 @@ impl fmt::Display for Finding {
         write!(formatter, "{}: {} ({})", self.place, self.reason, self.rule)
     }
 }
+
+/// Something that the specification and the code both say, and say in another way. The specification changes first and
+/// alone, so it stops only the change of the code that touches it (FLU-1.2, FLU-3.3).
+pub(crate) struct Difference {
+    pub(crate) finding: Finding,
+    /// Whether the change gave the code what it says.
+    pub(crate) touched: bool,
+}

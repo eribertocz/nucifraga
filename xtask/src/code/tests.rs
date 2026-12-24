@@ -202,6 +202,12 @@ fn tst_1_1_a_target_outside_the_suite_is_refused() {
     ] {
         assert_one(&manifest(target), &["TST-1.1", "nucifraga-store"]);
     }
+    for key in ["autotests", "autobins", "autobenches", "autoexamples"] {
+        assert_one(
+            &manifest(&format!("[package]\nname = \"a\"\n{key} = false")),
+            &["TST-1.1", key],
+        );
+    }
     assert!(manifest("[[bench]]\nname = \"a\"\nharness = false").is_empty());
 }
 
@@ -281,7 +287,14 @@ fn tst_1_1_a_test_that_is_left_out_is_refused() {
     ] {
         assert_eq!(check_forms(&[source(PATH, code)]).len(), 1, "{code}");
     }
-    assert_form("#[cfg(any())]\nmod tests {}", &["ENG-1.8", "never true"]);
+    for code in [
+        "#[cfg(any())]\nmod tests {}",
+        "#[cfg(false)]\nfn a() {}",
+        "#[cfg(not(true))]\nfn a() {}",
+        "#[cfg(all())]\nfn a() {}",
+    ] {
+        assert_form(code, &["ENG-1.8", "never changes"]);
+    }
     assert_form("#[rustfmt::skip]\nfn a() {}", &["ENG-1.1", "format"]);
 }
 

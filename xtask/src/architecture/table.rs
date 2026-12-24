@@ -3,33 +3,38 @@
 use std::collections::BTreeSet;
 
 use super::order::{Order, PATH};
-use crate::finding::Finding;
+use crate::finding::{Difference, Finding};
 
 const OVERVIEW: &str = "spec/architecture/overview.md";
 
-/// It looks at the page itself, so a change of only the specification that moves a crate says it at once.
-pub(crate) fn check_table(order: &Order, overview: &str) -> Vec<Finding> {
+/// `before` is the order of the main branch. Without it, the change makes the whole order.
+pub(crate) fn compare_crates(
+    order: &Order,
+    before: Option<&Order>,
+    overview: &str,
+) -> Vec<Difference> {
     let in_table = table(overview);
     let in_order: BTreeSet<(u8, String)> = order
         .crates()
         .map(|(layer, name)| (layer, name.to_owned()))
         .collect();
-    let mut findings = Vec::new();
-    for (layer, name) in in_table.difference(&in_order) {
-        findings.push(Finding::new(
-            "ARC-2.1",
-            PATH,
+    let difference = |name: &str, reason: String| Difference {
+        finding: Finding::new("ARC-2.1", PATH, reason),
+        touched: before.is_none_or(|before| before.layer_of(name) != order.layer_of(name)),
+    };
+    let missing = in_table.difference(&in_order).map(|(layer, name)| {
+        difference(
+            name,
             format!("{OVERVIEW} has {name} in layer {layer}, and it does not"),
-        ));
-    }
-    for (layer, name) in in_order.difference(&in_table) {
-        findings.push(Finding::new(
-            "ARC-2.1",
-            PATH,
+        )
+    });
+    let extra = in_order.difference(&in_table).map(|(layer, name)| {
+        difference(
+            name,
             format!("it has {name} in layer {layer}, and {OVERVIEW} does not"),
-        ));
-    }
-    findings
+        )
+    });
+    missing.chain(extra).collect()
 }
 
 /// The rows `| <layer> | <crates> | <what they own> |`. A name that begins with `-` continues `nucifraga`.

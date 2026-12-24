@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::Manifest;
 use crate::architecture::Member;
-use crate::finding::Finding;
+use crate::finding::{Difference, Finding};
 
 const PAGE: &str = "spec/engineering/technology.md";
 const RULE: &str = "TEC-4.1";
@@ -52,69 +52,74 @@ pub(crate) fn check_own_work(technology: &str) -> Vec<Finding> {
         .collect()
 }
 
-pub(crate) fn check_closed_list(
-    technology: &str,
-    manifest: &Manifest,
-    members: &[Member],
-) -> Vec<Finding> {
-    let list = closed_list(technology);
-    let mut findings = Vec::new();
-    for (name, asked) in manifest.libraries() {
-        let place = format!("Cargo.toml, {name}");
-        let Some(allowed) = list.get(name) else {
-            findings.push(Finding::new(
-                RULE,
-                place,
-                format!("it is not in the closed list of {PAGE}"),
-            ));
-            continue;
-        };
-        match (asked.strip_prefix('='), &allowed.version) {
-            (None, _) => findings.push(Finding::new(
-                "TEC-4.2",
-                place,
-                format!("`{asked}` is not an exact version, as `=1.2.3`"),
-            )),
-            (Some(asked), Some(version)) if asked != version => findings.push(Finding::new(
-                "TEC-2.1",
-                place,
-                format!("it asks for {asked}, and {PAGE} says {version}"),
-            )),
-            _ => {}
-        }
-    }
+/// Each library is asked for with its exact version (TEC-4.2).
+pub(crate) fn check_exact(manifest: &Manifest, members: &[Member]) -> Vec<Finding> {
+    let reason = |asked: &str| format!("`{asked}` is not an exact version, as `=1.2.3`");
+    let loose = manifest
+        .libraries()
+        .filter(|(_, asked)| !asked.starts_with('='));
+    let mut findings: Vec<Finding> = loose
+        .map(|(name, asked)| Finding::new("TEC-4.2", format!("Cargo.toml, {name}"), reason(asked)))
+        .collect();
     for member in members {
-        findings.extend(check_member(member, &list));
+        let named = member
+            .dependencies
+            .iter()
+            .filter(|one| one.source.is_some());
+        for library in named.filter(|one| !one.req.starts_with('=')) {
+            let place = format!("{}, {}", member.manifest(), library.name);
+            findings.push(Finding::new("TEC-4.2", place, reason(&library.req)));
+        }
     }
     findings
 }
 
-fn check_member(member: &Member, list: &BTreeMap<String, Allowed>) -> Vec<Finding> {
-    let mut findings = Vec::new();
-    for dependency in member
-        .dependencies
-        .iter()
-        .filter(|one| one.source.is_some())
-    {
-        let name = &dependency.name;
-        let of_tests = dependency.is_only_for_tests();
-        let (rule, reason) = match list.get(name) {
-            None => (
-                RULE,
-                format!("`{name}` is not in the closed list of {PAGE}"),
-            ),
-            Some(allowed) if allowed.only_for_tests && !of_tests => {
-                (RULE, format!("`{name}` is only for tests"))
-            }
-            Some(_) if !dependency.req.starts_with('=') => (
-                "TEC-4.2",
-                format!("`{name}` is asked for without its exact version"),
+/// The libraries of the workspace and those of each crate against the closed list. `before` is the workspace of the
+/// main branch, and `files` those that the change touches.
+pub(crate) fn compare_libraries(
+    technology: &str,
+    manifest: &Manifest,
+    before: Option<&Manifest>,
+    members: &[Member],
+    files: &[String],
+) -> Vec<Difference> {
+    let list = closed_list(technology);
+    let mut differences = Vec::new();
+    for (name, asked) in manifest.libraries() {
+        let version = asked.trim_start_matches('=');
+        let (rule, reason) = match list.get(name).map(|allowed| allowed.version.as_deref()) {
+            None => (RULE, format!("it is not in the closed list of {PAGE}")),
+            Some(Some(fixed)) if fixed != version => (
+                "TEC-2.1",
+                format!("it asks for {version}, and {PAGE} says {fixed}"),
             ),
             Some(_) => continue,
         };
-        findings.push(Finding::new(rule, &member.name, reason));
+        differences.push(Difference {
+            finding: Finding::new(rule, format!("Cargo.toml, {name}"), reason),
+            touched: before.and_then(|before| before.version_of(name)) != Some(asked),
+        });
     }
-    findings
+    for member in members {
+        let touched = files.contains(&member.manifest());
+        for library in member
+            .dependencies
+            .iter()
+            .filter(|one| one.source.is_some())
+        {
+            let name = &library.name;
+            let reason = match list.get(name) {
+                None => format!("`{name}` is not in the closed list of {PAGE}"),
+                Some(allowed) if allowed.only_for_tests && !library.is_only_for_tests() => {
+                    format!("`{name}` is only for tests")
+                }
+                Some(_) => continue,
+            };
+            let finding = Finding::new(RULE, &member.name, reason);
+            differences.push(Difference { finding, touched });
+        }
+    }
+    differences
 }
 
 /// The table of TEC-2, and the sentence below it with those of tests.

@@ -314,7 +314,7 @@ fn cin_1_4_a_short_text_in_spanish_is_found_by_its_letters() {
         assert!(check_language(&[page(PATH, &format!("It says \"{text}\""))]).is_empty());
     }
     let formula = String::from_iter([
-        "The sum of ",
+        "It took 5 \u{b5}s. The sum of ",
         "\u{3b1}",
         " and 2 \u{d7} 3 \u{2264} 7 \u{2014} yes",
     ]);

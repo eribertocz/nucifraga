@@ -29,9 +29,10 @@ jobs:
       - uses: actions/cache@{HASH}
         with:
           key: a-${{{{ hashFiles('Cargo.lock') }}}}
-      - name: Check
+      - run: cargo xtask check
+      - name: Tell
         run: |
-          cargo xtask check
+          cargo test
           echo \"$COMMIT\"
         env:
           COMMIT: ${{{{ github.sha }}}}
@@ -102,10 +103,7 @@ fn cin_1_2_a_change_from_outside_reaches_no_secret() {
     assert_one(&secret, &["CIN-1.2", "secret"]);
     let target = after("  pull_request:", "  pull_request_target:\n  pull_request:");
     assert_one(&target, &["CIN-1.2", "pull_request_target"]);
-    let title = after(
-        "cargo xtask check",
-        "echo ${{ github.event.pull_request.title }}",
-    );
+    let title = after("cargo test", "echo ${{ github.event.pull_request.title }}");
     assert_one(
         &title,
         &["CIN-1.2", "linux", "github.event.pull_request.title", "env"],
@@ -124,11 +122,11 @@ fn tst_2_2_nothing_is_repeated_or_hidden() {
     );
     assert_one(&hidden, &["TST-2.2", "linux", "continue-on-error"]);
     assert_one(
-        &after("cargo xtask check", "cargo xtask check || :"),
+        &after("cargo test", "cargo test || :"),
         &["TST-2.2", "linux", "hides"],
     );
     assert_one(
-        &after("cargo xtask check", "cargo nextest run --retries 2"),
+        &after("cargo test", "cargo nextest run --retries 2"),
         &["TST-2.2", "retries"],
     );
 }
@@ -176,10 +174,7 @@ fn cin_1_2_a_command_holds_no_expression() {
         "toJSON(github.event)",
         "github.sha",
     ] {
-        let findings = after(
-            "cargo xtask check\n",
-            &format!("cargo xtask check ${{{{ {form} }}}}\n"),
-        );
+        let findings = after("cargo test\n", &format!("cargo test ${{{{ {form} }}}}\n"));
         assert_one(&findings, &["CIN-1.2", form, "env"]);
     }
     let script = after(
@@ -209,6 +204,47 @@ fn cin_1_2_an_image_without_its_hash_is_refused() {
 }
 
 #[test]
+fn tst_2_2_a_step_that_checks_has_only_that_line() {
+    for run in [
+        "|\n          set +e\n          cargo xtask check\n          echo done",
+        "|\n          if ! cargo xtask check; then echo; fi",
+        "|\n          cargo xtask check\n          echo done",
+        "cd a; cargo xtask check",
+    ] {
+        let findings = told(&after(
+            "      - run: cargo xtask check\n",
+            &format!("      - run: {run}\n"),
+        ));
+        assert!(
+            findings
+                .iter()
+                .any(|one| one.contains("TST-2.2") && one.contains("only that line")),
+            "{run}: {findings:?}"
+        );
+    }
+    assert!(
+        after(
+            "      - run: cargo xtask check\n",
+            "      - run: cargo xtask check lints tests\n"
+        )
+        .is_empty()
+    );
+    for hides in ["set +e", "cargo test | tee a"] {
+        assert_one(
+            &after("cargo test\n", &format!("{hides}\n")),
+            &["TST-2.2", "hides a failure"],
+        );
+    }
+    assert_one(
+        &after(
+            "cargo xtask check\n",
+            "cargo xtask check tests | tee tests.txt\n",
+        ),
+        &["TST-2.2", "hides a failure"],
+    );
+}
+
+#[test]
 fn tst_2_2_nothing_is_tried_again_in_a_loop() {
     for run in [
         "until cargo test; do sleep 1; done",
@@ -216,11 +252,11 @@ fn tst_2_2_nothing_is_tried_again_in_a_loop() {
         "cd a; while true; do cargo test; done",
     ] {
         assert_one(
-            &after("cargo xtask check\n", &format!("{run}\n")),
+            &after("cargo test\n", &format!("{run}\n")),
             &["TST-2.2", "linux", "once"],
         );
     }
-    assert!(after("cargo xtask check\n", "echo what is for you\n").is_empty());
+    assert!(after("cargo test\n", "echo what is for you\n").is_empty());
 }
 
 /// Changing what decides is seen here: the job waits for all the others, its command is this one, and the others have

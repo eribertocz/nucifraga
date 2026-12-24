@@ -65,9 +65,10 @@ fn is_foreign(line: &str) -> bool {
     words.len() >= ENOUGH || line.chars().any(is_not_of_english)
 }
 
-/// A letter with an accent, one of another alphabet but the Greek of the formulas, or a sign of Spanish.
+/// A letter with an accent, one of another alphabet but the Greek of the formulas and the sign of micro, or a sign of
+/// Spanish.
 fn is_not_of_english(letter: char) -> bool {
-    let greek = matches!(letter, '\u{0370}'..='\u{03ff}');
+    let greek = matches!(letter, '\u{b5}' | '\u{0370}'..='\u{03ff}');
     matches!(letter, '¿' | '¡') || (letter.is_alphabetic() && !letter.is_ascii() && !greek)
 }
 

@@ -21,7 +21,8 @@ hyper = "=1.13.1"
 hyper-rustls = { version = "=0.27.11", default-features = false }
 hyper-util = "=0.1.22"
 icu_normalizer = "=2.4.0"
-jiff = "=1.1.1"
+# Its table of time zones is the one inside the program, and never that of the system (ENG-1.5).
+jiff = { version = "=1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 rustls = { version = "=0.23.49", default-features = false }
 serde = "=1.0.230"
 serde_json = "=1.0.157"

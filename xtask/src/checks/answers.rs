@@ -6,10 +6,12 @@ use super::{Check, Context, Place};
 use crate::finding::Finding;
 use crate::problem::Problem;
 
-/// What a check answers. It passes only if it was made whole and found nothing.
+/// What a check answers. It passes only if it was made whole and found nothing that this change has to correct.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Answer {
     Found(Vec<Finding>),
+    /// It passes, and this is still to be brought by another change.
+    Told(Vec<Finding>),
     /// What this computer cannot prove, and the CI does.
     NotHere(String),
 }
@@ -38,32 +40,33 @@ pub(crate) fn run(
 ) -> std::io::Result<usize> {
     let mut failed: usize = 0;
     for check in checks {
-        let lines = told((check.judge)(context), context.place);
-        if lines.is_empty() {
-            writeln!(screen, "ok     {}", check.name)?;
-        } else if context.place == Place::Here
-            && lines.iter().all(|line| line.starts_with(NOT_HERE))
-        {
-            writeln!(screen, "ok     {}, {}", check.name, lines.join("; "))?;
-        } else {
+        let (passes, lines) = told((check.judge)(context), context.place);
+        if !passes {
             failed = failed.saturating_add(1);
-            writeln!(screen, "FAILS  {}", check.name)?;
-            for line in lines {
-                writeln!(screen, "       {line}")?;
-            }
+        }
+        writeln!(
+            screen,
+            "{}  {}",
+            if passes { "ok   " } else { "FAILS" },
+            check.name
+        )?;
+        for line in lines {
+            writeln!(screen, "       {line}")?;
         }
     }
     Ok(failed)
 }
 
-const NOT_HERE: &str = "not proved here: ";
-
-/// In the CI nothing is left without proof.
-fn told(answer: Result<Answer, Problem>, place: Place) -> Vec<String> {
+/// Whether it passes, and what is told. In the CI nothing is left without proof.
+fn told(answer: Result<Answer, Problem>, place: Place) -> (bool, Vec<String>) {
+    let lines = |findings: Vec<Finding>| findings.iter().map(Finding::to_string).collect();
     match answer {
-        Ok(Answer::Found(findings)) => findings.iter().map(Finding::to_string).collect(),
-        Ok(Answer::NotHere(reason)) if place == Place::Here => vec![format!("{NOT_HERE}{reason}")],
-        Ok(Answer::NotHere(reason)) => vec![format!("it could not be proved: {reason}")],
-        Err(problem) => vec![format!("it could not be made: {problem}")],
+        Ok(Answer::Found(findings)) => (findings.is_empty(), lines(findings)),
+        Ok(Answer::Told(findings)) => (true, lines(findings)),
+        Ok(Answer::NotHere(reason)) if place == Place::Here => {
+            (true, vec![format!("not proved here: {reason}")])
+        }
+        Ok(Answer::NotHere(reason)) => (false, vec![format!("it could not be proved: {reason}")]),
+        Err(problem) => (false, vec![format!("it could not be made: {problem}")]),
     }
 }

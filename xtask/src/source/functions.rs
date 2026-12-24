@@ -1,6 +1,6 @@
 //! The functions of a file: their name, their lines and what they receive.
 
-use super::lexer::{Kind, Token, closing, is_sign};
+use super::lexer::{Kind, Token, closing, is_only_for_tests, is_sign};
 
 /// A function that is written in a file.
 pub(crate) struct Function<'a> {
@@ -92,31 +92,64 @@ fn body_end(tokens: &[Token], mut from: usize) -> usize {
     tokens.len()
 }
 
-/// Whether it has `#[test]`, or another that ends so, and no condition that may leave it out.
+/// Whether it has `#[test]`, or another that ends so, and neither it nor its modules have a condition that may leave it
+/// out. `#[cfg(test)]` is not one: the suite always fulfils it.
 fn is_built_test(tokens: &[Token], keyword: usize) -> bool {
-    let mut before = tokens.get(..keyword).unwrap_or_default();
-    while let [rest @ .., last] = before
-        && is_word(last, "async")
-    {
-        before = rest;
-    }
-    let (mut is_test, mut is_conditional) = (false, false);
-    while before.last().is_some_and(|token| is_sign(token, "]")) {
-        let opens = before.iter().enumerate().rev().find(|(at, token)| {
-            is_sign(token, "#") && closing(before, at.saturating_add(1)) == before.len()
-        });
-        let Some((begins, _)) = opens else { break };
-        let attribute = before.get(begins..).unwrap_or_default();
+    let is_test = attributes_before(tokens, keyword).iter().any(|attribute| {
         let name = attribute
             .iter()
             .take_while(|token| !is_sign(token, "(") && !is_sign(token, "]"));
-        is_test |= name.last().is_some_and(|token| is_word(token, "test"));
-        is_conditional |= attribute
-            .iter()
-            .any(|token| is_word(token, "cfg") || is_word(token, "cfg_attr"));
+        name.last().is_some_and(|token| is_word(token, "test"))
+    });
+    let mut modules = tokens
+        .iter()
+        .enumerate()
+        .take(keyword)
+        .filter(|(_, token)| is_word(token, "mod"));
+    let left_out = modules.any(|(at, _)| {
+        let opens = at.saturating_add(2);
+        let braces = tokens.get(opens).is_some_and(|token| is_sign(token, "{"));
+        braces && closing(tokens, opens) > keyword && is_conditional(tokens, at)
+    });
+    is_test && !is_conditional(tokens, keyword) && !left_out
+}
+
+/// Whether an item, by the place of its `fn` or its `mod`, has a condition other than `#[cfg(test)]`.
+pub(super) fn is_conditional(tokens: &[Token], keyword: usize) -> bool {
+    attributes_before(tokens, keyword)
+        .into_iter()
+        .any(|attribute| {
+            let has = |word: &str| attribute.iter().any(|token| is_word(token, word));
+            (has("cfg") || has("cfg_attr")) && !is_only_for_tests(attribute)
+        })
+}
+
+/// The attributes of the item whose `fn` or `mod` is here.
+fn attributes_before(tokens: &[Token], keyword: usize) -> Vec<&[Token]> {
+    let mut before = tokens.get(..keyword).unwrap_or_default();
+    while let Some(last) = before.last() {
+        let end = if is_word(last, "pub") || is_word(last, "async") {
+            before.len().saturating_sub(1)
+        } else if closes_visibility(before, last) {
+            before
+                .iter()
+                .rposition(|token| is_sign(token, "("))
+                .unwrap_or(0)
+        } else {
+            break;
+        };
+        before = before.get(..end).unwrap_or_default();
+    }
+    let mut attributes = Vec::new();
+    while before.last().is_some_and(|token| is_sign(token, "]")) {
+        let begins = before.iter().enumerate().rev().find(|(at, token)| {
+            is_sign(token, "#") && closing(before, at.saturating_add(1)) == before.len()
+        });
+        let Some((begins, _)) = begins else { break };
+        attributes.extend(before.get(begins..));
         before = before.get(..begins).unwrap_or_default();
     }
-    is_test && !is_conditional
+    attributes
 }
 
 fn is_public(tokens: &[Token], keyword: usize) -> bool {

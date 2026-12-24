@@ -42,6 +42,7 @@ fn suite(cargo: &mut Command) -> &mut Command {
     cargo.args([
         "test",
         "--workspace",
+        "--all-features",
         "--locked",
         "--no-fail-fast",
         "--",
@@ -109,6 +110,7 @@ impl Folder {
         let built = process::read(list.args([
             "test",
             "--workspace",
+            "--all-features",
             "--locked",
             "--no-run",
             "--message-format=json",

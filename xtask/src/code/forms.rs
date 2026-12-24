@@ -69,9 +69,18 @@ fn fault_of_attribute(attribute: &[Token]) -> Option<(&'static str, &'static str
         ))
     } else if words.contains(&"ignore") {
         Some(("TST-1.1", "a test that is ignored proves nothing"))
-    } else if words.windows(3).any(|three| three == ["any", "(", ")"]) {
-        Some(("ENG-1.8", "`any()` is never true: nobody builds this code"))
+    } else if words.iter().any(|word| matches!(*word, "cfg" | "cfg_attr")) && is_constant(&words) {
+        Some((
+            "ENG-1.8",
+            "a condition that never changes: nobody builds this code, or it needs none",
+        ))
     } else {
         None
     }
+}
+
+/// `any()`, `all()`, `true` and `false` do not depend on anything.
+fn is_constant(words: &[&str]) -> bool {
+    let empty = |three: &[&str]| matches!(three, ["any" | "all", "(", ")"]);
+    words.windows(3).any(empty) || words.iter().any(|word| matches!(*word, "true" | "false"))
 }

@@ -167,8 +167,17 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
         let reason = format!("a command holds `{}`: pass it by `env`", expression.trim());
         findings.push(workflow.finding(RULE, job, reason));
     }
-    if text.contains("||") {
-        findings.push(workflow.finding("TST-2.2", job, "`||` hides a failure"));
+    let command = text.trim();
+    let alone = command.starts_with("cargo xtask check") && command.lines().count() == 1;
+    if command.contains("cargo xtask check") && !alone {
+        let reason = "a step that runs `cargo xtask check` has only that line: its answer is that of the step";
+        findings.push(workflow.finding("TST-2.2", job, reason));
+    }
+    for hides in ["set +e", "|"]
+        .iter()
+        .filter(|hides| text.contains(**hides))
+    {
+        findings.push(workflow.finding("TST-2.2", job, format!("`{hides}` hides a failure")));
     }
     let mut begins = text
         .split(['\n', ';', '&', '|', '{', '('])

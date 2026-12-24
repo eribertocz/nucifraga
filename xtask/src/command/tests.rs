@@ -36,7 +36,10 @@ fn cin_1_1_a_command_or_a_part_that_does_not_exist_is_refused() {
 fn cin_1_1_a_part_runs_by_itself_and_its_answer_is_that_of_the_command() {
     let (ended, told) = call(&["check", "host"], &context(this_repository(), Place::Here));
     assert_eq!(ended.unwrap(), Ended::Well);
-    assert!(told.starts_with("ok     host, not proved here"), "{told}");
+    assert!(
+        told.starts_with("ok     host\n       not proved here"),
+        "{told}"
+    );
     let (ended, told) = call(&["check", "host"], &context(this_repository(), Place::Ci));
     assert_eq!(ended.unwrap(), Ended::Badly);
     assert!(told.starts_with("FAILS  host"), "{told}");

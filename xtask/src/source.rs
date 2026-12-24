@@ -17,6 +17,8 @@ pub(crate) struct Source {
     pub(crate) path: String,
     pub(crate) lines: usize,
     pub(crate) tokens: Vec<Token>,
+    /// Whether a condition other than `#[cfg(test)]` may leave the whole file out.
+    conditional: bool,
 }
 
 impl Source {
@@ -27,6 +29,7 @@ impl Source {
             path: page.path.clone(),
             lines: page.content.lines().count(),
             tokens,
+            conditional: false,
         }
     }
 
@@ -80,7 +83,11 @@ impl Source {
     }
 
     pub(crate) fn functions(&self) -> Vec<Function<'_>> {
-        functions::find(&self.tokens)
+        let mut functions = functions::find(&self.tokens);
+        for function in &mut functions {
+            function.proves &= !self.conditional;
+        }
+        functions
     }
 }
 

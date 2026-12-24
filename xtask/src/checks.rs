@@ -2,11 +2,10 @@
 
 mod answers;
 mod context;
+mod files;
 
-use crate::architecture::{self, Member, Order};
+use crate::architecture::{self, Order};
 use crate::change::{self, Branch};
-use crate::code;
-use crate::contracts::check_contracts;
 use crate::dependencies::{self, Index, Lock, Manifest};
 use crate::finding::Finding;
 use crate::host::check_host;
@@ -14,14 +13,14 @@ use crate::measures::check_measures;
 use crate::pages;
 use crate::problem::Problem;
 use crate::process;
-use crate::repository::{Page, Repository};
-use crate::source::{Source, check_reached, sources};
+use crate::repository::Repository;
+use crate::source::sources;
 use crate::suite::check_suite;
-use crate::workflows;
 
 use answers::found;
 pub(crate) use answers::{Answer, run};
 pub(crate) use context::{Context, Place};
+use files::{differences, repository};
 
 /// A part of the list, which a job of the CI may run by itself.
 pub(crate) struct Check {
@@ -74,7 +73,11 @@ pub(crate) const LIST: [Check; 10] = [
 ];
 
 /// What is looked at each week, although nobody changes anything (TEC-4.5).
-pub(crate) const WATCH: [Check; 2] = [
+pub(crate) const WATCH: [Check; 3] = [
+    Check {
+        name: "specification and code",
+        judge: differences,
+    },
     Check {
         name: "abandoned",
         judge: abandoned,
@@ -84,81 +87,6 @@ pub(crate) const WATCH: [Check; 2] = [
         judge: advisories,
     },
 ];
-
-/// All that is read in the files, without building anything.
-fn repository(context: &Context) -> Result<Answer, Problem> {
-    let repository = &context.repository;
-    let pages = repository.pages()?;
-    let sources = sources(&pages, &change::specification(repository)?);
-    let members = architecture::read_members(repository)?;
-    let mut findings = pages::check_required(repository)?;
-    findings.extend(pages::check_links(repository, &pages));
-    findings.extend(pages::check_language(&pages));
-    findings.extend(pages::check_secrets(&repository.everything()?));
-    findings.extend(pages::check_names(&repository.files()?));
-    findings.extend(pages::check_citations(
-        &pages,
-        &pages::defined_rules(&pages),
-    ));
-    findings.extend(pages::check_catalogs(&pages));
-    findings.extend(code::check_manifests(&pages));
-    findings.extend(workflows::check_workflows(&pages));
-    findings.extend(workflows::check_robot(&pages));
-    findings.extend(check_contracts(repository)?);
-    findings.extend(shape(repository, &pages, &sources, &members)?);
-    findings.extend(libraries_named(repository, &members)?);
-    findings.extend(writing(&Order::read(repository)?, &sources));
-    Ok(Answer::Found(findings))
-}
-
-/// The crates against their order (ARC-2).
-fn shape(
-    repository: &Repository,
-    pages: &[Page],
-    sources: &[Source],
-    members: &[Member],
-) -> Result<Vec<Finding>, Problem> {
-    let order = Order::read(repository)?;
-    let overview = repository.read("spec/architecture/overview.md")?;
-    let mut findings = architecture::check_crates(&order, members, repository.root());
-    findings.extend(architecture::check_table(&order, &overview));
-    findings.extend(architecture::check_libraries(&order, members, sources));
-    findings.extend(architecture::check_pure_crates(&order, pages));
-    findings.extend(architecture::check_purity(&order, sources));
-    findings.extend(architecture::check_module_names(&order, sources));
-    findings.extend(architecture::check_trusted(&order, sources));
-    Ok(findings)
-}
-
-/// The libraries against the table of the specification (TEC-2, TEC-4).
-fn libraries_named(repository: &Repository, members: &[Member]) -> Result<Vec<Finding>, Problem> {
-    let technology = repository.read("spec/engineering/technology.md")?;
-    let manifest = Manifest::read(repository)?;
-    let mut findings = dependencies::check_own_work(&technology);
-    findings.extend(dependencies::check_closed_list(
-        &technology,
-        &manifest,
-        members,
-    ));
-    findings.extend(dependencies::check_single_crate(&technology, members));
-    findings.extend(dependencies::check_hashes(
-        &Lock::read(repository)?,
-        members,
-    ));
-    Ok(findings)
-}
-
-/// How the code is written (ENG-1).
-fn writing(order: &Order, sources: &[Source]) -> Vec<Finding> {
-    let mut findings = check_reached(sources);
-    findings.extend(code::check_size(sources, &order.exception));
-    findings.extend(code::check_forms(sources));
-    findings.extend(code::check_parameters(sources));
-    findings.extend(code::check_queues(sources));
-    findings.extend(code::check_globals(sources));
-    findings.extend(code::check_discards(sources));
-    findings
-}
 
 /// The specification keeps its own checks. What they write again has to be already in the change.
 fn specification(context: &Context) -> Result<Answer, Problem> {
@@ -249,9 +177,7 @@ fn patches(repository: &Repository, base: &str) -> Result<String, Problem> {
 fn orders(context: &Context, base: &str) -> Result<Vec<Order>, Problem> {
     let repository = &context.repository;
     let mut orders = vec![Order::read(repository)?];
-    let place = format!("{base}:{}", architecture::ORDER);
-    if process::run(&mut repository.git(["cat-file", "-e", &place]))?.success {
-        let text = process::read(&mut repository.git(["show", &place]))?;
+    if let Some(text) = repository.read_at(base, architecture::ORDER)? {
         orders.push(Order::of_text(&text)?);
     }
     Ok(orders)

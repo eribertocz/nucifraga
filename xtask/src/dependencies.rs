@@ -9,7 +9,7 @@ mod notices;
 
 pub(crate) use advisories::check_advisories;
 pub(crate) use age::{Day, check_abandoned, check_ages};
-pub(crate) use closed_list::{check_closed_list, check_own_work, check_single_crate};
+pub(crate) use closed_list::{check_exact, check_own_work, check_single_crate, compare_libraries};
 pub(crate) use index::Index;
 pub(crate) use lock::{Lock, check_hashes};
 pub(crate) use notices::{check_notices, write_notices};
@@ -54,6 +54,17 @@ impl Manifest {
         repository.read_toml("Cargo.toml")
     }
 
+    /// The workspace that an earlier commit had. It fails if its text has another shape.
+    pub(crate) fn of_text(text: &str) -> Result<Self, Problem> {
+        toml::from_str(text).map_err(|error| Problem::new("Cargo.toml", error))
+    }
+
+    fn version_of(&self, library: &str) -> Option<&str> {
+        self.libraries()
+            .find(|(name, _)| *name == library)
+            .map(|(_, version)| version)
+    }
+
     /// Each direct library with the version that is asked for.
     fn libraries(&self) -> impl Iterator<Item = (&str, &str)> {
         self.workspace.dependencies.iter().map(|(name, value)| {
@@ -66,6 +77,9 @@ impl Manifest {
         &self.workspace.metadata.security_fixes
     }
 }
+
+#[cfg(test)]
+pub(crate) use advisories::VERSION;
 
 #[cfg(test)]
 mod tests;

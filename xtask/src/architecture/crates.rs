@@ -1,5 +1,6 @@
 //! Where each crate is and on whom it depends (ARC-2.1).
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde::Deserialize;
@@ -57,6 +58,11 @@ impl Member {
         TOOLS.contains(&self.name.as_str())
     }
 
+    /// Its `Cargo.toml`, from the root.
+    pub(crate) fn manifest(&self) -> String {
+        format!("{}/Cargo.toml", self.folder())
+    }
+
     /// Its only place: `crates/<name>`, or that of its tool.
     fn folder(&self) -> String {
         match self.name.as_str() {
@@ -97,6 +103,21 @@ pub(crate) fn check_crates(order: &Order, members: &[Member], root: &Path) -> Ve
         findings.extend(inner(order, member, layer));
     }
     findings
+}
+
+/// A folder with another name would be of no crate: nobody would build it, and no check would know it.
+pub(crate) fn check_folders(order: &Order, files: &[String]) -> Vec<Finding> {
+    let inside = files
+        .iter()
+        .filter_map(|path| path.strip_prefix("crates/")?.split_once('/'));
+    let folders: BTreeSet<&str> = inside.map(|(folder, _)| folder).collect();
+    let unknown = folders
+        .into_iter()
+        .filter(|folder| order.layer_of(folder).is_none());
+    let reason = "a folder of crates/ has the name of a crate of architecture/order.toml";
+    unknown
+        .map(|folder| Finding::new("ARC-2.1", format!("crates/{folder}"), reason))
+        .collect()
 }
 
 /// The other checks know a crate by its folder, so the folder has its name and all its code.

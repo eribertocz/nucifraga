@@ -222,9 +222,11 @@ pub(crate) fn mark_tests(tokens: &mut [Token]) {
 
 const ONLY_FOR_TESTS: [&str; 7] = ["#", "[", "cfg", "(", "test", ")", "]"];
 
-fn is_only_for_tests(tokens: &[Token]) -> bool {
+/// Whether it is `#[cfg(test)]`, exactly.
+pub(super) fn is_only_for_tests(tokens: &[Token]) -> bool {
     let mut pairs = tokens.iter().zip(ONLY_FOR_TESTS);
-    pairs.all(|(token, word)| token.kind != Kind::Text && token.text == word)
+    tokens.len() == ONLY_FOR_TESTS.len()
+        && pairs.all(|(token, word)| token.kind != Kind::Text && token.text == word)
 }
 
 /// The position after the item that begins here: up to its `;`, the end of its braces, or the end of what holds it, as
