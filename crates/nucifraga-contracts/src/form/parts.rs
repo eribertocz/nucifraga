@@ -23,10 +23,16 @@ pub(super) fn numbers(text: &str) -> Option<[&str; 3]> {
     whole.then_some(numbers)
 }
 
-/// A name inside the storage: `[a-z0-9_-]+`.
+/// A name inside the storage: `[a-z0-9_-]+`, and none that Windows reserves (FMT-3.1).
 pub(super) fn is_name(text: &str) -> bool {
     let admitted = |one| matches!(one, 'a'..='z' | '0'..='9' | '_' | '-');
-    !text.is_empty() && all(text, admitted)
+    !text.is_empty() && all(text, admitted) && !is_reserved(text)
+}
+
+/// Whether Windows takes it for a device, in lower case.
+fn is_reserved(name: &str) -> bool {
+    let port = name.strip_suffix(|one: char| one.is_ascii_digit());
+    matches!(name, "con" | "prn" | "aux" | "nul") || matches!(port, Some("com" | "lpt"))
 }
 
 /// Names joined by `/`, of which the first is one of these.

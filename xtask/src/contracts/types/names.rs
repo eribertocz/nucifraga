@@ -16,19 +16,28 @@ const FORMS: [(&str, &str); 13] = [
         "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
         "Version",
     ),
-    ("^[a-z0-9_-]{1,64}$", "Identifier"),
+    (
+        "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+        "Identifier",
+    ),
     ("^NUC_[A-Z]+(_[A-Z0-9]+)+$", "ErrorCode"),
     ("^[A-Za-z0-9_-]+$", "Base64url"),
     ("^[a-z][a-z0-9-]{0,31}$", "ModuleName"),
     ("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$", "FunctionName"),
-    ("^keys/[a-z0-9_-]+/[a-z0-9_-]+$", "KeyPath"),
-    ("^streams/[a-z]+/[a-z0-9_-]+$", "StreamPath"),
     (
-        "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))keys/[a-z0-9_-]+/[a-z0-9_-]+$",
+        "KeyPath",
+    ),
+    (
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))streams/[a-z]+/[a-z0-9_-]+$",
+        "StreamPath",
+    ),
+    (
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
         "ObjectPath",
     ),
     (
-        "^(?!streams/feed/)(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+        "^(?!streams/feed/)(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
         "BackupPath",
     ),
 ];
