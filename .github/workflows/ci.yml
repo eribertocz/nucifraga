@@ -99,6 +99,8 @@ jobs:
     permissions:
       contents: read
     strategy:
+      # One run says what fails in each of them, and not only in the first.
+      fail-fast: false
       matrix:
         system: [ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
     steps:
@@ -111,9 +113,13 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
+            ~/.cargo/bin/cargo-deny
             ~/.cargo/registry
             target
-          key: ${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.github/workflows/ci.yml') }}
+      # The tests of the notices and the licenses run on every Linux.
+      - if: runner.os == 'Linux'
+        run: test -x ~/.cargo/bin/cargo-deny || cargo install --locked cargo-deny@0.22.3
       - run: cargo xtask check tests libraries
 
   # The one that the host asks for before merging: it passes only if every other one passed, or had nothing to build.
