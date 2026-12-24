@@ -5,6 +5,7 @@
 
 mod base64url;
 mod canonical;
+mod code;
 mod fields;
 mod hash;
 mod json;
@@ -20,13 +21,14 @@ mod word;
 pub mod form;
 pub mod types;
 
+pub use code::Code;
 pub use hash::{Contract, hash};
 pub use json::Json;
 pub use list::{DistinctList, List};
 pub use object::Object;
 pub use refusal::Refusal;
 pub use shape::Shape;
-pub use text::{ContractVersion, Hash, Text};
+pub use text::{ContractVersion, Hash, Identifier, Text, UtcInstant};
 pub use whole::{Integer, Whole};
 pub use word::Word;
 

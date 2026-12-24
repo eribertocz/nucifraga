@@ -1,6 +1,6 @@
 //! The hash of a document (FMT-2.1).
 
-use aws_lc_rs::digest::{Context, SHA256};
+use aws_lc_rs::digest::{SHA256, digest};
 
 use crate::{Hash, Json, Shape};
 
@@ -18,13 +18,17 @@ pub fn hash<T: Contract>(document: &T) -> Hash {
     if let Json::Object(members) = &mut json {
         members.take("signatures");
     }
-    let mut context = Context::new(&SHA256);
-    context.update(T::NAME.as_bytes());
-    context.update(&[0]);
-    context.update(T::MAJOR.to_string().as_bytes());
-    context.update(&[0]);
-    context.update(&json.canonical());
-    let digest = context.finish();
-    let digits = digest.as_ref().iter().map(|byte| format!("{byte:02x}"));
-    Hash::known(digits.collect())
+    let major = T::MAJOR.to_string();
+    let canonical = json.canonical();
+    let parts = [T::NAME.as_bytes(), &[0], major.as_bytes(), &[0], &canonical];
+    Hash::of_bytes(&parts.concat())
+}
+
+impl Hash {
+    /// The SHA-256 of these bytes, which is not that of a document: this one names files and blobs.
+    pub fn of_bytes(bytes: &[u8]) -> Self {
+        let digest = digest(&SHA256, bytes);
+        let digits = digest.as_ref().iter().map(|byte| format!("{byte:02x}"));
+        Self::known(digits.collect())
+    }
 }

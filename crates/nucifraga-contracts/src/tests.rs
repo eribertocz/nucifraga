@@ -1,5 +1,6 @@
 mod altered;
 mod canonical;
+mod codes;
 mod forms;
 mod hash;
 mod limits;

@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 
-use crate::form::{Digest, Form, Release};
-use crate::{Json, Refusal, Shape};
+use crate::form::{Digest, Form, Moment, Release};
+use crate::{Json, Refusal, Shape, form};
 
 /// A text of a form, with as many characters as its limits say, both included.
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
@@ -17,6 +17,12 @@ pub struct Text<F, const LEAST: usize, const MOST: usize> {
 
 /// The hash of a document or of a file: 64 lower case hexadecimal digits.
 pub type Hash = Text<Digest, 0, 200>;
+
+/// An instant, in UTC and with its milliseconds.
+pub type UtcInstant = Text<Moment, 0, 200>;
+
+/// The name of a thing inside the storage.
+pub type Identifier = Text<form::Identifier, 0, 200>;
 
 /// The version of a contract with this major number.
 pub type ContractVersion<const MAJOR: u64> = Text<Release<MAJOR>, 0, 40>;

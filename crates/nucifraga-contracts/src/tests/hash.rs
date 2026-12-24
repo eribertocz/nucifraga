@@ -1,4 +1,4 @@
-use crate::{Contract, Json, Refusal, Shape, hash};
+use crate::{Contract, Hash, Json, Refusal, Shape, hash};
 
 /// Any document, with the contract that a test gives it.
 struct Invented<const MAJOR: u64>(Json);
@@ -67,4 +67,21 @@ fn fmt_2_1_the_signatures_do_not_change_the_hash() {
         hash_of::<Invented<1>>(r#"{"a": {}}"#),
         hash_of::<Invented<1>>(r#"{"a": {"signatures": []}}"#)
     );
+}
+
+/// The vectors of FIPS 180-2.
+#[test]
+fn fmt_2_1_the_hash_of_bytes_is_their_sha_256_in_lower_case_digits() {
+    for (bytes, digits) in [
+        (
+            &b""[..],
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        (
+            b"abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ),
+    ] {
+        assert_eq!(Hash::of_bytes(bytes).as_str(), digits);
+    }
 }
