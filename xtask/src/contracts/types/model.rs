@@ -92,16 +92,12 @@ impl Model {
             title,
             fields,
         };
-        match (model.named(), model.versions()) {
-            (None, None) => {}
-            (Some(name), Some(Some(major))) if name == model.contract && major == model.major => {}
-            _ => {
-                let reason = format!(
-                    "its `contract` and its `contract_version` say {}, version {}, as its file (CON-1.1)",
-                    model.contract, model.major
-                );
-                return Err(root.problem(reason));
-            }
+        if !model.agrees_with_its_file() {
+            let reason = format!(
+                "its `contract` and its `contract_version` say {}, version {}, as its file (CON-1.1)",
+                model.contract, model.major
+            );
+            return Err(root.problem(reason));
         }
         Ok(model)
     }
@@ -118,16 +114,17 @@ impl Model {
         }
     }
 
-    /// The major number of the versions that its documents may say. Inside there is none if they say it in another way.
-    fn versions(&self) -> Option<Option<u64>> {
-        let field = self.field("contract_version")?;
-        Some(match &field.form {
-            Form::Text {
-                pattern: Some(pattern),
-                ..
-            } if field.presence == Presence::Required => super::names::release(pattern),
-            _ => None,
-        })
+    /// Whether its documents say the name and the major version of its file, or none of the two.
+    fn agrees_with_its_file(&self) -> bool {
+        match (self.named(), self.field("contract_version")) {
+            (None, None) => true,
+            (Some(name), Some(version)) => {
+                let release = super::names::release(self.major);
+                let says_it = matches!(&version.form, Form::Text { pattern: Some(pattern), .. } if *pattern == release);
+                name == self.contract && says_it && version.presence == Presence::Required
+            }
+            _ => false,
+        }
     }
 
     fn field(&self, name: &str) -> Option<&Field> {

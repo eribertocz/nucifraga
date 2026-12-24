@@ -12,6 +12,7 @@ pub(super) fn code(model: &Model, shared: &Shared) -> Result<Code, Problem> {
     let name = model.type_name();
     let mut writer = Writer {
         contract: &model.contract,
+        major: model.major,
         shared,
         definitions: Vec::new(),
     };
@@ -36,6 +37,7 @@ pub(super) fn code(model: &Model, shared: &Shared) -> Result<Code, Problem> {
 
 struct Writer<'a> {
     contract: &'a str,
+    major: u64,
     shared: &'a Shared,
     definitions: Vec<String>,
 }
@@ -52,7 +54,7 @@ impl Writer<'_> {
             } => {
                 let form = match pattern.as_deref() {
                     None => "Free".to_owned(),
-                    Some(pattern) => names::form(pattern).ok_or_else(|| {
+                    Some(pattern) => names::form(pattern, self.major).ok_or_else(|| {
                         self.problem(name, &format!("no form of the code has `{pattern}`"))
                     })?,
                 };

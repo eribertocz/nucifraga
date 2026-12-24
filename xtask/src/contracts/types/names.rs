@@ -39,22 +39,17 @@ const SHARED: [(&str, &str); 2] = [("class", "Class"), ("kind", "StreamKind")];
 /// The two sides of a field that is one of two objects, by the type that has it.
 const SIDES: [(&str, [&str; 2]); 1] = [("StoredEventBody", ["Encrypted", "Clear"])];
 
-/// The versions with one major number, `^1` and this. It is the only pattern that says a number.
-const RELEASE: &str = "\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$";
-
-pub(super) fn form(pattern: &str) -> Option<String> {
-    match release(pattern) {
-        Some(major) => Some(format!("Release<{major}>")),
-        None => of(&FORMS, pattern).map(str::to_owned),
+/// The form of a pattern, in a contract of this major version.
+pub(super) fn form(pattern: &str, major: u64) -> Option<String> {
+    if pattern == release(major) {
+        return Some(format!("Release<{major}>"));
     }
+    of(&FORMS, pattern).map(str::to_owned)
 }
 
-/// The major number that a pattern of versions admits.
-pub(super) fn release(pattern: &str) -> Option<u64> {
-    let written = pattern.strip_prefix('^')?.strip_suffix(RELEASE)?;
-    let major: u64 = written.parse().ok()?;
-    // `01` and `+1` are the same number, and other patterns.
-    (major.to_string() == written).then_some(major)
+/// The pattern of the versions of a contract. It is the only one that says a number.
+pub(super) fn release(major: u64) -> String {
+    format!("^{major}\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
 }
 
 pub(super) fn shared(field: &str) -> Option<&'static str> {

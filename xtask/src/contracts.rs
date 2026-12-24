@@ -57,9 +57,14 @@ fn read_schema(repository: &Repository, path: &str) -> Result<Schema, Problem> {
         .and_then(|name| name.strip_suffix(ENDING));
     let parts = name
         .and_then(|name| name.rsplit_once('-'))
-        .and_then(|(contract, major)| Some((contract, major.parse().ok()?)));
-    let (contract, major) = parts
-        .ok_or_else(|| Problem::new(path, "its name is not `<contract>-<major>.schema.json`"))?;
+        .and_then(|(contract, major)| Some((contract, major.parse().ok()?)))
+        .filter(|(_, major)| *major > 0);
+    let (contract, major) = parts.ok_or_else(|| {
+        Problem::new(
+            path,
+            "its name is not `<contract>-<major>.schema.json`, from 1 on",
+        )
+    })?;
     Ok(Schema {
         path: path.to_owned(),
         contract: contract.to_owned(),

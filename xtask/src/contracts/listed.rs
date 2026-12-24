@@ -162,8 +162,10 @@ pub(super) mod tests {
 
     #[test]
     fn con_1_4_the_file_of_a_schema_says_its_major_version() {
-        let invented = contract("{}");
-        invented.write(&[("contracts/schemas/a.schema.json", "{}")]);
-        assert!(check_contracts(&invented.repository).is_err());
+        for name in ["a", "a-0", "a-x"] {
+            let invented = contract("{}");
+            invented.write(&[(&format!("contracts/schemas/{name}.schema.json"), "{}")]);
+            assert!(check_contracts(&invented.repository).is_err(), "{name}");
+        }
     }
 }

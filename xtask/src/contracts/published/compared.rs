@@ -27,10 +27,9 @@ fn schemas(before: &Value, after: &Value, at: &str, less: &mut Vec<Less>) {
         return;
     };
     // Of an object that is not closed, a new name was already admitted, with any value.
-    let is_closed = [old, new].iter().all(|schema| {
-        let refuses_others = schema.get("additionalProperties") == Some(&Value::Bool(false));
-        refuses_others && !schema.contains_key("patternProperties")
-    });
+    let is_closed = [old, new]
+        .iter()
+        .all(|schema| schema.get("additionalProperties") == Some(&Value::Bool(false)));
     let words: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
     for word in words {
         let (old, new) = (old.get(word), new.get(word));
@@ -39,7 +38,7 @@ fn schemas(before: &Value, after: &Value, at: &str, less: &mut Vec<Less>) {
         }
         let place = format!("{at}/{word}");
         match (word.as_str(), old, new) {
-            ("$defs", old, new) => definitions(old, new, &place, less),
+            ("$defs", old, new) => names(old, new, Added::More, &place, less),
             ("properties", old, new) => {
                 let added = if is_closed { Added::More } else { Added::Less };
                 names(old, new, added, &place, less);
@@ -47,10 +46,6 @@ fn schemas(before: &Value, after: &Value, at: &str, less: &mut Vec<Less>) {
             ("enum", Some(Value::Array(old)), Some(Value::Array(new))) => {
                 let gone = old.iter().filter(|value| !new.contains(value));
                 less.extend(gone.map(|value| Less::Removed(format!("{place}/{value}"))));
-                // It may already be the other side of a `oneOf`.
-                if new.contains(&Value::Null) && !old.contains(&Value::Null) {
-                    less.push(Less::Changed(format!("{place}/null")));
-                }
             }
             ("items", Some(old), Some(new)) => schemas(old, new, &place, less),
             ("oneOf", Some(Value::Array(old)), Some(Value::Array(new)))
@@ -93,18 +88,6 @@ fn names(
     if let Added::Less = added {
         let new = after.keys().filter(|name| !before.contains_key(*name));
         less.extend(new.map(|name| Less::Changed(format!("{at}/{name}"))));
-    }
-}
-
-/// Nobody knows from here where a definition is used, so only new ones are more.
-fn definitions(before: Option<&Value>, after: Option<&Value>, at: &str, less: &mut Vec<Less>) {
-    for (name, old) in before.and_then(Value::as_object).into_iter().flatten() {
-        let place = format!("{at}/{name}");
-        match after.and_then(|after| after.get(name)) {
-            Some(new) if without_text(new) == without_text(old) => {}
-            Some(_) => less.push(Less::Changed(place)),
-            None => less.push(Less::Removed(place)),
-        }
     }
 }
 

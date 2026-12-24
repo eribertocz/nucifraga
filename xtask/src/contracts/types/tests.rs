@@ -325,14 +325,6 @@ fn con_1_1_a_contract_says_the_version_of_its_file() {
         let problem = write_types(&repository(bad).repository).unwrap_err();
         assert!(problem.to_string().contains("version 1"), "{problem}");
     }
-    let free = r#"{"type": "string", "maxLength": 40}"#;
-    let without = object(&format!("{{{name}, \"contract_version\": {free}}}"), "");
-    let invented = Invented::new(&[
-        ("crates/nucifraga-contracts/Cargo.toml", ""),
-        ("contracts/schemas/invented.one-0.schema.json", &without),
-    ]);
-    let problem = write_types(&invented.repository).unwrap_err();
-    assert!(problem.to_string().contains("version 0"), "{problem}");
     let invented = repository(&whole);
     invented.write(&[("contracts/schemas/invented.one-2.schema.json", &second)]);
     write_types(&invented.repository).unwrap();
