@@ -9,7 +9,7 @@ use crate::texts::{Language, Value};
 /// What it says of a file of configuration, and the language that the file asks for.
 pub fn check(file: &Path) -> (Answer, Option<Language>) {
     let examined = examine(file);
-    let end = match examined.faults.len() {
+    let end = match examined.faults.count() {
         0 => Note::new("check.ok", Vec::new()),
         count => Note::new(
             "check.failed",

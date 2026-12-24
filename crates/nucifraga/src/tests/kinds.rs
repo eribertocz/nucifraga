@@ -40,14 +40,16 @@ fn cfg_1_2_the_kinds_and_their_amounts_are_those_of_the_budgets() {
         panic!("it is a table");
     };
     let of_code = kinds.iter().map(|kind| {
-        let Admits::Table(parts) = kind.admits else {
+        let Admits::Table(parts) = kind.kind.admits else {
             panic!("{}", kind.name);
         };
-        let amounts = parts.iter().map(|part| match (part.name, part.admits) {
-            ("time", Admits::Value(Form::TimeNear(amount)))
-            | ("tokens" | "calls", Admits::Value(Form::Near(amount))) => amount,
-            _ => panic!("{}", part.name),
-        });
+        let amounts = parts
+            .iter()
+            .map(|part| match (part.name, part.kind.admits) {
+                ("time", Admits::Value(Form::TimeNear(amount)))
+                | ("tokens" | "calls", Admits::Value(Form::Near(amount))) => amount,
+                _ => panic!("{}", part.name),
+            });
         let amounts: Vec<i64> = amounts.collect();
         (kind.name.to_owned(), amounts.try_into().unwrap())
     });

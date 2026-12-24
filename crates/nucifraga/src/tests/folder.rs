@@ -120,6 +120,20 @@ pub(super) fn complete() -> String {
     section(&page, "```toml\n", "```").to_owned()
 }
 
+/// The same with what that file only says in its comments: the object store and the signing key of before.
+pub(super) fn with_object_store() -> String {
+    let secret = "{ file = \"/etc/nucifraga/oidc.secret\" }";
+    let store = format!(
+        "outside_copy = {{ s3 = {{ bucket = \"a\", prefix = \"b\", region = \"c\", endpoint = \"https://a.b\", access_key_id = {secret}, secret_access_key = {secret} }} }}\nprevious_signing_key = {{ file = \"/etc/nucifraga/audit.key\" }}"
+    );
+    let changed = complete().replace(
+        "outside_copy = { path = \"/mnt/outside/nucifraga\" }",
+        &format!("{store} "),
+    );
+    assert_ne!(changed, complete());
+    changed
+}
+
 /// Only what CFG-2 requires.
 pub(super) const REQUIRED: &str = r#"
 [server]

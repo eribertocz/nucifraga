@@ -59,75 +59,73 @@ fn cfg_1_2_a_path_of_an_address_has_no_person_nor_question() {
 #[test]
 fn cfg_3_1_what_goes_inside_each_table_has_its_form() {
     let folder = Folder::new();
-    let issuers = "One or more tables, each with id, issuer, client_id and client_secret";
-    let models = "One or more tables, each with name, address, format and outside";
-    let money = "A table with currency and amount, the amount greater than 0";
+    let price = "A figure in text, such as \"0.25\"";
     for (from, to, key, admitted) in [
         (
             "acting = \"auto\"",
             "acting = \"none\"",
             "identity.issuers[1].acting",
-            issuers,
+            "auto, exchange or resource",
         ),
         (
             "id = \"company\"",
             "id = \"\"",
             "identity.issuers[1].id",
-            issuers,
+            "A text that is not empty",
         ),
         (
             "[\"openid\", \"offline_access\"]",
             "[\"openid\", 5]",
             "identity.issuers[1].scopes",
-            issuers,
+            "A list of texts, none of them empty",
         ),
         (
             "\"https://id.example.com\"",
             "\"http://id.example.com\"",
             "identity.issuers[1].issuer",
-            issuers,
+            "An https address; or http://localhost with its port, only on this computer",
         ),
         (
             "\"author-auditor\"",
             "\"owner\"",
             "identity.role_mapping.ornis-author-auditor",
-            "For each group, one of the names of roles",
+            "reader, author, administrator, auditor, reader-auditor, author-auditor or administrator-auditor",
         ),
         (
             "outside = false",
             "outside = 0",
             "models[1].outside",
-            models,
+            "true or false",
         ),
         (
             "\"chat-completions\"  ",
             "\"chat\"  ",
             "models[1].format",
-            models,
+            "chat-completions or messages",
         ),
         (
             "input_per_million = \"0\"",
             "input_per_million = \"-1\"",
             "models[1].price.input_per_million",
-            models,
+            price,
         ),
         (
             "input_per_million = \"0\"",
             "input_per_million = \"1,5\"",
             "models[1].price.input_per_million",
-            models,
+            price,
         ),
         (
             "currency = \"EUR\"",
             "currency = \"euro\"",
             "models[1].price.currency",
-            models,
+            "Three capital letters, such as EUR",
         ),
         (
             "[limits]\n",
             "[limits]\nmoney_per_month = { currency = \"EUR\", amount = \"0.00\" }\n",
             "limits.money_per_month.amount",
-            money,
+            "A figure in text, greater than 0, such as \"200\"",
         ),
     ] {
         let file = complete().replacen(from, to, 1);

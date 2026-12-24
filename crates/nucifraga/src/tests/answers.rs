@@ -2,7 +2,7 @@ use nucifraga_contracts::types::report_1::Report;
 use nucifraga_contracts::{Code, Shape, UtcInstant, Word};
 
 use super::catalogs::errors;
-use crate::answer::{Answer, Fault, Note};
+use crate::answer::{Answer, Fault, Faults, Note};
 use crate::texts::{Catalog, Language, Value};
 
 /// Something for each word between braces of the texts, with the longest that a person can write.
@@ -51,7 +51,7 @@ fn both() -> [Catalog; 2] {
 fn err_1_1_every_code_of_the_product_builds_an_error_with_all_its_parts() {
     for catalog in both() {
         for (code, key) in errors() {
-            let answer = Answer::new("check", vec![fault(code, &key)], Vec::new());
+            let answer = Answer::new("check", fault(code, &key).into(), Vec::new());
             let report = Report::read(answer.json(&catalog).unwrap().as_bytes()).unwrap();
             let [finding] = report.findings.items() else {
                 panic!("{key}");
@@ -70,7 +70,7 @@ fn txt_1_1_each_error_says_its_three_parts_in_their_order() {
             let part = |part: &str| catalog.fill(&format!("{key}.{part}"), &values()).unwrap();
             let [happened, not_done, next] = ["happened", "not_done", "next"].map(part);
             let done = Note::new("probe.ok", Vec::new());
-            let answer = Answer::new("check", vec![fault(code, &key)], vec![done]);
+            let answer = Answer::new("check", fault(code, &key).into(), vec![done]);
             let end = catalog.text("probe.ok").unwrap();
             assert_eq!(
                 answer.sentences(&catalog).unwrap(),
@@ -87,12 +87,14 @@ fn txt_1_1_each_error_says_its_three_parts_in_their_order() {
 
 #[test]
 fn txt_1_5_an_answer_with_too_much_is_still_a_valid_report() {
-    let faults = (0..1_500).map(|_| fault(Code::StoDamaged, "nuc_sto_damaged.item"));
+    let mut faults = Faults::default();
+    (0..1_500).for_each(|_| faults.push(fault(Code::StoDamaged, "nuc_sto_damaged.item")));
+    assert_eq!(faults.count(), 1_500);
     let mut notes: Vec<Note> = (0..1_500)
         .map(|_| Note::new("check.note.no-modules", Vec::new()))
         .collect();
     notes.push(Note::new("check.ok", Vec::new()));
-    let answer = Answer::new("check", faults.collect(), notes);
+    let answer = Answer::new("check", faults, notes);
     let [english, _] = both();
     let report = Report::read(answer.json(&english).unwrap().as_bytes()).unwrap();
     assert_eq!(report.findings.items().len(), 1_000);
@@ -107,8 +109,11 @@ fn txt_1_5_an_answer_with_too_much_is_still_a_valid_report() {
 #[test]
 fn ops_1_1_the_code_of_the_first_error_decides_the_exit() {
     let exit =
-        |code| Answer::new("check", vec![Fault::new(code, "", "", Vec::new())], vec![]).exit();
-    assert_eq!(Answer::new("check", Vec::new(), Vec::new()).exit(), 0);
+        |code| Answer::new("check", Fault::new(code, "", "", Vec::new()).into(), vec![]).exit();
+    assert_eq!(
+        Answer::new("check", Faults::default(), Vec::new()).exit(),
+        0
+    );
     assert_eq!(exit(Code::DelCommand), 2);
     assert_eq!(exit(Code::DelCommandLater), 2);
     assert_eq!(exit(Code::DelConfiguration), 3);

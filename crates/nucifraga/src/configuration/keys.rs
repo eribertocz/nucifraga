@@ -3,7 +3,8 @@
 use super::files::Content;
 use super::forms::{Address, Form};
 use super::kinds::KINDS;
-use super::parts::{ANY_ADDRESS, FOLDER, ISSUER, MERGUS, MODEL, MODULE, MONEY, OUTSIDE_COPY, Part};
+use super::names;
+use super::parts::{ISSUER, Kind, MERGUS, MODEL, MODULE, MONEY, OUTSIDE_COPY, Part, ROLE};
 use crate::version::Version;
 
 /// A key that has its own row in the table.
@@ -45,8 +46,8 @@ pub enum Admits {
     File(Content),
     /// `{ file = "path" }`: what goes in the file is a secret (CFG-1.1).
     Secret(Content),
-    /// For each group, one of the roles.
-    Roles,
+    /// For each name that somebody chooses, a value of this kind.
+    Each(&'static Kind),
     /// A table with these parts.
     Table(&'static [Part]),
     /// A table with exactly one of these parts.
@@ -64,10 +65,12 @@ const fn key(name: &'static str, since: Version, need: Need, admits: Admits) -> 
     }
 }
 
+const FOLDER: Admits = Admits::Value(Form::Path);
+
 /// All of them, in the order of the table.
 pub const KEYS: &[Key] = &[
     key(
-        "server.address",
+        names::ADDRESS,
         Version(0, 1),
         Need::Always,
         Admits::Value(Form::Address(Address::Own)),
@@ -79,7 +82,7 @@ pub const KEYS: &[Key] = &[
         Admits::Value(Form::Address(Address::Https)),
     ),
     key(
-        "server.listen_address",
+        names::LISTEN_ADDRESS,
         Version(0, 1),
         Need::Default("127.0.0.1"),
         Admits::Value(Form::IpAddress),
@@ -91,13 +94,13 @@ pub const KEYS: &[Key] = &[
         Admits::Value(Form::Number(1, 65_535)),
     ),
     key(
-        "server.tls_certificate",
+        names::TLS_CERTIFICATE,
         Version(0, 1),
         Need::Never,
         Admits::File(Content::Certificates),
     ),
     key(
-        "server.tls_key",
+        names::TLS_KEY,
         Version(0, 1),
         Need::Never,
         Admits::File(Content::PrivateKey),
@@ -128,13 +131,13 @@ pub const KEYS: &[Key] = &[
         Admits::Secret(Content::Key),
     ),
     key(
-        "language",
+        names::LANGUAGE,
         Version(0, 1),
         Need::Never,
         Admits::Value(Form::OneOf(&["es", "en"])),
     ),
     key(
-        "time_zone",
+        names::TIME_ZONE,
         Version(0, 4),
         Need::Default("UTC"),
         Admits::Value(Form::Zone),
@@ -146,13 +149,13 @@ pub const KEYS: &[Key] = &[
         Admits::Table(MONEY),
     ),
     key(
-        "identity.mode",
+        names::MODE,
         Version(0, 3),
         Need::Default("provider"),
         Admits::Value(Form::OneOf(&["provider", "local"])),
     ),
     key(
-        "identity.issuers",
+        names::ISSUERS,
         Version(0, 3),
         Need::InProvider,
         Admits::Tables(ISSUER),
@@ -161,7 +164,7 @@ pub const KEYS: &[Key] = &[
         "identity.role_mapping",
         Version(0, 3),
         Need::Never,
-        Admits::Roles,
+        Admits::Each(&ROLE),
     ),
     key(
         "modules.accipiter",
@@ -193,7 +196,12 @@ pub const KEYS: &[Key] = &[
         Need::Never,
         FOLDER,
     ),
-    key("models", Version(0, 7), Need::Never, Admits::Tables(MODEL)),
+    key(
+        names::MODELS,
+        Version(0, 7),
+        Need::Never,
+        Admits::Tables(MODEL),
+    ),
     key(
         "network.proxy",
         Version(0, 2),
@@ -207,13 +215,13 @@ pub const KEYS: &[Key] = &[
         Admits::Value(Form::Truth),
     ),
     key(
-        "sessions.idle",
+        names::SESSIONS_IDLE,
         Version(0, 3),
         Need::Default("30m"),
         Admits::Value(Form::Span("5m", "8h")),
     ),
     key(
-        "sessions.longest",
+        names::SESSIONS_LONGEST,
         Version(0, 3),
         Need::Default("12h"),
         Admits::Value(Form::Span("1h", "24h")),
@@ -267,7 +275,7 @@ pub const KEYS: &[Key] = &[
         Admits::Value(Form::Number(1, 500)),
     ),
     key(
-        "audit.outside_copy",
+        names::OUTSIDE_COPY,
         Version(0, 2),
         Need::Never,
         Admits::OneOf(OUTSIDE_COPY),
@@ -276,7 +284,7 @@ pub const KEYS: &[Key] = &[
         "telemetry.otlp_endpoint",
         Version(0, 2),
         Need::Never,
-        ANY_ADDRESS,
+        Admits::Value(Form::Address(Address::Any)),
     ),
     key(
         "limits.kinds",

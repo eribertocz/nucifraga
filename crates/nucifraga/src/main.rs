@@ -13,19 +13,18 @@ fn main() -> ExitCode {
     match answer(&arguments, system) {
         Ok(exit) => exit.into(),
         Err(reason) => {
-            let said = nucifraga::failed(system);
-            eprintln!("{}{reason}", said.unwrap_or_default());
+            eprintln!("{}{reason}", nucifraga::failed(system).unwrap_or_default());
             ExitCode::FAILURE
         }
     }
 }
 
-/// The code of exit, or why it could not answer.
+/// The code of exit, or why it could not answer. What the system says goes after its label (ERR-1.4).
 fn answer(arguments: &[OsString], system: Language) -> Result<u8, String> {
-    let ended = nucifraga::run(arguments, system).map_err(|broken| format!("{broken:?}"))?;
+    let ended = nucifraga::run(arguments, system).map_err(|broken| broken.to_string())?;
     let mut screen = std::io::stdout();
     let written = screen.write_all(ended.said.as_bytes());
     let written = written.and_then(|()| screen.flush());
-    written.map_err(|error| error.to_string())?;
+    written.map_err(|error| format!("system: {error}"))?;
     Ok(ended.exit)
 }

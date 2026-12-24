@@ -1,0 +1,14 @@
+//! The names of the keys that more than one place of the code uses.
+
+pub(super) const ADDRESS: &str = "server.address";
+pub(super) const LISTEN_ADDRESS: &str = "server.listen_address";
+pub(super) const TLS_CERTIFICATE: &str = "server.tls_certificate";
+pub(super) const TLS_KEY: &str = "server.tls_key";
+pub(super) const LANGUAGE: &str = "language";
+pub(super) const TIME_ZONE: &str = "time_zone";
+pub(super) const MODE: &str = "identity.mode";
+pub(super) const ISSUERS: &str = "identity.issuers";
+pub(super) const MODELS: &str = "models";
+pub(super) const SESSIONS_IDLE: &str = "sessions.idle";
+pub(super) const SESSIONS_LONGEST: &str = "sessions.longest";
+pub(super) const OUTSIDE_COPY: &str = "audit.outside_copy";

@@ -9,14 +9,16 @@ mod files;
 mod forms;
 mod keys;
 mod kinds;
+mod names;
 mod parts;
 
 use std::path::Path;
 
 use nucifraga_contracts::Word;
-use toml::{Table, Value as Written};
+use toml::Table;
 
-use crate::answer::{Fault, Note};
+use crate::answer::{Fault, Faults, Note};
+use crate::named::find;
 use crate::texts::{Language, Value};
 use crate::version::THIS;
 use examination::Examination;
@@ -24,14 +26,14 @@ use examination::Examination;
 pub use files::Content;
 pub use forms::{Address, Form};
 pub use keys::{Admits, KEYS, Key, Need};
-pub use parts::Part;
+pub use parts::{Kind, Part};
 
 /// What was found in a file of configuration.
 pub struct Examined {
     /// The language that it asks for.
     pub language: Option<Language>,
     /// What has to be corrected.
-    pub faults: Vec<Fault>,
+    pub faults: Faults,
     /// What is no fault.
     pub notes: Vec<Note>,
 }
@@ -43,7 +45,7 @@ pub fn examine(file: &Path) -> Examined {
         Err(fault) => {
             return Examined {
                 language: None,
-                faults: vec![fault],
+                faults: fault.into(),
                 notes: Vec::new(),
             };
         }
@@ -51,7 +53,7 @@ pub fn examine(file: &Path) -> Examined {
     let mut examination = Examination::default();
     examination.whole(&table);
     let mut faults = examination.faults;
-    faults.extend(agreement::check(&table));
+    agreement::check(&table, &mut faults);
     let mut notes = notes(&table);
     notes.extend(examination.notes);
     Examined {
@@ -74,16 +76,8 @@ fn read(file: &Path) -> Result<Table, Fault> {
     })
 }
 
-/// The value of a key, by its whole name.
-fn find<'a>(table: &'a Table, name: &str) -> Option<&'a Written> {
-    let mut names = name.split('.');
-    let first = names.next().and_then(|name| table.get(name));
-    let found = names.try_fold(first, |inside, name| Some(inside?.get(name)));
-    found.flatten()
-}
-
 fn language(table: &Table) -> Option<Language> {
-    let word = find(table, "language")?.as_str()?;
+    let word = find(table, names::LANGUAGE)?.as_str()?;
     let known = Language::ALL.iter().find(|one| one.word() == word);
     known.copied()
 }
@@ -102,9 +96,9 @@ fn notes(table: &Table) -> Vec<Note> {
         })
         .collect();
     for (group, note) in [
-        ("time_zone", "check.note.time-zone"),
+        (names::TIME_ZONE, "check.note.time-zone"),
         ("modules.", "check.note.no-modules"),
-        ("audit.outside_copy", "check.note.no-outside-copy"),
+        (names::OUTSIDE_COPY, "check.note.no-outside-copy"),
     ] {
         let mut keys = KEYS.iter().filter(|key| key.name.starts_with(group));
         if !keys.any(|key| is_written(&key)) {

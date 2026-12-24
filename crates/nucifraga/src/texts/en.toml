@@ -223,6 +223,9 @@ next = "Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT
 [together]
 tls = "Give both the certificate and its key, or neither."
 http = "Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address."
+sessions = "The time without use cannot be longer than the longest one of a session."
+repeated = "Each one needs its own name."
+outside = "What goes outside needs an https address."
 inside = "One cannot be inside the other: use folders apart."
 
 [check]
@@ -271,7 +274,7 @@ done = "The backup of {date} was restored. What was done after that date is not 
 kept = "What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}."
 undone = "What there was before the restore is back."
 accepted = "The restored state stays, and the one before was deleted."
-apart = "It was restored apart, in {path}. The one in use was not touched."
+apart = "It was restored apart, in {path}. The data in use was not touched."
 resumed = "A restore that had been cut was finished first."
 
 [notes]
@@ -282,9 +285,9 @@ address = "An https address, such as https://nucifraga.example.com; or http://lo
 previous_address = "The address that it had before"
 listen_address = "An IP address of this computer, 0.0.0.0 or ::"
 listen_port = "A number from 1 to 65535"
-tls_certificate = "The path of a file PEM"
-tls_key = "The path of a file PEM"
-tls_trust_bundle = "The path of a file PEM"
+tls_certificate = "The complete path of a PEM file"
+tls_key = "The complete path of a PEM file"
+tls_trust_bundle = "The complete path of a PEM file"
 
 [admitted.storage]
 path = "The complete path of a folder"
@@ -340,6 +343,25 @@ missions_per_replica = "A number from 1 to 500"
 kinds = "Between a tenth and ten times the default value"
 tokens_per_day = "A whole number, from 1000"
 money_per_month = "A table with currency and amount, the amount greater than 0"
+
+[inside]
+text = "A text that is not empty"
+texts = "A list of texts, none of them empty"
+truth = "true or false"
+address = "An http or https address"
+issuer = "An https address; or http://localhost with its port, only on this computer"
+folder = "The complete path of a folder"
+file = "The complete path of a file"
+secret = "{ file = \"path\" }, with the complete path of a file"
+acting = "auto, exchange or resource"
+role = "reader, author, administrator, auditor, reader-auditor, author-auditor or administrator-auditor"
+format = "chat-completions or messages"
+currency = "Three capital letters, such as EUR"
+price = "A figure in text, such as \"0.25\""
+amount = "A figure in text, greater than 0, such as \"200\""
+object-store = "A table with bucket, region, access_key_id and secret_access_key"
+prices = "A table with currency, input_per_million and output_per_million"
+kind = "A table with time, tokens or calls"
 
 [argument]
 new-key-file = "A file made by nucifraga keys new"

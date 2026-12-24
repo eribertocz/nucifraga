@@ -39,10 +39,10 @@ pub(super) fn errors() -> Vec<(Code, String)> {
 
 #[test]
 fn txt_1_4_the_catalogs_are_those_of_the_specification() {
-    for language in *Language::ALL.first_chunk::<2>().unwrap() {
+    for &language in Language::ALL {
         let written = catalog(language);
         assert_eq!(written, texts(language));
-        assert_eq!(written.len(), 207);
+        assert_eq!(written.len(), 227);
         let read = Catalog::of(language).unwrap();
         for (key, text) in &written {
             assert_eq!(read.text(key).unwrap(), text);
@@ -53,7 +53,7 @@ fn txt_1_4_the_catalogs_are_those_of_the_specification() {
 
 #[test]
 fn err_1_3_every_error_has_its_three_parts_in_both_languages() {
-    for language in *Language::ALL.first_chunk::<2>().unwrap() {
+    for &language in Language::ALL {
         let read = Catalog::of(language).unwrap();
         for (_, error) in errors() {
             for part in PARTS {
@@ -89,19 +89,32 @@ fn err_1_2_every_code_has_the_class_of_the_list() {
     assert_eq!(quoted(classes), words);
 }
 
-/// Three words together, in a text of the code, are a sentence. The form of an order has its signs between them.
+/// The texts of the code that look like a sentence: three words, or two that begin with a capital letter or end with a
+/// point, without what fills them. It does not see one word alone nor a text of several lines: that is for the review.
 fn sentences(code: &str) -> Vec<&str> {
     let lines = code
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"));
-    let is_word = |word: &&str| word.len() > 1 && word.chars().all(char::is_alphabetic);
     let texts = lines.flat_map(|line| line.split('"').skip(1).step_by(2));
     texts
         .filter(|text| {
-            let words: Vec<&str> = text.split(' ').collect();
-            words.windows(3).any(|three| three.iter().all(is_word))
+            let fixed = without(&without(text, '{', '}'), '<', '>');
+            let words = fixed.split_whitespace().filter(|word| {
+                let word = word.trim_end_matches(['.', ',', ':', ';', '!', '?']);
+                !word.is_empty() && word.chars().all(char::is_alphabetic)
+            });
+            let is_marked = fixed.starts_with(char::is_uppercase) || fixed.ends_with('.');
+            words.count() >= if is_marked { 2 } else { 3 }
         })
         .collect()
+}
+
+/// A text without what goes between two signs.
+fn without(text: &str, opens: char, closes: char) -> String {
+    let mut parts = text.split(opens);
+    let first = parts.next().unwrap_or_default().to_owned();
+    let rest = parts.map(|part| part.split_once(closes).map_or(part, |(_, after)| after));
+    first + &rest.collect::<String>()
 }
 
 #[test]
@@ -110,7 +123,20 @@ fn eng_1_10_no_text_for_persons_is_in_the_code() {
         sentences("say(\"It was not done.\");\n// \"one two three\""),
         ["It was not done."]
     );
-    assert!(sentences("form(\"keys change <new key file>\")").is_empty());
+    for text in [
+        "Not found.",
+        "The {file} is damaged, sorry: {why} failed",
+        "it is not there",
+    ] {
+        assert_eq!(sentences(&format!("say(\"{text}\");")), [text]);
+    }
+    for form in [
+        "keys change <new key file> [--with-damage]",
+        "audit verify",
+        "{day} {minutes} UTC",
+    ] {
+        assert_eq!(sentences(&format!("say(\"{form}\");")), [""; 0]);
+    }
     let mut folders = vec![repository().join("crates/nucifraga/src")];
     let mut read = 0;
     while let Some(folder) = folders.pop() {

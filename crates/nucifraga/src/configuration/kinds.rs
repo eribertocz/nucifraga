@@ -2,7 +2,7 @@
 
 use super::forms::Form;
 use super::keys::{Admits, Need};
-use super::parts::Part;
+use super::parts::{Kind, Part};
 
 /// Each kind with its seconds, its tokens and its calls: of those that have several, the greatest ones.
 pub(super) const KINDS: &[Part] = &[
@@ -19,21 +19,25 @@ pub(super) const KINDS: &[Part] = &[
 ];
 
 const fn kind(name: &'static str, budget: &'static [Part]) -> Part {
-    part(name, Admits::Table(budget))
+    part(name, "inside.kind", Admits::Table(budget))
 }
 
 const fn budget(seconds: i64, tokens: i64, calls: i64) -> [Part; 3] {
     [
-        part("time", Admits::Value(Form::TimeNear(seconds))),
-        part("tokens", Admits::Value(Form::Near(tokens))),
-        part("calls", Admits::Value(Form::Near(calls))),
+        amount("time", Form::TimeNear(seconds)),
+        amount("tokens", Form::Near(tokens)),
+        amount("calls", Form::Near(calls)),
     ]
 }
 
-const fn part(name: &'static str, admits: Admits) -> Part {
+const fn amount(name: &'static str, form: Form) -> Part {
+    part(name, "admitted.limits.kinds", Admits::Value(form))
+}
+
+const fn part(name: &'static str, words: &'static str, admits: Admits) -> Part {
     Part {
         name,
         need: Need::Never,
-        admits,
+        kind: Kind { words, admits },
     }
 }

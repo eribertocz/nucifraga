@@ -46,7 +46,7 @@ fn txt_4_1_the_keys_and_their_versions_are_those_of_the_table() {
     let page = page("spec/reference/texts.md");
     let table = section(&page, "| Key of the configuration", "| Argument of");
     let mut versions = BTreeMap::new();
-    for row in rows(table).iter().filter(|row| row[0].starts_with('`')) {
+    for row in rows(table).iter().filter(|row| row.len() == 4) {
         versions.insert(quoted(row[0])[0].to_owned(), row[1].to_owned());
     }
     let of_code = KEYS
@@ -70,13 +70,14 @@ fn cfg_1_2_what_each_key_admits_is_what_its_words_say() {
             Admits::Value(Form::Number(least, most)) => format!("A number from {least} to {most}"),
             Admits::Value(Form::Span(least, most)) => format!("From {least} to {most}"),
             Admits::Value(Form::Truth) => "true or false".to_owned(),
-            Admits::Value(Form::Folder) => "The complete path of a folder".to_owned(),
+            Admits::Value(Form::Path) => "The complete path of a folder".to_owned(),
+            Admits::File(_) => "The complete path of a PEM file".to_owned(),
             _ => continue,
         };
         assert_eq!(words, expected, "{}", key.name);
         compared += 1;
     }
-    assert_eq!(compared, 14);
+    assert_eq!(compared, 17);
 }
 
 #[test]
@@ -265,7 +266,7 @@ fn cfg_1_2_a_key_that_is_missing_is_named_with_what_it_admits() {
     ];
     assert_eq!(missing, required);
     let said = |file: &str| faults(&folder, file);
-    let model = "[[models]]\nname = \"a\"\naddress = \"http://a.b\"\nformat = \"messages\"\noutside = true\n";
+    let model = "[[models]]\nname = \"a\"\naddress = \"https://a.b\"\nformat = \"messages\"\noutside = true\n";
     assert_eq!(
         said(&format!("{REQUIRED}{model}")),
         [
@@ -274,25 +275,26 @@ fn cfg_1_2_a_key_that_is_missing_is_named_with_what_it_admits() {
     );
     let model = format!("{model}[limits]\ntokens_per_day = 1000\n");
     assert_eq!(said(&format!("{REQUIRED}{model}")), [""; 0]);
-    let issuers =
-        "It admits this: One or more tables, each with id, issuer, client_id and client_secret.";
+    let text = "It admits this: A text that is not empty.";
+    let secret = "It admits this: { file = \"path\" }, with the complete path of a file.";
     assert_eq!(
         said(&REQUIRED.replace("id = \"company\"\n", "")),
         [format!(
-            "The key identity.issuers[1].id is missing. Add it. {issuers}"
+            "The key identity.issuers[1].id is missing. Add it. {text}"
         )]
     );
-    for (here, there) in [
-        ("change_client_id = \"a\"", "change_client_secret"),
+    for (here, there, words) in [
+        ("change_client_id = \"a\"", "change_client_secret", secret),
         (
             "machine_client_secret = { file = \"/etc/nucifraga/machine.secret\" }",
             "machine_client_id",
+            text,
         ),
     ] {
         assert_eq!(
             said(&with("identity.issuers]", here)),
             [format!(
-                "The key identity.issuers[1].{there} is missing. Add it. {issuers}"
+                "The key identity.issuers[1].{there} is missing. Add it. {words}"
             )]
         );
     }
@@ -388,10 +390,58 @@ fn cfg_1_1_an_error_speaks_of_its_key() {
 fn cfg_1_2_an_object_store_says_what_it_lacks() {
     let folder = Folder::new();
     let said = faults(&folder, &with("audit", "outside_copy = { s3 = {} }"));
-    let missing = ["bucket", "region", "access_key_id", "secret_access_key"].map(|name| {
+    let text = "A text that is not empty";
+    let secret = "{ file = \"path\" }, with the complete path of a file";
+    let missing = [
+        ("bucket", text),
+        ("region", text),
+        ("access_key_id", secret),
+        ("secret_access_key", secret),
+    ]
+    .map(|(name, admitted)| {
         format!(
-            "The key audit.outside_copy.s3.{name} is missing. Add it. It admits this: A table with path, or with s3."
+            "The key audit.outside_copy.s3.{name} is missing. Add it. It admits this: {admitted}."
         )
     });
     assert_eq!(said, missing);
+}
+
+/// Each closed list of words, wherever it goes, with the key of its text.
+type Lists = BTreeMap<&'static str, Vec<&'static str>>;
+
+fn lists(words: &'static str, admits: Admits, found: &mut Lists) {
+    match admits {
+        Admits::Value(Form::OneOf(list)) => {
+            found.insert(words, list.to_vec());
+        }
+        Admits::Each(kind) => lists(kind.words, kind.admits, found),
+        Admits::Table(parts) | Admits::OneOf(parts) | Admits::Tables(parts) => parts
+            .iter()
+            .for_each(|part| lists(part.kind.words, part.kind.admits, found)),
+        Admits::Value(_) | Admits::File(_) | Admits::Secret(_) => {}
+    }
+}
+
+#[test]
+fn cfg_3_1_the_closed_lists_are_those_of_the_specification() {
+    let mut found = Lists::new();
+    for key in KEYS {
+        lists(key.name, key.admits, &mut found);
+    }
+    let catalog = Catalog::of(Language::English).unwrap();
+    for words in ["inside.acting", "inside.role", "inside.format"] {
+        let said = catalog.text(words).unwrap().replace(" or ", ", ");
+        assert_eq!(said.split(", ").collect::<Vec<_>>(), found[words]);
+    }
+    assert_eq!(found.len(), 5);
+    let page = page("spec/reference/configuration.md");
+    let roles = section(&page, "Which role each group gives, one name: ", ". ");
+    assert_eq!(quoted(roles), found["inside.role"]);
+    for (name, words) in [("acting", "inside.acting"), ("format", "inside.format")] {
+        let line = page
+            .lines()
+            .find(|line| line.starts_with(&format!("{name} = ")));
+        let (_, list) = line.unwrap().split_once("# ").unwrap();
+        assert_eq!(list.split(", ").collect::<Vec<_>>(), found[words]);
+    }
 }

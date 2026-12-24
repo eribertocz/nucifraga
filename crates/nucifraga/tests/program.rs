@@ -18,20 +18,20 @@ mod tests {
         std::fs::write(folder.join("a.key"), "0f".repeat(32)).unwrap();
         let configuration = format!(
             r#"language = "es"
-models = [{{ name = "a", address = "{address}", format = "messages", outside = true }}]
+models = [{{ name = "a", address = "{address}", format = "messages", outside = false }}]
 [server]
 address = "{address}"
 [storage]
 path = '{path}'
-key = {{ file = "a.key" }}
+key = {{ file = '{key}' }}
 [audit]
-signing_key = {{ file = "a.key" }}
-outside_copy = {{ s3 = {{ endpoint = "{address}", bucket = "a", region = "a", access_key_id = {{ file = "a.key" }}, secret_access_key = {{ file = "a.key" }} }} }}
+signing_key = {{ file = '{key}' }}
+outside_copy = {{ s3 = {{ endpoint = "{address}", bucket = "a", region = "a", access_key_id = {{ file = '{key}' }}, secret_access_key = {{ file = '{key}' }} }} }}
 [[identity.issuers]]
 id = "a"
 issuer = "{address}"
 client_id = "a"
-client_secret = {{ file = "a.key" }}
+client_secret = {{ file = '{key}' }}
 [modules]
 accipiter = {{ address = "{address}" }}
 [telemetry]
@@ -40,6 +40,7 @@ otlp_endpoint = "{address}"
 tokens_per_day = 1000
 "#,
             address = format_args!("http://localhost:{port}"),
+            key = folder.join("a.key").display(),
             path = folder.join("data").display(),
         );
         std::fs::write(folder.join("nucifraga.toml"), configuration).unwrap();
@@ -117,6 +118,40 @@ tokens_per_day = 1000
             .output()
             .unwrap();
         assert_eq!(ended.status.code(), Some(1));
-        assert!(ended.stderr.starts_with(b"NUC_API_INTERNAL"));
+        let said = String::from_utf8(ended.stderr).unwrap();
+        let lines: Vec<&str> = said.lines().collect();
+        assert!(lines[0].starts_with("NUC_API_INTERNAL "));
+        assert!(
+            lines[1].starts_with("system: ") && lines.len() == 2,
+            "{said}"
+        );
+    }
+
+    /// With 256 MiB of memory, a file under its limit whose names would take 30 GB if each one were kept whole.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn eng_1_14_what_is_kept_of_a_file_does_not_grow_with_its_names() {
+        let folder =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("names-{}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let mut file = format!("[{}]\n", "a".repeat(500_000));
+        (0..60_000).for_each(|number| file.push_str(&format!("{number}=1\n")));
+        std::fs::write(folder.join("long.toml"), file).unwrap();
+        let mut shell = Command::new("sh");
+        shell.args([
+            "-c",
+            "ulimit -v 262144; exec \"$0\" check --config long.toml",
+            PROGRAM,
+        ]);
+        let ended = shell
+            .current_dir(&folder)
+            .env("LC_ALL", "C")
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(ended.status.code(), Some(3), "{ended:?}");
+        let said = String::from_utf8(ended.stdout).unwrap();
+        // With the five that are required and missing.
+        assert!(said.ends_with("Things to correct: 60005.\n"));
     }
 }

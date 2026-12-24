@@ -1,6 +1,6 @@
 //! The commands and how each one is written (DEL-2.3). One of another version is refused with its version (TXT-4.2).
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use nucifraga_contracts::Code;
@@ -90,13 +90,22 @@ fn read_check(arguments: &[OsString]) -> Result<Command, Answer> {
         if argument == REPORT && !is_report {
             is_report = true;
         } else if argument == CONFIGURATION && configuration.is_none() {
-            configuration = left.next().map(PathBuf::from);
+            let file = left.next().filter(|file| !is_option(file));
+            configuration = Some(
+                file.map(PathBuf::from)
+                    .ok_or_else(|| badly_written(CHECK))?,
+            );
         } else {
             return Err(badly_written(CHECK));
         }
     }
     let configuration = configuration.ok_or_else(|| badly_written(CHECK))?;
     Ok(Command::Check { configuration })
+}
+
+/// What begins with `--` is never a file.
+fn is_option(argument: &OsStr) -> bool {
+    argument.as_encoded_bytes().starts_with(b"--")
 }
 
 fn unknown(name: &str) -> Answer {
@@ -140,7 +149,7 @@ fn refused(
 ) -> Answer {
     Answer::new(
         command,
-        vec![Fault::new(code, case, "", values)],
+        Fault::new(code, case, "", values).into(),
         Vec::new(),
     )
 }

@@ -1,7 +1,7 @@
 //! The forms of the values that have nothing inside.
 
 use std::net::IpAddr;
-use std::path::Path;
+use std::path;
 
 use nucifraga_contracts::form::{Figure, Form as _};
 use toml::Value;
@@ -25,8 +25,8 @@ pub enum Form {
     Address(Address),
     /// The IP address where it listens.
     IpAddress,
-    /// The complete path of a folder.
-    Folder,
+    /// A complete path.
+    Path,
     /// `UTC`, or a name of the list of time zones, such as `Europe/Madrid`.
     Zone,
     /// A time between two, both included: a number with `s`, `m`, `h` or `d`.
@@ -78,7 +78,7 @@ impl Form {
             Self::OneOf(words) => words.contains(&text),
             Self::Address(kind) => kind.admits(text),
             Self::IpAddress => text.parse::<IpAddr>().is_ok(),
-            Self::Folder => Path::new(text).is_absolute(),
+            Self::Path => path::Path::new(text).is_absolute(),
             Self::Zone => is_zone(text),
             Self::Span(least, most) => seconds(text)
                 .is_some_and(|time| seconds(least) <= Some(time) && Some(time) <= seconds(most)),
@@ -118,7 +118,7 @@ fn is_near(number: i64, amount: i64) -> bool {
     number.saturating_mul(10) >= amount && number <= amount.saturating_mul(10)
 }
 
-fn seconds(text: &str) -> Option<i64> {
+pub(super) fn seconds(text: &str) -> Option<i64> {
     let (number, unit) = [('s', 1), ('m', 60), ('h', 60 * 60), ('d', 24 * 60 * 60)]
         .iter()
         .find_map(|(letter, seconds)| Some((text.strip_suffix(*letter)?, *seconds)))?;

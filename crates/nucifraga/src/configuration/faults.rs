@@ -4,7 +4,6 @@ use std::path::Path;
 
 use nucifraga_contracts::Code;
 
-use super::Key;
 use crate::answer::Fault;
 use crate::texts::Value;
 use crate::version::Version;
@@ -15,11 +14,6 @@ fn fault(case: &str, about: &str, values: Vec<(&'static str, Value)>) -> Fault {
 
 fn written(text: &str) -> Value {
     Value::Written(text.to_owned())
-}
-
-/// What a key admits, in words.
-fn admitted(key: &Key) -> Value {
-    Value::Text(format!("admitted.{}", key.name))
 }
 
 pub(super) fn unreadable(file: &Path) -> Fault {
@@ -41,14 +35,19 @@ pub(super) fn unknown(at: &str, near: Option<String>) -> Fault {
     )
 }
 
-pub(super) fn missing(at: &str, key: &Key) -> Fault {
-    let values = vec![("key", written(at)), ("admitted", admitted(key))];
-    fault("missing", at, values)
+/// `words` is the key of the text that says what it admits.
+pub(super) fn missing(at: &str, words: &str) -> Fault {
+    fault("missing", at, admitted(at, words))
 }
 
-pub(super) fn value(at: &str, key: &Key) -> Fault {
-    let values = vec![("key", written(at)), ("admitted", admitted(key))];
-    fault("value", at, values)
+/// The same.
+pub(super) fn value(at: &str, words: &str) -> Fault {
+    fault("value", at, admitted(at, words))
+}
+
+fn admitted(at: &str, words: &str) -> Vec<(&'static str, Value)> {
+    let words = Value::Text(words.to_owned());
+    vec![("key", written(at)), ("admitted", words)]
 }
 
 pub(super) fn secret_as_a_value(at: &str) -> Fault {

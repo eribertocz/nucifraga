@@ -88,7 +88,7 @@ next = "Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no e
 [nuc_del_configuration.network-disk]
 happened = "La carpeta de {key} está en un disco de red."
 not_done = "No se inició ni se cambió nada."
-next = "Indique una carpeta en un disco de esta computadora. Un disco de red sí sirve para las copias de seguridad."
+next = "Indique una carpeta en un disco de este equipo. Un disco de red sí sirve para las copias de seguridad."
 
 [nuc_del_configuration.together]
 happened = "{key} y {other} no concuerdan."
@@ -123,7 +123,7 @@ next = "Use esa versión. Para volver a esta, restaure la copia de seguridad hec
 [nuc_sto_damaged.item]
 happened = "Esto está dañado o falta: {path}."
 not_done = "No se usó y no se tocó nada más."
-next = "Deje la carpeta como está, y restaure la última copia de seguridad que se compruebe bien."
+next = "Deje la carpeta como está, y restaure la última copia de seguridad que pase la verificación."
 
 [nuc_sto_damaged.folder]
 happened = "La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo."
@@ -148,7 +148,7 @@ next = "Conserve las copias anteriores. Para copiarlo todo como está, con lo da
 [nuc_sto_damaged.backing-up-essential]
 happened = "Está dañado un archivo sin el que ninguna copia serviría: {path}."
 not_done = "No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron."
-next = "Conserve las copias anteriores, y restaure la última que se compruebe bien."
+next = "Conserve las copias anteriores, y restaure la última que pase la verificación."
 
 [nuc_sto_key]
 happened = "La clave de storage.key no abre los datos."
@@ -168,7 +168,7 @@ next = "Termine primero ese, con el archivo que se usó entonces."
 [nuc_sto_damaged.key]
 happened = "Una clave está dañada: {path}."
 not_done = "No se cambió ninguna clave."
-next = "Restaure la última copia de seguridad que se compruebe bien. Para cambiar las demás y dejar esta como está, repítalo con --with-damage."
+next = "Restaure la última copia de seguridad que pase la verificación. Para cambiar las demás y dejar esta como está, repítalo con --with-damage."
 
 [nuc_sto_locked.restore]
 happened = "Una restauración quedó a medias."
@@ -223,6 +223,9 @@ next = "Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exF
 [together]
 tls = "Indique el certificado y su clave, o ninguno de los dos."
 http = "Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address."
+sessions = "El tiempo sin uso no puede ser mayor que el máximo de una sesión."
+repeated = "Cada uno necesita su propio nombre."
+outside = "Lo que sale fuera necesita una dirección https."
 inside = "Uno no puede estar dentro del otro: use carpetas aparte."
 
 [check]
@@ -268,10 +271,10 @@ damaged = "Esto ya estaba dañado cuando se hizo la copia: {path}."
 [restore]
 damaged = "Esto ya estaba dañado en la copia: {path}. Queda cerrado."
 done = "Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí."
-kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si no es la copia correcta, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
+kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
 undone = "Volvió lo que había antes de la restauración."
 accepted = "Queda lo restaurado, y se borró lo anterior."
-apart = "Se restauró aparte, en {path}. La que está en uso no se tocó."
+apart = "Se restauró aparte, en {path}. Los datos en uso no se tocaron."
 resumed = "Primero se terminó una restauración que había quedado a medias."
 
 [notes]
@@ -282,9 +285,9 @@ address = "Una dirección https, como https://nucifraga.example.com; o http://lo
 previous_address = "La dirección que tenía antes"
 listen_address = "Una dirección IP de este equipo, 0.0.0.0 o ::"
 listen_port = "Un número de 1 a 65535"
-tls_certificate = "La ruta de un archivo PEM"
-tls_key = "La ruta de un archivo PEM"
-tls_trust_bundle = "La ruta de un archivo PEM"
+tls_certificate = "La ruta completa de un archivo PEM"
+tls_key = "La ruta completa de un archivo PEM"
+tls_trust_bundle = "La ruta completa de un archivo PEM"
 
 [admitted.storage]
 path = "La ruta completa de una carpeta"
@@ -337,9 +340,28 @@ per_day = "Un número de 0 a 10"
 [admitted.limits]
 missions_per_person = "Un número de 1 a 20"
 missions_per_replica = "Un número de 1 a 500"
-kinds = "Entre la décima parte y diez veces el valor inicial"
+kinds = "Entre la décima parte y diez veces el valor predeterminado"
 tokens_per_day = "Un número entero, desde 1000"
 money_per_month = "Una tabla con currency y amount, con un amount mayor que 0"
+
+[inside]
+text = "Un texto que no esté vacío"
+texts = "Una lista de textos, ninguno vacío"
+truth = "true o false"
+address = "Una dirección http o https"
+issuer = "Una dirección https; o http://localhost con su puerto, solo en este equipo"
+folder = "La ruta completa de una carpeta"
+file = "La ruta completa de un archivo"
+secret = "{ file = \"ruta\" }, con la ruta completa de un archivo"
+acting = "auto, exchange o resource"
+role = "reader, author, administrator, auditor, reader-auditor, author-auditor o administrator-auditor"
+format = "chat-completions o messages"
+currency = "Tres letras mayúsculas, como EUR"
+price = "Una cifra en texto, como \"0.25\""
+amount = "Una cifra en texto, mayor que 0, como \"200\""
+object-store = "Una tabla con bucket, region, access_key_id y secret_access_key"
+prices = "Una tabla con currency, input_per_million y output_per_million"
+kind = "Una tabla con time, tokens o calls"
 
 [argument]
 new-key-file = "Un archivo creado por nucifraga keys new"

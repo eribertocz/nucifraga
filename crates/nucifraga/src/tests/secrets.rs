@@ -1,6 +1,8 @@
+use nucifraga_contracts::Shape;
+use nucifraga_contracts::types::report_1::Report;
 use toml::Value;
 
-use super::folder::{Folder, INVENTED, REQUIRED, complete, faults, said};
+use super::folder::{Folder, INVENTED, REQUIRED, complete, faults, said, with_object_store};
 use crate::check::check;
 use crate::texts::{Catalog, Language};
 
@@ -58,10 +60,23 @@ fn exchange(value: &mut Value, at: &mut usize, other: &Value) {
     }
 }
 
+/// Whether what is in a place is `{ file = "…" }`.
+fn is_secret(value: &Value, at: &mut usize) -> Option<bool> {
+    if *at == 0 {
+        return Some(value.get("file").is_some());
+    }
+    *at = at.checked_sub(1)?;
+    match value {
+        Value::Table(table) => table.iter().find_map(|(_, value)| is_secret(value, at)),
+        Value::Array(items) => items.iter().find_map(|item| is_secret(item, at)),
+        _ => None,
+    }
+}
+
 #[test]
 fn txt_1_2_no_answer_holds_the_value_of_a_key() {
     let folder = Folder::new();
-    let whole = Value::Table(complete().parse().unwrap());
+    let whole = Value::Table(with_object_store().parse().unwrap());
     let text = Value::String(SECRET.to_owned());
     let list = Value::Array(vec![text.clone()]);
     let address = Value::String(format!("https://a:{SECRET}@a.b"));
@@ -69,10 +84,20 @@ fn txt_1_2_no_answer_holds_the_value_of_a_key() {
     for other in [text, list, address, file] {
         for place in 1..places(&whole) {
             let mut changed = whole.clone();
+            let is_secret = is_secret(&whole, &mut place.clone());
             exchange(&mut changed, &mut place.clone(), &other);
             assert_ne!(changed, whole);
-            let said = answers(&folder, &changed.to_string());
+            let changed = changed.as_table().unwrap().to_string();
+            let said = answers(&folder, &changed);
+            assert!(!said.contains("is not valid TOML"), "{place}");
             assert!(!said.contains(SECRET), "{place}: {said}");
+            // No secret written as a value is accepted in silence.
+            let refused = said.contains(" holds a secret written in the file.");
+            assert_eq!(
+                refused,
+                is_secret == Some(true) && !other.is_table(),
+                "{place}: {said}"
+            );
             assert!(!said.contains(INVENTED));
         }
     }
@@ -161,18 +186,27 @@ fn cfg_1_1_the_file_of_each_secret_has_its_form() {
 fn cfg_1_1_a_secret_says_only_its_file() {
     let folder = Folder::new();
     let key = |value: &str| REQUIRED.replace("{ file = \"/etc/nucifraga/storage.key\" }", value);
-    let admitted = "It admits this: { file = \"path\" }, with a file made by nucifraga keys new.";
+    let admitted = "It admits this: The complete path of a file.";
     assert_eq!(
         faults(&folder, &key("{}")),
         [format!(
             "The key storage.key.file is missing. Add it. {admitted}"
         )]
     );
+    for wrong in ["5", "\"\"", "\"storage.key\"", "\"./storage.key\""] {
+        assert_eq!(
+            faults(&folder, &key(&format!("{{ file = {wrong} }}"))),
+            [format!(
+                "The value of storage.key.file is not valid. {admitted}"
+            )]
+        );
+    }
+    let relative = complete().replace("\"/etc/nucifraga/tls.key\"", "\"tls.key\"");
     assert_eq!(
-        faults(&folder, &key("{ file = 5 }")),
-        [format!(
-            "The value of storage.key.file is not valid. {admitted}"
-        )]
+        faults(&folder, &relative),
+        [
+            "The value of server.tls_key is not valid. It admits this: The complete path of a PEM file."
+        ]
     );
     let more = key("{ file = \"/etc/nucifraga/storage.key\", value = \"a\" }");
     assert_eq!(
@@ -184,27 +218,77 @@ fn cfg_1_1_a_secret_says_only_its_file() {
 #[cfg(unix)]
 #[test]
 fn cfg_1_1_a_note_says_which_secret_others_can_read() {
-    use super::folder::with;
     use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new();
-    let file = with(
-        "server",
-        "tls_certificate = \"/etc/nucifraga/tls.crt\"\ntls_key = \"/etc/nucifraga/tls.key\"",
-    );
-    for name in ["storage.key", "tls.key", "tls.crt"] {
-        let mode = std::fs::Permissions::from_mode(0o644);
-        std::fs::set_permissions(folder.path(name), mode).unwrap();
+    let files = [
+        ("tls.crt", &[][..]),
+        ("ca.pem", &[]),
+        ("tls.key", &["server.tls_key"]),
+        ("storage.key", &["storage.key"]),
+        (
+            "audit.key",
+            &["audit.signing_key", "audit.previous_signing_key"],
+        ),
+        (
+            "oidc.secret",
+            &[
+                "identity.issuers[1].client_secret",
+                "audit.outside_copy.s3.access_key_id",
+                "audit.outside_copy.s3.secret_access_key",
+            ],
+        ),
+        (
+            "change.secret",
+            &["identity.issuers[1].change_client_secret"],
+        ),
+        (
+            "prepare.secret",
+            &["identity.issuers[1].prepare_client_secret"],
+        ),
+        (
+            "mandate.secret",
+            &["identity.issuers[1].mandate_client_secret"],
+        ),
+        (
+            "machine.secret",
+            &["identity.issuers[1].machine_client_secret"],
+        ),
+        ("mergus.token", &["modules.mergus.token"]),
+        ("model.key", &["models[1].key"]),
+    ];
+    for (file, keys) in files {
+        let read_by = |mode: u32| {
+            let mode = std::fs::Permissions::from_mode(mode);
+            std::fs::set_permissions(folder.path(file), mode).unwrap();
+        };
+        for others in [0o640, 0o604] {
+            read_by(others);
+            let (exit, said) = folder.check(&with_object_store());
+            assert_eq!(exit, 0, "{said:?}");
+            let notes = said.iter().filter_map(|line| {
+                let line = line.strip_prefix("Others on this computer can read the file of ")?;
+                line.strip_suffix(". Leave it only for the account of Nucifraga.")
+            });
+            assert_eq!(notes.collect::<Vec<_>>(), keys, "{file}");
+        }
+        read_by(0o600);
     }
-    let (exit, said) = folder.check(&file);
-    assert_eq!(exit, 0);
-    let notes = said.iter().filter(|line| line.starts_with("Others"));
-    let note = |key: &str| {
-        format!(
-            "Others on this computer can read the file of {key}. Leave it only for the account of Nucifraga."
-        )
-    };
-    let notes: Vec<&String> = notes.collect();
-    assert_eq!(notes, [&note("server.tls_key"), &note("storage.key")]);
+}
+
+/// Whoever opens a pipe waits until somebody writes in it.
+#[cfg(unix)]
+#[test]
+fn cfg_1_1_a_pipe_is_not_waited_for() {
+    let folder = Folder::new();
+    let pipe = folder.path("pipe");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    let secret = REQUIRED.replace("/etc/nucifraga/oidc.secret", "/etc/nucifraga/pipe");
+    let file = folder.configured(&secret);
+    let (tell, told) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tell.send((said(&pipe).0, said(&file).0)));
+    let limit = std::time::Duration::from_secs(20);
+    assert_eq!(told.recv_timeout(limit), Ok((3, 3)));
 }
 
 /// What the system says of a file, and where the file is, stay out of the answer.
@@ -238,4 +322,34 @@ fn txt_1_1_the_end_counts_also_the_errors_that_a_report_leaves_out() {
     let findings = said.iter().filter(|line| line.starts_with("NUC_"));
     assert_eq!(findings.count(), 1_000);
     assert_eq!(said.last().unwrap(), "Things to correct: 1200.");
+}
+
+#[test]
+fn ops_1_3_each_error_says_of_what_it_speaks() {
+    let folder = Folder::new();
+    let about = |configuration: &str| {
+        let (answer, _) = check(&folder.configured(configuration));
+        let json = answer
+            .json(&Catalog::of(Language::English).unwrap())
+            .unwrap();
+        let report = Report::read(json.as_bytes()).unwrap();
+        report.findings.items()[0].about.as_str().to_owned()
+    };
+    assert_eq!(about("a = 1\n="), "line 2");
+    assert_eq!(about(""), "server.address");
+    let key = |value: &str| REQUIRED.replace("{ file = \"/etc/nucifraga/storage.key\" }", value);
+    assert_eq!(about(&key("5")), "storage.key");
+    assert_eq!(about(&key("{ file = 5 }")), "storage.key.file");
+    assert_eq!(
+        about(&key("{ file = \"/etc/nucifraga/none\" }")),
+        "storage.key"
+    );
+    assert_eq!(about(&format!("other = 1\n{REQUIRED}")), "other");
+    let mode = REQUIRED.replace(
+        "[[identity.issuers]]",
+        "[identity]\nmode = \"local\"\n[[identity.issuers]]",
+    );
+    assert_eq!(about(&mode), "identity.mode");
+    let listen = REQUIRED.replace("[server]", "[server]\nlisten_address = \"::\"");
+    assert_eq!(about(&listen), "server.listen_address");
 }

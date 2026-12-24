@@ -6,6 +6,7 @@ use nucifraga_contracts::Word;
 use toml::Table;
 
 use crate::broken::Broken;
+use crate::named::find;
 
 pub use values::{Value, shortened};
 
@@ -74,10 +75,7 @@ impl Catalog {
     ///
     /// There is none.
     pub fn text(&self, key: &str) -> Result<&str, Broken> {
-        let mut names = key.split('.');
-        let first = names.next().and_then(|name| self.texts.get(name));
-        let found = names.try_fold(first, |inside, name| Some(inside?.get(name)));
-        let text = found.flatten().and_then(toml::Value::as_str);
+        let text = find(&self.texts, key).and_then(toml::Value::as_str);
         text.ok_or_else(|| Broken::NoText(key.to_owned()))
     }
 

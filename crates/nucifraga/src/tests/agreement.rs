@@ -1,4 +1,4 @@
-use super::folder::{Folder, REQUIRED, faults, with};
+use super::folder::{Folder, REQUIRED, complete, faults, with};
 
 const HTTP: &str = "Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address.";
 
@@ -71,4 +71,70 @@ fn cfg_1_2_the_mode_of_later_is_refused_with_its_version() {
         faults(&folder, &format!("{without_issuers}{local}")),
         ["identity.mode does not work yet in this version, 0.1.0. Use provider, or version 0.11."]
     );
+}
+
+#[test]
+fn cfg_1_2_the_time_without_use_is_not_longer_than_the_longest_one() {
+    let folder = Folder::new();
+    let times = |idle: &str, longest: &str| {
+        let lines = format!("idle = \"{idle}\"\nlongest = \"{longest}\"");
+        faults(&folder, &with("sessions", &lines))
+    };
+    assert_eq!(times("60m", "1h"), [""; 0]);
+    assert_eq!(
+        times("61m", "1h"),
+        [
+            "sessions.idle and sessions.longest do not agree. The time without use cannot be longer than the longest one of a session."
+        ]
+    );
+    // What is out of its limits already has its error.
+    assert_eq!(times("9h", "8h").len(), 1);
+}
+
+#[test]
+fn cfg_1_2_no_issuer_and_no_model_repeats_its_name() {
+    let folder = Folder::new();
+    let issuers = REQUIRED.split_once("[[identity.issuers]]").unwrap().1;
+    let file = format!("{REQUIRED}[[identity.issuers]]{issuers}");
+    let disagree = |one: &str, other: &str| {
+        [format!(
+            "{one} and {other} do not agree. Each one needs its own name."
+        )]
+    };
+    assert_eq!(
+        faults(&folder, &file),
+        disagree("identity.issuers[2].id", "identity.issuers[1].id")
+    );
+    let other = file.replacen("\"company\"", "\"other\"", 1);
+    assert_eq!(faults(&folder, &other), [""; 0]);
+    let model = |name: &str| {
+        format!(
+            "[[models]]\nname = \"{name}\"\naddress = \"http://a.b\"\nformat = \"messages\"\noutside = false\n"
+        )
+    };
+    let limits = "[limits]\ntokens_per_day = 1000\n";
+    let models = format!(
+        "{REQUIRED}{}{}{}{limits}",
+        model("a"),
+        model("b"),
+        model("a")
+    );
+    assert_eq!(
+        faults(&folder, &models),
+        disagree("models[3].name", "models[1].name")
+    );
+}
+
+#[test]
+fn cfg_1_2_a_model_of_outside_has_https() {
+    let folder = Folder::new();
+    let file = complete().replace("outside = false", "outside = true");
+    assert_eq!(
+        faults(&folder, &file),
+        [
+            "models[1].address and models[1].outside do not agree. What goes outside needs an https address."
+        ]
+    );
+    let https = file.replace("http://127.0.0.1:8000", "https://a.b");
+    assert_eq!(faults(&folder, &https), [""; 0]);
 }

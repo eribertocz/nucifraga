@@ -68,7 +68,9 @@ pub(super) fn texts(language: Language) -> Vec<(String, String)> {
         ("| Argument of", "- **TXT-4.2", "argument"),
     ] {
         for row in rows(&format!("\n{}", section(&page, from, to))) {
-            if row.len() == 4 && !row[0].is_empty() && row[0].starts_with('`') {
+            if row.len() == 3 && row[0].starts_with("`inside.") {
+                texts.push((quoted(row[0])[0].to_owned(), of(row[1], row[2])));
+            } else if row.len() == 4 && row[0].starts_with('`') {
                 let key = quoted(row[0])[0].replace(' ', "-");
                 texts.push((format!("{group}.{key}"), of(row[2], row[3])));
             }

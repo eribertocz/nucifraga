@@ -18,6 +18,14 @@ pub struct Fault {
     values: Vec<(&'static str, Value)>,
 }
 
+/// The errors that are found. Of more than a report admits, only how many there are: a file may have too many for the
+/// memory (ENG-1.14).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Faults {
+    first: Vec<Fault>,
+    count: usize,
+}
+
 /// A text that is no fault.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Note {
@@ -29,7 +37,7 @@ pub struct Note {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Answer {
     command: &'static str,
-    faults: Vec<Fault>,
+    faults: Faults,
     notes: Vec<Note>,
 }
 
@@ -86,6 +94,29 @@ impl Fault {
     }
 }
 
+impl Faults {
+    /// Adds one, after the others.
+    pub fn push(&mut self, fault: Fault) {
+        self.count = self.count.saturating_add(1);
+        if self.first.len() < MOST {
+            self.first.push(fault);
+        }
+    }
+
+    /// How many were found.
+    pub fn count(&self) -> usize {
+        self.count
+    }
+}
+
+impl From<Fault> for Faults {
+    fn from(fault: Fault) -> Self {
+        let mut faults = Self::default();
+        faults.push(fault);
+        faults
+    }
+}
+
 impl Note {
     /// The text of a key of the catalog, with what fills it.
     pub fn new(key: &'static str, values: Vec<(&'static str, Value)>) -> Self {
@@ -94,10 +125,9 @@ impl Note {
 }
 
 impl Answer {
-    /// The errors, and the notes with the sentence of the end, which is the last one. A report admits 1,000 of each:
-    /// of more, the first ones are said, and of the notes, how many are left.
-    pub fn new(command: &'static str, mut faults: Vec<Fault>, mut notes: Vec<Note>) -> Self {
-        faults.truncate(MOST);
+    /// The errors, and the notes with the sentence of the end, which is the last one. Of more notes than a report
+    /// admits, the first ones are said, and how many are left.
+    pub fn new(command: &'static str, faults: Faults, mut notes: Vec<Note>) -> Self {
         if notes.len() > MOST {
             let end = notes.split_off(notes.len().saturating_sub(1));
             let left = notes.split_off(MOST.saturating_sub(2)).len();
@@ -114,7 +144,7 @@ impl Answer {
 
     /// The code with which the command ends: that of the first error.
     pub fn exit(&self) -> u8 {
-        self.faults.first().map_or(0, Fault::exit)
+        self.faults.first.first().map_or(0, Fault::exit)
     }
 
     /// One `nucifraga.report`, in one line.
@@ -123,7 +153,7 @@ impl Answer {
     ///
     /// The program has a mistake: a text is missing, or the report does not admit it.
     pub fn json(&self, catalog: &Catalog) -> Result<String, Broken> {
-        let findings = self.faults.iter().map(|fault| fault.finding(catalog));
+        let findings = self.faults.first.iter().map(|fault| fault.finding(catalog));
         let notes = self.notes(catalog)?;
         let notes = notes.iter().map(|note| Text::ours(note));
         let report = Report {
@@ -145,7 +175,7 @@ impl Answer {
     /// The program has a mistake: a text is missing.
     pub fn sentences(&self, catalog: &Catalog) -> Result<String, Broken> {
         let mut lines = Vec::new();
-        for fault in &self.faults {
+        for fault in &self.faults.first {
             let (message, what_to_do) = fault.said(catalog)?;
             lines.push(format!("{} {message} {what_to_do}", fault.code.word()));
         }

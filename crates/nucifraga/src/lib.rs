@@ -5,6 +5,7 @@ pub mod broken;
 pub mod check;
 pub mod commands;
 pub mod configuration;
+mod named;
 pub mod nearest;
 pub mod texts;
 pub mod version;
@@ -54,7 +55,7 @@ pub fn run(arguments: &[OsString], system: Language) -> Result<Ended, Broken> {
 /// Not even that can be said.
 pub fn failed(system: Language) -> Result<String, Broken> {
     let fault = Fault::new(Code::ApiInternal, "in-a-command", "", Vec::new());
-    Answer::new(commands::UNKNOWN, vec![fault], Vec::new()).sentences(&Catalog::of(system)?)
+    Answer::new(commands::UNKNOWN, fault.into(), Vec::new()).sentences(&Catalog::of(system)?)
 }
 
 #[cfg(test)]

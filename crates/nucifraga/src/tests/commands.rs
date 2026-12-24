@@ -100,6 +100,8 @@ fn del_2_3_a_command_that_is_badly_written_shows_its_form() {
         &["check", "--config", "a", "b"],
         &["check", "--config", "a", "--json", "--json"],
         &["check", "--other", "--config", "a"],
+        &["check", "--config", "--other"],
+        &["check", "--config", "--json"],
     ] {
         let ended = run(words);
         assert_eq!(ended.exit, 2, "{words:?}");
