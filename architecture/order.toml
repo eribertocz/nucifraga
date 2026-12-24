@@ -93,6 +93,10 @@ from_layer = 7
 name = "icu_normalizer"
 crate = "nucifraga-contracts"
 
+[[library]]
+name = "uuid"
+crate = "nucifraga-store"
+
 # What has to be trusted (ARC-2.5), in lines without tests. The total is always under `maximum`.
 
 [trusted]

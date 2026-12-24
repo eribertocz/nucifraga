@@ -1,0 +1,19 @@
+//! The line with which an object proves itself: the SHA-256 of all that follows it (FMT-3.9).
+
+use nucifraga_contracts::Hash;
+
+/// The 64 digits and their line feed.
+pub(crate) const LENGTH_OF_LINE: usize = 65;
+
+/// The content with its line before it.
+pub(crate) fn summed(content: &[u8]) -> Vec<u8> {
+    let line = format!("{}\n", Hash::of_bytes(content).as_str());
+    [line.as_bytes(), content].concat()
+}
+
+/// The content of an object. Nothing, if its line does not match.
+pub(crate) fn content(object: &[u8]) -> Option<&[u8]> {
+    let (line, content) = object.split_at_checked(LENGTH_OF_LINE)?;
+    let sum = line.strip_suffix(b"\n")?;
+    (Hash::of_bytes(content).as_str().as_bytes() == sum).then_some(content)
+}

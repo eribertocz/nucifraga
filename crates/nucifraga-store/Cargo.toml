@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 nucifraga-contracts = { path = "../nucifraga-contracts" }
 nucifraga-ports = { path = "../nucifraga-ports" }
+uuid.workspace = true
 
 [dev-dependencies]
 nucifraga-ports = { path = "../nucifraga-ports", features = ["doubles"] }

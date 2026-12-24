@@ -1,3 +1,11 @@
+mod batches;
+mod conversion;
+mod cuts;
+mod damage;
 mod forgetful;
-mod place;
-mod scratch;
+mod invented;
+mod lock;
+mod open;
+mod paths;
+mod room;
+mod suite;

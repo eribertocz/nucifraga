@@ -1,54 +1,47 @@
-//! Cuts the power of a true file system after each call to the disk (STO-1.4), on Linux, macOS and Windows.
+//! Cuts the power of a true file system after each call to the disk (STO-1.4), and fills it (STO-1.10), on Linux, macOS and
+//! Windows.
 //!
 //! Each system keeps a file system of its own in a file that it takes for a disk. After each call, what that disk has
 //! received until then is copied: it is what would be left if the computer stopped there, because what the system still
-//! had in its memory is not in it. Then each copy is mounted, as after a cut, and is looked at.
+//! had in its memory is not in it. Then each copy is mounted, as after a cut, and the storage in it is opened.
 //!
-//! It proves what a system hands to the disk before it confirms. It does not prove that a disk keeps, without power, what it
-//! said that it kept.
+//! It proves what a system hands to the disk before it confirms. It does not prove that a disk keeps, without power, what
+//! it said that it kept.
 
 /// Their files are in the folder of this one.
 mod power {
     pub(crate) mod cuts;
+    pub(crate) mod full;
+    pub(crate) mod storage;
     pub(crate) mod volume;
 }
 
 use std::error::Error;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
-use nucifraga_ports::doubles::CountedRandomness;
-use nucifraga_store::{Disk, SystemDisk, place, settle};
 use power::cuts::{Cut, CuttingDisk, Forgets};
+use power::storage::{self, Held};
 use power::volume::Volume;
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
-/// A short one, that a file system may keep beside its name, and one of many blocks.
-const LENGTHS: [usize; 2] = [10, 100_000];
-const STORAGE: &str = "storage";
-
 fn main() -> Outcome<()> {
     let work = std::env::temp_dir().join(format!("nucifraga-power-{}", std::process::id()));
     fs::create_dir(&work)?;
+    power::full::only_the_last_acts(&work)?;
+    println!("a full disk takes only the last acts");
     for forgets in Forgets::ALL {
         let cuts = write(&work, forgets)?;
-        // To see that a disk that forgets is noticed, its last cut is enough: by then all was confirmed.
-        let passed_over = match forgets {
-            Forgets::Nothing => 0,
-            _ => cuts.len().saturating_sub(1),
-        };
         let mut faults = Vec::new();
-        for cut in cuts.iter().skip(passed_over) {
+        for cut in &cuts {
             let found = Volume::attach(cut.image.clone(), &work)?;
-            faults.extend(faults_of(cut, &found.folder().join(STORAGE)));
+            faults.extend(fault_of(cut, found.folder()));
             found.close()?;
         }
-        println!(
-            "a disk that forgets {forgets:?}: {} cuts, {} faults",
-            cuts.len(),
-            faults.len()
-        );
+        let (calls, count) = (cuts.len(), faults.len());
+        println!("a disk that forgets {forgets:?}: {calls} cuts, {count} faults");
         for fault in &faults {
             println!("  {fault}");
         }
@@ -68,49 +61,32 @@ fn main() -> Outcome<()> {
 
 /// Writes in a new volume, and gives a cut for each call to its disk.
 fn write(work: &Path, forgets: Forgets) -> Outcome<Vec<Cut>> {
-    let volume = Volume::create(work)?;
-    let storage = volume.folder().join(STORAGE);
-    fs::create_dir(&storage)?;
-    let disk = CuttingDisk::new(&volume, forgets);
-    let randomness = CountedRandomness::default();
-    // The folder of the storage itself is made by whoever opens it: here it is only the place.
-    SystemDisk.flush_folder(volume.folder())?;
-    for inside in ["streams/mission/m1", "streams/mission/m2"] {
-        settle(&disk, &storage, inside)?;
-        for length in LENGTHS {
-            let name = length.to_string();
-            place(
-                &disk,
-                &randomness,
-                (&storage.join(inside), &name),
-                &content(length),
-            )?;
-            disk.confirm(format!("{inside}/{name}"))?;
-        }
+    let volume = Arc::new(Volume::create(work)?);
+    let disk = CuttingDisk::new(Arc::clone(&volume), forgets);
+    let directory = storage::open(volume.folder(), disk.clone(), storage::RESERVE)?;
+    let mut held = Held::default();
+    for act in storage::ACTS {
+        let next = act.after(held);
+        disk.expect([held, next]);
+        act.ask(&directory, held)?;
+        held = next;
     }
-    let cuts = disk.into_cuts();
+    disk.expect([held, held]);
+    disk.cut("confirming everything")?;
+    drop(directory);
     volume.close()?;
-    Ok(cuts)
+    Ok(disk.take_cuts())
 }
 
-fn content(length: usize) -> Vec<u8> {
-    b"nucifraga".iter().copied().cycle().take(length).collect()
-}
-
-/// What was confirmed and is not there, and what is there and is not whole.
-fn faults_of(cut: &Cut, storage: &Path) -> Vec<String> {
-    let mut faults = Vec::new();
-    for inside in ["streams/mission/m1", "streams/mission/m2"] {
-        for length in LENGTHS {
-            let path = format!("{inside}/{length}");
-            let fault = match fs::read(storage.join(&path)) {
-                Ok(read) if read == content(length) => continue,
-                Ok(_) => "is not whole",
-                Err(_) if cut.confirmed.contains(&path) => "was confirmed and is not there",
-                Err(_) => continue,
-            };
-            faults.push(format!("after {}: {path} {fault}", cut.call));
-        }
+/// What the storage says after a cut, if it is neither what was confirmed nor that with what was being written.
+fn fault_of(cut: &Cut, folder: &Path) -> Option<String> {
+    let found = storage::open(folder, nucifraga_store::SystemDisk, storage::RESERVE)
+        .and_then(|directory| Held::look(&directory));
+    match found {
+        Ok(found) if cut.admitted.contains(&found) => None,
+        found => Some(format!(
+            "after {}: {found:?}, and not one of {:?}",
+            cut.call, cut.admitted
+        )),
     }
-    faults
 }

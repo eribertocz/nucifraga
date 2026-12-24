@@ -1,22 +1,24 @@
 //! A disk that keeps after a cut only what the system promised: the content of a file that was flushed, and the names of a
 //! folder that was flushed. The rest may be there or not, so a cut leaves several disks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use super::scratch::Scratch;
+use super::invented::Scratch;
 use crate::{Created, Disk, SystemDisk};
 
-pub(super) struct ForgetfulDisk {
-    state: Mutex<State>,
-}
+/// Who keeps one of its copies sees what the storage does with the others.
+#[derive(Clone)]
+pub(super) struct ForgetfulDisk(Arc<Mutex<State>>);
 
 struct State {
-    /// How many calls there are until the cut.
-    calls: usize,
+    fault: Fault,
+    /// How many bytes its files may have together.
+    space: usize,
     /// What the system shows, by its path.
     seen: Names,
     /// The names that each folder had when it was flushed.
@@ -25,6 +27,18 @@ struct State {
 }
 
 type Names = BTreeMap<PathBuf, Thing>;
+
+/// What goes wrong. Only the calls that change something are counted.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Fault {
+    None,
+    /// The power is cut after so many calls.
+    Cut(usize),
+    /// After so many calls one is refused, and the others are not.
+    Once(usize),
+    /// No file has two names.
+    NoLinks,
+}
 
 #[derive(Clone, Copy)]
 enum Thing {
@@ -38,112 +52,220 @@ struct File {
     flushed: bool,
 }
 
-/// What a cut may leave of what was not flushed.
+/// What a cut leaves of what was not flushed.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Left {
     Nothing,
     /// The names, and only half of what the files held.
     Names,
     Everything,
+    /// Of each name and of each content, one or the other. Another number chooses in another way.
+    Some(u64),
 }
 
 impl Left {
-    pub(super) const ALL: [Self; 3] = [Self::Nothing, Self::Names, Self::Everything];
-}
+    pub(super) const ALL: [Self; 5] = [
+        Self::Nothing,
+        Self::Names,
+        Self::Everything,
+        Self::Some(1),
+        Self::Some(2),
+    ];
 
-impl ForgetfulDisk {
-    /// One whose power is cut after so many calls.
-    pub(super) fn new(calls: usize) -> Self {
-        Self {
-            state: Mutex::new(State {
-                calls,
-                seen: Names::new(),
-                flushed: BTreeMap::new(),
-                files: Vec::new(),
-            }),
+    fn takes_name(self, path: &Path) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Names | Self::Everything => true,
+            Self::Some(choice) => chance(choice, path).is_multiple_of(2),
         }
     }
 
-    /// The process begins again and the computer does not: nothing is lost, and nothing is flushed.
-    pub(super) fn begin_again(&self, calls: usize) {
-        self.state().calls = calls;
+    fn takes_content(self, path: &Path) -> bool {
+        match self {
+            Self::Nothing | Self::Names => false,
+            Self::Everything => true,
+            Self::Some(choice) => chance(choice, path) % 4 < 2,
+        }
+    }
+}
+
+/// The same in every run, although the folders of test have other names.
+fn chance(choice: u64, path: &Path) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    let name = path
+        .file_name()
+        .filter(|name| !name.to_string_lossy().starts_with(".tmp-"));
+    (choice, name).hash(&mut hasher);
+    hasher.finish()
+}
+
+impl ForgetfulDisk {
+    /// A disk with what a folder holds, all of it flushed.
+    pub(super) fn over(storage: &Path, fault: Fault) -> Self {
+        let mut state = State {
+            fault,
+            space: usize::MAX,
+            seen: Names::new(),
+            flushed: BTreeMap::new(),
+            files: Vec::new(),
+        };
+        state.learn(storage);
+        Self(Arc::new(Mutex::new(state)))
     }
 
-    /// Whether the power was cut.
-    pub(super) fn is_cut(&self) -> bool {
-        self.state().calls == 0
+    pub(super) fn put(&self, fault: Fault) {
+        self.state().fault = fault;
     }
 
-    /// What there is in the folder `storage` after the cut.
-    pub(super) fn after_the_cut(&self, storage: &Path, left: Left) -> Scratch {
-        let state = self.state();
+    /// From now on it has only this space left.
+    pub(super) fn leave_space(&self, bytes: usize) {
+        let mut state = self.state();
+        state.space = state.used().saturating_add(bytes);
+    }
+
+    /// Whether what had to go wrong did.
+    pub(super) fn failed(&self) -> bool {
+        matches!(self.state().fault, Fault::Cut(0) | Fault::None)
+    }
+
+    /// What there is in the folder of the storage after a cut now.
+    pub(super) fn after_a_cut(&self, storage: &Path, left: Left) -> Scratch {
         let scratch = Scratch::new();
-        state.leave(storage, scratch.path(), left);
+        self.state().leave(storage, scratch.path(), left);
         scratch
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap()
+        self.0.lock().unwrap()
     }
 
-    /// Counts a call, and refuses it if there is no power.
-    fn call(&self) -> io::Result<MutexGuard<'_, State>> {
+    /// Counts a call that changes something, and refuses it if it is its turn.
+    fn change(&self) -> io::Result<MutexGuard<'_, State>> {
         let mut state = self.state();
-        state.calls = match state.calls {
-            0 => return Err(io::Error::other("the power was cut")),
-            calls => calls.saturating_sub(1),
+        state.fault = match state.fault {
+            Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
+            Fault::Once(0) => {
+                state.fault = Fault::None;
+                return Err(io::Error::other("the disk refuses"));
+            }
+            Fault::Cut(calls) => Fault::Cut(calls.saturating_sub(1)),
+            Fault::Once(calls) => Fault::Once(calls.saturating_sub(1)),
+            fault => fault,
         };
         Ok(state)
+    }
+
+    fn look(&self) -> io::Result<()> {
+        match self.state().fault {
+            Fault::Cut(0) => Err(io::Error::other("the power was cut")),
+            _ => Ok(()),
+        }
     }
 }
 
 impl State {
+    fn learn(&mut self, folder: &Path) {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                self.learn(&path);
+                self.seen.insert(path, Thing::Folder);
+            } else {
+                let content = fs::read(&path).unwrap();
+                self.add(&path, content, true);
+            }
+        }
+        self.flush(folder);
+    }
+
+    fn add(&mut self, path: &Path, content: Vec<u8>, flushed: bool) {
+        let file = Thing::File(self.files.len());
+        self.files.push(File { content, flushed });
+        self.seen.insert(path.to_owned(), file);
+    }
+
+    fn flush(&mut self, folder: &Path) {
+        let names = inside(&self.seen, folder);
+        let names = names.map(|(path, thing)| (path.clone(), *thing)).collect();
+        self.flushed.insert(folder.to_owned(), names);
+    }
+
+    fn used(&self) -> usize {
+        let files: BTreeSet<usize> = self.seen.values().filter_map(Thing::file).collect();
+        files
+            .iter()
+            .map(|file| self.files[*file].content.len())
+            .sum()
+    }
+
+    /// Copies what is left of a folder. A name that is there now and was not when it was flushed, or the contrary, may be
+    /// left or not.
     fn leave(&self, folder: &Path, copy: &Path, left: Left) {
         let nothing = Names::new();
-        let names = match left {
-            Left::Nothing => self.flushed.get(folder).unwrap_or(&nothing),
-            Left::Names | Left::Everything => &self.seen,
-        };
-        for (path, thing) in names
-            .iter()
-            .filter(|(path, _)| path.parent() == Some(folder))
-        {
+        let flushed = self.flushed.get(folder).unwrap_or(&nothing);
+        let now = inside(&self.seen, folder).map(|(path, _)| path);
+        let paths: BTreeSet<&PathBuf> = now.chain(flushed.keys()).collect();
+        for path in paths {
+            let names = if left.takes_name(path) {
+                &self.seen
+            } else {
+                flushed
+            };
             let copy = copy.join(path.file_name().unwrap());
-            match thing {
-                Thing::Folder => {
+            match names.get(path) {
+                None => {}
+                Some(Thing::Folder) => {
                     fs::create_dir(&copy).unwrap();
                     self.leave(path, &copy, left);
                 }
-                Thing::File(file) => fs::write(copy, self.files[*file].left(left)).unwrap(),
+                Some(Thing::File(file)) => {
+                    let File { content, flushed } = &self.files[*file];
+                    let is_whole = *flushed || left.takes_content(path);
+                    let length = if is_whole {
+                        content.len()
+                    } else {
+                        content.len() / 2
+                    };
+                    fs::write(copy, &content[..length]).unwrap();
+                }
             }
         }
     }
 }
 
-impl File {
-    fn left(&self, left: Left) -> &[u8] {
-        match left {
-            Left::Nothing | Left::Names if !self.flushed => &self.content[..self.content.len() / 2],
-            _ => &self.content,
+impl Thing {
+    fn file(&self) -> Option<usize> {
+        match self {
+            Self::Folder => None,
+            Self::File(file) => Some(*file),
         }
     }
 }
 
+fn inside<'a>(
+    names: &'a Names,
+    folder: &'a Path,
+) -> impl Iterator<Item = (&'a PathBuf, &'a Thing)> {
+    names
+        .iter()
+        .filter(move |(path, _)| path.parent() == Some(folder))
+}
+
 impl Disk for ForgetfulDisk {
     fn create(&self, path: &Path, content: &[u8]) -> io::Result<Created> {
-        let mut state = self.call()?;
-        let created = SystemDisk.create(path, content)?;
-        let file = Thing::File(state.files.len());
-        state.files.push(File {
-            content: content.to_vec(),
-            flushed: false,
-        });
-        state.seen.insert(path.to_owned(), file);
+        let mut state = self.change()?;
+        let free = state.space.saturating_sub(state.used());
+        let written = &content[..content.len().min(free)];
+        let created = SystemDisk.create(path, written)?;
+        state.add(path, written.to_vec(), false);
+        if written.len() < content.len() {
+            return Err(ErrorKind::StorageFull.into());
+        }
         Ok(created)
     }
 
     fn flush(&self, file: Created) -> io::Result<()> {
-        let mut state = self.call()?;
+        let mut state = self.change()?;
         if let Some(Thing::File(file)) = state.seen.get(file.path()).copied() {
             state.files[file].flushed = true;
         }
@@ -151,7 +273,10 @@ impl Disk for ForgetfulDisk {
     }
 
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
-        let mut state = self.call()?;
+        let mut state = self.change()?;
+        if state.fault == Fault::NoLinks {
+            return Err(ErrorKind::Unsupported.into());
+        }
         SystemDisk.link(from, to)?;
         let file = state.seen[from];
         state.seen.insert(to.to_owned(), file);
@@ -159,27 +284,45 @@ impl Disk for ForgetfulDisk {
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.call()?;
+        let mut state = self.change()?;
         SystemDisk.remove(path)?;
         state.seen.remove(path);
         Ok(())
     }
 
     fn make_folder(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.call()?;
+        let mut state = self.change()?;
         SystemDisk.make_folder(path)?;
         state.seen.insert(path.to_owned(), Thing::Folder);
+        // What an earlier folder with this name held is not of this one.
+        state.flushed.remove(path);
+        Ok(())
+    }
+
+    fn remove_folder(&self, path: &Path) -> io::Result<()> {
+        let mut state = self.change()?;
+        SystemDisk.remove_folder(path)?;
+        state.seen.remove(path);
         Ok(())
     }
 
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.call()?;
-        let names = state
-            .seen
-            .iter()
-            .filter(|(name, _)| name.parent() == Some(path));
-        let names = names.map(|(name, thing)| (name.clone(), *thing)).collect();
-        state.flushed.insert(path.to_owned(), names);
+        self.change()?.flush(path);
         Ok(())
+    }
+
+    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+        self.look()?;
+        SystemDisk.names(path)
+    }
+
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.look()?;
+        SystemDisk.read(path)
+    }
+
+    fn length(&self, path: &Path) -> io::Result<u64> {
+        self.look()?;
+        SystemDisk.length(path)
     }
 }

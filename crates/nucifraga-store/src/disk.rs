@@ -1,8 +1,12 @@
 //! What the storage asks of the disk, one call at a time, so that a test can cut the power after any of them.
 
+use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+
+pub(crate) use system::only_ours;
 
 /// The calls to a disk. What one of them wrote is there after a cut of the power only once it was flushed.
 pub trait Disk: Send + Sync {
@@ -42,12 +46,40 @@ pub trait Disk: Send + Sync {
     /// The system refuses it: with `AlreadyExists`, the name is taken.
     fn make_folder(&self, path: &Path) -> io::Result<()>;
 
+    /// Takes away a folder that is empty.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it.
+    fn remove_folder(&self, path: &Path) -> io::Result<()>;
+
     /// Flushes the names that a folder holds.
     ///
     /// # Errors
     ///
     /// The system refuses it.
     fn flush_folder(&self, path: &Path) -> io::Result<()>;
+
+    /// What a folder holds, in the order of the names. One that is not text is of nobody here, and is not given.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it: with `NotFound`, there is no such folder.
+    fn names(&self, path: &Path) -> io::Result<Vec<String>>;
+
+    /// What a file holds.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it: with `NotFound`, there is no such file.
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+
+    /// How many bytes a file has. A folder has some number.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it: with `NotFound`, there is no such file.
+    fn length(&self, path: &Path) -> io::Result<u64>;
 }
 
 /// A file just written, which nobody has flushed.
@@ -71,8 +103,7 @@ pub struct SystemDisk;
 
 impl Disk for SystemDisk {
     fn create(&self, path: &Path, content: &[u8]) -> io::Result<Created> {
-        let mut file =
-            system::only_ours(OpenOptions::new().write(true).create_new(true)).open(path)?;
+        let mut file = only_ours(OpenOptions::new().write(true).create_new(true)).open(path)?;
         file.write_all(content)?;
         let path = path.to_owned();
         Ok(Created { path, file })
@@ -95,8 +126,27 @@ impl Disk for SystemDisk {
         system::folder_only_ours().create(path)
     }
 
+    fn remove_folder(&self, path: &Path) -> io::Result<()> {
+        fs::remove_dir(path)
+    }
+
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
         system::open_folder(path)?.sync_all()
+    }
+
+    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+        let entries = fs::read_dir(path)?.map(|entry| entry.map(|entry| entry.file_name()));
+        let names: Vec<OsString> = entries.collect::<io::Result<_>>()?;
+        let names = names.into_iter().filter_map(|name| name.into_string().ok());
+        Ok(BTreeSet::from_iter(names).into_iter().collect())
+    }
+
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        fs::read(path)
+    }
+
+    fn length(&self, path: &Path) -> io::Result<u64> {
+        Ok(fs::metadata(path)?.len())
     }
 }
 
@@ -105,7 +155,7 @@ mod system {
     use super::{DirBuilder, File, OpenOptions, Path, io};
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 
-    pub(super) fn only_ours(options: &mut OpenOptions) -> &mut OpenOptions {
+    pub(crate) fn only_ours(options: &mut OpenOptions) -> &mut OpenOptions {
         options.mode(0o600)
     }
 
@@ -129,7 +179,7 @@ mod system {
     /// `FILE_FLAG_BACKUP_SEMANTICS`: without it, Windows opens no folder.
     const FOLDERS_TOO: u32 = 0x0200_0000;
 
-    pub(super) fn only_ours(options: &mut OpenOptions) -> &mut OpenOptions {
+    pub(crate) fn only_ours(options: &mut OpenOptions) -> &mut OpenOptions {
         options
     }
 

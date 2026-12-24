@@ -7,7 +7,12 @@ It is delivered with these libraries, each one with its licence:
 
 - aws-lc-rs 1.20.0: ISC AND (Apache-2.0 OR ISC)
 - aws-lc-sys 0.48.0: ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)
+- bumpalo 3.20.4: MIT OR Apache-2.0
+- cfg-if 1.0.5: MIT OR Apache-2.0
 - displaydoc 0.2.7: MIT OR Apache-2.0
+- futures-core 0.3.34: MIT OR Apache-2.0
+- futures-task 0.3.34: MIT OR Apache-2.0
+- futures-util 0.3.34: MIT OR Apache-2.0
 - icu_collections 2.4.0: Unicode-3.0
 - icu_locale_core 2.4.0: Unicode-3.0
 - icu_normalizer 2.4.0: Unicode-3.0
@@ -16,8 +21,10 @@ It is delivered with these libraries, each one with its licence:
 - icu_properties_data 2.4.0: Unicode-3.0
 - icu_provider 2.4.0: Unicode-3.0
 - itoa 1.0.19: MIT OR Apache-2.0
+- js-sys 0.3.107: MIT OR Apache-2.0
 - litemap 0.8.3: Unicode-3.0
 - memchr 2.8.4: Unlicense OR MIT
+- pin-project-lite 0.2.19: Apache-2.0 OR MIT
 - potential_utf 0.1.6: Unicode-3.0
 - proc-macro2 1.0.107: MIT OR Apache-2.0
 - quote 1.0.47: MIT OR Apache-2.0
@@ -25,6 +32,7 @@ It is delivered with these libraries, each one with its licence:
 - serde_core 1.0.230: MIT OR Apache-2.0
 - serde_derive 1.0.230: MIT OR Apache-2.0
 - serde_json 1.0.157: MIT OR Apache-2.0
+- slab 0.4.12: MIT
 - smallvec 1.16.6: MIT OR Apache-2.0
 - stable_deref_trait 1.2.1: MIT OR Apache-2.0
 - syn 3.0.10: MIT OR Apache-2.0
@@ -35,6 +43,11 @@ It is delivered with these libraries, each one with its licence:
 - utf16_iter 1.1.0: Apache-2.0 OR MIT
 - utf8_iter 1.1.0: Apache-2.0 OR MIT
 - utf_types 1.0.0: Apache-2.0 OR MIT
+- uuid 1.29.3: Apache-2.0 OR MIT
+- wasm-bindgen 0.2.130: MIT OR Apache-2.0
+- wasm-bindgen-macro 0.2.130: MIT OR Apache-2.0
+- wasm-bindgen-macro-support 0.2.130: MIT OR Apache-2.0
+- wasm-bindgen-shared 0.2.130: MIT OR Apache-2.0
 - write16 1.0.0: Apache-2.0 OR MIT
 - writeable 0.6.4: Unicode-3.0
 - yoke 0.8.4: Unicode-3.0

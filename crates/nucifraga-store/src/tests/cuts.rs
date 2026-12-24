@@ -1,0 +1,249 @@
+//! Whenever the power is cut, what was confirmed is there, and what was half done is whole or is not there (STO-1.4,
+//! STO-1.2, FMT-3.4, ENG-1.15).
+
+use std::path::Path;
+
+use nucifraga_contracts::Hash;
+use nucifraga_ports::{Room, StoreFailure};
+
+use super::forgetful::{Fault, ForgetfulDisk, Left};
+use super::invented::{Scratch, append, open, open_on, paths, said, stream};
+use crate::Directory;
+
+const IDS: [&str; 2] = ["m1", "m2"];
+const BLOB: &[u8] = b"a long text";
+
+/// One thing that somebody asks for.
+#[derive(Clone, Copy, Debug)]
+enum Act {
+    Append(&'static str, &'static [&'static str]),
+    Keep(&'static str),
+    Delete(&'static str),
+}
+
+/// New streams, batches after others, a blob, a deletion, and a stream that is born again.
+const ACTS: [Act; 7] = [
+    Act::Append("m1", &["a"]),
+    Act::Append("m2", &["p"]),
+    Act::Keep("m1"),
+    Act::Append("m1", &["b", "c"]),
+    Act::Delete("m1"),
+    Act::Append("m1", &["d"]),
+    Act::Append("m2", &["q"]),
+];
+
+/// What there is, as whoever asks believes: what each stream of `IDS` says, and whether `m1` has the blob.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct Held {
+    said: [Vec<String>; 2],
+    blob: bool,
+}
+
+impl Held {
+    fn look(directory: &Directory) -> Result<Self, StoreFailure> {
+        let blob = directory.blob(&stream("m1"), &Hash::of_bytes(BLOB))?;
+        assert!(blob.as_deref().is_none_or(|blob| blob == BLOB));
+        Ok(Self {
+            said: [said(directory, "m1")?, said(directory, "m2")?],
+            blob: blob.is_some(),
+        })
+    }
+
+    fn after(&self, act: Act) -> Self {
+        let mut held = self.clone();
+        let place = |id| IDS.iter().position(|one| *one == id).unwrap();
+        match act {
+            Act::Append(id, texts) => {
+                held.said[place(id)].extend(texts.iter().map(|text| (*text).to_owned()));
+            }
+            Act::Keep(_) => held.blob = true,
+            Act::Delete(id) => {
+                held.said[place(id)].clear();
+                held.blob = false;
+            }
+        }
+        held
+    }
+}
+
+fn ask(directory: &Directory, act: Act, held: &Held) -> Result<(), StoreFailure> {
+    match act {
+        Act::Append(id, texts) => {
+            let place = IDS.iter().position(|one| *one == id).unwrap();
+            let after = i64::try_from(held.said[place].len()).unwrap();
+            append(directory, id, after, texts).map(drop)
+        }
+        Act::Keep(id) => directory.keep(&stream(id), Room::Common, BLOB).map(drop),
+        Act::Delete(id) => directory.delete(&stream(id)),
+    }
+}
+
+/// Asks for everything until something fails. It gives what was confirmed, and what there would be with the act that
+/// failed.
+fn write(storage: &Path, disk: &ForgetfulDisk) -> [Held; 2] {
+    let mut held = Held::default();
+    let Ok(directory) = open_on(storage, disk.clone()) else {
+        return [held.clone(), held];
+    };
+    for act in ACTS {
+        let next = held.after(act);
+        if ask(&directory, act, &held).is_err() {
+            return [held, next];
+        }
+        held = next;
+    }
+    [held.clone(), held]
+}
+
+/// Opens what a cut left, and sees that it is one of these two.
+fn check(storage: &Path, admitted: &[Held; 2], when: &str) {
+    let directory = open(storage).unwrap_or_else(|failure| panic!("{when}: {failure:?}"));
+    let found = Held::look(&directory).unwrap_or_else(|failure| panic!("{when}: {failure:?}"));
+    assert!(admitted.contains(&found), "{when}: {found:?}");
+    let left = paths(storage);
+    let half_done = left
+        .iter()
+        .any(|path| path.contains(".tmp-") || path.ends_with("gone"));
+    assert!(!half_done, "{when}: {left:?}");
+}
+
+#[test]
+fn sto_1_4_what_was_confirmed_is_there_after_a_cut_in_any_call() {
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+        let admitted = write(scratch.path(), &disk);
+        for left in Left::ALL {
+            let found = disk.after_a_cut(scratch.path(), left);
+            check(found.path(), &admitted, &format!("{calls} calls, {left:?}"));
+        }
+        if !disk.failed() {
+            return;
+        }
+    }
+}
+
+/// Starting again deletes and goes on with what was half done, and it may be cut too.
+#[test]
+fn sto_1_4_a_second_cut_while_it_starts_again_loses_nothing() {
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+        let admitted = write(scratch.path(), &disk);
+        for again in 0.. {
+            let found = disk.after_a_cut(scratch.path(), Left::Some(3));
+            let second = ForgetfulDisk::over(found.path(), Fault::Cut(again));
+            let opened = open_on(found.path(), second.clone()).is_ok();
+            let left = second.after_a_cut(found.path(), Left::Some(4));
+            check(
+                left.path(),
+                &admitted,
+                &format!("{calls} calls and {again}"),
+            );
+            if opened {
+                break;
+            }
+        }
+        if !disk.failed() {
+            return;
+        }
+    }
+}
+
+/// A process that is killed leaves what everybody sees and is not on disk. Whoever reads it acts on it, so from then on no
+/// cut takes it away.
+#[test]
+fn sto_1_4_what_a_killed_process_left_is_given_only_once_it_is_on_disk() {
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+        write(scratch.path(), &disk);
+        let was_killed = disk.failed();
+        disk.put(Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        let seen = Held::look(&directory).unwrap();
+        for left in [Left::Nothing, Left::Some(1)] {
+            let found = disk.after_a_cut(scratch.path(), left);
+            let after = Held::look(&open(found.path()).unwrap()).unwrap();
+            assert_eq!(after.said, seen.said, "{calls} calls, {left:?}");
+            // A blob that no confirmed event names may go, and one that was deleted does not come back.
+            assert!(seen.blob || !after.blob, "{calls} calls, {left:?}");
+        }
+        if !was_killed {
+            return;
+        }
+    }
+}
+
+/// After a failure that passes, whoever asks reads again and goes on. What they read is kept, and so is what follows.
+#[test]
+fn eng_1_4_a_call_that_fails_once_loses_nothing_and_confirms_nothing() {
+    let begun = Scratch::new();
+    drop(open(begun.path()).unwrap());
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        drop(open(scratch.path()).unwrap());
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        disk.put(Fault::Once(calls));
+        let mut held = Held::default();
+        for act in ACTS {
+            let next = held.after(act);
+            let asked = ask(&directory, act, &held);
+            if asked.is_ok() {
+                held = next;
+                continue;
+            }
+            let found = Held::look(&directory).unwrap();
+            // A deletion that began has already taken the stream from everybody.
+            assert!(
+                [&held, &next].contains(&&found),
+                "{calls} calls, {act:?}: {found:?}"
+            );
+            held = found;
+        }
+        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+        check(
+            found.path(),
+            &[held.clone(), held],
+            &format!("{calls} calls"),
+        );
+        if !disk.failed() {
+            return;
+        }
+    }
+}
+
+#[test]
+fn fmt_3_4_a_deletion_that_was_cut_goes_on_and_ends() {
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        {
+            let directory = open(scratch.path()).unwrap();
+            append(&directory, "m1", 0, &["a"]).unwrap();
+            append(&directory, "m1", 1, &["b"]).unwrap();
+            directory.keep(&stream("m1"), Room::Common, BLOB).unwrap();
+        }
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        disk.put(Fault::Cut(calls));
+        let deleted = directory.delete(&stream("m1"));
+        for left in Left::ALL {
+            let found = disk.after_a_cut(scratch.path(), left);
+            let when = format!("{calls} calls, {left:?}");
+            let directory = open(found.path()).unwrap();
+            let held = Held::look(&directory).unwrap();
+            let is_whole = held.blob && held.said[0] == ["a", "b"];
+            let is_gone = held == Held::default();
+            assert!(
+                is_gone || (is_whole && deleted.is_err()),
+                "{when}: {held:?}"
+            );
+            let of_streams = paths(found.path()).iter().any(|path| path.contains("m1"));
+            assert_eq!(of_streams, is_whole, "{when}");
+        }
+        if deleted.is_ok() {
+            return;
+        }
+    }
+}

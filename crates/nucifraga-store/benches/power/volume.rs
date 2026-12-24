@@ -60,7 +60,7 @@ impl Volume {
         Ok(copy)
     }
 
-    pub(crate) fn close(self) -> Outcome<()> {
+    pub(crate) fn close(&self) -> Outcome<()> {
         system::detach(&self.image, &self.folder)
     }
 }
