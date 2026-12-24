@@ -2,7 +2,7 @@
 In the end there is the state of before or that of the backup, whole. The run that decides the step without the
 index must fail, or the model proves nothing."""
 import itertools
-KEEP = {'lock', 'copying', 'socket', 'restoring', 'replaced'}
+KEEP = {'lock', 'copying', 'reserve', 'socket', 'lost+found', 'restoring', 'replaced'}
 class Cut(Exception): pass
 def steps(d, index, by_index):                       # d: name -> origin at the top; d['restoring'], d['replaced']: dicts
     r = d['restoring']
@@ -31,11 +31,11 @@ def explore(by_index):
     for lack_old, lack_new in itertools.product((set(), {'blobs', 'streams'}), repeat=2):
         old = {k: 'old' for k in names if k not in lack_old}; new = {k: 'new' for k in names if k not in lack_new}
         for a, b, c in itertools.product(range(20), range(-1, 14), range(-1, 8)):
-            d = {'lock': 'L', **old}; done = run(restore(d, new), a)
+            d = {'lock': 'L', 'lost+found': 'R', **old}; done = run(restore(d, new), a)
             for x in (b, c):
                 if x >= 0: run(start(d), x)
             run(start(d), 10**6); top = {k: v for k, v in d.items() if k not in KEEP}; n += 1
-            if top not in (old, new) or (done and top != new) or d['lock'] != 'L' or 'restoring' in d: bad += 1
+            if top not in (old, new) or (done and top != new) or d['lock'] != 'L' or d.get('lost+found') != 'R' or 'restoring' in d: bad += 1
     return n, bad
 good, wrong = explore(True), explore(False)
 print('by the index: %d cuts, %d mixtures' % good); print('repeating the steps: %d cuts, %d mixtures' % wrong)

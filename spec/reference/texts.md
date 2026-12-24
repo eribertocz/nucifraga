@@ -10,10 +10,10 @@ shows them first. One that is needed and is not here, in a sketch or in a rule i
 ## TXT-1 Rules
 
 - **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end.
-- **TXT-1.2.** What is between braces is filled by the program and never translated. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, `storage.path` and `cache.path`. An answer of HTTP never has them.
+- **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, `storage.path` and `cache.path`. An answer of HTTP never has them.
 - **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
 - **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
-- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands} and {admitted} are never cut. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
+- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands}, {admitted} and the paths inside the storage are never cut. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
 
 ## TXT-2 Errors of 0.1
 
@@ -42,6 +42,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_COMMAND`, inside | happened | {path} is inside a folder that Nucifraga uses, or holds one. | {path} está dentro de una carpeta que usa Nucifraga, o contiene una. |
 | | not_done | Nothing was written or deleted. | No se escribió ni se borró nada. |
 | | next | Give a folder apart, better on another disk. | Indique una carpeta aparte, mejor en otro disco. |
+| `NUC_DEL_COMMAND`, file | happened | {path} cannot be read, or is not what this command expects. | {path} no se puede leer, o no es lo que espera esta orden. |
+| | not_done | Nothing was written or deleted. | No se escribió ni se borró nada. |
+| | next | Check the path. It should be this: {admitted}. | Revise la ruta. Debe ser esto: {admitted}. |
 | `NUC_DEL_COMMAND_LATER` | happened | {command} is not in this version, {version}. | {command} no está en esta versión, {version}. |
 | | not_done | Nothing was done. | No se hizo nada. |
 | | next | It comes in version {later}. | Llega en la versión {later}. |
@@ -78,6 +81,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_NOT_ANSWERING` | happened | Nucifraga does not answer at {address}. | Nucifraga no responde en {address}. |
 | | not_done | Nothing was changed. | No se cambió nada. |
 | | next | Check whether it is started. If it is, look at its last log line. | Compruebe si está iniciado. Si lo está, mire la última línea de su registro. |
+| `NUC_DEL_NOT_ANSWERING`, not ready | happened | Nucifraga is started at {address}, but it is not ready. | Nucifraga está iniciado en {address}, pero todavía no está listo. |
+| | not_done | Nothing was changed. | No se cambió nada. |
+| | next | Wait a minute. If it goes on like this, look at its last log line. | Espere un minuto. Si sigue así, mire la última línea de su registro. |
 | `NUC_DEL_STATE_NEWER` | happened | The data was written by a newer version of Nucifraga. | Los datos los escribió una versión más nueva de Nucifraga. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Use that version. To go back to this one, restore the backup made before the upgrade. | Use esa versión. Para volver a esta, restaure la copia de seguridad hecha antes de actualizar. |
@@ -99,12 +105,18 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Write in storage.key the path of the file with which the data was written. Without it, nobody can open them. | Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
-| `NUC_STO_DAMAGED`, backup with damage | happened | This backup was made without these items, which were damaged: {count}. | Esta copia de seguridad se hizo sin estos elementos, que estaban dañados: {count}. |
-| | not_done | Nothing was touched. | No se tocó nada. |
-| | next | Use an earlier backup. To restore this one without them, add --with-damage. | Use una copia anterior. Para restaurar esta sin ellos, agregue --with-damage. |
 | `NUC_STO_KEY`, half changed | happened | Some of the data opens with the old key and some with the new one: a change of key was left half done. | Una parte de los datos se abre con la clave anterior y otra con la nueva: un cambio de clave quedó a medias. |
 | | not_done | Nothing was lost and nothing was touched. | No se perdió ni se tocó nada. |
 | | next | Leave storage.key as it was, and run nucifraga keys change again with the same new file. | Deje storage.key como estaba y ejecute otra vez nucifraga keys change con el mismo archivo nuevo. |
+| `NUC_STO_KEY`, another change | happened | Another change of key was left half done, with another new file. | Otro cambio de clave quedó a medias, con otro archivo nuevo. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | Finish that one first, with the file that was used then. | Termine primero ese, con el archivo que se usó entonces. |
+| `NUC_STO_DAMAGED`, key | happened | The key of one person is damaged: {path}. | La clave de una persona está dañada: {path}. |
+| | not_done | No key was changed. | No se cambió ninguna clave. |
+| | next | Restore the last backup that verifies. To change the others and leave this one as it is, repeat it with --with-damage. | Restaure la última copia de seguridad que se compruebe bien. Para cambiar las demás y dejar esta como está, repítalo con --with-damage. |
+| `NUC_STO_LOCKED`, restore | happened | A restore was left half done. | Una restauración quedó a medias. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | Start Nucifraga, which finishes it, or repeat the restore with the same backup. Then try again. | Inicie Nucifraga, que la termina, o repita la restauración con la misma copia. Después inténtelo de nuevo. |
 | `NUC_STO_LOCKED` | happened | Another Nucifraga is using the same data. | Otro Nucifraga está usando los mismos datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Wait until it ends, or stop it, and try again. | Espere a que termine, o deténgalo, e inténtelo de nuevo. |
@@ -162,6 +174,8 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `backup.key` | It does not include storage.key. Keep that one apart. | No incluye storage.key. Guárdela aparte. |
 | `backup.with-damage` | It was copied without what is damaged. Items: {count}. | Se copió sin lo que está dañado. Elementos: {count}. |
 | `verify.ok` | The backup of {date} is complete and unaltered. | La copia de seguridad del {date} está completa y sin alteraciones. |
+| `verify.missing` | It was made without this, which was damaged: {path}. | Se hizo sin esto, que estaba dañado: {path}. |
+| `restore.missing` | This was not in the backup, because it was damaged: {path}. It stays closed. | Esto no estaba en la copia, porque estaba dañado: {path}. Queda cerrado. |
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
 | `restore.apart` | It was restored apart, in {path}. The one in use was not touched. | Se restauró aparte, en {path}. La que está en uso no se tocó. |
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
@@ -214,6 +228,12 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `limits.kinds` | 0.4 | Between a tenth and ten times the default value | Entre la décima parte y diez veces el valor inicial |
 | `limits.tokens_per_day` | 0.7 | A whole number, from 1000 | Un número entero, desde 1000 |
 | `limits.money_per_month` | 0.7 | A table with currency and amount, the amount greater than 0 | Una tabla con currency y amount, con un amount mayor que 0 |
+
+| Argument of a command | Since | English | Spanish |
+|---|---|---|---|
+| `new key file` | 0.1 | A file made by nucifraga keys new | Un archivo creado por nucifraga keys new |
+| `source` | 0.1 | The folder of a backup | La carpeta de una copia de seguridad |
+| `destination` | 0.1 | An empty folder, or one that does not exist yet | Una carpeta vacía, o una que todavía no exista |
 
 - **TXT-4.2.** The commands that come later, for `NUC_DEL_COMMAND_LATER`: `audit verify`, 0.2; `enroll`, `brake`, `sessions`, `aliases`, `persons`, `support`, `withdraw` and `verify-authority`, 0.3; `replay`, 0.4; `recalculate`, 0.6; `exam`, 0.7. And `check --connections`, 0.2.
 

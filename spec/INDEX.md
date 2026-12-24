@@ -848,7 +848,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | ONT-3.1 | Writing into other systems of the company, such as approving an order in an ERP, is… | [`connections/ontology.md`](connections/ontology.md) |
 | OPS-1 | **Commands** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-1.1 | Exit codes, the same for all commands | [`engineering/operations.md`](engineering/operations.md) |
-| OPS-1.2 | probe answers 0 or 1 within 5 seconds | [`engineering/operations.md`](engineering/operations.md) |
+| OPS-1.2 | probe asks for /readyz and answers 0 if it is 200, or 1, within 5 seconds | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-1.3 | Every command has --json | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2 | **What it measures** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.1 | Names begin with nucifraga_ | [`engineering/operations.md`](engineering/operations.md) |
@@ -1166,7 +1166,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-4.8 | An upgrade undone by ornis (UPG-1.21 of ornis) puts back the state of before without a… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.9 | A restore never repeats an effect | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.10 | How it is restored on disk | [`architecture/storage.md`](architecture/storage.md) |
-| STO-4.11 | A restore that was cut is ended by the next start or by the same command, before… | [`architecture/storage.md`](architecture/storage.md) |
+| STO-4.11 | A restore that was cut is ended by the next start, which takes copying exclusive while… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.12 | A copy is not made of what is damaged without saying so | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.13 | Damage stays where it is | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.14 | No place inside another | [`architecture/storage.md`](architecture/storage.md) |
@@ -1291,7 +1291,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | TST-3.5 | An AI may help to grade the writing, never the figures, permissions or causes | [`engineering/testing.md`](engineering/testing.md) |
 | TXT-1 | **Rules** | [`reference/texts.md`](reference/texts.md) |
 | TXT-1.1 | An error has three parts, happened, not_done and next, which are message,… | [`reference/texts.md`](reference/texts.md) |
-| TXT-1.2 | What is between braces is filled by the program and never translated | [`reference/texts.md`](reference/texts.md) |
+| TXT-1.2 | What is between braces is filled by the program and never translated, but {admitted}… | [`reference/texts.md`](reference/texts.md) |
 | TXT-1.3 | In Spanish the person is addressed as usted, as in ornis, and nobody is blamed | [`reference/texts.md`](reference/texts.md) |
 | TXT-1.4 | The key is stable | [`reference/texts.md`](reference/texts.md) |
 | TXT-1.5 | What fills the braces | [`reference/texts.md`](reference/texts.md) |

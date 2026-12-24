@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The index of a backup",
-  "description": "STO-4.1. The file backup.json. `files` is in the order of the bytes of `path`, and has every file of the backup but this one.",
+  "description": "STO-4.1. The file backup.json. `files` is in the order of the bytes of `path`, and has every file of the backup but this one and `backup.sha256`.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,7 +13,6 @@
     "layout",
     "seal",
     "left_out",
-    "damaged",
     "files"
   ],
   "properties": {
@@ -82,17 +81,6 @@
         "pattern": "^streams/[a-z]+/[a-z0-9_-]+$"
       }
     },
-    "damaged": {
-      "description": "What was damaged and is not in the backup (STO-4.12). Empty without --with-damage.",
-      "type": "array",
-      "maxItems": 1000000,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "maxLength": 300,
-        "pattern": "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$"
-      }
-    },
     "files": {
       "type": "array",
       "minItems": 2,
@@ -109,7 +97,7 @@
           "path": {
             "type": "string",
             "maxLength": 300,
-            "pattern": "^(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
+            "pattern": "^(format|installation|missing|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
           },
           "size": {
             "type": "integer",

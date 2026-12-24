@@ -28,7 +28,7 @@ for f in glob.glob('spec/**/*.md',recursive=True):
     if f.endswith('texts.md') or '/requests' in f: continue
     for r,b in re.findall(r'^- \*\*([A-Z]{3}-\d+\.\d+)\.\*\* (.*)$',open(f).read(),re.M):
         if r in rules: bad+=[f'{c}: named by {r}, without text' for c in set(re.findall(r'NUC_[A-Z_]+',b))-have]
-keys=set(re.findall(r'^\| `([a-z_.0-9]+)` \| \d+\.\d+ \|',t,re.M)); conf=open('spec/reference/configuration.md').read(); want=set()
+keys=set(re.findall(r'^\| `([a-z_.0-9]+)` \| \d+\.\d+ \|',t[t.index('## TXT-4'):t.index('| Argument of a command')],re.M)); conf=open('spec/reference/configuration.md').read(); want=set()
 for l in conf[conf.index('## CFG-2'):conf.index('## CFG-3')].splitlines():
     if l.startswith('| `'):
         first=''

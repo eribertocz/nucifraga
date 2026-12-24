@@ -7,9 +7,6 @@
   "layout": "nucifraga 1",
   "seal": null,
   "left_out": [],
-  "damaged": [
-    "streams/audit/0a1b/000000000007"
-  ],
   "files": [
     {
       "path": "format",
@@ -19,6 +16,11 @@
     {
       "path": "installation",
       "size": 37,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "path": "missing",
+      "size": 41,
       "sha256": "abababababababababababababababababababababababababababababababab"
     }
   ]

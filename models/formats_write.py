@@ -13,8 +13,9 @@ def put(path, data):
     f = os.path.join(root, path); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'xb').write(data)
 def seal(key, plain, *parts):                                                                          # FMT-5.1, 5.2
     n = os.urandom(12); return n + AESGCM(key).encrypt(n, plain, '\0'.join(parts).encode())
+BORN = '2026-12-23T10:00:00.000Z'
 def new_key(path, wrapping, by='storage'):
-    k = os.urandom(32); put('keys/' + path, by.encode() + b'\n' + seal(wrapping, k, 'key', 'keys/' + path)); return k
+    k = os.urandom(32); put('keys/' + path, f'{by} {BORN}\n'.encode() + seal(wrapping, k, 'key', 'keys/' + path, BORN)); return k
 master = os.urandom(32); sign = Ed25519PrivateKey.generate()
 os.makedirs(root); put('format', b'nucifraga 1\n')
 put('../outside.storage.key', master.hex().encode() + b'\n')
