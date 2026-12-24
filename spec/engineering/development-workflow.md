@@ -36,6 +36,7 @@ change passes through from the idea to the release.
 | Technical decisions: architecture, libraries, formats, defaults, structure, tests | Is not asked; may change them | **Decides**, with its reason in `decisions/` | Only what is not seen from outside (FLU-5.1) | No |
 | Open issues here | Yes | Yes, of an approved plan | Only a defect of the specification | No |
 | Answer issues here, and open a change of the specification | Yes | Yes, without asking each time | Answers in its own issue and change | Only its review |
+| Push its branch and open its pull request | If they want | Yes, of the specification | Yes, of its issue, once it began by an approved plan | No |
 | Write code | If they want | No | Yes, only the files of its issue | No |
 | Review | If they want | Yes | No | Yes |
 | Write in another module | Decides | Only issues and comments, authorized one by one | Never | Never |
