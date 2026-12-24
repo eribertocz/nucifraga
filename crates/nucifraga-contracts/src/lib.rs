@@ -5,6 +5,7 @@
 
 mod base64url;
 mod canonical;
+mod fields;
 mod hash;
 mod json;
 mod list;
@@ -14,8 +15,10 @@ mod refusal;
 mod shape;
 mod text;
 mod whole;
+mod word;
 
 pub mod form;
+pub mod types;
 
 pub use hash::{Contract, hash};
 pub use json::Json;
@@ -25,6 +28,7 @@ pub use refusal::Refusal;
 pub use shape::Shape;
 pub use text::{ContractVersion, Hash, Text};
 pub use whole::{Integer, Whole};
+pub use word::Word;
 
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,173 @@
+//! The types against the schemas from which they were generated, with a validator that is only for tests.
+
+use serde_json::{Value, json};
+
+use super::altered::{Alterations, places};
+use crate::types::{
+    backup_1::Backup, error_1::Error, functions_1::Functions, report_1::Report,
+    stored_event_1::StoredEvent, stream_start_1::StreamStart,
+};
+use crate::{Contract, Refusal, Shape, hash};
+
+/// Reads a document in its type, and writes it again.
+type Through = fn(&[u8]) -> Result<Vec<u8>, Refusal>;
+
+const TYPES: [(&str, Through); 6] = [
+    ("module.functions-1", through::<Functions>),
+    ("nucifraga.backup-1", through::<Backup>),
+    ("nucifraga.error-1", through::<Error>),
+    ("nucifraga.report-1", through::<Report>),
+    ("nucifraga.stored_event-1", through::<StoredEvent>),
+    ("nucifraga.stream_start-1", through::<StreamStart>),
+];
+
+/// How many altered documents of each contract are compared.
+const ALTERED: usize = 4_000;
+
+fn through<T: Shape>(bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
+    T::read(bytes).map(|document| document.to_json().canonical())
+}
+
+/// The schemas from which the types were generated, with their examples. `cargo xtask types` writes it, and the tests
+/// do not read `contracts/`, because there a schema changes first, alone, and the types come after (FLU-1.2).
+const SOURCES: &str = include_str!("contracts.json");
+
+/// What `contracts/` had of one of them: its `schema`, and its `valid` and `invalid` examples by their name.
+fn source(contract: &str) -> Value {
+    let mut sources: Value = serde_json::from_str(SOURCES).unwrap();
+    sources[contract].take()
+}
+
+fn examples(contract: &str, kind: &str) -> Vec<(String, Value)> {
+    let mut source = source(contract);
+    let examples = source[kind].as_object_mut().map(std::mem::take).unwrap();
+    assert!(!examples.is_empty(), "{contract} has no {kind} example");
+    examples.into_iter().collect()
+}
+
+fn bytes(document: &Value) -> Vec<u8> {
+    serde_json::to_vec(document).unwrap()
+}
+
+fn parse(bytes: &[u8]) -> Value {
+    serde_json::from_slice(bytes).unwrap()
+}
+
+#[test]
+fn con_1_3_every_type_is_proved() {
+    let sources: serde_json::Map<String, Value> = serde_json::from_str(SOURCES).unwrap();
+    let types = TYPES.map(|(contract, _)| contract);
+    assert!(sources.keys().eq(types.iter()), "{:?}", sources.keys());
+}
+
+#[test]
+fn con_1_3_every_valid_example_is_read_and_written_the_same() {
+    for (contract, through) in TYPES {
+        for (name, document) in examples(contract, "valid") {
+            let written = through(&bytes(&document)).unwrap();
+            assert_eq!(parse(&written), document, "{contract}, {name}");
+        }
+    }
+}
+
+#[test]
+fn con_1_3_every_invalid_example_is_refused_where_it_says() {
+    for (contract, through) in TYPES {
+        for (name, example) in examples(contract, "invalid") {
+            let Err(Refusal::OutOfSchema { at, keyword }) = through(&bytes(&example["document"]))
+            else {
+                panic!("{contract}, {name} is accepted")
+            };
+            let refusal = json!({"at": at, "keyword": keyword});
+            assert_eq!(refusal, example["expected"], "{contract}, {name}");
+        }
+    }
+}
+
+/// Everything that a schema says is in its type: both accept and refuse the same documents, each one a valid example
+/// with one, two or three things changed.
+#[test]
+fn con_1_3_a_type_admits_exactly_what_its_schema_admits() {
+    for (contract, through) in TYPES {
+        let validator = jsonschema::validator_for(&source(contract)["schema"]).unwrap();
+        let valid = examples(contract, "valid");
+        let valid: Vec<Value> = valid.into_iter().map(|(_, document)| document).collect();
+        let mut alterations = Alterations::of(&valid);
+        let mut accepted = 0;
+        for _ in 0..ALTERED {
+            let document = alterations.next(&valid);
+            let is_valid = validator.is_valid(&document);
+            let through = through(&bytes(&document));
+            assert_eq!(through.is_ok(), is_valid, "{contract}: {document}");
+            if let Ok(written) = through {
+                accepted += 1;
+                assert_eq!(parse(&written), document, "{contract}");
+            }
+        }
+        // Neither all of them nor almost none: both answers are proved.
+        let both = ALTERED / 50..ALTERED / 2;
+        assert!(both.contains(&accepted), "{contract}: {accepted}");
+    }
+}
+
+/// The document with one more field in each of its objects, one at a time.
+fn with_unknown_fields(document: &Value) -> Vec<Value> {
+    let altered = |place: &String| {
+        let mut altered = document.clone();
+        let object = altered.pointer_mut(place)?.as_object_mut()?;
+        object.insert("unknown".to_owned(), Value::Null);
+        Some(altered)
+    };
+    places(document).iter().filter_map(altered).collect()
+}
+
+#[test]
+fn con_1_1_an_unknown_field_is_refused_in_each_schema() {
+    for (contract, through) in TYPES {
+        for (name, mut document) in examples(contract, "valid") {
+            // The body of an event in clear has its own schema, by its kind.
+            if contract.contains("stored_event") && document["body"].get("data").is_none() {
+                document["body"] = json!({"key": "keys/_/a", "data": "A".repeat(38)});
+            }
+            for altered in with_unknown_fields(&document) {
+                let refused = matches!(through(&bytes(&altered)), Err(Refusal::OutOfSchema { .. }));
+                assert!(refused, "{contract}, {name}: {altered}");
+            }
+        }
+    }
+}
+
+fn identity<T: Contract>(contract: &str) -> String {
+    let example = &source(contract)["valid"]["simplest"];
+    let document = T::read(&bytes(example)).unwrap();
+    hash(&document).as_str().to_owned()
+}
+
+/// The identities were calculated apart, by `digest` of `models/formats_write.py`. Each platform runs this test.
+#[test]
+fn con_1_2_a_document_has_the_same_identity_on_every_platform() {
+    for (identity, expected) in [
+        (
+            identity::<Backup>("nucifraga.backup-1"),
+            "701e0dd78d6ec2987d8f713af44f4bc6450c72b70b1ac2e838bbcb415f759ce3",
+        ),
+        (
+            identity::<Error>("nucifraga.error-1"),
+            "4caa5997afa681e70c8064456d83bd29435eee119bfc7398e6e49b74998e84b2",
+        ),
+        (
+            identity::<Report>("nucifraga.report-1"),
+            "4f46d3469da4b70b043dd6f9d7d2234a101c45198f872f1fc77b01b670c1972f",
+        ),
+        (
+            identity::<StoredEvent>("nucifraga.stored_event-1"),
+            "84e87aaa53681954edef099ee3af4264faf16f83a8030324ddcd22bf901da238",
+        ),
+        (
+            identity::<StreamStart>("nucifraga.stream_start-1"),
+            "26271d3f301f741c7b1b56b1f721f3aa06d94ec77b9662b5f4c87c8b85239bc4",
+        ),
+    ] {
+        assert_eq!(identity, expected);
+    }
+}

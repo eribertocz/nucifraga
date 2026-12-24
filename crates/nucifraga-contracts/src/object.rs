@@ -10,11 +10,17 @@ pub struct Object(Vec<(String, Json)>);
 
 impl Object {
     /// Nothing, if a name is repeated.
-    pub fn new(mut members: Vec<(String, Json)>) -> Option<Self> {
-        members.sort_unstable_by(|(one, _), (other, _)| order(one, other));
-        let mut neighbors = members.iter().zip(members.iter().skip(1));
+    pub fn new(members: Vec<(String, Json)>) -> Option<Self> {
+        let object = Self::of_schema(members);
+        let mut neighbors = object.0.iter().zip(object.0.iter().skip(1));
         let repeated = neighbors.any(|((one, _), (other, _))| one == other);
-        (!repeated).then_some(Self(members))
+        (!repeated).then_some(object)
+    }
+
+    /// The members that a schema gives, which never repeats a name.
+    pub(crate) fn of_schema(mut members: Vec<(String, Json)>) -> Self {
+        members.sort_unstable_by(|(one, _), (other, _)| order(one, other));
+        Self(members)
     }
 
     /// The value with this name.

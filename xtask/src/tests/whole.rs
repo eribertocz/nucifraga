@@ -97,7 +97,7 @@ updates:
 ";
 
 /// Its other files.
-const OTHERS: [(&str, &str); 21] = [
+const OTHERS: [(&str, &str); 24] = [
     ("README.md", "One"),
     ("CONTRIBUTING.md", "One"),
     ("SECURITY.md", "Report a vulnerability"),
@@ -124,7 +124,13 @@ const OTHERS: [(&str, &str); 21] = [
     (".github/ISSUE_TEMPLATE/failure.md", "## Version and system"),
     (".github/dependabot.yml", ROBOT),
     (".github/specification-scope.txt", "spec/\nAGENTS.md\n"),
-    ("contracts/examples/a.json", "{}"),
+    ("contracts/examples/a-1/valid/one.json", "{}"),
+    ("contracts/examples/a-1/invalid/one.json", "{}"),
+    ("contracts/examples/a-1/invalid/one.expected.json", "{}"),
+    (
+        "spec/contracts/README.md",
+        "## CON-1 Rules\n\n## CON-2 The list\n\n| Contract | What it is |\n|---|---|\n| `a` | One |\n",
+    ),
     (
         "contracts/schemas/a-1.schema.json",
         "{\"properties\": {\"one\": {}}}",

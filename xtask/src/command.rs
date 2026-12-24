@@ -4,6 +4,7 @@ use std::io::Write;
 
 use crate::change::{Branch, only_text};
 use crate::checks::{self, Check, Context, LIST, WATCH};
+use crate::contracts::write_types;
 use crate::dependencies::write_notices;
 use crate::problem::Problem;
 use crate::version::check_tag;
@@ -11,6 +12,7 @@ use crate::version::check_tag;
 const HELP: &str = "\
 cargo xtask check [part]...  every check, or only these parts
 cargo xtask notices          writes NOTICES again
+cargo xtask types            writes the types of the contracts again
 cargo xtask builds           whether the change has something to build, for the CI
 cargo xtask tag <tag>        whether a tag may be published
 cargo xtask watch            what is looked at each week in the libraries";
@@ -32,6 +34,7 @@ pub(crate) fn run(
     match words.as_slice() {
         ["check", parts @ ..] => verdict(&chosen(parts)?, context, screen),
         ["notices"] => write_notices(&context.repository).map(|()| Ended::Well),
+        ["types"] => write_types(&context.repository).map(|()| Ended::Well),
         ["builds"] => {
             let change = context.change()?;
             let builds = change.branch == Branch::Main || !only_text(&change.files);

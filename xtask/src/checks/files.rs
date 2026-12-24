@@ -4,7 +4,7 @@ use super::{Answer, Context};
 use crate::architecture::{self, Member, Order};
 use crate::change::{self, Branch, Change};
 use crate::code;
-use crate::contracts::check_contracts;
+use crate::contracts::{check_contracts, compare_types};
 use crate::dependencies::{self, Lock, Manifest};
 use crate::finding::{Difference, Finding};
 use crate::pages;
@@ -82,7 +82,8 @@ fn libraries_named(repository: &Repository, members: &[Member]) -> Result<Vec<Fi
     Ok(findings)
 }
 
-/// What the specification and the code both say: the crates with their layer, and the libraries with their version.
+/// What the specification and the code both say: the crates with their layer, the libraries with their
+/// version, and the schemas with their types.
 fn compared(
     repository: &Repository,
     members: &[Member],
@@ -98,6 +99,9 @@ fn compared(
         .transpose()?;
     let mut differences =
         architecture::compare_crates(&Order::read(repository)?, order.as_ref(), &overview);
+    let files = change
+        .map(|change| change.files.as_slice())
+        .unwrap_or_default();
     let technology = repository.read("spec/engineering/technology.md")?;
     let manifest = main("Cargo.toml")?
         .map(|text| Manifest::of_text(&text))
@@ -107,10 +111,9 @@ fn compared(
         &Manifest::read(repository)?,
         manifest.as_ref(),
         members,
-        change
-            .map(|change| change.files.as_slice())
-            .unwrap_or_default(),
+        files,
     ));
+    differences.extend(compare_types(repository, files)?);
     Ok(differences)
 }
 
