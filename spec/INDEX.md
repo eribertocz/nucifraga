@@ -537,7 +537,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FMT-1.1 | Canonical JSON is RFC 8785 over a document that already passed its schema, in UTF-8… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-1.2 | Numbers in JSON are whole and between -(2^53-1) and 2^53-1 | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-1.3 | Our own texts are in Unicode NFC | [`architecture/formats.md`](architecture/formats.md) |
-| FMT-1.4 | Instants are YYYY-MM-DDTHH:MM:SS.mmmZ | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-1.4 | Instants are YYYY-MM-DDTHH:MM:SS.mmmZ, of a day that exists and without the second 60 | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-1.5 | A repeated name in an object, a text that is not valid UTF-8 or a number out of range… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-2 | **Hashes and signatures** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-2.1 | The hash of a document is SHA-256 of | [`architecture/formats.md`](architecture/formats.md) |

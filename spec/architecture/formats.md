@@ -12,8 +12,8 @@ storage and the record. Two programs written apart from this file must agree (TH
 - **FMT-1.1.** Canonical JSON is RFC 8785 over a document that already passed its schema, in UTF-8 without a mark at the start.
 - **FMT-1.2.** Numbers in JSON are whole and between -(2^53-1) and 2^53-1. Everything else (figures, larger integers) is text: `0|-?[1-9][0-9]*|-?(0|[1-9][0-9]*)\.[0-9]+`, without exponent or sign `+`; and, besides the pattern, no zero with a minus (`-0.0`). A figure is kept with the decimals its module gave: `1.5` and `1.50` are two texts, and comparing figures is an operation (CAL), not a comparison of texts. A number of JSON is written `0` or `-?[1-9][0-9]*`: `-0`, `1.0` and `1e3` are refused by how they are written, before they are converted.
 - **FMT-1.3.** Our own texts are in Unicode NFC. Texts and names of a module are kept as they arrived, without normalizing, because they identify something there; they are only normalized to compare them on a screen.
-- **FMT-1.4.** Instants are `YYYY-MM-DDTHH:MM:SS.mmmZ`. A period has start included, end excluded and the name of its zone. Binary values go in base64url without filling.
-- **FMT-1.5.** A repeated name in an object, a text that is not valid UTF-8 or a number out of range makes the document invalid.
+- **FMT-1.4.** Instants are `YYYY-MM-DDTHH:MM:SS.mmmZ`, of a day that exists and without the second 60: besides the pattern, whoever reads refuses `2026-02-30`. A period has start included, end excluded and the name of its zone. Binary values go in base64url without filling.
+- **FMT-1.5.** A repeated name in an object, a text that is not valid UTF-8 or a number out of range makes the document invalid. So does a document of more than 100 levels of objects and lists. A part whose form its contract leaves open, as the body of a stored event, has at most 64: what was accepted alone is always read again inside its document and its batch.
 
 ## FMT-2 Hashes and signatures
 
