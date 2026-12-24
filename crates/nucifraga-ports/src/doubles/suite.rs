@@ -13,7 +13,7 @@ use crate::{Store, StoreFailure};
 pub type Case = fn(&dyn Store) -> Result<(), Broken>;
 
 /// Each one with what it looks at.
-pub const CASES: [(&str, Case); 9] = [
+pub const CASES: [(&str, Case); 10] = [
     (
         "a stream is written only at its end",
         events::only_at_the_end,
@@ -35,6 +35,7 @@ pub const CASES: [(&str, Case); 9] = [
     ),
     ("the key of a person closes their things", keys::of_a_person),
     ("nothing is written with a destroyed key", keys::destroyed),
+    ("a key is destroyed before it is made", keys::never_made),
 ];
 
 /// Why a store does not pass.

@@ -101,3 +101,15 @@ pub(super) fn destroyed(store: &dyn Store) -> Result<(), Broken> {
     }
     Ok(())
 }
+
+/// It takes its place all the same: whoever writes later comes late too.
+pub(super) fn never_made(store: &dyn Store) -> Result<(), Broken> {
+    let store = Tried(store);
+    let who = Who::Thing("n1", "thing");
+    store.destroy("n1", Some("thing"))?;
+    let promise = "a key that was destroyed before it was made is never made";
+    let answer = store.append("never-made", 0, who, &["a"])?;
+    equal(&answer, &Answer::KeyDestroyed, promise)?;
+    equal(&store.keep("never-made", who, "a")?, &None, promise)?;
+    equal(&store.said("never-made")?.len(), &0, promise)
+}

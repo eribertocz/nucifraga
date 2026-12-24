@@ -200,7 +200,7 @@ pub trait Store: Send + Sync {
     ) -> Result<Option<Content<Vec<u8>>>, StoreFailure>;
 
     /// Destroys a key for ever, and with that of a person those of their things. Destroying it twice is the same as once.
-    /// A thing whose key was destroyed is never written again. A person may come back, with another key.
+    /// A thing whose key was destroyed is never written again, also if it had none yet. A person may come back, with another key.
     ///
     /// # Errors
     ///
