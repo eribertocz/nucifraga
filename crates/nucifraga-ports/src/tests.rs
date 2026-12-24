@@ -19,6 +19,13 @@ fn store() -> MemoryStore<FixedClock> {
     MemoryStore::new(clock, Identifier::ours("r1").unwrap())
 }
 
+/// Both lists of the suite.
+fn cases() -> impl Iterator<Item = (&'static str, suite::Case)> {
+    suite::CASES_WITHOUT_KEYS
+        .into_iter()
+        .chain(suite::CASES_OF_KEYS)
+}
+
 fn stream() -> StreamName {
     StreamName {
         kind: StreamKind::Conversation,
@@ -44,7 +51,7 @@ fn batch(owner: Owner) -> Batch {
 #[test]
 fn sto_1_1_the_store_in_memory_passes_the_suite_of_the_port() {
     let one = store();
-    for (name, case) in suite::CASES {
+    for (name, case) in cases() {
         assert_eq!(case(&one), Ok(()), "{name}");
         assert_eq!(case(&store()), Ok(()), "{name}, alone");
     }

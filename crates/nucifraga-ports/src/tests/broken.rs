@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nucifraga_contracts::Hash;
 
-use super::store;
-use crate::doubles::suite::{Broken, CASES};
+use super::{cases, store};
+use crate::doubles::suite::Broken;
 use crate::doubles::{FixedClock, MemoryStore};
 use crate::{
     Appended, Batch, Blob, Content, Event, EventNumber, Kept, Known, Owner, PersonalKey, Store,
@@ -153,10 +153,7 @@ fn sto_1_1_the_suite_notices_a_store_that_breaks_a_promise() {
         (Fault::WritesLate, "with a destroyed key"),
         (Fault::NeverComesBack, "with a destroyed key"),
     ] {
-        let (_, case) = CASES
-            .iter()
-            .find(|(name, _)| name.contains(noticed_by))
-            .unwrap();
+        let (_, case) = cases().find(|(name, _)| name.contains(noticed_by)).unwrap();
         let broken = BrokenStore::new(fault);
         let answer = case(&broken);
         assert!(
@@ -169,7 +166,7 @@ fn sto_1_1_the_suite_notices_a_store_that_breaks_a_promise() {
 /// A failure of the store comes out of each case as it is, wherever it happens.
 #[test]
 fn sto_1_1_the_suite_tells_a_store_that_fails_from_one_that_breaks_a_promise() {
-    for (name, case) in CASES {
+    for (name, case) in cases() {
         let whole = BrokenStore::new(Fault::FailsAfter(usize::MAX));
         assert_eq!(case(&whole), Ok(()), "{name}");
         for calls in 0..whole.calls.into_inner() {

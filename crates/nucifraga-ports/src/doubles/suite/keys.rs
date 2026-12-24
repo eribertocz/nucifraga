@@ -28,6 +28,24 @@ fn destroy_after_writing(
     equal(&store.said(stream)?[..], &[left], promise)
 }
 
+pub(super) fn of_one_owner(store: &dyn Store) -> Result<(), Broken> {
+    let store = Tried(store);
+    let mut names = Vec::new();
+    for who in [Who::Person("one"), Who::Person("another"), Who::Company] {
+        names.push(store.keep("one-owner", who, "a")?);
+    }
+    store.destroy("one", None)?;
+    for (name, expected) in names.iter().zip([None, Some("a"), Some("a")]) {
+        let read = store.blob("one-owner", name.as_ref())?;
+        equal(
+            &read,
+            &Some(expected.map(str::to_owned)),
+            "each owner has their own, also with the same bytes",
+        )?;
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 enum Taken {
     Yes,

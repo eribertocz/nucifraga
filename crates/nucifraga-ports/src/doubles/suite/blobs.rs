@@ -43,21 +43,3 @@ pub(super) fn deleted_with_its_stream(store: &dyn Store) -> Result<(), Broken> {
     }
     Ok(())
 }
-
-pub(super) fn of_one_owner(store: &dyn Store) -> Result<(), Broken> {
-    let store = Tried(store);
-    let mut names = Vec::new();
-    for who in [Who::Person("one"), Who::Person("another"), Who::Company] {
-        names.push(store.keep("one-owner", who, "a")?);
-    }
-    store.destroy("one", None)?;
-    for (name, expected) in names.iter().zip([Some(None), readable(), readable()]) {
-        let read = store.blob("one-owner", name.as_ref())?;
-        equal(
-            &read,
-            &expected,
-            "each owner has their own, also with the same bytes",
-        )?;
-    }
-    Ok(())
-}

@@ -1,4 +1,4 @@
-//! What any store has to fulfil (STO-1.1, ARC-3.6). Whoever writes one runs all of it over an empty one.
+//! What any store has to fulfil (STO-1.1, ARC-3.6). Whoever writes one runs both lists over an empty one.
 
 mod blobs;
 mod events;
@@ -12,8 +12,8 @@ use crate::{Store, StoreFailure};
 /// Looks at one thing. It writes in streams and with keys that no other one uses, so all may run over the same store.
 pub type Case = fn(&dyn Store) -> Result<(), Broken>;
 
-/// Each one with what it looks at.
-pub const CASES: [(&str, Case); 10] = [
+/// Those of streams and blobs, each one with what it looks at. They ask nothing of the keys.
+pub const CASES_WITHOUT_KEYS: [(&str, Case); 5] = [
     (
         "a stream is written only at its end",
         events::only_at_the_end,
@@ -28,7 +28,11 @@ pub const CASES: [(&str, Case); 10] = [
         "a stream is deleted with its blobs",
         blobs::deleted_with_its_stream,
     ),
-    ("two owners do not share a blob", blobs::of_one_owner),
+];
+
+/// Those that need that each owner has a key.
+pub const CASES_OF_KEYS: [(&str, Case); 5] = [
+    ("two owners do not share a blob", keys::of_one_owner),
     (
         "the key of a thing closes only that thing",
         keys::of_a_thing,
