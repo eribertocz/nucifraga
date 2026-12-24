@@ -252,6 +252,8 @@ fn flu_1_7_a_change_of_only_the_coverage_builds_nothing() {
 fn flu_1_7_a_change_of_only_text_builds_nothing() {
     assert!(only_text(&files(&["spec/a.md", "LICENSE"])));
     assert!(!only_text(&files(&["spec/a.md", "tools/all.py"])));
+    // It is compared with the libraries, and only where things are built.
+    assert!(!only_text(&files(&["NOTICES"])));
     for page in [
         "crates/nucifraga-mind/src/prompt.md",
         "xtask/a.md",

@@ -194,7 +194,7 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
         findings.push(workflow.finding("TST-2.2", job, format!("`{hides}` hides a failure")));
     }
     if text.replace(" 2>&1", " ").contains('&') {
-        let reason = "`&` hides a failure: only ` 2>&1` is admitted";
+        let reason = "`&` may hide a failure: only ` 2>&1` is admitted";
         findings.push(workflow.finding("TST-2.2", job, reason));
     }
     let mut begins = text

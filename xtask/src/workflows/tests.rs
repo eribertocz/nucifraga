@@ -310,7 +310,7 @@ fn tst_2_2_a_command_is_not_left_behind() {
                 format!("    runs-on: windows-2025\n    steps:\n      - run: {run}\n"),
             ),
         ] {
-            assert_one(&after(from, &to), &["TST-2.2", "`&`", "hides a failure"]);
+            assert_one(&after(from, &to), &["TST-2.2", "`&`", "may hide a failure"]);
         }
     }
     assert!(after("cargo test\n", "cargo test > a.txt 2>&1\n").is_empty());
