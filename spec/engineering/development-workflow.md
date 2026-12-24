@@ -55,7 +55,7 @@ change passes through from the idea to the release.
 - **FLU-3.2.** Branches: `spec/<topic>` for the specification and `issue-<number>-<name>` for code. Commits follow Conventional Commits with the number of the issue, and each one written by an agent says so.
 - **FLU-3.3.** `.github/specification-scope.txt` lists what is specification. A `spec/` branch changes only that; an `issue-` branch, only the rest. So a test is never made to pass by changing the rule.
 - **FLU-3.4.** `CODEOWNERS` gives the whole repository to the maintainer.
-- **FLU-3.5.** `.claude/settings.json` denies agents merging, approving, tagging, releasing, writing in the main branch, forcing a push, deleting remote branches, changing settings or secrets, downloading programs, and reaching the same by the interface of the host. A test keeps that list.
+- **FLU-3.5.** `.claude/settings.json` denies agents merging, approving, tagging, releasing, writing in the main branch, forcing a push, deleting remote branches, starting, repeating or approving a job of the CI by hand, changing settings or secrets, downloading programs, and reaching the same by the interface of the host. A test keeps that list.
 - **FLU-3.6.** **Its limit, said plainly.** Agents use the account of the maintainer, so the host cannot tell them apart: it cannot demand the approval of another person, and FLU-3.5 is a guard and not a wall. What protects is that only the maintainer merges, and that the reviews of FLU-1.3 are written in the change, by which session and on which commit.
 - **FLU-3.7.** After a review begins, answers are new commits. Nothing already sent is rewritten.
 

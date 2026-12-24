@@ -92,7 +92,17 @@
       "Bash(git tag)",
       "Bash(gh api *actions/permissions*)",
       "Bash(gh api *environments*)",
-      "Bash(gh api *releases* -X*)"
+      "Bash(gh api *releases* -X*)",
+      "Bash(gh api *dispatches*)",
+      "Bash(gh api *pending_deployments*)",
+      "Bash(gh api *deployment_protection_rule*)",
+      "Bash(gh api *actions/runs/*/approve*)",
+      "Bash(gh api *rerun*)",
+      "Bash(gh run rerun*)",
+      "mcp__*workflow_dispatch*",
+      "mcp__*run_workflow*",
+      "mcp__*rerun*",
+      "mcp__*deployment*"
     ]
   }
 }
