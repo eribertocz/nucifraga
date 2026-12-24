@@ -1,0 +1,343 @@
+# The texts of `spec/reference/texts.md`, one by one (TXT-1.4): they are changed there first.
+
+[nuc_api_internal]
+happened = "Something failed inside Nucifraga."
+not_done = "It is not known whether it was finished."
+next = "Try once more. If it fails again, give this number to your administrator: {request}."
+
+[nuc_api_internal.in-a-command]
+happened = "Something failed inside Nucifraga."
+not_done = "It is not known whether it was finished."
+next = "Try once more. If it fails again, send what this command wrote to whoever helps you."
+
+[nuc_api_route]
+happened = "That address does not exist."
+not_done = "Nothing was changed."
+next = "Check the address."
+
+[nuc_lim_too_large]
+happened = "What was sent is larger than what is admitted: {limit}."
+not_done = "It was not read and nothing was changed."
+next = "Send less, or send it in parts."
+
+[nuc_del_command.unknown]
+happened = "The command {command} does not exist."
+not_done = "Nothing was done."
+next = "Did you mean {near}? These are the commands: {commands}."
+
+[nuc_del_command.form]
+happened = "The command {command} is not written that way."
+not_done = "Nothing was done."
+next = "Write it like this: {form}."
+
+[nuc_del_command.inside]
+happened = "{path} is inside a folder that Nucifraga uses, or holds one."
+not_done = "Nothing was written or deleted."
+next = "Give a folder apart, better on another disk."
+
+[nuc_del_command.file]
+happened = "{path} cannot be read, or is not what this command expects."
+not_done = "Nothing was written or deleted."
+next = "Check the path. It should be this: {admitted}."
+
+[nuc_del_command_later]
+happened = "{command} is not in this version, {version}."
+not_done = "Nothing was done."
+next = "It comes in version {later}."
+
+[nuc_del_configuration.unreadable]
+happened = "The configuration file {file} cannot be read."
+not_done = "Nothing was started or changed."
+next = "Check that it exists and that the account of Nucifraga can read it."
+
+[nuc_del_configuration.form]
+happened = "The configuration file is not valid TOML at line {line}."
+not_done = "Nothing was started or changed."
+next = "Correct that line."
+
+[nuc_del_configuration.unknown-key]
+happened = "The key {key} does not exist."
+not_done = "Nothing was started or changed."
+next = "The nearest one is {near}. Correct the name or remove the key."
+
+[nuc_del_configuration.missing]
+happened = "The key {key} is missing."
+not_done = "Nothing was started or changed."
+next = "Add it. It admits this: {admitted}."
+
+[nuc_del_configuration.value]
+happened = "The value of {key} is not valid."
+not_done = "Nothing was started or changed."
+next = "It admits this: {admitted}."
+
+[nuc_del_configuration.secret-as-a-value]
+happened = "{key} holds a secret written in the file."
+not_done = "Nothing was started or changed."
+next = "Put the secret in a file of its own and write here its path: { file = \"path\" }. If others could read this file, change the secret."
+
+[nuc_del_configuration.secret-file]
+happened = "The file of {key} cannot be read, or does not have the expected form."
+not_done = "Nothing was started or changed."
+next = "Check that it exists, that the account of Nucifraga can read it and that it was not cut."
+
+[nuc_del_configuration.network-disk]
+happened = "The folder of {key} is on a disk of the network."
+not_done = "Nothing was started or changed."
+next = "Give a folder on a disk of this computer. A disk of the network does serve for the backups."
+
+[nuc_del_configuration.together]
+happened = "{key} and {other} do not agree."
+not_done = "Nothing was started or changed."
+next = "{reason}"
+
+[nuc_del_configuration.later]
+happened = "{key} does not work yet in this version, {version}."
+not_done = "Nothing was started or changed."
+next = "Use {other}, or version {later}."
+
+[nuc_del_listen]
+happened = "Nucifraga cannot listen on {address}, port {port}."
+not_done = "It did not start and nothing was changed."
+next = "Stop the program that uses that port, or change server.listen_port."
+
+[nuc_del_not_answering]
+happened = "Nucifraga does not answer at {address}."
+not_done = "Nothing was changed."
+next = "Check whether it is started. If it is, look at its last log line."
+
+[nuc_del_not_answering.not-ready]
+happened = "Nucifraga is started at {address}, but it is not ready."
+not_done = "Nothing was changed."
+next = "Wait a minute. If it goes on like this, look at its last log line."
+
+[nuc_del_state_newer]
+happened = "The data was written by a newer version of Nucifraga."
+not_done = "Nothing was touched."
+next = "Use that version. To go back to this one, restore the backup made before the upgrade."
+
+[nuc_sto_damaged.item]
+happened = "This is damaged or missing: {path}."
+not_done = "It was not used and nothing else was touched."
+next = "Keep the folder as it is, and restore the last backup that verifies."
+
+[nuc_sto_damaged.folder]
+happened = "The storage folder holds something that is not of Nucifraga, or lacks its first file."
+not_done = "Nothing was started or touched."
+next = "Check that storage.path is the right folder. For a new installation, give an empty one."
+
+[nuc_sto_damaged.in-a-backup]
+happened = "The backup is not complete or was altered: {path}."
+not_done = "It was not used and nothing was touched."
+next = "Use another backup."
+
+[nuc_sto_damaged.more]
+happened = "There are {count} more like these."
+not_done = "They are not shown, so that the list is not too long."
+next = "Use another backup."
+
+[nuc_sto_damaged.while-backing-up]
+happened = "What had to be copied is damaged: {path}."
+not_done = "The backup was not made, and what had been written of it was deleted. The data was not touched."
+next = "Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage."
+
+[nuc_sto_damaged.backing-up-essential]
+happened = "A file without which no backup would serve is damaged: {path}."
+not_done = "The backup was not made, and what had been written of it was deleted. The data was not touched."
+next = "Keep the earlier backups, and restore the last one that verifies."
+
+[nuc_sto_key]
+happened = "The key of storage.key does not open the data."
+not_done = "Nothing was touched."
+next = "Write in storage.key the path of the file with which the data was written. Without it, nobody can open them."
+
+[nuc_sto_key.half-changed]
+happened = "Some of the data opens with the old key and some with the new one: a change of key was left half done."
+not_done = "Nothing was lost and nothing was touched."
+next = "Leave storage.key as it was, and run nucifraga keys change again with the same new file."
+
+[nuc_sto_key.another-change]
+happened = "Another change of key was left half done, with another new file."
+not_done = "Nothing was touched."
+next = "Finish that one first, with the file that was used then."
+
+[nuc_sto_damaged.key]
+happened = "A key is damaged: {path}."
+not_done = "No key was changed."
+next = "Restore the last backup that verifies. To change the others and leave this one as it is, repeat it with --with-damage."
+
+[nuc_sto_locked.restore]
+happened = "A restore was left half done."
+not_done = "Nothing was touched."
+next = "Start Nucifraga, which finishes it, or repeat the restore with the same backup. Then try again."
+
+[nuc_sto_nothing_kept]
+happened = "Nothing is kept from before a restore."
+not_done = "Nothing was touched."
+next = "To return to an earlier state, restore a backup of then."
+
+[nuc_sto_locked.restored-before]
+happened = "There is already a restore, and what there was before it is still kept."
+not_done = "Nothing was touched."
+next = "To go back: {undo}. If what was restored is right, first run {keep}, and then restore the other one."
+
+[nuc_sto_locked]
+happened = "Another Nucifraga is using the same data."
+not_done = "Nothing was touched."
+next = "Wait until it ends, or stop it, and try again."
+
+[nuc_sto_not_empty.folder]
+happened = "The folder {path} is not empty."
+not_done = "Nothing was written or deleted."
+next = "Give an empty folder, or one that does not exist yet."
+
+[nuc_sto_not_empty.keys]
+happened = "There are already keys in {path}."
+not_done = "They were not touched and no new ones were made."
+next = "Do not delete them: without them the data cannot be opened. For new ones, give another folder."
+
+[nuc_sto_unavailable.access]
+happened = "The folder {path} cannot be read or written."
+not_done = "What was not confirmed as saved was not saved."
+next = "Check that the disk is connected and that the account of Nucifraga may write there."
+
+[nuc_sto_unavailable.full]
+happened = "There is no space left on the disk of {path}."
+not_done = "What was not confirmed as saved was not saved."
+next = "Free space there. Do not delete anything inside that folder."
+
+[nuc_sto_unavailable.backup-full]
+happened = "There is no space for the backup in {path}."
+not_done = "It was not made, and what had been written of it was deleted."
+next = "Free space there or use another disk, and try again."
+
+[nuc_sto_unavailable.kind-of-disk]
+happened = "The format of the disk of {path} does not serve for the data of Nucifraga."
+not_done = "Nothing was started or touched."
+next = "Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT and FAT32, do not serve."
+
+[together]
+tls = "Give both the certificate and its key, or neither."
+http = "Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address."
+inside = "One cannot be inside the other: use folders apart."
+
+[check]
+ok = "The configuration is right. Nothing was started."
+failed = "Things to correct: {count}."
+
+[check.note]
+no-effect = "{key} has no effect until version {later}."
+time-zone = "Days are counted in UTC, because time_zone is not given."
+no-modules = "It is not connected to any module."
+no-outside-copy = "The record will have no copy outside this computer (audit.outside_copy)."
+key-readable = "Others on this computer can read the file of {key}. Leave it only for the account of Nucifraga."
+
+[serve]
+ready = "Nucifraga {version} is ready at {address}."
+first = "This is a new installation."
+stopped = "Nucifraga stopped in order."
+
+[serve.reload]
+failed = "{key} could not be read again. The earlier one stays in use."
+
+[probe]
+ok = "It answers."
+
+[keys.new]
+done = "Two keys were made: {path}."
+keep = "Keep a copy of storage.key away from this computer and from the backups. Without it nobody can open the data, not even with a backup."
+windows = "They took the permissions of their folder. Check that only the account of Nucifraga can open it."
+
+[keys.change]
+done = "The data opens now with the new key. Before starting, write in the configuration, in storage.key, the path of the new file."
+keep = "Do not delete or replace the old file: the backups made with it need it."
+
+[backup]
+done = "The backup is complete: {path}, {size}."
+key = "It does not include storage.key. Keep that one apart."
+with-damage = "It was copied as it is, also what is damaged. Damaged items: {count}."
+
+[verify]
+ok = "The backup of {date} is complete and unaltered."
+damaged = "This was already damaged when the backup was made: {path}."
+
+[restore]
+damaged = "This was already damaged in the backup: {path}. It stays closed."
+done = "The backup of {date} was restored. What was done after that date is not here."
+kept = "What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}."
+undone = "What there was before the restore is back."
+accepted = "The restored state stays, and the one before was deleted."
+apart = "It was restored apart, in {path}. The one in use was not touched."
+resumed = "A restore that had been cut was finished first."
+
+[notes]
+more = "There are {count} more like these."
+
+[admitted.server]
+address = "An https address, such as https://nucifraga.example.com; or http://localhost with its port, only on this computer"
+previous_address = "The address that it had before"
+listen_address = "An IP address of this computer, 0.0.0.0 or ::"
+listen_port = "A number from 1 to 65535"
+tls_certificate = "The path of a file PEM"
+tls_key = "The path of a file PEM"
+tls_trust_bundle = "The path of a file PEM"
+
+[admitted.storage]
+path = "The complete path of a folder"
+key = "{ file = \"path\" }, with a file made by nucifraga keys new"
+
+[admitted.audit]
+signing_key = "{ file = \"path\" }, with a file made by nucifraga keys new"
+previous_signing_key = "{ file = \"path\" }"
+outside_copy = "A table with path, or with s3"
+
+[admitted]
+language = "es or en"
+time_zone = "A name such as Europe/Madrid, or UTC"
+models = "One or more tables, each with name, address, format and outside"
+
+[admitted.identity]
+mode = "provider; from 0.11, also local"
+issuers = "One or more tables, each with id, issuer, client_id and client_secret"
+role_mapping = "For each group, one of the names of roles"
+
+[admitted.modules]
+accipiter = "A table with address"
+mergus = "A table with address"
+menura_project = "The complete path of a folder"
+ceyx = "A table with address"
+ornis = "A table with address"
+
+[admitted.network]
+proxy = "An https address, without user or password"
+
+[admitted.telemetry]
+otlp_endpoint = "An http or https address"
+
+[admitted.mcp]
+enabled = "true or false"
+
+[admitted.sessions]
+idle = "From 5m to 8h"
+longest = "From 1h to 24h"
+
+[admitted.retention]
+record = "From 90d to 3650d"
+backups = "From 1d to 3650d"
+evidence = "From 1d to 400d"
+conversations = "From 30d to 1095d"
+
+[admitted.notices]
+per_day = "A number from 0 to 10"
+
+[admitted.limits]
+missions_per_person = "A number from 1 to 20"
+missions_per_replica = "A number from 1 to 500"
+kinds = "Between a tenth and ten times the default value"
+tokens_per_day = "A whole number, from 1000"
+money_per_month = "A table with currency and amount, the amount greater than 0"
+
+[argument]
+new-key-file = "A file made by nucifraga keys new"
+source = "The folder of a backup"
+directory = "An empty folder, or one that does not exist yet"
+destination = "An empty folder, or one that does not exist yet"

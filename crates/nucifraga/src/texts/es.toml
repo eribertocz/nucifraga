@@ -1,0 +1,343 @@
+# The texts of `spec/reference/texts.md`, one by one (TXT-1.4): they are changed there first.
+
+[nuc_api_internal]
+happened = "Algo falló dentro de Nucifraga."
+not_done = "No se sabe si llegó a terminar."
+next = "Inténtelo una vez más. Si vuelve a fallar, dé este número a su administrador: {request}."
+
+[nuc_api_internal.in-a-command]
+happened = "Algo falló dentro de Nucifraga."
+not_done = "No se sabe si llegó a terminar."
+next = "Inténtelo una vez más. Si vuelve a fallar, envíe lo que escribió esta orden a quien le ayuda."
+
+[nuc_api_route]
+happened = "Esa dirección no existe."
+not_done = "No se cambió nada."
+next = "Revise la dirección."
+
+[nuc_lim_too_large]
+happened = "Lo que se envió es más grande de lo que se admite: {limit}."
+not_done = "No se leyó y no se cambió nada."
+next = "Envíe menos, o envíelo por partes."
+
+[nuc_del_command.unknown]
+happened = "La orden {command} no existe."
+not_done = "No se hizo nada."
+next = "¿Quiso decir {near}? Estas son las órdenes: {commands}."
+
+[nuc_del_command.form]
+happened = "La orden {command} no se escribe así."
+not_done = "No se hizo nada."
+next = "Escríbala así: {form}."
+
+[nuc_del_command.inside]
+happened = "{path} está dentro de una carpeta que usa Nucifraga, o contiene una."
+not_done = "No se escribió ni se borró nada."
+next = "Indique una carpeta aparte, mejor en otro disco."
+
+[nuc_del_command.file]
+happened = "{path} no se puede leer, o no es lo que espera esta orden."
+not_done = "No se escribió ni se borró nada."
+next = "Revise la ruta. Debe ser esto: {admitted}."
+
+[nuc_del_command_later]
+happened = "{command} no está en esta versión, {version}."
+not_done = "No se hizo nada."
+next = "Llega en la versión {later}."
+
+[nuc_del_configuration.unreadable]
+happened = "No se puede leer el archivo de configuración {file}."
+not_done = "No se inició ni se cambió nada."
+next = "Compruebe que existe y que la cuenta de Nucifraga puede leerlo."
+
+[nuc_del_configuration.form]
+happened = "El archivo de configuración no es TOML válido en la línea {line}."
+not_done = "No se inició ni se cambió nada."
+next = "Corrija esa línea."
+
+[nuc_del_configuration.unknown-key]
+happened = "La clave {key} no existe."
+not_done = "No se inició ni se cambió nada."
+next = "La más parecida es {near}. Corrija el nombre o quite la clave."
+
+[nuc_del_configuration.missing]
+happened = "Falta la clave {key}."
+not_done = "No se inició ni se cambió nada."
+next = "Agréguela. Admite esto: {admitted}."
+
+[nuc_del_configuration.value]
+happened = "El valor de {key} no es válido."
+not_done = "No se inició ni se cambió nada."
+next = "Admite esto: {admitted}."
+
+[nuc_del_configuration.secret-as-a-value]
+happened = "{key} tiene un secreto escrito en el archivo."
+not_done = "No se inició ni se cambió nada."
+next = "Ponga el secreto en un archivo aparte y escriba aquí su ruta: { file = \"ruta\" }. Si otros pudieron leer este archivo, cambie el secreto."
+
+[nuc_del_configuration.secret-file]
+happened = "El archivo de {key} no se puede leer, o no tiene la forma esperada."
+not_done = "No se inició ni se cambió nada."
+next = "Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no está cortado."
+
+[nuc_del_configuration.network-disk]
+happened = "La carpeta de {key} está en un disco de red."
+not_done = "No se inició ni se cambió nada."
+next = "Indique una carpeta en un disco de esta computadora. Un disco de red sí sirve para las copias de seguridad."
+
+[nuc_del_configuration.together]
+happened = "{key} y {other} no concuerdan."
+not_done = "No se inició ni se cambió nada."
+next = "{reason}"
+
+[nuc_del_configuration.later]
+happened = "{key} todavía no funciona en esta versión, {version}."
+not_done = "No se inició ni se cambió nada."
+next = "Use {other}, o la versión {later}."
+
+[nuc_del_listen]
+happened = "Nucifraga no puede escuchar en {address}, puerto {port}."
+not_done = "No se inició y no se cambió nada."
+next = "Detenga el programa que usa ese puerto, o cambie server.listen_port."
+
+[nuc_del_not_answering]
+happened = "Nucifraga no responde en {address}."
+not_done = "No se cambió nada."
+next = "Compruebe si está iniciado. Si lo está, mire la última línea de su registro."
+
+[nuc_del_not_answering.not-ready]
+happened = "Nucifraga está iniciado en {address}, pero todavía no está listo."
+not_done = "No se cambió nada."
+next = "Espere un minuto. Si sigue así, mire la última línea de su registro."
+
+[nuc_del_state_newer]
+happened = "Los datos los escribió una versión más nueva de Nucifraga."
+not_done = "No se tocó nada."
+next = "Use esa versión. Para volver a esta, restaure la copia de seguridad hecha antes de actualizar."
+
+[nuc_sto_damaged.item]
+happened = "Esto está dañado o falta: {path}."
+not_done = "No se usó y no se tocó nada más."
+next = "Deje la carpeta como está, y restaure la última copia de seguridad que se compruebe bien."
+
+[nuc_sto_damaged.folder]
+happened = "La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo."
+not_done = "No se inició ni se tocó nada."
+next = "Compruebe que storage.path es la carpeta correcta. Para una instalación nueva, indique una vacía."
+
+[nuc_sto_damaged.in-a-backup]
+happened = "La copia de seguridad no está completa o fue alterada: {path}."
+not_done = "No se usó y no se tocó nada."
+next = "Use otra copia de seguridad."
+
+[nuc_sto_damaged.more]
+happened = "Hay {count} más como estos."
+not_done = "No se muestran para no alargar la lista."
+next = "Use otra copia de seguridad."
+
+[nuc_sto_damaged.while-backing-up]
+happened = "Lo que había que copiar está dañado: {path}."
+not_done = "No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron."
+next = "Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage."
+
+[nuc_sto_damaged.backing-up-essential]
+happened = "Está dañado un archivo sin el que ninguna copia serviría: {path}."
+not_done = "No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron."
+next = "Conserve las copias anteriores, y restaure la última que se compruebe bien."
+
+[nuc_sto_key]
+happened = "La clave de storage.key no abre los datos."
+not_done = "No se tocó nada."
+next = "Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos."
+
+[nuc_sto_key.half-changed]
+happened = "Una parte de los datos se abre con la clave anterior y otra con la nueva: un cambio de clave quedó a medias."
+not_done = "No se perdió ni se tocó nada."
+next = "Deje storage.key como estaba y ejecute otra vez nucifraga keys change con el mismo archivo nuevo."
+
+[nuc_sto_key.another-change]
+happened = "Otro cambio de clave quedó a medias, con otro archivo nuevo."
+not_done = "No se tocó nada."
+next = "Termine primero ese, con el archivo que se usó entonces."
+
+[nuc_sto_damaged.key]
+happened = "Una clave está dañada: {path}."
+not_done = "No se cambió ninguna clave."
+next = "Restaure la última copia de seguridad que se compruebe bien. Para cambiar las demás y dejar esta como está, repítalo con --with-damage."
+
+[nuc_sto_locked.restore]
+happened = "Una restauración quedó a medias."
+not_done = "No se tocó nada."
+next = "Inicie Nucifraga, que la termina, o repita la restauración con la misma copia. Después inténtelo de nuevo."
+
+[nuc_sto_nothing_kept]
+happened = "No se conserva nada de antes de una restauración."
+not_done = "No se tocó nada."
+next = "Para volver a un estado anterior, restaure una copia de seguridad de entonces."
+
+[nuc_sto_locked.restored-before]
+happened = "Ya hay una restauración, y todavía se conserva lo que había antes."
+not_done = "No se tocó nada."
+next = "Para volver atrás: {undo}. Si lo restaurado es correcto, ejecute primero {keep}, y después restaure la otra copia."
+
+[nuc_sto_locked]
+happened = "Otro Nucifraga está usando los mismos datos."
+not_done = "No se tocó nada."
+next = "Espere a que termine, o deténgalo, e inténtelo de nuevo."
+
+[nuc_sto_not_empty.folder]
+happened = "La carpeta {path} no está vacía."
+not_done = "No se escribió ni se borró nada."
+next = "Indique una carpeta vacía, o una que todavía no exista."
+
+[nuc_sto_not_empty.keys]
+happened = "Ya hay claves en {path}."
+not_done = "No se tocaron y no se crearon otras."
+next = "No las borre: sin ellas los datos no se pueden abrir. Para crear otras, indique otra carpeta."
+
+[nuc_sto_unavailable.access]
+happened = "No se puede leer o escribir en la carpeta {path}."
+not_done = "Lo que no se confirmó como guardado no se guardó."
+next = "Compruebe que el disco está conectado y que la cuenta de Nucifraga puede escribir ahí."
+
+[nuc_sto_unavailable.full]
+happened = "No queda espacio en el disco de {path}."
+not_done = "Lo que no se confirmó como guardado no se guardó."
+next = "Libere espacio en ese disco. No borre nada dentro de esa carpeta."
+
+[nuc_sto_unavailable.backup-full]
+happened = "No hay espacio para la copia de seguridad en {path}."
+not_done = "No se hizo, y se borró lo que se había escrito de ella."
+next = "Libere espacio ahí o use otro disco, e inténtelo de nuevo."
+
+[nuc_sto_unavailable.kind-of-disk]
+happened = "El formato del disco de {path} no sirve para los datos de Nucifraga."
+not_done = "No se inició ni se tocó nada."
+next = "Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exFAT y FAT32, no sirven."
+
+[together]
+tls = "Indique el certificado y su clave, o ninguno de los dos."
+http = "Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address."
+inside = "Uno no puede estar dentro del otro: use carpetas aparte."
+
+[check]
+ok = "La configuración está bien. No se inició nada."
+failed = "Cosas por corregir: {count}."
+
+[check.note]
+no-effect = "{key} no tiene efecto hasta la versión {later}."
+time-zone = "Los días se cuentan en UTC, porque no se indicó time_zone."
+no-modules = "No está conectado a ningún módulo."
+no-outside-copy = "El registro no tendrá una copia fuera de este equipo (audit.outside_copy)."
+key-readable = "Otros en este equipo pueden leer el archivo de {key}. Déjelo solo para la cuenta de Nucifraga."
+
+[serve]
+ready = "Nucifraga {version} está listo en {address}."
+first = "Esta es una instalación nueva."
+stopped = "Nucifraga se detuvo en orden."
+
+[serve.reload]
+failed = "No se pudo volver a leer {key}. Sigue en uso el anterior."
+
+[probe]
+ok = "Responde."
+
+[keys.new]
+done = "Se crearon dos claves: {path}."
+keep = "Guarde una copia de storage.key fuera de este equipo y lejos de las copias de seguridad. Sin ella nadie puede abrir los datos, ni siquiera con una copia."
+windows = "Tomaron los permisos de su carpeta. Compruebe que solo la cuenta de Nucifraga puede abrirla."
+
+[keys.change]
+done = "Los datos se abren ahora con la clave nueva. Antes de iniciar, escriba en la configuración, en storage.key, la ruta del archivo nuevo."
+keep = "No borre ni reemplace el archivo anterior: las copias de seguridad hechas con él lo necesitan."
+
+[backup]
+done = "La copia de seguridad está completa: {path}, {size}."
+key = "No incluye storage.key. Guárdela aparte."
+with-damage = "Se copió como está, también lo dañado. Elementos dañados: {count}."
+
+[verify]
+ok = "La copia de seguridad del {date} está completa y sin alteraciones."
+damaged = "Esto ya estaba dañado cuando se hizo la copia: {path}."
+
+[restore]
+damaged = "Esto ya estaba dañado en la copia: {path}. Queda cerrado."
+done = "Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí."
+kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si no es la copia correcta, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
+undone = "Volvió lo que había antes de la restauración."
+accepted = "Queda lo restaurado, y se borró lo anterior."
+apart = "Se restauró aparte, en {path}. La que está en uso no se tocó."
+resumed = "Primero se terminó una restauración que había quedado a medias."
+
+[notes]
+more = "Hay {count} más como estos."
+
+[admitted.server]
+address = "Una dirección https, como https://nucifraga.example.com; o http://localhost con su puerto, solo en este equipo"
+previous_address = "La dirección que tenía antes"
+listen_address = "Una dirección IP de este equipo, 0.0.0.0 o ::"
+listen_port = "Un número de 1 a 65535"
+tls_certificate = "La ruta de un archivo PEM"
+tls_key = "La ruta de un archivo PEM"
+tls_trust_bundle = "La ruta de un archivo PEM"
+
+[admitted.storage]
+path = "La ruta completa de una carpeta"
+key = "{ file = \"ruta\" }, con un archivo creado por nucifraga keys new"
+
+[admitted.audit]
+signing_key = "{ file = \"ruta\" }, con un archivo creado por nucifraga keys new"
+previous_signing_key = "{ file = \"ruta\" }"
+outside_copy = "Una tabla con path, o con s3"
+
+[admitted]
+language = "es o en"
+time_zone = "Un nombre como Europe/Madrid, o UTC"
+models = "Una o más tablas, cada una con name, address, format y outside"
+
+[admitted.identity]
+mode = "provider; desde la 0.11, también local"
+issuers = "Una o más tablas, cada una con id, issuer, client_id y client_secret"
+role_mapping = "Para cada grupo, uno de los nombres de roles"
+
+[admitted.modules]
+accipiter = "Una tabla con address"
+mergus = "Una tabla con address"
+menura_project = "La ruta completa de una carpeta"
+ceyx = "Una tabla con address"
+ornis = "Una tabla con address"
+
+[admitted.network]
+proxy = "Una dirección https, sin usuario ni contraseña"
+
+[admitted.telemetry]
+otlp_endpoint = "Una dirección http o https"
+
+[admitted.mcp]
+enabled = "true o false"
+
+[admitted.sessions]
+idle = "De 5m a 8h"
+longest = "De 1h a 24h"
+
+[admitted.retention]
+record = "De 90d a 3650d"
+backups = "De 1d a 3650d"
+evidence = "De 1d a 400d"
+conversations = "De 30d a 1095d"
+
+[admitted.notices]
+per_day = "Un número de 0 a 10"
+
+[admitted.limits]
+missions_per_person = "Un número de 1 a 20"
+missions_per_replica = "Un número de 1 a 500"
+kinds = "Entre la décima parte y diez veces el valor inicial"
+tokens_per_day = "Un número entero, desde 1000"
+money_per_month = "Una tabla con currency y amount, con un amount mayor que 0"
+
+[argument]
+new-key-file = "Un archivo creado por nucifraga keys new"
+source = "La carpeta de una copia de seguridad"
+directory = "Una carpeta vacía, o una que todavía no exista"
+destination = "Una carpeta vacía, o una que todavía no exista"

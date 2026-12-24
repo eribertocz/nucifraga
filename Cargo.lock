@@ -894,6 +894,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nucifraga"
+version = "0.1.0"
+dependencies = [
+ "nucifraga-contracts",
+ "toml",
+ "zeroize",
+]
+
+[[package]]
 name = "nucifraga-contracts"
 version = "0.1.0"
 dependencies = [

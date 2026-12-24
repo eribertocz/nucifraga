@@ -1,0 +1,129 @@
+use nucifraga_contracts::{Code, Word};
+
+use super::specification::{page, quoted, repository, rows, section, texts};
+use crate::texts::{Catalog, Language};
+
+const PARTS: [&str; 3] = ["happened", "not_done", "next"];
+
+/// Every text of the catalog of the program, with its whole key.
+pub(super) fn catalog(language: Language) -> Vec<(String, String)> {
+    let path = format!("crates/nucifraga/src/texts/{}.toml", language.word());
+    let table: toml::Table = page(&path).parse().unwrap();
+    let mut texts = Vec::new();
+    gather("", &table, &mut texts);
+    texts.sort();
+    texts
+}
+
+fn gather(above: &str, table: &toml::Table, texts: &mut Vec<(String, String)>) {
+    for (name, value) in table {
+        let key = format!("{above}{name}");
+        match value {
+            toml::Value::Table(inner) => gather(&format!("{key}."), inner, texts),
+            text => texts.push((key, text.as_str().unwrap().to_owned())),
+        }
+    }
+}
+
+/// The errors of this version, by the key of their case.
+pub(super) fn errors() -> Vec<(Code, String)> {
+    let texts = catalog(Language::English).into_iter();
+    let keys = texts.filter_map(|(key, _)| Some(key.strip_suffix(".happened")?.to_owned()));
+    keys.map(|key| {
+        let word = key.split('.').next().unwrap().to_uppercase();
+        let code = Code::ALL.iter().find(|code| code.word() == word);
+        (*code.unwrap_or_else(|| panic!("{word}")), key)
+    })
+    .collect()
+}
+
+#[test]
+fn txt_1_4_the_catalogs_are_those_of_the_specification() {
+    for language in *Language::ALL.first_chunk::<2>().unwrap() {
+        let written = catalog(language);
+        assert_eq!(written, texts(language));
+        assert_eq!(written.len(), 204);
+        let read = Catalog::of(language).unwrap();
+        for (key, text) in &written {
+            assert_eq!(read.text(key).unwrap(), text);
+        }
+        assert!(read.text("check").is_err() && read.text("check.other").is_err());
+    }
+}
+
+#[test]
+fn err_1_3_every_error_has_its_three_parts_in_both_languages() {
+    for language in *Language::ALL.first_chunk::<2>().unwrap() {
+        let read = Catalog::of(language).unwrap();
+        for (_, error) in errors() {
+            for part in PARTS {
+                let text = read.text(&format!("{error}.{part}")).unwrap();
+                assert!(!text.trim().is_empty(), "{error}.{part}");
+            }
+        }
+    }
+}
+
+#[test]
+fn err_1_7_every_code_has_its_cause_and_its_remedy() {
+    let errors = errors();
+    for code in Code::ALL {
+        assert!(errors.iter().any(|(one, _)| one == code), "{code:?}");
+    }
+}
+
+#[test]
+fn err_1_2_every_code_has_the_class_of_the_list() {
+    let page = page("spec/reference/codes.md");
+    let listed = rows(&page);
+    for code in Code::ALL {
+        let row = listed.iter().find(|row| quoted(row[0]) == [code.word()]);
+        assert_eq!(quoted(row.unwrap()[1]), [code.class().word()], "{code:?}");
+    }
+    let errors = self::page("spec/behavior/errors.md");
+    let classes = section(&errors, "**ERR-1.2.** Classes: ", "\n");
+    let words: Vec<&str> = nucifraga_contracts::types::shared::Class::ALL
+        .iter()
+        .map(|class| class.word())
+        .collect();
+    assert_eq!(quoted(classes), words);
+}
+
+/// Three words together, in a text of the code, are a sentence. The form of an order has its signs between them.
+fn sentences(code: &str) -> Vec<&str> {
+    let lines = code
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"));
+    let is_word = |word: &&str| word.len() > 1 && word.chars().all(char::is_alphabetic);
+    let texts = lines.flat_map(|line| line.split('"').skip(1).step_by(2));
+    texts
+        .filter(|text| {
+            let words: Vec<&str> = text.split(' ').collect();
+            words.windows(3).any(|three| three.iter().all(is_word))
+        })
+        .collect()
+}
+
+#[test]
+fn eng_1_10_no_text_for_persons_is_in_the_code() {
+    assert_eq!(
+        sentences("say(\"It was not done.\");\n// \"one two three\""),
+        ["It was not done."]
+    );
+    assert!(sentences("form(\"keys change <new key file>\")").is_empty());
+    let mut folders = vec![repository().join("crates/nucifraga/src")];
+    let mut read = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() && path.file_name().unwrap() != "tests" {
+                folders.push(path);
+            } else if path.extension().is_some_and(|form| form == "rs") {
+                let code = std::fs::read_to_string(&path).unwrap();
+                assert_eq!(sentences(&code), [""; 0], "{}", path.display());
+                read += 1;
+            }
+        }
+    }
+    assert!(read > 5);
+}
