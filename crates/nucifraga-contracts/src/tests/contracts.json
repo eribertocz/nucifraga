@@ -285,6 +285,40 @@
           "at": "/files/2/path",
           "keyword": "pattern"
         }
+      },
+      "reserved-name": {
+        "document": {
+          "at": "2026-12-23T10:00:00.000Z",
+          "contract": "nucifraga.backup",
+          "contract_version": "1.0.0",
+          "damaged": [],
+          "files": [
+            {
+              "path": "format",
+              "sha256": "abababababababababababababababababababababababababababababababab",
+              "size": 12
+            },
+            {
+              "path": "installation",
+              "sha256": "abababababababababababababababababababababababababababababababab",
+              "size": 102
+            },
+            {
+              "path": "blobs/models/con/000000000001",
+              "sha256": "abababababababababababababababababababababababababababababababab",
+              "size": 0
+            }
+          ],
+          "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+          "layout": "nucifraga 1",
+          "left_out": [],
+          "made_by": "0.1.0",
+          "seal": null
+        },
+        "expected": {
+          "at": "/files/2/path",
+          "keyword": "pattern"
+        }
       }
     },
     "schema": {
@@ -309,7 +343,7 @@
           "description": "What was already damaged, or not there, when the backup was made (STO-4.12). Empty without --with-damage, but for losses already accepted.",
           "items": {
             "maxLength": 300,
-            "pattern": "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
+            "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
             "type": "string"
           },
           "maxItems": 1000000,
@@ -322,7 +356,7 @@
             "properties": {
               "path": {
                 "maxLength": 300,
-                "pattern": "^(?!streams/feed/)(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+                "pattern": "^(?!streams/feed/)(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
                 "type": "string"
               },
               "sha256": {
@@ -359,7 +393,7 @@
           "description": "Streams that expired or were deleted while it was being made (STO-4.1).",
           "items": {
             "maxLength": 200,
-            "pattern": "^streams/[a-z]+/[a-z0-9_-]+$",
+            "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))streams/[a-z]+/[a-z0-9_-]+$",
             "type": "string"
           },
           "maxItems": 1000000,
@@ -604,7 +638,7 @@
         },
         "request_id": {
           "maxLength": 200,
-          "pattern": "^[a-z0-9_-]{1,64}$",
+          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
           "type": "string"
         },
         "retry": {
@@ -901,7 +935,7 @@
                 },
                 "key": {
                   "maxLength": 200,
-                  "pattern": "^keys/[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))keys/[a-z0-9_-]+/[a-z0-9_-]+$",
                   "type": "string"
                 }
               },
@@ -973,7 +1007,7 @@
         },
         "replica": {
           "maxLength": 200,
-          "pattern": "^[a-z0-9_-]{1,64}$",
+          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
           "type": "string"
         },
         "schema_version": {
@@ -1028,6 +1062,18 @@
   },
   "nucifraga.stream_start-1": {
     "invalid": {
+      "reserved-name": {
+        "document": {
+          "contract": "nucifraga.stream_start",
+          "contract_version": "1.0.0",
+          "id": "con",
+          "kind": "models"
+        },
+        "expected": {
+          "at": "/id",
+          "keyword": "pattern"
+        }
+      },
       "unknown-kind": {
         "document": {
           "contract": "nucifraga.stream_start",
@@ -1056,7 +1102,7 @@
         },
         "id": {
           "maxLength": 200,
-          "pattern": "^[a-z0-9_-]{1,64}$",
+          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
           "type": "string"
         },
         "kind": {
