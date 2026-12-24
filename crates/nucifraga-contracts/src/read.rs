@@ -7,17 +7,21 @@ use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor}
 
 use crate::{Integer, Json, Object, Refusal};
 
+/// Of lists and objects one inside another, in a whole document (FMT-1.5).
+const LEVELS_OF_A_DOCUMENT: usize = 100;
+
 impl Json {
     /// Reads a document whole.
     ///
     /// # Errors
     ///
     /// The bytes are not one JSON in UTF-8, a name is repeated, a number is not whole, exact and written in its only
-    /// way, or lists and objects are one inside another more than 127 deep.
+    /// way, or lists and objects are one inside another more than 100 deep.
     pub fn read(bytes: &[u8]) -> Result<Self, Refusal> {
-        serde_json::from_slice(bytes)
-            .map(|Admitted(json)| json)
-            .map_err(|_| Refusal::NotJson)
+        match serde_json::from_slice(bytes) {
+            Ok(Admitted(json)) if json.levels() <= LEVELS_OF_A_DOCUMENT => Ok(json),
+            _ => Err(Refusal::NotJson),
+        }
     }
 }
 

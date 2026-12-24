@@ -8,10 +8,14 @@ use crate::form::{
     Moment, ObjectPath, Release, StreamPath, Uuid, Version,
 };
 use crate::types::{
-    backup_1::Backup, error_1::Error, functions_1::Functions, report_1::Report,
-    stored_event_1::StoredEvent, stream_start_1::StreamStart,
+    backup_1::Backup,
+    error_1::Error,
+    functions_1::Functions,
+    report_1::Report,
+    stored_event_1::{StoredEvent, StoredEventBody, StoredEventBodyClear},
+    stream_start_1::StreamStart,
 };
-use crate::{Contract, Refusal, Shape, hash};
+use crate::{Contract, Json, List, Refusal, Shape, hash};
 
 /// Reads a document in its type, and writes it again.
 type Through = fn(&[u8]) -> Result<Vec<u8>, Refusal>;
@@ -133,6 +137,32 @@ const FORMS: [(&str, Admits); 14] = [
     ),
 ];
 
+/// What FMT-1.4 asks of two of them besides, said here in another way than in the code: the day exists, and there are no
+/// bits left over.
+const STRICTER: [(&str, &str); 2] = [
+    (
+        "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+        "^(?!.{5}(02-3|0[469]-31|11-31))((?!.{5}02-29)|(?=[0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00))[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+    ),
+    (
+        "^[A-Za-z0-9_-]+$",
+        "^(?!$)([A-Za-z0-9_-]{4})*([A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])?$",
+    ),
+];
+
+/// The same schema, with those two patterns.
+fn stricter(mut schema: Value) -> Value {
+    for place in places(&schema) {
+        let Some(Value::String(text)) = schema.pointer_mut(&place) else {
+            continue;
+        };
+        if let Some((_, other)) = STRICTER.iter().find(|(pattern, _)| pattern == text) {
+            *text = (*other).to_owned();
+        }
+    }
+    schema
+}
+
 /// Every `pattern` of a schema, at any depth.
 fn patterns(schema: &Value) -> Vec<&str> {
     let inner: Vec<&Value> = match schema {
@@ -157,7 +187,7 @@ fn con_1_3_a_form_admits_exactly_what_its_pattern_admits() {
     }
     let examples = TYPES.map(|(contract, _)| source(contract)["valid"].take());
     for (pattern, admits) in FORMS {
-        let validator = jsonschema::validator_for(&json!({"pattern": pattern})).unwrap();
+        let validator = jsonschema::validator_for(&stricter(json!({"pattern": pattern}))).unwrap();
         let mut alterations = Alterations::of(&examples);
         let mut admitted = 0;
         for _ in 0..TEXTS {
@@ -180,7 +210,8 @@ fn con_1_3_a_form_admits_exactly_what_its_pattern_admits() {
 #[test]
 fn con_1_3_a_type_admits_exactly_what_its_schema_admits() {
     for (contract, through) in TYPES {
-        let validator = jsonschema::validator_for(&source(contract)["schema"]).unwrap();
+        let validator =
+            jsonschema::validator_for(&stricter(source(contract)["schema"].take())).unwrap();
         let valid = examples(contract, "valid");
         let valid: Vec<Value> = valid.into_iter().map(|(_, document)| document).collect();
         let mut alterations = Alterations::of(&valid);
@@ -226,6 +257,27 @@ fn con_1_1_an_unknown_field_is_refused_in_each_schema() {
             }
         }
     }
+}
+
+/// The body of an event is the only part that a contract leaves open.
+#[test]
+fn fmt_1_5_what_is_accepted_alone_is_read_again_inside_its_batch() {
+    let event = &source("nucifraga.stored_event-1")["valid"]["simplest"];
+    let body = |levels: usize| {
+        let inner = levels.saturating_sub(1);
+        let text = format!("{{\"a\": {}{}}}", "[".repeat(inner), "]".repeat(inner));
+        Json::read(text.as_bytes()).unwrap()
+    };
+    let mut event = StoredEvent::read(&bytes(event)).unwrap();
+    let deepest = StoredEventBodyClear::from_json(body(64)).unwrap();
+    event.body = StoredEventBody::Clear(deepest);
+    let batch = List::<StoredEvent, 1, 500>::new(vec![event]).unwrap();
+    let written = batch.to_json().canonical();
+    assert_eq!(List::read(&written), Ok(batch));
+    assert_eq!(
+        StoredEventBodyClear::from_json(body(65)),
+        Err(Refusal::NotJson)
+    );
 }
 
 fn identity<T: Contract>(contract: &str) -> String {

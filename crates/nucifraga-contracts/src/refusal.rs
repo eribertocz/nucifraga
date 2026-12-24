@@ -3,7 +3,7 @@
 /// It names the place and the reason, and never what the document held there (ENG-1.13).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Refusal {
-    /// The bytes are not a JSON that FMT-1 admits.
+    /// It is not a JSON that FMT-1 admits.
     NotJson,
     /// The schema of the document refuses it.
     OutOfSchema {

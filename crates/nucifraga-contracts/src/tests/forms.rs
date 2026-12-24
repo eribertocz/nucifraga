@@ -57,6 +57,8 @@ fn fmt_1_4_an_instant_has_milliseconds_and_is_in_utc() {
         "2026-12-23T10:00:00.000Z",
         "0000-01-01T00:00:00.000Z",
         "9999-12-31T23:59:59.999Z",
+        "2024-02-29T00:00:00.000Z",
+        "2000-02-29T00:00:00.000Z",
     ] {
         assert!(Moment::admits(instant), "{instant}");
     }
@@ -79,6 +81,14 @@ fn fmt_1_4_an_instant_has_milliseconds_and_is_in_utc() {
         "2026-12-23T10:00:60.000Z",
         "+026-12-23T10:00:00.000Z",
         "2026-+1-23T10:00:00.000Z",
+        "2026-02-30T00:00:00.000Z",
+        "2024-02-30T00:00:00.000Z",
+        "2027-02-29T00:00:00.000Z",
+        "1900-02-29T00:00:00.000Z",
+        "2026-04-31T00:00:00.000Z",
+        "2026-06-31T00:00:00.000Z",
+        "2026-09-31T00:00:00.000Z",
+        "2026-11-31T00:00:00.000Z",
         "\u{e9}26-12-23T10:00:00.000Z",
     ] {
         assert!(!Moment::admits(other), "{other}");
@@ -99,20 +109,14 @@ fn fmt_1_4_binary_values_go_in_base64url_without_filling() {
     ] {
         assert_eq!(Binary::of_bytes(bytes).unwrap().as_str(), text);
         let read = Binary::as_it_came(text.to_owned()).unwrap();
-        assert_eq!(read.bytes().unwrap(), bytes);
+        assert_eq!(read.bytes(), bytes);
     }
     for other in ["Zg==", "Zm8=", "", "+//+", "Zm 9v", "Zm9v\n"] {
         assert!(Binary::as_it_came(other.to_owned()).is_err(), "{other}");
     }
-    // They have the form, and are not how any bytes are written.
+    // Bits left over: they are not how any bytes are written.
     for other in ["A", "Zm9vY", "Zh", "Zm9"] {
-        assert!(
-            Binary::as_it_came(other.to_owned())
-                .unwrap()
-                .bytes()
-                .is_none(),
-            "{other}"
-        );
+        assert!(Binary::as_it_came(other.to_owned()).is_err(), "{other}");
     }
     assert_eq!(Binary::of_bytes(b""), Err(Refusal::here("pattern")));
 }

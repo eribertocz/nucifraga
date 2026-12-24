@@ -1,7 +1,9 @@
-//! The forms of the texts: each one is a `pattern` of the schemas, and `cargo xtask types` knows which.
+//! The forms of the texts: each one is a `pattern` of the schemas, with what FMT-1 asks besides, and `cargo xtask types`
+//! knows which.
 
 mod parts;
 
+use crate::base64url::is_exact;
 use parts::{all, digits, is_joined, is_name, is_number, numbers};
 
 /// What a text has to look like.
@@ -40,7 +42,8 @@ impl Form for Figure {
     }
 }
 
-/// An instant in UTC, `YYYY-MM-DDTHH:MM:SS.mmmZ` (FMT-1.4). Two of them are in the order of their time.
+/// An instant in UTC, `YYYY-MM-DDTHH:MM:SS.mmmZ` of a day that exists (FMT-1.4). Two of them are in
+/// the order of their time.
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Moment;
 
@@ -55,17 +58,28 @@ impl Form for Moment {
                     b'0' => one.is_ascii_digit(),
                     _ => one == sign,
                 });
-        let within = |from: usize, least: u8, most: u8| {
-            let number = text.get(from..from.saturating_add(2));
-            let number = number.and_then(|number| number.parse::<u8>().ok());
-            number.is_some_and(|number| (least..=most).contains(&number))
+        let number = |from: usize, digits: usize| -> u32 {
+            let part = text.get(from..from.saturating_add(digits));
+            part.and_then(|part| part.parse().ok()).unwrap_or(0)
         };
+        let days = days_of_month(number(0, 4), number(5, 2));
         same_signs
-            && within(5, 1, 12)
-            && within(8, 1, 31)
-            && within(11, 0, 23)
-            && within(14, 0, 59)
-            && within(17, 0, 59)
+            && (1..=days).contains(&number(8, 2))
+            && number(11, 2) < 24
+            && number(14, 2) < 60
+            && number(17, 2) < 60
+    }
+}
+
+/// A month that does not exist has none.
+fn days_of_month(year: u32, month: u32) -> u32 {
+    let is_leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if is_leap => 29,
+        2 => 28,
+        _ => 0,
     }
 }
 
@@ -121,14 +135,14 @@ impl Form for ErrorCode {
     }
 }
 
-/// A binary value in base64url without filling (FMT-1.4).
+/// A binary value in base64url without filling and without bits left over (FMT-1.4).
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Base64url;
 
 impl Form for Base64url {
     fn admits(text: &str) -> bool {
         let admitted = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
-        !text.is_empty() && all(text, admitted)
+        all(text, admitted) && is_exact(text)
     }
 }
 

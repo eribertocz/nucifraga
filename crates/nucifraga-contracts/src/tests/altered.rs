@@ -27,7 +27,7 @@ const CHARACTERS: [char; 20] = [
     '\u{1f602}',
 ];
 /// Texts near what the forms admit. Those of the examples are added to them.
-const TEXTS: [&str; 26] = [
+const TEXTS: [&str; 33] = [
     "",
     "format",
     "installation",
@@ -43,6 +43,13 @@ const TEXTS: [&str; 26] = [
     "streams/Audit/a",
     "streams/a1/a",
     "2026-12-31T23:59:59.999Z",
+    "2026-02-28T00:00:00.000Z",
+    "2024-02-29T00:00:00.000Z",
+    "1900-02-29T00:00:00.000Z",
+    "2000-02-29T00:00:00.000Z",
+    "2026-04-30T00:00:00.000Z",
+    "2026-11-31T00:00:00.000Z",
+    "Zm9vYmE",
     "1.0.0",
     "1.10.200",
     "2.0.0",

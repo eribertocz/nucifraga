@@ -98,9 +98,11 @@ pub struct StoredEventBodyClear(Object);
 impl StoredEventBodyClear {
     /// # Errors
     ///
-    /// It has `key` and `data`.
+    /// It has `key` and `data`, or it is deeper than FMT-1.5 admits.
     pub fn new(object: Object) -> Result<Self, Refusal> {
-        if object.get("key").is_some() && object.get("data").is_some() {
+        if object.is_too_deep() {
+            Err(Refusal::NotJson)
+        } else if object.get("key").is_some() && object.get("data").is_some() {
             Err(Refusal::here("not"))
         } else {
             Ok(Self(object))

@@ -28,7 +28,7 @@ pub use list::{DistinctList, List};
 pub use object::Object;
 pub use refusal::Refusal;
 pub use shape::Shape;
-pub use text::{ContractVersion, Hash, Identifier, Text, UtcInstant};
+pub use text::{Hash, Identifier, Text, UtcInstant};
 pub use whole::{Integer, Whole};
 pub use word::Word;
 

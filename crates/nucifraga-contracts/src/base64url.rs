@@ -15,10 +15,9 @@ impl<const LEAST: usize, const MOST: usize> Text<Base64url, LEAST, MOST> {
         Self::as_it_came(encode(bytes))
     }
 
-    /// Its bytes. Nothing, if these bytes are written in another way: they have only one text.
-    pub fn bytes(&self) -> Option<Vec<u8>> {
-        let bytes = decode(self.as_str())?;
-        (encode(&bytes) == self.as_str()).then_some(bytes)
+    /// Its bytes.
+    pub fn bytes(&self) -> Vec<u8> {
+        decode(self.as_str())
     }
 }
 
@@ -36,17 +35,37 @@ fn encode(bytes: &[u8]) -> String {
     text
 }
 
-/// The bytes, also of a text that is not exactly how they are written.
-fn decode(text: &str) -> Option<Vec<u8>> {
+/// Whether it is how some bytes are written. The last digits may have bits that are of no byte: they are zeros, so that
+/// the same bytes have only one text.
+pub(crate) fn is_exact(text: &str) -> bool {
+    let last = text.bytes().last().map(value);
+    let left_over = match text.len() % 4 {
+        0 => 0,
+        2 => 0b1111,
+        3 => 0b11,
+        _ => return false,
+    };
+    last.is_some_and(|last| last & left_over == 0)
+}
+
+/// The bytes of a text that has its form.
+fn decode(text: &str) -> Vec<u8> {
     let mut bytes = Vec::new();
     for four in text.as_bytes().chunks(4) {
         let mut bits = 0;
         for (digit, place) in four.iter().zip(PLACES) {
-            let value = DIGITS.iter().position(|one| one == digit)?;
-            bits |= u32::try_from(value).ok()? << place;
+            bits |= value(*digit) << place;
         }
         let [_, three @ ..] = bits.to_be_bytes();
         bytes.extend(three.iter().take(four.len().saturating_sub(1)));
     }
-    Some(bytes)
+    bytes
+}
+
+/// What a digit is worth. The form admits no other sign.
+fn value(digit: u8) -> u32 {
+    (0..)
+        .zip(DIGITS)
+        .find(|(_, one)| **one == digit)
+        .map_or(0, |(value, _)| value)
 }

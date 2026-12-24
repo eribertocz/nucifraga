@@ -180,7 +180,8 @@ fn fmt_1_5_what_makes_a_document_invalid_is_refused() {
 #[test]
 fn fmt_1_5_a_document_too_deep_is_refused() {
     let nested = |depth: usize| [vec![b'['; depth], vec![b']'; depth]].concat();
-    assert!(Json::read(&nested(127)).is_ok());
+    assert!(Json::read(&nested(100)).is_ok());
+    assert!(refused(&nested(101)));
     assert!(refused(&nested(128)));
     assert!(refused(&nested(1_000_000)));
 }

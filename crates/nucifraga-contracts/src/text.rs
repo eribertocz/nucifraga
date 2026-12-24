@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 
-use crate::form::{Digest, Form, Moment, Release};
+use crate::form::{Digest, Form, Moment};
 use crate::{Json, Refusal, Shape, form};
 
 /// A text of a form, with as many characters as its limits say, both included.
@@ -23,9 +23,6 @@ pub type UtcInstant = Text<Moment, 0, 200>;
 
 /// The name of a thing inside the storage.
 pub type Identifier = Text<form::Identifier, 0, 200>;
-
-/// The version of a contract with this major number.
-pub type ContractVersion<const MAJOR: u64> = Text<Release<MAJOR>, 0, 40>;
 
 impl<F: Form, const LEAST: usize, const MOST: usize> Text<F, LEAST, MOST> {
     /// A text of ours, in Unicode NFC (FMT-1.3).
@@ -70,13 +67,6 @@ impl<F, const LEAST: usize, const MOST: usize> Text<F, LEAST, MOST> {
             content,
             form: PhantomData,
         }
-    }
-}
-
-impl<const MAJOR: u64> ContractVersion<MAJOR> {
-    /// The first version with this major number, as `1.0.0`.
-    pub fn first() -> Self {
-        Self::known(format!("{MAJOR}.0.0"))
     }
 }
 

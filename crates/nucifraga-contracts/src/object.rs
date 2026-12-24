@@ -4,6 +4,9 @@ use std::cmp::Ordering;
 
 use crate::Json;
 
+/// Of an object whose form its contract leaves open. With what goes around it, it is always read again (FMT-1.5).
+const LEVELS_OF_AN_OPEN_PART: usize = 64;
+
 /// Names with their values. No name is repeated (FMT-1.5), and they are always in the order of the canonical form.
 #[derive(Clone, Default, Eq, PartialEq)]
 pub struct Object(Vec<(String, Json)>);
@@ -32,6 +35,11 @@ impl Object {
     /// The names with their values, in the order of the canonical form.
     pub fn members(&self) -> impl Iterator<Item = (&str, &Json)> {
         self.0.iter().map(|(name, value)| (name.as_str(), value))
+    }
+
+    /// Whether it has more levels than a part that a contract leaves open.
+    pub(crate) fn is_too_deep(&self) -> bool {
+        self.levels() > LEVELS_OF_AN_OPEN_PART
     }
 
     /// Takes out the value with this name.
