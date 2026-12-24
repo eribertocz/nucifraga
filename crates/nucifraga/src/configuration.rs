@@ -12,9 +12,10 @@ mod kinds;
 mod names;
 mod parts;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use nucifraga_contracts::Word;
+use nucifraga_store::InstallationKey;
 use toml::Table;
 
 use crate::answer::{Fault, Faults, Note};
@@ -23,9 +24,10 @@ use crate::texts::{Language, Value};
 use crate::version::THIS;
 use examination::Examination;
 
-pub use files::Content;
+pub use files::{Content, installation_key};
 pub use forms::{Address, Form};
 pub use keys::{Admits, KEYS, Key, Need};
+pub(crate) use names::{STORAGE_KEY, STORAGE_PATH};
 pub use parts::{Admitted, Part, SECRET_FILE};
 
 /// What was found in a file of configuration.
@@ -36,6 +38,36 @@ pub struct Examined {
     pub faults: Faults,
     /// What is no fault.
     pub notes: Vec<Note>,
+    table: Table,
+}
+
+/// The storage of a configuration, for whoever has to write in it.
+pub struct Storage {
+    /// Where it is.
+    pub path: PathBuf,
+    /// What opens it.
+    pub key: InstallationKey,
+}
+
+impl Examined {
+    /// The storage, if the whole configuration is right.
+    ///
+    /// # Errors
+    ///
+    /// What has to be corrected.
+    pub fn storage(self) -> Result<Storage, Faults> {
+        if self.faults.count() > 0 {
+            return Err(self.faults);
+        }
+        let place = |name: &str| find(&self.table, name)?.as_str().map(PathBuf::from);
+        let file = place(&format!("{STORAGE_KEY}.file"));
+        let key = file.and_then(|file| installation_key(&file));
+        match (place(STORAGE_PATH), key) {
+            (Some(path), Some(key)) => Ok(Storage { path, key }),
+            // It was there a moment ago.
+            _ => Err(faults::secret_file(STORAGE_KEY).into()),
+        }
+    }
 }
 
 /// Reads a file of configuration and the secrets that it names. It changes nothing.
@@ -47,6 +79,7 @@ pub fn examine(file: &Path) -> Examined {
                 language: None,
                 faults: fault.into(),
                 notes: Vec::new(),
+                table: Table::new(),
             };
         }
     };
@@ -60,6 +93,7 @@ pub fn examine(file: &Path) -> Examined {
         language: language(&table),
         faults,
         notes,
+        table,
     }
 }
 

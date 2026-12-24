@@ -898,6 +898,8 @@ name = "nucifraga"
 version = "0.1.0"
 dependencies = [
  "nucifraga-contracts",
+ "nucifraga-ports",
+ "nucifraga-store",
  "toml",
  "zeroize",
 ]

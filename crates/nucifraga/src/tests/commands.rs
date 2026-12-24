@@ -22,6 +22,7 @@ fn report(arguments: &[&str]) -> Report {
 }
 
 const FORM: &str = "nucifraga check --config <file> [--json]";
+const COMMANDS: &str = "check, keys new, keys change";
 
 /// The versions of TXT-4.2, as the page writes them: names, then their version.
 fn later() -> Vec<(String, String)> {
@@ -74,6 +75,8 @@ fn del_2_3_a_command_outside_the_list_is_refused() {
         (&["enrol"], "enrol", "Did you mean enroll? "),
         (&["export", "all"], "export", ""),
         (&["audit"], "audit", ""),
+        (&["keys"], "keys", ""),
+        (&["keys", "chang"], "keys", ""),
         (&["--json"], "--json", ""),
         (&[""], "", ""),
     ] {
@@ -82,7 +85,7 @@ fn del_2_3_a_command_outside_the_list_is_refused() {
         assert_eq!(
             ended.said,
             format!(
-                "NUC_DEL_COMMAND The command {command} does not exist. Nothing was done. {near}These are the commands: check.\n"
+                "NUC_DEL_COMMAND The command {command} does not exist. Nothing was done. {near}These are the commands: {COMMANDS}.\n"
             )
         );
         assert_eq!(report(&["chek"]).command.as_str(), "unknown");
@@ -102,6 +105,7 @@ fn del_2_3_a_command_that_is_badly_written_shows_its_form() {
         &["check", "--other", "--config", "a"],
         &["check", "--config", "--other"],
         &["check", "--config", "--json"],
+        &["check", "--config", "a", "--with-damage"],
     ] {
         let ended = run(words);
         assert_eq!(ended.exit, 2, "{words:?}");
@@ -119,8 +123,8 @@ fn del_2_3_a_command_that_is_badly_written_shows_its_form() {
 fn del_2_3_without_a_command_it_shows_the_commands() {
     let ended = run(&[]);
     assert_eq!(ended.exit, 2);
-    let said = "No command was given. Nothing was done. These are the commands: check.";
-    assert_eq!(ended.said, format!("NUC_DEL_COMMAND {said}\n"));
+    let said = "No command was given. Nothing was done. These are the commands: ";
+    assert_eq!(ended.said, format!("NUC_DEL_COMMAND {said}{COMMANDS}.\n"));
 }
 
 #[test]
@@ -178,4 +182,43 @@ fn txt_1_1_the_report_of_check_has_its_notes_and_its_end() {
         last.as_str(),
         "The configuration is right. Nothing was started."
     );
+}
+
+#[test]
+fn del_2_3_the_commands_of_keys_that_are_badly_written_show_their_form() {
+    let new = "nucifraga keys new <directory> [--json]";
+    let change = "nucifraga keys change <new key file> [--with-damage] --config <file> [--json]";
+    for (words, form) in [
+        (&["new"][..], new),
+        (&["new", "a", "b"], new),
+        (&["new", "a", "--config", "b"], new),
+        (&["new", "a", "--with-damage"], new),
+        (&["new", "--a"], new),
+        (&["change"], change),
+        (&["change", "a"], change),
+        (&["change", "--config", "a"], change),
+        (&["change", "a", "--config"], change),
+        (&["change", "a", "--config", "--with-damage"], change),
+        (
+            &[
+                "change",
+                "a",
+                "--config",
+                "b",
+                "--with-damage",
+                "--with-damage",
+            ],
+            change,
+        ),
+    ] {
+        let words = [&["keys"], words].concat();
+        let ended = run(&words);
+        assert_eq!(ended.exit, 2, "{words:?}");
+        let command = words[..2].join(" ");
+        let expected = format!(
+            "NUC_DEL_COMMAND The command {command} is not written that way. Nothing was done. Write it like this: {form}.\n"
+        );
+        assert_eq!(ended.said, expected);
+        assert_eq!(report(&words).command.as_str(), command);
+    }
 }
