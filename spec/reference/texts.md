@@ -9,11 +9,11 @@ shows them first. One that is needed and is not here, in a sketch or in a rule i
 
 ## TXT-1 Rules
 
-- **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end.
-- **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, and `storage.path`. An answer of HTTP never has them. {undo} and {keep} are the whole order of STO-4.10, with its `--config`, ready to be copied.
+- **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end. A report has the first 1,000 findings, and {count} in the sentence of the end counts all of them; of more than 1,000 notes, the first ones and `notes.more`.
+- **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key (which is what is on the left of the `=`, whatever somebody wrote there), **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, and `storage.path`. An answer of HTTP never has them. {undo} and {keep} are the whole order of STO-4.10, with its `--config`, ready to be copied.
 - **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
 - **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
-- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
+- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number, `U+001B`. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
 
 ## TXT-2 Errors of 0.1
 
@@ -36,6 +36,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_COMMAND`, unknown | happened | The command {command} does not exist. | La orden {command} no existe. |
 | | not_done | Nothing was done. | No se hizo nada. |
 | | next | Did you mean {near}? These are the commands: {commands}. | ¿Quiso decir {near}? Estas son las órdenes: {commands}. |
+| `NUC_DEL_COMMAND`, none | happened | No command was given. | No se indicó ninguna orden. |
+| | not_done | Nothing was done. | No se hizo nada. |
+| | next | These are the commands: {commands}. | Estas son las órdenes: {commands}. |
 | `NUC_DEL_COMMAND`, form | happened | The command {command} is not written that way. | La orden {command} no se escribe así. |
 | | not_done | Nothing was done. | No se hizo nada. |
 | | next | Write it like this: {form}. | Escríbala así: {form}. |
@@ -71,7 +74,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | next | Check that it exists, that the account of Nucifraga can read it and that it was not cut. | Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no está cortado. |
 | `NUC_DEL_CONFIGURATION`, network disk | happened | The folder of {key} is on a disk of the network. | La carpeta de {key} está en un disco de red. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
-| | next | Give a folder on a disk of this computer. A disk of the network does serve for the backups. | Indique una carpeta en un disco de esta computadora. Un disco de red sí sirve para las copias de seguridad. |
+| | next | Give a folder on a disk of this computer. A disk of the network does serve for the backups. | Indique una carpeta en un disco de este equipo. Un disco de red sí sirve para las copias de seguridad. |
 | `NUC_DEL_CONFIGURATION`, together | happened | {key} and {other} do not agree. | {key} y {other} no concuerdan. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
 | | next | {reason} | {reason} |
@@ -92,7 +95,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | next | Use that version. To go back to this one, restore the backup made before the upgrade. | Use esa versión. Para volver a esta, restaure la copia de seguridad hecha antes de actualizar. |
 | `NUC_STO_DAMAGED`, item | happened | This is damaged or missing: {path}. | Esto está dañado o falta: {path}. |
 | | not_done | It was not used and nothing else was touched. | No se usó y no se tocó nada más. |
-| | next | Keep the folder as it is, and restore the last backup that verifies. | Deje la carpeta como está, y restaure la última copia de seguridad que se compruebe bien. |
+| | next | Keep the folder as it is, and restore the last backup that verifies. | Deje la carpeta como está, y restaure la última copia de seguridad que pase la verificación. |
 | `NUC_STO_DAMAGED`, folder | happened | The storage folder holds something that is not of Nucifraga, or lacks its first file. | La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo. |
 | | not_done | Nothing was started or touched. | No se inició ni se tocó nada. |
 | | next | Check that storage.path is the right folder. For a new installation, give an empty one. | Compruebe que storage.path es la carpeta correcta. Para una instalación nueva, indique una vacía. |
@@ -107,7 +110,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | next | Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage. | Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage. |
 | `NUC_STO_DAMAGED`, backing up, essential | happened | A file without which no backup would serve is damaged: {path}. | Está dañado un archivo sin el que ninguna copia serviría: {path}. |
 | | not_done | The backup was not made, and what had been written of it was deleted. The data was not touched. | No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron. |
-| | next | Keep the earlier backups, and restore the last one that verifies. | Conserve las copias anteriores, y restaure la última que se compruebe bien. |
+| | next | Keep the earlier backups, and restore the last one that verifies. | Conserve las copias anteriores, y restaure la última que pase la verificación. |
 | `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Write in storage.key the path of the file with which the data was written. Without it, nobody can open them. | Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
@@ -119,7 +122,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | next | Finish that one first, with the file that was used then. | Termine primero ese, con el archivo que se usó entonces. |
 | `NUC_STO_DAMAGED`, key | happened | A key is damaged: {path}. | Una clave está dañada: {path}. |
 | | not_done | No key was changed. | No se cambió ninguna clave. |
-| | next | Restore the last backup that verifies. To change the others and leave this one as it is, repeat it with --with-damage. | Restaure la última copia de seguridad que se compruebe bien. Para cambiar las demás y dejar esta como está, repítalo con --with-damage. |
+| | next | Restore the last backup that verifies. To change the others and leave this one as it is, repeat it with --with-damage. | Restaure la última copia de seguridad que pase la verificación. Para cambiar las demás y dejar esta como está, repítalo con --with-damage. |
 | `NUC_STO_LOCKED`, restore | happened | A restore was left half done. | Una restauración quedó a medias. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Start Nucifraga, which finishes it, or repeat the restore with the same backup. Then try again. | Inicie Nucifraga, que la termina, o repita la restauración con la misma copia. Después inténtelo de nuevo. |
@@ -157,6 +160,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 |---|---|---|
 | `together.tls` | Give both the certificate and its key, or neither. | Indique el certificado y su clave, o ninguno de los dos. |
 | `together.http` | Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address. | Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address. |
+| `together.sessions` | The time without use cannot be longer than the longest one of a session. | El tiempo sin uso no puede ser mayor que el máximo de una sesión. |
+| `together.repeated` | They are the same, and each one needs its own name. | Son iguales, y cada uno necesita su propio nombre. |
+| `together.outside` | A model that is outside needs an https address. | Un modelo de fuera necesita una dirección https. |
 | `together.inside` | One cannot be inside the other: use folders apart. | Uno no puede estar dentro del otro: use carpetas aparte. |
 
 ## TXT-3 What the commands of 0.1 say
@@ -188,17 +194,17 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `restore.damaged` | This was already damaged in the backup: {path}. It stays closed. | Esto ya estaba dañado en la copia: {path}. Queda cerrado. |
 | `notes.more` | There are {count} more like these. | Hay {count} más como estos. |
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
-| `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}. | Lo que había antes se conserva en {path} y ocupa {size}. Si no es la copia correcta, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}. |
+| `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}. | Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}. |
 | `restore.undone` | What there was before the restore is back. | Volvió lo que había antes de la restauración. |
 | `restore.accepted` | The restored state stays, and the one before was deleted. | Queda lo restaurado, y se borró lo anterior. |
-| `restore.apart` | It was restored apart, in {path}. The one in use was not touched. | Se restauró aparte, en {path}. La que está en uso no se tocó. |
+| `restore.apart` | It was restored apart, in {path}. The data in use was not touched. | Se restauró aparte, en {path}. Los datos en uso no se tocaron. |
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
 
 `version` writes only the name and the number, `nucifraga 0.1.0`, the same in both languages.
 
 ## TXT-4 Keys and commands
 
-- **TXT-4.1.** {admitted} and {later} come from here. `Since` is the first version in which the key has effect. It names every key of CFG-2; the inside of a table follows CFG-3.
+- **TXT-4.1.** {admitted} and {later} come from here. `Since` is the first version in which the key has effect. It names every key of CFG-2. When what is wrong is inside a table, {admitted} is that of the part that is wrong, never that of the whole table.
 
 | Key of the configuration | Since | English | Spanish |
 |---|---|---|---|
@@ -206,9 +212,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `server.previous_address` | 0.3 | The address that it had before | La dirección que tenía antes |
 | `server.listen_address` | 0.1 | An IP address of this computer, 0.0.0.0 or :: | Una dirección IP de este equipo, 0.0.0.0 o :: |
 | `server.listen_port` | 0.1 | A number from 1 to 65535 | Un número de 1 a 65535 |
-| `server.tls_certificate` | 0.1 | The path of a file PEM | La ruta de un archivo PEM |
-| `server.tls_key` | 0.1 | The path of a file PEM | La ruta de un archivo PEM |
-| `server.tls_trust_bundle` | 0.2 | The path of a file PEM | La ruta de un archivo PEM |
+| `server.tls_certificate` | 0.1 | The complete path of a PEM file | La ruta completa de un archivo PEM |
+| `server.tls_key` | 0.1 | The complete path of a PEM file | La ruta completa de un archivo PEM |
+| `server.tls_trust_bundle` | 0.2 | The complete path of a PEM file | La ruta completa de un archivo PEM |
 | `storage.path` | 0.1 | The complete path of a folder | La ruta completa de una carpeta |
 | `storage.key` | 0.1 | { file = "path" }, with a file made by nucifraga keys new | { file = "ruta" }, con un archivo creado por nucifraga keys new |
 | `audit.signing_key` | 0.2 | { file = "path" }, with a file made by nucifraga keys new | { file = "ruta" }, con un archivo creado por nucifraga keys new |
@@ -237,9 +243,31 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `notices.per_day` | 0.16 | A number from 0 to 10 | Un número de 0 a 10 |
 | `limits.missions_per_person` | 0.4 | A number from 1 to 20 | Un número de 1 a 20 |
 | `limits.missions_per_replica` | 0.4 | A number from 1 to 500 | Un número de 1 a 500 |
-| `limits.kinds` | 0.4 | Between a tenth and ten times the default value | Entre la décima parte y diez veces el valor inicial |
+| `limits.kinds` | 0.4 | A time such as "20m", or a number of tokens or calls, between a tenth and ten times the default value | Un tiempo como "20m", o un número de tokens o de llamadas, entre la décima parte y diez veces el valor predeterminado |
 | `limits.tokens_per_day` | 0.7 | A whole number, from 1000 | Un número entero, desde 1000 |
 | `limits.money_per_month` | 0.7 | A table with currency and amount, the amount greater than 0 | Una tabla con currency y amount, con un amount mayor que 0 |
+
+What goes inside a table has its own words, by its form:
+
+| Key | English | Spanish |
+|---|---|---|
+| `inside.text` | A text that is not empty | Un texto que no esté vacío |
+| `inside.texts` | A list of texts, none of them empty | Una lista de textos, ninguno vacío |
+| `inside.truth` | true or false | true o false |
+| `inside.address` | An http or https address | Una dirección http o https |
+| `inside.issuer` | An https address; or http://localhost with its port, only on this computer | Una dirección https; o http://localhost con su puerto, solo en este equipo |
+| `inside.folder` | The complete path of a folder | La ruta completa de una carpeta |
+| `inside.file` | The complete path of a file | La ruta completa de un archivo |
+| `inside.secret` | { file = "path" }, with the complete path of a file | { file = "ruta" }, con la ruta completa de un archivo |
+| `inside.acting` | auto, exchange or resource | auto, exchange o resource |
+| `inside.role` | reader, author, administrator, auditor, reader-auditor, author-auditor or administrator-auditor | reader, author, administrator, auditor, reader-auditor, author-auditor o administrator-auditor |
+| `inside.format` | chat-completions or messages | chat-completions o messages |
+| `inside.currency` | Three capital letters, such as EUR | Tres letras mayúsculas, como EUR |
+| `inside.price` | A figure in text, such as "0.25" | Una cifra en texto, como "0.25" |
+| `inside.amount` | A figure in text, greater than 0, such as "200" | Una cifra en texto, mayor que 0, como "200" |
+| `inside.object-store` | A table with bucket, region, access_key_id and secret_access_key | Una tabla con bucket, region, access_key_id y secret_access_key |
+| `inside.prices` | A table with currency, input_per_million and output_per_million | Una tabla con currency, input_per_million y output_per_million |
+| `inside.kind` | A table with time, tokens or calls | Una tabla con time, tokens o calls |
 
 | Argument of a command | Since | English | Spanish |
 |---|---|---|---|
