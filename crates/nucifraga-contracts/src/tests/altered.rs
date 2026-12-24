@@ -27,7 +27,7 @@ const CHARACTERS: [char; 20] = [
     '\u{1f602}',
 ];
 /// Texts near what the forms admit. Those of the examples are added to them.
-const TEXTS: [&str; 33] = [
+const TEXTS: [&str; 37] = [
     "",
     "format",
     "installation",
@@ -61,6 +61,10 @@ const TEXTS: [&str; 33] = [
     "NUC_A_1",
     "a.b_c",
     "a-b",
+    "con",
+    "com1",
+    "streams/con/a",
+    "blobs/ab/nul",
 ];
 /// Around the maximums of the schemas.
 const LENGTHS: [usize; 16] = [

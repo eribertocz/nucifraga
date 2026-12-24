@@ -117,7 +117,10 @@ const FORMS: [(&str, Admits); 14] = [
         "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
         Release::<1>::admits,
     ),
-    ("^[a-z0-9_-]{1,64}$", Identifier::admits),
+    (
+        "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+        Identifier::admits,
+    ),
     ("^NUC_[A-Z]+(_[A-Z0-9]+)+$", ErrorCode::admits),
     ("^[A-Za-z0-9_-]+$", Base64url::admits),
     ("^[a-z][a-z0-9-]{0,31}$", ModuleName::admits),
@@ -125,14 +128,20 @@ const FORMS: [(&str, Admits); 14] = [
         "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
         FunctionName::admits,
     ),
-    ("^keys/[a-z0-9_-]+/[a-z0-9_-]+$", KeyPath::admits),
-    ("^streams/[a-z]+/[a-z0-9_-]+$", StreamPath::admits),
     (
-        "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))keys/[a-z0-9_-]+/[a-z0-9_-]+$",
+        KeyPath::admits,
+    ),
+    (
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))streams/[a-z]+/[a-z0-9_-]+$",
+        StreamPath::admits,
+    ),
+    (
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
         ObjectPath::admits,
     ),
     (
-        "^(?!streams/feed/)(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+        "^(?!streams/feed/)(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
         BackupPath::admits,
     ),
 ];
@@ -202,6 +211,67 @@ fn con_1_3_a_form_admits_exactly_what_its_pattern_admits() {
         // Both answers are proved.
         let refused = TEXTS - admitted;
         assert!(admitted.min(refused) > 50, "{pattern}: {admitted}");
+    }
+}
+
+/// Where a name goes in each form of the storage: the contract, the place of its schema that has the form, and texts in
+/// which `*` is the name.
+const NAMED: [(&str, &str, Admits, &[&str]); 5] = [
+    (
+        "nucifraga.stream_start-1",
+        "/properties/id",
+        Identifier::admits,
+        &["*"],
+    ),
+    (
+        "nucifraga.stored_event-1",
+        "/properties/body/oneOf/0/properties/key",
+        KeyPath::admits,
+        &["keys/*/a", "keys/a/*"],
+    ),
+    (
+        "nucifraga.backup-1",
+        "/properties/left_out/items",
+        StreamPath::admits,
+        &["streams/audit/*"],
+    ),
+    (
+        "nucifraga.backup-1",
+        "/properties/damaged/items",
+        ObjectPath::admits,
+        &["blobs/*/a/b", "blobs/a/*/b", "blobs/a/b/*"],
+    ),
+    (
+        "nucifraga.backup-1",
+        "/properties/files/items/properties/path",
+        BackupPath::admits,
+        &["blobs/*/a/b", "blobs/a/*/b", "blobs/a/b/*"],
+    ),
+];
+
+#[test]
+fn fmt_3_1_no_name_of_the_storage_is_one_that_windows_reserves() {
+    let numbered = ["com", "lpt"].map(|port| (0..=9).map(move |digit| format!("{port}{digit}")));
+    let reserved = ["con", "prn", "aux", "nul"].map(str::to_owned);
+    let reserved = reserved.into_iter().chain(numbered.into_iter().flatten());
+    let near = ["console", "com10", "com", "nul-1"].map(str::to_owned);
+    let names: Vec<(String, bool)> = reserved
+        .map(|name| (name, false))
+        .chain(near.map(|name| (name, true)))
+        .collect();
+    for (contract, place, admits, texts) in NAMED {
+        let schema = source(contract)["schema"].take();
+        let validator = jsonschema::validator_for(schema.pointer(place).unwrap()).unwrap();
+        for (name, is_admitted) in &names {
+            for text in texts.iter().map(|text| text.replace('*', name)) {
+                assert_eq!(
+                    validator.is_valid(&json!(text)),
+                    *is_admitted,
+                    "schema: {text}"
+                );
+                assert_eq!(admits(&text), *is_admitted, "type: {text}");
+            }
+        }
     }
 }
 
