@@ -879,6 +879,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | PCE-1.3 | Commands in the palette | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.4 | They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.5 | They follow the limits of the host | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-1.6 | The same look, also without Ceyx | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-2 | **The six places** | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-2.1 | The administrator also has "Administration" (ADM), and the auditor "Record" (AUD-3) | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-3 | **Drawing** | [`doors/pieces.md`](doors/pieces.md) |

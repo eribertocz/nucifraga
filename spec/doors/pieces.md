@@ -11,8 +11,17 @@ State the screens of Nucifraga, where they live and how they behave.
 - **PCE-1.1.** **Side panel**, beside any dashboard: ask about what is being looked at.
 - **PCE-1.2.** **Section "Nucifraga"**, a whole screen, with the six places of PCE-2.
 - **PCE-1.3.** **Commands** in the palette: ask, investigate this, see what awaits me, stop everything.
-- **PCE-1.4.** They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own. In its own frame they use the tokens of Nucifraga, with the same names (PCE-6.5).
+- **PCE-1.4.** They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own. In its own frame and on the pages of the own address, those of PCE-1.6.
 - **PCE-1.5.** They follow the limits of the host: at most 300 kB compressed, first draw in 1 second on the reference machine, and ready in 5. The target is 150 kB [Target].
+- **PCE-1.6.** **The same look, also without Ceyx.** The frame gives the values, always with the names of `ceyx.design_tokens`:
+
+| Frame | Values |
+|---|---|
+| Ceyx | Those that it sends for that person: theme, density, palette and brand of the company |
+| Mergus without Ceyx | Those that Mergus sends, whose colours of state and palettes are those of Ceyx |
+| Its own frame, and the pages of the own address in every case | The document that Ceyx publishes, copied unchanged with its version and its hash, with its palette `ceyx`, its typefaces and its four themes. The person chooses theme, density and language there; at first, those of their system |
+
+  Nucifraga defines no colour, typeface or size of its own. The CI fails if a piece or a page has one written by hand, if the copy differs from its hash, or if a name that is used is not in it. The copy is renewed when the supported version of Ceyx goes up, and Nucifraga does not need Ceyx to be installed for it.
 
 ## PCE-2 The six places
 
@@ -83,3 +92,4 @@ State the screens of Nucifraga, where they live and how they behave.
 | 5 | Somebody else opens the address of the proposal | Nothing shown | PCE-4.4 |
 | 6 | A mission begun in Ceyx is opened on a phone | Same event, same answer | PCE-6.9 |
 | 7 | A frame without REQ-4.7 | The address and the code as text; the approval can be completed | PCE-4.5 |
+| 8 | The own address without Ceyx installed, in the four themes | The colours and typefaces of Ceyx, and no value written by hand | PCE-1.6 |
