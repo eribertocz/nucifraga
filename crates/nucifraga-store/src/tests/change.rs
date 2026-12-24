@@ -603,8 +603,10 @@ fn fmt_5_4_the_file_of_the_new_key_is_on_disk_also_through_links() {
     assert_eq!(kept, file(NEW));
     // Whatever the disk does not say of the links is not taken for their end.
     for looks in 0.. {
-        fs::remove_file(&place).unwrap();
+        // What a cut would bring back, if the new one is not on disk.
+        fs::write(&place, "").unwrap();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        fs::remove_file(&place).unwrap();
         drop(disk.create(&place, file(NEW).as_bytes()).unwrap());
         disk.put(Fault::BlindOnce(looks));
         let is_changed = change(scratch.path(), disk.clone(), NEW).is_ok();
