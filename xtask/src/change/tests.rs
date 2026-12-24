@@ -237,6 +237,18 @@ fn flu_1_3_what_asks_for_two_reviews_is_refused_with_one() {
 }
 
 #[test]
+fn flu_1_7_a_change_of_only_the_coverage_builds_nothing() {
+    let coverage = ["coverage/0.1.md", "coverage/assignment.json"];
+    assert!(only_text(&files(&coverage)));
+    assert!(!only_text(&files(&["coverage/other.json"])));
+    assert!(!only_text(&files(&["a/coverage/assignment.json"])));
+    for contract in ["contracts/a.json", "contracts/a.md"] {
+        assert!(!only_text(&files(&[contract])), "{contract}");
+        assert!(!only_text(&files(&[coverage[1], contract])), "{contract}");
+    }
+}
+
+#[test]
 fn flu_1_7_a_change_of_only_text_builds_nothing() {
     assert!(only_text(&files(&["spec/a.md", "LICENSE"])));
     assert!(!only_text(&files(&["spec/a.md", "tools/all.py"])));

@@ -292,6 +292,52 @@ fn tst_2_2_a_step_that_may_run_outside_linux_has_only_one_command() {
     assert!(step("ubuntu-24.04-arm", several).is_empty());
 }
 
+/// `bash -e` does not see the failure of what is left behind.
+#[test]
+fn tst_2_2_a_command_is_not_left_behind() {
+    for run in [
+        "cargo test & echo done",
+        "cargo test& echo done",
+        "cargo test &",
+        "cargo test 2>&1& echo done",
+        "cargo test \\&& echo done",
+    ] {
+        for (from, to) in [
+            ("cargo test\n", format!("{run}\n")),
+            (
+                "    runs-on: ${{ matrix.system }}\n",
+                format!("    runs-on: windows-2025\n    steps:\n      - run: {run}\n"),
+            ),
+        ] {
+            assert_one(&after(from, &to), &["TST-2.2", "`&`", "hides a failure"]);
+        }
+    }
+    for run in ["cargo build && cargo test", "cargo test > a.txt 2>&1"] {
+        assert!(
+            after("cargo test\n", &format!("{run}\n")).is_empty(),
+            "{run}"
+        );
+    }
+}
+
+#[test]
+fn tst_2_2_a_run_with_a_capital_is_looked_at_as_any_other() {
+    let step = |system: &str, run: &str| {
+        let job = format!("    runs-on: {system}\n    steps:\n      - {run}\n");
+        after("    runs-on: ${{ matrix.system }}\n", &job)
+    };
+    for key in ["Run", "RUN"] {
+        let hides = step("ubuntu-24.04", &format!("{key}: cargo test || echo done"));
+        assert_one(&hides, &["TST-2.2", "others", "hides a failure"]);
+        let several = step("windows-2025", &format!("{key}: cargo test; echo done"));
+        assert_one(&several, &["TST-2.2", "others", "one command"]);
+        assert!(step("windows-2025", &format!("{key}: cargo test")).is_empty());
+    }
+    // A name of `env` is only a text.
+    let name = after("COMMIT: ${{ github.sha }}", "RUN: ${{ github.sha }}");
+    assert!(name.is_empty());
+}
+
 #[test]
 fn tst_2_2_nothing_is_tried_again_in_a_loop() {
     for run in [

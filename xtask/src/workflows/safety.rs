@@ -57,6 +57,9 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
                 findings.extend(command(workflow, name, text));
             }
         }
+        for (_, text) in runs(job).filter(|(key, _)| !PROGRAMS.contains(key)) {
+            findings.extend(command(workflow, name, text));
+        }
     }
     findings.extend(shell(workflow));
     if workflow.is_of_changes() && names_secrets(&workflow.content) {
@@ -64,6 +67,14 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
         findings.push(workflow.finding(RULE, "", reason));
     }
     findings
+}
+
+/// The command of each step with its key, which may have capitals. Only here: in `env`, `RUN` is the name of a text.
+fn runs(job: &Node) -> impl Iterator<Item = (&str, &str)> {
+    let entries = steps(job).iter().flat_map(Node::entries);
+    entries
+        .filter(|(key, _)| key.eq_ignore_ascii_case("run"))
+        .filter_map(|(key, value)| Some((key.as_str(), value.text()?)))
 }
 
 fn permissions(workflow: &Workflow<'_>, job: &str, asked: Option<&Node>) -> Vec<Finding> {
@@ -181,6 +192,10 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
     {
         findings.push(workflow.finding("TST-2.2", job, format!("`{hides}` hides a failure")));
     }
+    if leaves_behind(text) {
+        let reason = "`&` hides a failure: only ` && ` and ` 2>&1` are admitted";
+        findings.push(workflow.finding("TST-2.2", job, reason));
+    }
     let mut begins = text
         .split(['\n', ';', '&', '|', '{', '('])
         .filter_map(|part| part.split_whitespace().next());
@@ -192,6 +207,12 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
         ));
     }
     findings
+}
+
+/// Whether a command may go on without waiting for another. Any `&` counts, also between quotes, except in these two forms.
+fn leaves_behind(text: &str) -> bool {
+    let rest = text.replace(" && ", " ").replace(" 2>&1", " ");
+    rest.contains('&')
 }
 
 /// On Linux that of the host ends on the first failure, and another one may not. Nobody needs to choose it.
@@ -209,8 +230,7 @@ fn several_commands(workflow: &Workflow<'_>, name: &str, job: &Node) -> Vec<Find
     if system.is_some_and(|system| system.starts_with("ubuntu-") && !system.contains("${{")) {
         return Vec::new();
     }
-    let commands = steps(job).iter().filter_map(|step| step.get("run")?.text());
-    let several = commands.filter(|text| text.trim().contains(['\n', ';']));
+    let several = runs(job).filter(|(_, text)| text.trim().contains(['\n', ';']));
     let reason = "a step has one command where the system is not a fixed Linux: another shell may go on after a failure";
     several
         .map(|_| workflow.finding("TST-2.2", name, reason))
