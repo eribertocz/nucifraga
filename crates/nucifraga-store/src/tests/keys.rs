@@ -11,7 +11,7 @@ use super::closed::link;
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{KEY, Scratch, paths};
 use super::owned::{
-    SAID, TODAY, ana, append, blob, keep, kept, open_as, open_on, said, talk, written,
+    SAID, TODAY, ana, append, blob, contents, keep, kept, open_as, open_on, said, talk, written,
 };
 use crate::layout::path;
 use crate::summed::{content, summed};
@@ -165,10 +165,8 @@ fn fmt_5_8_a_person_who_comes_back_begins_with_the_next_number() {
         [None, Some("back".to_owned())]
     );
     // Others are as they were.
-    let other = PersonalKey {
-        person: nucifraga_contracts::Identifier::ours("bob").unwrap(),
-        thing: None,
-    };
+    let bob = nucifraga_contracts::Identifier::ours("bob").unwrap();
+    let other = PersonalKey::new(bob, None).unwrap();
     written(&store, "of-bob", 0, &Owner::Person(other.clone()), SAID);
     store.destroy(&ana(None)).unwrap();
     assert_eq!(said(&store, "of-bob").unwrap(), [Some(SAID.to_owned())]);
@@ -176,23 +174,166 @@ fn fmt_5_8_a_person_who_comes_back_begins_with_the_next_number() {
 
 /// 48 hours later it is taken away, and from then on that it is not there means the same.
 #[test]
-fn fmt_5_8_a_key_of_a_person_that_is_not_there_was_destroyed() {
+fn fmt_5_8_a_key_of_a_thing_that_is_not_there_was_destroyed() {
     let scratch = Scratch::new();
     let store = open_on(scratch.path(), SystemDisk);
     written(&store, "c1", 0, &talk(), SAID);
-    written(&store, "company", 0, &Owner::Company, SAID);
     fs::remove_file(scratch.path().join("keys/ana/c1")).unwrap();
     assert_eq!(said(&store, "c1").unwrap(), [None]);
-    fs::remove_dir_all(scratch.path().join("keys/ana")).unwrap();
-    assert_eq!(said(&store, "c1").unwrap(), [None]);
-    // Nobody ever destroys one of the company.
-    fs::remove_file(scratch.path().join("keys/_/company-1")).unwrap();
-    let missing = damaged("keys/_/company-1");
-    assert_eq!(said(&store, "company"), Err(missing.clone()));
+}
+
+/// Nobody ever takes away one of these.
+#[test]
+fn fmt_5_8_a_key_of_the_company_or_of_a_person_that_is_not_there_is_damage() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    for (id, owner, key) in [
+        ("company", Owner::Company, "keys/_/company-1"),
+        ("words", ana_herself(), "keys/ana/person-1"),
+    ] {
+        written(&store, id, 0, &owner, SAID);
+        let name = kept(&store, id, &owner);
+        fs::remove_file(scratch.path().join(key)).unwrap();
+        assert_eq!(said(&store, id), Err(damaged(key)));
+        let read = blob(&store, id, &name).unwrap();
+        assert!(read == Some(Content::Damaged(path(key))));
+    }
+    let missing = Err(damaged("keys/_/company-1"));
+    assert_eq!(append(&store, "company", 1, &Owner::Company, "b"), missing);
+}
+
+/// The file is put back from a backup, with the service stopped, and nothing of before nor of after is lost.
+#[test]
+fn fmt_5_8_the_number_of_a_lost_key_of_a_person_is_not_given_again() {
+    // Which stream is written after the loss: only its last batch names the key, or only a conversation does.
+    for (id, owner) in [("words", ana_herself()), ("c1", talk())] {
+        let scratch = Scratch::new();
+        let store = open_on(scratch.path(), SystemDisk);
+        written(&store, id, 0, &owner, SAID);
+        let place = scratch.path().join("keys/ana/person-1");
+        let lost = fs::read(&place).unwrap();
+        fs::remove_file(&place).unwrap();
+        let (new, after) = if id == "words" { (id, 1) } else { ("other", 0) };
+        written(&store, new, after, &ana_herself(), "later");
+        written(&store, "c2", 0, &Owner::Person(ana(Some("c2"))), "later");
+        assert!(!place.exists());
+        assert_eq!(
+            line_of(scratch.path(), "ana/c2"),
+            format!("keys/ana/person-2 {TODAY}")
+        );
+        // What the lost one closed is damaged, and the rest is not.
+        let first = contents(&store, id).unwrap().remove(0);
+        assert!(first == Content::Damaged(path("keys/ana/person-1")));
+        assert_eq!(said(&store, "c2").unwrap().len(), 1);
+        drop(store);
+        fs::write(&place, lost).unwrap();
+        let store = open_on(scratch.path(), SystemDisk);
+        for id in [id, new, "c2"] {
+            assert!(
+                said(&store, id).unwrap().iter().all(Option::is_some),
+                "{id}"
+            );
+        }
+    }
+}
+
+/// If the disk does not say which keys are named, no number is given.
+#[test]
+fn fmt_5_8_no_number_is_given_while_the_disk_refuses_a_key_of_the_person() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    written(&store, "c1", 0, &talk(), SAID);
+    drop(store);
+    fs::remove_file(scratch.path().join("keys/ana/person-1")).unwrap();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let store = open_on(scratch.path(), disk.clone());
+    disk.put(Fault::Unreadable("ana/c1"));
+    let refused = Err(StoreFailure::Refused(path("keys/ana/c1")));
+    assert_eq!(append(&store, "words", 0, &ana_herself(), "b"), refused);
+    disk.put(Fault::None);
+    written(&store, "words", 0, &ana_herself(), "b");
+    assert!(keys(scratch.path()).contains(&"ana/person-2".to_owned()));
+}
+
+/// Otherwise its file, put back, would open what the person deleted.
+#[test]
+fn fmt_5_8_a_lost_key_of_a_person_is_destroyed_with_the_others() {
+    for is_named in [true, false] {
+        let scratch = Scratch::new();
+        let store = open_on(scratch.path(), SystemDisk);
+        written(&store, "words", 0, &ana_herself(), SAID);
+        if is_named {
+            written(&store, "c1", 0, &talk(), SAID);
+        }
+        fs::remove_file(scratch.path().join("keys/ana/person-1")).unwrap();
+        store.destroy(&ana(None)).unwrap();
+        assert_eq!(
+            line_of(scratch.path(), "ana/person-1"),
+            format!("destroyed {TODAY}")
+        );
+        assert_eq!(said(&store, "words").unwrap(), [None]);
+        written(&store, "words", 1, &ana_herself(), "back");
+        assert!(keys(scratch.path()).contains(&"ana/person-2".to_owned()));
+    }
+}
+
+/// Of the conversation, and not those of the company, before it and after it.
+#[test]
+fn sto_4_13_a_damaged_key_does_not_close_the_other_events_of_its_stream() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    written(&store, "c1", 0, &Owner::Company, "a");
+    written(&store, "c1", 1, &talk(), "b");
+    written(&store, "c1", 2, &Owner::Company, "c");
+    fs::write(scratch.path().join("keys/ana/c1"), "half").unwrap();
+    let found = contents(&store, "c1").unwrap();
+    let expected = [
+        Content::Readable("a".to_owned()),
+        Content::Damaged(path("keys/ana/c1")),
+        Content::Readable("c".to_owned()),
+    ];
+    assert!(found == expected, "{found:?}");
+    written(&store, "c1", 3, &Owner::Company, "d");
+    // What the disk refuses may pass, so nothing of it is given.
+    drop(store);
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let store = open_on(scratch.path(), disk.clone());
+    disk.put(Fault::Unreadable("ana/c1"));
+    let refused = StoreFailure::Refused(path("keys/ana/c1"));
+    assert_eq!(contents(&store, "c1").map(drop), Err(refused));
+}
+
+#[test]
+fn sto_3_2_a_key_that_was_born_years_ahead_is_followed_by_another() {
+    let scratch = Scratch::new();
+    let owners = [("company", Owner::Company), ("words", ana_herself())];
+    for (now, number) in [("9998-01-01T10:00:00.000Z", 0), (TODAY, 1), (TODAY, 2)] {
+        let store = open_at(scratch.path(), now);
+        for (id, owner) in &owners {
+            written(&store, id, number, owner, "a");
+            assert!(said(&store, id).unwrap().iter().all(Option::is_some));
+        }
+    }
+    let expected = [
+        "_/company-1",
+        "_/company-2",
+        "_/names",
+        "ana/person-1",
+        "ana/person-2",
+    ];
+    assert_eq!(keys(scratch.path()), expected);
+}
+
+/// Whoever reads again and decides may not write with it.
+#[test]
+fn sto_1_2_a_batch_that_ends_elsewhere_makes_no_key() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
     assert_eq!(
-        append(&store, "company", 1, &Owner::Company, "b"),
-        Err(missing)
+        append(&store, "c1", 5, &talk(), "a"),
+        Ok(Appended::EndsElsewhere)
     );
+    assert_eq!(keys(scratch.path()), ["_/company-1", "_/names"]);
 }
 
 /// Every byte of a key: its sum, who wraps it, when it was born and what is closed.
@@ -392,6 +533,10 @@ fn fmt_5_8_a_key_that_cannot_be_replaced_does_not_save_the_others() {
     fs::remove_file(&strange).unwrap();
     fs::create_dir(&strange).unwrap();
     fs::write(strange.join("inside"), "").unwrap();
+    drop(store);
+    // Some systems say of a folder that it may not be touched, and not that it is one.
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied("ana/c2"));
+    let store = open_on(scratch.path(), disk);
     assert_eq!(store.destroy(&ana(None)), Err(damaged("keys/ana/c2")));
     for key in ["c1", "c3", "person-1"] {
         let line = line_of(scratch.path(), &format!("ana/{key}"));

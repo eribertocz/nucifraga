@@ -5,9 +5,9 @@ use std::path::Path;
 
 use nucifraga_contracts::types::stored_event_1::StoredEventBody;
 use nucifraga_contracts::{Hash, UtcInstant};
-use nucifraga_ports::{Content, NoRandomness, Owner, Randomness, StoreFailure};
+use nucifraga_ports::{Batch, Content, NoRandomness, Owner, Randomness, Room, Store, StoreFailure};
 
-use super::invented::{KEY, Scratch, Stored, key, known, paths};
+use super::invented::{KEY, Scratch, Stored, events, key, known, paths, stream};
 use super::owned::{
     BLOB, SAID, ana, append, blob, conversation, keep, kept, open_on, said, talk, written,
 };
@@ -181,6 +181,34 @@ fn parts_of_key(storage: &Path, key: &str) -> (String, Vec<u8>) {
     let mut parts = content.splitn(2, |byte| *byte == b'\n');
     let line = String::from_utf8(parts.next().unwrap().to_vec()).unwrap();
     (line, parts.next().unwrap().to_vec())
+}
+
+/// The kind of the stream too: elsewhere every closed event is of a conversation.
+#[test]
+fn fmt_5_2_the_kind_of_the_stream_is_in_what_is_associated() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    let batch = Batch {
+        stream: stream("m1"),
+        after: known(0),
+        owner: Owner::Company,
+        room: Room::Common,
+        events: events(&[SAID]),
+    };
+    Store::append(&store, &batch).unwrap();
+    let stored = Stored::read(&store, &batch.stream, known(0))
+        .unwrap()
+        .remove(0);
+    let StoredEventBody::Encrypted(body) = stored.body else {
+        panic!("it is in clear")
+    };
+    let (_, closed) = parts_of_key(scratch.path(), "keys/_/company-1");
+    let company = "key\0keys/_/company-1\x002026-12-23T10:00:00.000Z";
+    let company = key(KEY).0.open(&closed, company.as_bytes()).unwrap();
+    let company = Key::of_bytes(&company).unwrap();
+    let opens = |associated: &[u8]| company.open(&body.data.bytes(), associated).is_some();
+    assert!(opens(b"event\0mission\0m1\x001"));
+    assert!(!opens(b"event\0conversation\0m1\x001"));
 }
 
 /// Opened here by hand, with each associated data written whole.
@@ -395,23 +423,31 @@ fn sto_3_3_a_chain_of_keys_that_turns_is_damaged() {
 }
 
 #[test]
-fn sto_3_2_an_instant_is_a_year_later() {
-    let is_old = |born: &str, now: &str| {
-        let [born, now] = [born, now].map(|day| UtcInstant::ours(&format!("{day}T10:00:00.000Z")));
-        crate::keys::is_old(&born.unwrap(), &now.unwrap())
+fn sto_3_2_a_key_is_used_for_a_year_and_not_if_it_was_born_more_than_a_day_ahead() {
+    let is_of_now = |born: &str, now: &str| {
+        let [born, now] = [born, now].map(|text| UtcInstant::ours(&format!("{text}:00.000Z")));
+        crate::keys::is_of_now(&born.unwrap(), &now.unwrap())
     };
     for (born, now, expected) in [
-        ("2026-12-23", "2026-12-23", false),
-        ("2026-12-23", "2027-12-22", false),
-        ("2026-12-23", "2027-12-23", true),
-        ("2026-12-23", "2028-01-01", true),
-        ("2028-02-29", "2029-02-28", false),
-        ("2028-02-29", "2029-03-01", true),
-        // A clock that goes back.
-        ("2026-12-23", "2025-12-24", false),
-        ("9999-01-01", "9999-12-31", false),
+        ("2026-12-23T10:00", "2026-12-23T10:00", true),
+        ("2026-12-23T10:00", "2027-12-23T09:59", true),
+        ("2026-12-23T10:00", "2027-12-23T10:00", false),
+        ("2026-12-23T10:00", "2028-01-01T10:00", false),
+        ("2028-02-29T10:00", "2029-02-28T10:00", true),
+        ("2028-02-29T10:00", "2029-03-01T10:00", false),
+        // A clock that went back, up to a day: of the same month, of the next one and of the next year.
+        ("2026-12-23T10:00", "2026-12-22T10:00", true),
+        ("2026-12-23T10:01", "2026-12-22T10:00", false),
+        ("2027-03-01T10:00", "2027-02-28T10:00", true),
+        ("2027-03-01T10:01", "2027-02-28T10:00", false),
+        ("2028-02-29T10:01", "2028-02-28T10:00", false),
+        ("2028-03-01T10:00", "2028-02-28T10:00", false),
+        ("2027-01-01T10:00", "2026-12-31T10:00", true),
+        ("2027-01-01T10:01", "2026-12-31T10:00", false),
+        ("9998-01-01T10:00", "2026-12-23T10:00", false),
+        ("9999-01-01T10:00", "9999-12-31T10:00", true),
     ] {
-        assert_eq!(is_old(born, now), expected, "{born} {now}");
+        assert_eq!(is_of_now(born, now), expected, "{born} {now}");
     }
 }
 

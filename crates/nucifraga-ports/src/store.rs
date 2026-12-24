@@ -4,7 +4,7 @@ use std::fmt;
 
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
-use nucifraga_contracts::{Code, Hash, Identifier, List, Text, UtcInstant, Whole, form};
+use nucifraga_contracts::{Code, Hash, Identifier, List, Refusal, Text, UtcInstant, Whole, form};
 
 /// The number of an event of a stream. The first one is 1.
 pub type EventNumber = Whole<1, 9_007_199_254_740_991>;
@@ -44,10 +44,40 @@ pub enum Owner {
 /// A key that can be destroyed, and with it what it closes (STO-3.5, STO-3.7).
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct PersonalKey {
-    /// The person, by their calculated name.
-    pub person: Identifier,
-    /// The thing with a key of its own, as a conversation. Without it, the key is that of the person.
-    pub thing: Option<Identifier>,
+    person: Identifier,
+    thing: Option<Identifier>,
+}
+
+impl PersonalKey {
+    /// That of a person, by their calculated name, or that of a thing of theirs that has one of its own, as a
+    /// conversation.
+    ///
+    /// # Errors
+    ///
+    /// The person is `_`, whose keys are of nobody, or the thing is `person-<n>`, which is a key of the person (FMT-5.8).
+    pub fn new(person: Identifier, thing: Option<Identifier>) -> Result<Self, Refusal> {
+        let number = thing
+            .as_ref()
+            .and_then(|thing| thing.as_str().strip_prefix("person-"));
+        let is_of_person = |number: &str| number.bytes().all(|one| one.is_ascii_digit());
+        if person.as_str() == "_" || number.is_some_and(is_of_person) {
+            return Err(Refusal::OutOfSchema {
+                at: String::new(),
+                keyword: "not",
+            });
+        }
+        Ok(Self { person, thing })
+    }
+
+    /// The person.
+    pub fn person(&self) -> &Identifier {
+        &self.person
+    }
+
+    /// The thing. Without it, the key is that of the person.
+    pub fn thing(&self) -> Option<&Identifier> {
+        self.thing.as_ref()
+    }
 }
 
 /// Whether a write may use the last room of a full disk (STO-1.10).
@@ -116,6 +146,8 @@ pub enum Content<T> {
     Readable(T),
     /// Its key was destroyed, and nobody can read it again. It is not damage.
     Destroyed,
+    /// Its key is damaged or missing, and has this path. If it is put back, this can be read again.
+    Damaged(StoredPath),
 }
 
 /// It may be of a person, so it is not printed (ENG-1.13).
@@ -124,6 +156,7 @@ impl<T> fmt::Debug for Content<T> {
         formatter.write_str(match self {
             Self::Readable(_) => "a content",
             Self::Destroyed => "a destroyed content",
+            Self::Damaged(_) => "a content whose key is damaged",
         })
     }
 }
@@ -160,6 +193,7 @@ pub enum Kept {
 /// Keeps streams and blobs. What it confirms is still there after a cut of the power.
 pub trait Store: Send + Sync {
     /// The events that follow what is known, in their order: at least one if there are more, and none at the end of the stream.
+    /// One whose key is damaged says so, and does not close the others.
     ///
     /// # Errors
     ///

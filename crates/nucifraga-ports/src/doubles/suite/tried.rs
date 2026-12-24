@@ -7,7 +7,7 @@ use nucifraga_contracts::{Hash, Identifier, Json, List, Object, Refusal, Whole};
 use super::Broken;
 use crate::{
     Appended, Batch, Blob, Content, EventNumber, Kept, Known, NewEvent, Owner, PersonalKey, Room,
-    Store, StreamName,
+    Store, StoreFailure, StreamName,
 };
 
 pub(super) struct Tried<'a>(pub(super) &'a dyn Store);
@@ -76,7 +76,9 @@ impl Tried<'_> {
                 return Err(Broken::Promise("it gives what follows what is known"));
             }
             after = Known::UpTo(last.number);
-            said.extend(events.iter().map(|event| text(&event.body)));
+            for event in &events {
+                said.push(read(&event.body, text)?);
+            }
         }
     }
 
@@ -105,10 +107,8 @@ impl Tried<'_> {
             return Ok(None);
         };
         let content = self.0.blob(&name(stream)?, blob)?;
-        Ok(content.map(|content| match content {
-            Content::Readable(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
-            Content::Destroyed => None,
-        }))
+        let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
+        content.map(|content| read(&content, text)).transpose()
     }
 
     pub(super) fn delete(&self, stream: &str) -> Result<(), Broken> {
@@ -145,7 +145,7 @@ fn owner(who: Who) -> Result<Owner, Refusal> {
 
 fn key(person: &str, thing: Option<&str>) -> Result<PersonalKey, Refusal> {
     let thing = thing.map(Identifier::ours).transpose()?;
-    Identifier::ours(person).map(|person| PersonalKey { person, thing })
+    PersonalKey::new(Identifier::ours(person)?, thing)
 }
 
 const SAID: &str = "said";
@@ -165,12 +165,18 @@ fn events(said: &[&str]) -> Result<List<NewEvent, 1, 500>, Refusal> {
     List::new(events?)
 }
 
-fn text(body: &Content<StoredEventBodyClear>) -> Read {
-    match body {
-        Content::Readable(body) => match body.object().get(SAID) {
-            Some(Json::Text(text)) => Some(text.clone()),
-            _ => Some(String::new()),
-        },
-        Content::Destroyed => None,
+fn text(body: &StoredEventBodyClear) -> String {
+    match body.object().get(SAID) {
+        Some(Json::Text(text)) => text.clone(),
+        _ => String::new(),
+    }
+}
+
+/// No case damages a key.
+fn read<T>(content: &Content<T>, text: impl Fn(&T) -> String) -> Result<Read, Broken> {
+    match content {
+        Content::Readable(content) => Ok(Some(text(content))),
+        Content::Destroyed => Ok(None),
+        Content::Damaged(path) => Err(StoreFailure::Damaged(path.clone()).into()),
     }
 }

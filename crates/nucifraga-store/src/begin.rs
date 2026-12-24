@@ -13,8 +13,8 @@ use crate::deletion::remove;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper};
 use crate::layout::{
-    self, CHANGING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, LOCK, NAMES, RESERVE, Series,
-    damaged,
+    self, CHANGING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES, RESERVE,
+    Series, damaged,
 };
 use crate::refusal::{is_strange, refused};
 use crate::summed::{content, summed};
@@ -138,14 +138,22 @@ pub(crate) fn check_keys(files: &Files, key: &InstallationKey) -> Result<(), Ope
     let secrets = names.iter().filter(|name| name.starts_with("secrets-"));
     let needed = essential(&names).into_iter().chain(secrets.cloned());
     for path in needed.filter_map(|name| layout::key(KEYS_OF_NOBODY, &name)) {
-        match keys::read(files, &path)? {
-            Some(StoredKey::Wrapped(wrapped)) if wrapped.by == Wrapper::Installation => {
-                wrapped.open(&path, &key.0).ok_or(OpenFailure::Key)?;
-            }
-            _ => return Err(damaged(path.as_str()).into()),
-        }
+        let wrapped = first_level_key(files, &path)?;
+        wrapped.open(&path, &key.0).ok_or(OpenFailure::Key)?;
     }
     Ok(())
+}
+
+/// A key without which nothing works, as it is stored.
+///
+/// # Errors
+///
+/// It is damaged, and so it is if it is missing or destroyed, or if the installation key is not what wraps it.
+pub(crate) fn first_level_key(files: &Files, path: &KeyPath) -> Result<Wrapped, OpenFailure> {
+    match keys::read(files, path)? {
+        Some(StoredKey::Wrapped(wrapped)) if wrapped.by == Wrapper::Installation => Ok(wrapped),
+        _ => Err(damaged(path.as_str()).into()),
+    }
 }
 
 /// Of the names of the keys of nobody, those without which nothing works: also if they are missing.

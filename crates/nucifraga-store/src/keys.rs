@@ -96,15 +96,13 @@ pub(crate) fn read(files: &Files, path: &KeyPath) -> Result<Option<StoredKey>, S
     let (folder, name) = place_of_key(path);
     let object = files.read(folder, name, BYTES_OF_A_KEY);
     let object = object.map_err(refused(path.as_str()))?;
-    let stored = object.map(|object| {
-        let stored = content(&object).and_then(stored);
-        stored.ok_or_else(|| damaged(path.as_str()))
-    });
+    let stored = object.map(|object| stored(&object).ok_or_else(|| damaged(path.as_str())));
     stored.transpose()
 }
 
-fn stored(content: &[u8]) -> Option<StoredKey> {
-    let (line, closed) = first_line(content)?;
+/// What an object holds. Nothing, if it is not that of a key.
+pub(crate) fn stored(object: &[u8]) -> Option<StoredKey> {
+    let (line, closed) = first_line(content(object)?)?;
     let (first, instant) = std::str::from_utf8(line).ok()?.split_once(' ')?;
     let born = UtcInstant::as_it_came(instant.to_owned()).ok()?;
     let by = match first {
@@ -120,14 +118,37 @@ fn associated(path: &KeyPath, born: &UtcInstant) -> String {
     ["key", path.as_str(), born.as_str()].join("\0")
 }
 
-/// Whether a key that was born then has to be followed by a new one: they are used for a year (STO-3.2).
-pub(crate) fn is_old(born: &UtcInstant, now: &UtcInstant) -> bool {
+/// Whether a key that was born then is still to be used. After a year another one follows it, and so it does if it was born
+/// more than a day later than now, because the clock was wrong (STO-3.2).
+pub(crate) fn is_of_now(born: &UtcInstant, now: &UtcInstant) -> bool {
     let (year, rest) = year_and_rest(born);
-    (year.saturating_add(1), rest) <= year_and_rest(now)
+    let is_old = (year.saturating_add(1), rest) <= year_and_rest(now);
+    let is_ahead = a_day_later(now).is_some_and(|tomorrow| *born > tomorrow);
+    !is_old && !is_ahead
 }
 
 /// Of `YYYY-MM-DDTHH:MM:SS.mmmZ`.
 fn year_and_rest(instant: &UtcInstant) -> (u32, &str) {
     let (year, rest) = instant.as_str().split_once('-').unwrap_or_default();
     (year.parse().unwrap_or_default(), rest)
+}
+
+/// The first of the next days that exists: that of the same month, the first one of the next month or of the next year.
+fn a_day_later(now: &UtcInstant) -> Option<UtcInstant> {
+    let (day, time) = now.as_str().split_once('T')?;
+    let mut parts = day
+        .split('-')
+        .map(|part| part.parse::<u32>().unwrap_or_default());
+    let mut next = || parts.next().unwrap_or_default().saturating_add(1);
+    let (year, month, day) = (next(), next(), next());
+    let this_year = year.saturating_sub(1);
+    let this_month = month.saturating_sub(1);
+    let days = [
+        (this_year, this_month, day),
+        (this_year, month, 1),
+        (year, 1, 1),
+    ];
+    days.iter().find_map(|(year, month, day)| {
+        UtcInstant::as_it_came(format!("{year:04}-{month:02}-{day:02}T{time}")).ok()
+    })
 }

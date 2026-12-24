@@ -152,7 +152,11 @@ impl Files {
         let unfinished = folder.join(self.unfinished_name()?);
         let written = self.disk.create(&unfinished, content);
         let written = written.and_then(|file| self.disk.flush(file));
-        let replaced = written.and_then(|()| self.disk.replace(&unfinished, &folder.join(name)));
+        let place = folder.join(name);
+        let replaced = written.and_then(|()| {
+            let replaced = self.disk.replace(&unfinished, &place);
+            self.or_folder(&place, replaced)
+        });
         if replaced.is_err() {
             // The reason goes first: what is left is deleted at the next start.
             self.disk.remove(&unfinished).unwrap_or_default();
@@ -202,11 +206,15 @@ impl Files {
     ///
     /// The disk refuses it: with `IsADirectory`, it is a folder. Some systems say only that it may not be touched.
     pub(crate) fn remove(&self, path: &Path) -> io::Result<()> {
-        let removed = self.disk.remove(path);
-        if removed.is_err() && matches!(self.disk.look(path), Ok(Thing::Folder)) {
+        self.or_folder(path, self.disk.remove(path))
+    }
+
+    /// What the disk answered of a file. If it refused it because it is a folder, it says so on every system.
+    fn or_folder(&self, path: &Path, answer: io::Result<()>) -> io::Result<()> {
+        if answer.is_err() && matches!(self.disk.look(path), Ok(Thing::Folder)) {
             return Err(ErrorKind::IsADirectory.into());
         }
-        removed
+        answer
     }
 
     /// Takes away a folder that is empty, if it is there, and leaves it so on disk.

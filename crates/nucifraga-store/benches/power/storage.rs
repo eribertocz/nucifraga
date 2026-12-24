@@ -179,10 +179,8 @@ pub(crate) fn keep(
 
 /// The key of a stream, which is wrapped by that of its person.
 fn key_of(place: usize) -> Outcome<PersonalKey> {
-    Ok(PersonalKey {
-        person: Identifier::ours("ana").map_err(refused)?,
-        thing: Some(stream(place)?.id),
-    })
+    let person = Identifier::ours("ana").map_err(refused)?;
+    Ok(PersonalKey::new(person, Some(stream(place)?.id)).map_err(refused)?)
 }
 
 pub(crate) fn open(

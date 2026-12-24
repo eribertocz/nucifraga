@@ -59,10 +59,9 @@ impl BrokenStore {
     fn owner(&self, owner: &Owner) -> Owner {
         match owner {
             // It loses which thing it is, so it does not see that the key of that thing was destroyed.
-            Owner::Person(key) if self.has(Fault::WritesLate) => Owner::Person(PersonalKey {
-                person: key.person.clone(),
-                thing: None,
-            }),
+            Owner::Person(key) if self.has(Fault::WritesLate) => {
+                Owner::Person(PersonalKey::new(key.person().clone(), None).unwrap())
+            }
             _ if self.has(Fault::SharesBlobs) => Owner::Nobody,
             owner => owner.clone(),
         }
@@ -131,7 +130,7 @@ impl Store for BrokenStore {
 
     fn destroy(&self, key: &PersonalKey) -> Result<(), StoreFailure> {
         self.answers()?;
-        let is_person = key.thing.is_none();
+        let is_person = key.thing().is_none();
         if self.has(Fault::DestroysNothing) || (self.has(Fault::KeepsThings) && is_person) {
             return Ok(());
         }

@@ -18,10 +18,8 @@ pub(super) const SAID: &str = "why did the north fall";
 pub(super) const BLOB: &[u8] = b"the north fell for lack of stock";
 
 pub(super) fn ana(thing: Option<&str>) -> PersonalKey {
-    PersonalKey {
-        person: Identifier::ours("ana").unwrap(),
-        thing: thing.map(|thing| Identifier::ours(thing).unwrap()),
-    }
+    let thing = thing.map(|thing| Identifier::ours(thing).unwrap());
+    PersonalKey::new(Identifier::ours("ana").unwrap(), thing).unwrap()
 }
 
 /// A conversation of hers, with a key of its own.
@@ -89,19 +87,36 @@ pub(super) fn written(store: &Directory, id: &str, after: i64, owner: &Owner, te
 }
 
 /// The texts of a stream. One whose key was destroyed is nothing.
+///
+/// # Errors
+///
+/// Also if the key of one is damaged.
 pub(super) fn said(store: &Directory, id: &str) -> Result<Vec<Option<String>>, StoreFailure> {
-    let mut said = Vec::new();
+    let said = contents(store, id)?
+        .into_iter()
+        .map(|content| match content {
+            Content::Readable(text) => Ok(Some(text)),
+            Content::Destroyed => Ok(None),
+            Content::Damaged(path) => Err(StoreFailure::Damaged(path)),
+        });
+    said.collect()
+}
+
+/// What each event of a stream says.
+pub(super) fn contents(store: &Directory, id: &str) -> Result<Vec<Content<String>>, StoreFailure> {
+    let mut contents = Vec::new();
     let mut after = Known::Nothing;
     loop {
         let events = Store::read(store, &conversation(id), after)?;
         let Some(last) = events.last() else {
-            return Ok(said);
+            return Ok(contents);
         };
         after = Known::UpTo(last.number);
-        said.extend(events.iter().map(|event| match &event.body {
-            Content::Destroyed => None,
+        contents.extend(events.into_iter().map(|event| match event.body {
+            Content::Destroyed => Content::Destroyed,
+            Content::Damaged(path) => Content::Damaged(path),
             Content::Readable(body) => match body.object().get("said") {
-                Some(Json::Text(text)) => Some(text.clone()),
+                Some(Json::Text(text)) => Content::Readable(text.clone()),
                 _ => panic!("it says nothing"),
             },
         }));

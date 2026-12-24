@@ -3,15 +3,16 @@
 
 use std::collections::BTreeSet;
 
-use nucifraga_ports::{Owner, PersonalKey, StoreFailure};
+use nucifraga_ports::{Content, Owner, PersonalKey, StoreFailure, StreamName};
 
 use crate::Directory;
 use crate::cipher::Key;
 use crate::deletion::remove;
 use crate::directory::State;
 use crate::files::UNFINISHED;
-use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, is_old};
+use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, is_of_now};
 use crate::layout::{self, KEYS_OF_NOBODY, KeyPath, Series, damaged, place_of_key};
+use crate::reading;
 use crate::refusal::{Refused, at, refused};
 use crate::room::Need;
 use crate::streams::REMEMBERED;
@@ -46,25 +47,32 @@ pub(crate) enum InUse {
     /// None: it is written in clear.
     None,
     Open(DataKey),
-    /// It is still to be made, because there is none or the last one is old.
+    /// That of a thing, which is still to be made.
     ToMake(KeyPath),
+    /// There is none in this folder, or the last one is not to be used any more.
+    ToFollow(String, Series),
 }
 
 impl Directory {
-    /// The key of what is read. Nothing, if it was destroyed: that of a person that is not there was too (FMT-5.8).
+    /// The key of what is read.
     ///
     /// # Errors
     ///
-    /// It is damaged, or the disk refuses it.
+    /// The disk refuses it.
     pub(crate) fn key_to_open(
         &self,
         state: &mut State,
         path: &KeyPath,
-    ) -> Result<Option<DataKey>, StoreFailure> {
-        match self.find_key(state, path)? {
-            Found::Open(key) => Ok(Some(key)),
-            Found::Nothing if place_of_key(path).0 == KEYS_OF_NOBODY => Err(damaged(path.as_str())),
-            Found::Destroyed | Found::Nothing => Ok(None),
+    ) -> Result<Content<DataKey>, StoreFailure> {
+        let found = self.find_key(state, path);
+        let found = found.and_then(|found| match found {
+            Found::Open(key) => Ok(Content::Readable(key)),
+            Found::Destroyed => Ok(Content::Destroyed),
+            Found::Nothing => was_destroyed(path).map(|()| Content::Destroyed),
+        });
+        match found {
+            Err(StoreFailure::Damaged(path)) => Ok(Content::Damaged(path)),
+            found => found,
         }
     }
 
@@ -72,7 +80,7 @@ impl Directory {
     ///
     /// # Errors
     ///
-    /// Those of `key_to_open`.
+    /// It is damaged, or the disk refuses it.
     pub(crate) fn key_in_use(
         &self,
         state: &mut State,
@@ -80,27 +88,27 @@ impl Directory {
     ) -> Result<Option<InUse>, StoreFailure> {
         let key = match owner {
             Owner::Nobody => return Ok(Some(InUse::None)),
-            Owner::Company => self.last_key(state, KEYS_OF_NOBODY, Series::Company)?,
-            Owner::Person(PersonalKey {
-                person,
-                thing: None,
-            }) => self.last_key(state, &layout::keys(person), Series::Person)?,
-            Owner::Person(PersonalKey {
-                person,
-                thing: Some(thing),
-            }) => {
-                let path = path_of(&layout::keys(person), thing.as_str())?;
-                match self.find_key(state, &path)? {
-                    Found::Open(key) => InUse::Open(key),
-                    Found::Nothing => InUse::ToMake(path),
-                    Found::Destroyed => return Ok(None),
-                }
+            Owner::Company => {
+                return self
+                    .last_key(state, KEYS_OF_NOBODY, Series::Company)
+                    .map(Some);
             }
+            Owner::Person(key) => key,
         };
-        Ok(Some(key))
+        let folder = layout::keys(key.person());
+        let Some(thing) = key.thing() else {
+            return self.last_key(state, &folder, Series::Person).map(Some);
+        };
+        let path = path_of(&folder, thing.as_str())?;
+        Ok(match self.find_key(state, &path)? {
+            Found::Open(key) => Some(InUse::Open(key)),
+            Found::Nothing => Some(InUse::ToMake(path)),
+            Found::Destroyed => None,
+        })
     }
 
-    /// Makes the key in use, if it is still to be made. It is on disk before anything that it closes.
+    /// Makes the key in use, if it is still to be made, to write in this stream. It is on disk before anything that it
+    /// closes.
     ///
     /// # Errors
     ///
@@ -108,33 +116,27 @@ impl Directory {
     pub(crate) fn key_to_write(
         &self,
         state: &mut State,
-        owner: &Owner,
+        stream: &StreamName,
         in_use: InUse,
         need: Need,
     ) -> Result<Option<DataKey>, StoreFailure> {
-        let path = match in_use {
+        let (path, above) = match in_use {
             InUse::None => return Ok(None),
             InUse::Open(key) => return Ok(Some(key)),
-            InUse::ToMake(path) => path,
-        };
-        let above = match owner {
-            // It is wrapped by that of its person, which may have to be made too.
-            Owner::Person(PersonalKey {
-                person,
-                thing: Some(_),
-            }) => {
-                let last = self.last_key(state, &layout::keys(person), Series::Person)?;
-                let person = Owner::Person(PersonalKey {
-                    person: person.clone(),
-                    thing: None,
-                });
-                self.key_to_write(state, &person, last, need)?
+            InUse::ToMake(path) => {
+                // It is wrapped by that of its person, which may have to be made too.
+                let person = self.last_key(state, place_of_key(&path).0, Series::Person)?;
+                let above = self.key_to_write(state, stream, person, need)?;
+                (path, above)
             }
-            _ => None,
+            InUse::ToFollow(folder, series) => {
+                (self.next_path(state, stream, &folder, series)?, None)
+            }
         };
         self.make_key(state, path, above.as_ref(), need).map(Some)
     }
 
+    /// Whoever calls has seen, with the lock, that there is none with this path.
     fn make_key(
         &self,
         state: &mut State,
@@ -156,14 +158,10 @@ impl Directory {
             self.files.place(folder, name, &object)
         })?;
         state.keys.remember(folder);
-        // What closes is what is on disk: if there was already another one, that one is used (STO-1.2).
-        match self.find_key(state, &key.path)? {
-            Found::Open(key) => Ok(key),
-            Found::Destroyed | Found::Nothing => Err(StoreFailure::Unavailable),
-        }
+        Ok(key)
     }
 
-    /// The last key of a series. An old one, or one that was destroyed, is followed by another.
+    /// The last key of a series, if it is to be used. One that was destroyed is not, nor one that is old.
     fn last_key(
         &self,
         state: &mut State,
@@ -172,21 +170,59 @@ impl Directory {
     ) -> Result<InUse, StoreFailure> {
         let names = self.files.names(folder).map_err(refused(folder))?;
         let Some(last) = series.last(&names) else {
-            let first = path_of(folder, &series.name(1))?;
             // The company has one from the beginning, and nobody ever takes it away.
-            return match series {
-                Series::Company => Err(damaged(first.as_str())),
-                Series::Person => Ok(InUse::ToMake(first)),
-            };
+            if series == Series::Company {
+                return Err(damaged(path_of(folder, &series.name(1))?.as_str()));
+            }
+            return Ok(InUse::ToFollow(folder.to_owned(), series));
         };
         let path = path_of(folder, &series.name(last))?;
-        let next = path_of(folder, &series.name(last.saturating_add(1)))?;
         Ok(match self.stored_key(state, &path)? {
-            Some(StoredKey::Wrapped(wrapped)) if !is_old(&wrapped.born, &self.clock.now()) => {
+            Some(StoredKey::Wrapped(wrapped)) if is_of_now(&wrapped.born, &self.clock.now()) => {
                 InUse::Open(self.open_first_level(&path, &wrapped)?)
             }
-            _ => InUse::ToMake(next),
+            _ => InUse::ToFollow(folder.to_owned(), series),
         })
+    }
+
+    /// The path of a new key of a series. The number of one that was lost is not given again: whoever puts its file back
+    /// loses nothing (FMT-5.8).
+    fn next_path(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+        folder: &str,
+        series: Series,
+    ) -> Result<KeyPath, StoreFailure> {
+        let (mut names, refused) = self.known_names(folder)?;
+        refused.map_or(Ok(()), Err)?;
+        let last = reading::keys_of_last_batch(&self.files, stream);
+        let last = last.map_err(|unread| state.streams.unread(stream, unread))?;
+        names.extend(names_in(folder, &last));
+        let last = series.last(&names).unwrap_or_default();
+        path_of(folder, &series.name(last.saturating_add(1)))
+    }
+
+    /// The names of the keys of a folder, also of those that are not there and that another one names as the one that wraps
+    /// it; and the first one that the disk refuses to read, if there is one.
+    fn known_names(
+        &self,
+        folder: &str,
+    ) -> Result<(Vec<String>, Option<StoreFailure>), StoreFailure> {
+        let mut names = self.files.names(folder).map_err(refused(folder))?;
+        let (mut wrappers, mut told) = (Vec::new(), None);
+        for path in names.iter().filter_map(|name| layout::key(folder, name)) {
+            match keys::read(&self.files, &path) {
+                Ok(Some(StoredKey::Wrapped(Wrapped {
+                    by: Wrapper::Key(above),
+                    ..
+                }))) => wrappers.push(above),
+                Ok(_) | Err(StoreFailure::Damaged(_)) => {}
+                Err(refused) => told = told.or(Some(refused)),
+            }
+        }
+        names.extend(names_in(folder, &wrappers));
+        Ok((names, told))
     }
 
     fn find_key(&self, state: &mut State, path: &KeyPath) -> Result<Found, StoreFailure> {
@@ -199,8 +235,10 @@ impl Directory {
             return self.open_first_level(path, &wrapped).map(Found::Open);
         };
         // Nobody opens it without the one above.
-        let Some(StoredKey::Wrapped(stored)) = self.stored_key(state, above)? else {
-            return Ok(Found::Destroyed);
+        let stored = match self.stored_key(state, above)? {
+            None => return was_destroyed(above).map(|()| Found::Destroyed),
+            Some(StoredKey::Destroyed) => return Ok(Found::Destroyed),
+            Some(StoredKey::Wrapped(stored)) => stored,
         };
         let above = self.open_first_level(above, &stored)?;
         let key = wrapped.open(path, &above.key);
@@ -250,13 +288,17 @@ impl Directory {
         state: &mut State,
         key: &PersonalKey,
     ) -> Result<(), StoreFailure> {
-        let folder = layout::keys(&key.person);
-        let mut names = match &key.thing {
-            Some(thing) => vec![thing.as_str().to_owned()],
-            None => self.files.names(&folder).map_err(refused(&folder))?,
+        let folder = layout::keys(key.person());
+        let (mut names, refused) = match key.thing() {
+            Some(thing) => (vec![thing.as_str().to_owned()], None),
+            None => self.known_names(&folder)?,
         };
+        // One that is not known takes its place too: if it was lost, whoever puts it back opens nothing.
+        if key.thing().is_none() && Series::Person.last(&names).is_none() {
+            names.push(Series::Person.name(1));
+        }
         names.sort_by_key(|name| Series::Person.number(name).is_none());
-        let mut destroyed = Ok(());
+        let mut destroyed = refused.map_or(Ok(()), Err);
         for path in names.iter().filter_map(|name| layout::key(&folder, name)) {
             destroyed = destroyed.and(self.destroy_one(state, &path));
         }
@@ -297,4 +339,25 @@ impl Directory {
 /// No owner and no name make a path that is not of a key.
 fn path_of(folder: &str, name: &str) -> Result<KeyPath, StoreFailure> {
     layout::key(folder, name).ok_or(StoreFailure::Unavailable)
+}
+
+/// The names of those of these keys that are of a folder.
+fn names_in(folder: &str, keys: &[KeyPath]) -> Vec<String> {
+    let places = keys.iter().map(place_of_key);
+    let inside = places.filter(|(one, _)| *one == folder);
+    inside.map(|(_, name)| name.to_owned()).collect()
+}
+
+/// That a key that is not there was destroyed: only that of a thing is ever taken away.
+///
+/// # Errors
+///
+/// It is one that stays, so it is missing (FMT-5.8).
+fn was_destroyed(path: &KeyPath) -> Result<(), StoreFailure> {
+    let (folder, name) = place_of_key(path);
+    if folder == KEYS_OF_NOBODY || Series::Person.number(name).is_some() {
+        Err(damaged(path.as_str()))
+    } else {
+        Ok(())
+    }
 }

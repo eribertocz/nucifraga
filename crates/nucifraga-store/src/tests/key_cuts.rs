@@ -16,7 +16,7 @@ use super::owned::{
 };
 use crate::layout::KeyPath;
 use crate::summed::content;
-use crate::{Directory, SystemDisk};
+use crate::{Directory, Disk, SystemDisk};
 
 /// What somebody asks for, in this order: things that are born, a key that is destroyed, its stream that is deleted, one who
 /// comes late, and a person who goes and comes back.
@@ -187,20 +187,23 @@ fn eng_1_15_what_was_confirmed_opens_and_what_was_destroyed_does_not_after_a_cut
     }
 }
 
-/// The next process begins over what the killed one left without flushing, and then the power is cut.
+/// The next process begins over what the killed one left without flushing, and then the power is cut. The beginning of a
+/// storage is cut in `cuts`.
 #[test]
 fn eng_1_15_the_same_after_a_killed_process_and_a_cut_while_the_next_one_starts() {
     for calls in 0.. {
         let mut is_open = false;
         for again in 0.. {
             let scratch = Scratch::new();
-            let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+            let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+            drop(open_on(scratch.path(), disk.clone()));
+            disk.put(Fault::Cut(calls));
             let admitted = write(scratch.path(), &disk);
             if !disk.failed() {
                 return;
             }
-            // Each third call: the starts are long, and each cut of the first one meets all of them in turn.
-            disk.put(Fault::Cut(again * 3 + calls % 3));
+            // Each sixth call: the starts are long, and each cut of the first one meets all of them in turn.
+            disk.put(Fault::Cut(again * 6 + calls % 6));
             is_open |= open_as(scratch.path(), disk.clone(), super::invented::KEY, TODAY).is_ok();
             let found = disk.after_a_cut(scratch.path(), Left::Some(1));
             check(
@@ -461,28 +464,60 @@ fn eng_1_4_without_random_bytes_nothing_is_written_with_a_key() {
     }
 }
 
-/// Looking at the key, closing and writing are one act. Whoever wins, nothing that is written can be read afterwards.
+/// Looking at the key, closing and writing are one act: once it is destroyed, no event more is written, not even by whoever
+/// had looked at the key before.
 #[test]
 fn fmt_5_8_a_key_is_not_destroyed_while_somebody_writes_with_it() {
-    for _ in 0..20 {
+    for _ in 0..50 {
         let scratch = Scratch::new();
-        let store = open_on(scratch.path(), SystemDisk);
-        let both = std::sync::Barrier::new(2);
-        std::thread::scope(|threads| {
+        let store = open_on(
+            scratch.path(),
+            ForgetfulDisk::over(scratch.path(), Fault::None),
+        );
+        let has_begun = std::sync::Barrier::new(2);
+        let count = || said(&store, "c1").unwrap().len();
+        let when_destroyed = std::thread::scope(|threads| {
             threads.spawn(|| {
-                both.wait();
                 for after in 0.. {
                     match append(&store, "c1", after, &talk(), "a").unwrap() {
+                        Appended::Written(_) if after == 0 => drop(has_begun.wait()),
                         Appended::Written(_) => {}
                         answer => return assert_eq!(answer, Appended::KeyDestroyed),
                     }
                 }
             });
-            threads.spawn(|| {
-                both.wait();
-                store.destroy(&ana(Some("c1"))).unwrap();
-            });
+            has_begun.wait();
+            store.destroy(&ana(Some("c1"))).unwrap();
+            count()
         });
-        assert!(said(&store, "c1").unwrap().iter().all(Option::is_none));
+        assert_eq!(count(), when_destroyed);
+    }
+}
+
+/// It is looked at before the start, which would take it away.
+#[test]
+fn fmt_5_8_another_name_of_a_destroyed_key_is_no_longer_on_disk_or_it_is_told() {
+    let scratch = Scratch::new();
+    let store = open_on(scratch.path(), SystemDisk);
+    written(&store, "c1", 0, &talk(), "a");
+    let copy = scratch.path().join("keys/ana/.tmp-1");
+    fs::copy(scratch.path().join("keys/ana/c1"), &copy).unwrap();
+    drop(store);
+    for thing in [Some("c1"), None] {
+        // It appears once the storage is open.
+        let kept = fs::read(&copy).unwrap();
+        fs::remove_file(&copy).unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let store = open_on(scratch.path(), disk.clone());
+        disk.flush(disk.create(&copy, &kept).unwrap()).unwrap();
+        disk.flush_folder(copy.parent().unwrap()).unwrap();
+        disk.put(Fault::Denied(".tmp-1"));
+        let refused = StoreFailure::Refused(crate::layout::path("keys/ana/.tmp-1"));
+        assert_eq!(store.destroy(&ana(thing)), Err(refused));
+        disk.put(Fault::None);
+        store.destroy(&ana(thing)).unwrap();
+        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+        assert!(!found.path().join("keys/ana/.tmp-1").exists());
+        fs::write(&copy, kept).unwrap();
     }
 }

@@ -80,7 +80,7 @@ impl Everything {
     fn take_key(&mut self, owner: &Owner) -> Key {
         match owner {
             Owner::Person(key) if self.destroyed.contains(key) => return Key::Destroyed,
-            Owner::Person(key) if key.thing.is_some() => {
+            Owner::Person(key) if key.thing().is_some() => {
                 self.made.insert(key.clone());
             }
             _ => {}
@@ -170,10 +170,13 @@ impl<C: Clock> Store for MemoryStore<C> {
                 }
             }
         }
-        if key.thing.is_some() {
+        if key.thing().is_some() {
             kept.destroyed.insert(key.clone());
         } else {
-            let made = kept.made.iter().filter(|made| made.person == key.person);
+            let made = kept
+                .made
+                .iter()
+                .filter(|made| made.person() == key.person());
             let mut made: BTreeSet<PersonalKey> = made.cloned().collect();
             kept.destroyed.append(&mut made);
         }
@@ -201,8 +204,8 @@ fn name_of(blob: Blob<'_>) -> Hash {
         Owner::Nobody => String::new(),
         Owner::Company => "company".to_owned(),
         Owner::Person(key) => {
-            let thing = key.thing.as_ref().map_or("", |thing| thing.as_str());
-            format!("{}/{thing}", key.person.as_str())
+            let thing = key.thing().map_or("", |thing| thing.as_str());
+            format!("{}/{thing}", key.person().as_str())
         }
     };
     Hash::of_bytes(&[owner.as_bytes(), b"\n", blob.content].concat())
@@ -212,6 +215,6 @@ fn name_of(blob: Blob<'_>) -> Hash {
 fn is_closed_by(owner: &Owner, key: &PersonalKey) -> bool {
     match owner {
         Owner::Nobody | Owner::Company => false,
-        Owner::Person(own) => own == key || (own.person == key.person && key.thing.is_none()),
+        Owner::Person(own) => own == key || (own.person() == key.person() && key.thing().is_none()),
     }
 }

@@ -60,7 +60,7 @@ fn bodies(store: &Directory, stream: &StreamName) -> Vec<StoredEventBodyClear> {
         .into_iter();
     let bodies = events.map(|event| match event.body {
         Content::Readable(body) => body,
-        Content::Destroyed => panic!("its key is there"),
+        _ => panic!("its key is there"),
     });
     bodies.collect()
 }
@@ -140,10 +140,8 @@ fn write_ours(folder: &Path) {
     // Of the seals, which are signed there.
     let public = place_of("model").join("outside.audit.pub");
     fs::copy(public, folder.join("outside.audit.pub")).unwrap();
-    let owner = Owner::Person(PersonalKey {
-        person: ana_as_named_by(&store),
-        thing: Some(talk().id),
-    });
+    let key = PersonalKey::new(ana_as_named_by(&store), Some(talk().id));
+    let owner = Owner::Person(key.unwrap());
     for (stream, owner) in [
         (talk(), owner),
         (stream(StreamKind::Authority, "_"), Owner::Nobody),
@@ -178,8 +176,10 @@ fn write_ours(folder: &Path) {
 /// The person of the model, with the key `names` of this storage (FMT-3.1).
 fn ana_as_named_by(store: &Directory) -> Identifier {
     let path = crate::layout::key("keys/_", "names").unwrap();
-    let names = store.key_to_open(&mut store.state(), &path);
-    let names = hmac::Key::new(hmac::HMAC_SHA256, names.unwrap().unwrap().key.bytes());
+    let Content::Readable(names) = store.key_to_open(&mut store.state(), &path).unwrap() else {
+        panic!("every storage has it")
+    };
+    let names = hmac::Key::new(hmac::HMAC_SHA256, names.key.bytes());
     let person = hmac::sign(&names, b"https://id.example.com\0ana");
     let digits = person.as_ref().iter().take(16);
     let digits: String = digits.map(|byte| format!("{byte:02x}")).collect();

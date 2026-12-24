@@ -18,8 +18,8 @@ use crate::keys::DataKey;
 use crate::layout::{self, KeyPath, damaged};
 use crate::reading;
 
-/// The keys of what is read in one call, each one opened once. One that was destroyed is nothing.
-type Opened = BTreeMap<KeyPath, Option<DataKey>>;
+/// The keys of what is read in one call, each one opened once.
+type Opened = BTreeMap<KeyPath, Content<DataKey>>;
 
 impl Store for Directory {
     fn read(&self, stream: &StreamName, after: Known) -> Result<Vec<Event>, StoreFailure> {
@@ -41,7 +41,7 @@ impl Store for Directory {
         if end.last != batch.after {
             return Ok(Appended::EndsElsewhere);
         }
-        let key = self.key_to_write(&mut state, &batch.owner, key, need)?;
+        let key = self.key_to_write(&mut state, stream, key, need)?;
         let signature = Signature {
             at: self.clock.now(),
             replica: self.replica.clone(),
@@ -65,7 +65,7 @@ impl Store for Directory {
         };
         // Nobody writes in a stream that is damaged.
         self.end_to_write(&mut state, blob.stream)?;
-        let key = self.key_to_write(&mut state, blob.owner, key, need)?;
+        let key = self.key_to_write(&mut state, blob.stream, key, need)?;
         let stored = close_blob(&*self.files.randomness, key.as_ref(), blob.content)?;
         let name = self.keep_stored(&mut state, blob.stream, need, &stored)?;
         Ok(Kept::As(name))
@@ -86,8 +86,11 @@ impl Store for Directory {
             return Ok(Some(Content::Readable(content.to_vec())));
         };
         Ok(Some(match self.key_to_open(&mut state, &path)? {
-            Some(key) => Content::Readable(open_blob(&key, content).ok_or_else(wrong)?),
-            None => Content::Destroyed,
+            Content::Readable(key) => {
+                Content::Readable(open_blob(&key, content).ok_or_else(wrong)?)
+            }
+            Content::Destroyed => Content::Destroyed,
+            Content::Damaged(path) => Content::Damaged(path),
         }))
     }
 
@@ -110,15 +113,16 @@ impl Directory {
                 if !keys.contains_key(&body.key) {
                     keys.insert(body.key.clone(), self.key_to_open(state, &body.key)?);
                 }
-                match keys.get(&body.key).and_then(Option::as_ref) {
-                    None => Content::Destroyed,
-                    Some(key) => {
+                match keys.get(&body.key) {
+                    Some(Content::Readable(key)) => {
                         let opened = open_event(key, (stream, event.n), &body);
                         Content::Readable(opened.ok_or_else(|| {
                             let unread = reading::does_not_open(&self.files, stream, event.n);
                             state.streams.unread(stream, unread)
                         })?)
                     }
+                    Some(Content::Damaged(path)) => Content::Damaged(path.clone()),
+                    Some(Content::Destroyed) | None => Content::Destroyed,
                 }
             }
         };
