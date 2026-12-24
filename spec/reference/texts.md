@@ -9,11 +9,11 @@ shows them first. One that is needed and is not here, in a sketch or in a rule i
 
 ## TXT-1 Rules
 
-- **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end.
+- **TXT-1.1.** An error has three parts, `happened`, `not_done` and `next`, which are `message`, `did_not_happen` and `what_to_do` of `nucifraga.error`. In a `nucifraga.report`, `message` is the first two, one after the other. Without `--json`, each finding is one line with its code and the three parts; then the notes; and last, the sentence of the end. A report has the first 1,000 findings, and {count} in the sentence of the end counts all of them; of more than 1,000 notes, the first ones and `notes.more`.
 - **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key, **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, and `storage.path`. An answer of HTTP never has them. {undo} and {keep} are the whole order of STO-4.10, with its `--config`, ready to be copied.
 - **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
 - **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
-- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
+- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number, `U+001B`. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
 
 ## TXT-2 Errors of 0.1
 
@@ -36,6 +36,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_COMMAND`, unknown | happened | The command {command} does not exist. | La orden {command} no existe. |
 | | not_done | Nothing was done. | No se hizo nada. |
 | | next | Did you mean {near}? These are the commands: {commands}. | ¿Quiso decir {near}? Estas son las órdenes: {commands}. |
+| `NUC_DEL_COMMAND`, none | happened | No command was given. | No se indicó ninguna orden. |
+| | not_done | Nothing was done. | No se hizo nada. |
+| | next | These are the commands: {commands}. | Estas son las órdenes: {commands}. |
 | `NUC_DEL_COMMAND`, form | happened | The command {command} is not written that way. | La orden {command} no se escribe así. |
 | | not_done | Nothing was done. | No se hizo nada. |
 | | next | Write it like this: {form}. | Escríbala así: {form}. |
