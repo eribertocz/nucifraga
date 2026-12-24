@@ -69,6 +69,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_CONFIGURATION`, secret file | happened | The file of {key} cannot be read, or does not have the expected form. | El archivo de {key} no se puede leer, o no tiene la forma esperada. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
 | | next | Check that it exists, that the account of Nucifraga can read it and that it was not cut. | Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no está cortado. |
+| `NUC_DEL_CONFIGURATION`, network disk | happened | The folder of {key} is on a disk of the network. | La carpeta de {key} está en un disco de red. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Give a folder on a disk of this computer. A disk of the network does serve for the backups. | Indique una carpeta en un disco de esta computadora. Un disco de red sí sirve para las copias de seguridad. |
 | `NUC_DEL_CONFIGURATION`, together | happened | {key} and {other} do not agree. | {key} y {other} no concuerdan. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
 | | next | {reason} | {reason} |

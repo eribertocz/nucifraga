@@ -21,7 +21,7 @@ State the order in which it is built, what each version gives and what it waits 
 | 0.9 | Investigation | Ask "why": where, compared with what is usual, and grades. Of the data it knows only the freshness, and says so | — |
 | 0.10 | Projection | Ask "what will happen" and "what if" | — |
 | 0.11 | Mergus | Know why a load failed, also with Mergus alone on one computer (IDN-5) | Mergus 0.10 (its local door); REQ-1.8 |
-| 0.12 | Specialist | Receive SQL, Polars, TOML and YAML written and corrected, as a file to apply, with exams against the real modules | Mergus 0.13 (trial on a branch and review); REQ-1.7 to try without asking; REQ-1.14 to read the project |
+| 0.12 | Specialist | Receive SQL, Polars, TOML and YAML written and corrected, as a file to apply, with exams against the real modules | Mergus 0.13 (trial on a branch and review); REQ-1.7, beside `ornis` with REQ-5.27 (its second point), to try without asking; REQ-1.14 to read the project |
 | 0.13 | Dashboards | Have a dashboard prepared in Ceyx | Ceyx 0.15 (2027-02-22, estimated by Ceyx); REQ-4.12, REQ-4.25, REQ-5.22, REQ-5.27 (its second point) |
 | 0.14 | Guest and first changes | Use it inside Ceyx; approve with one sheet what Ceyx already opens to a program, and have it done. Publishing a dashboard is finished in Ceyx until 0.20 (REQ-4.4) | Ceyx 0.17 (2027-03-04, estimated by Ceyx); REQ-4.6, REQ-4.7, REQ-4.1 |
 | 0.15 | Memory | Record decisions with what is expected; own words; crafts | — |
@@ -65,6 +65,7 @@ State the order in which it is built, what each version gives and what it waits 
 | Mergus | 0.13 | 2027-01-15 | 0.12 | 0.12 waits |
 | Mergus | 1.1, 1.2 | None yet | 0.18 on its screens; 0.19 from another machine | Only in our panel; the command is shown |
 | Mergus | 1.4 | None yet | 0.20 | Its administration is a guide |
+| Ceyx | 0.3.0 | Released | 0.3, only its document `ceyx.design_tokens`, which is copied (PCE-1.6) | Nothing: it is published |
 | Ceyx | 0.15 | 2027-02-22 | 0.13 | 0.13 waits |
 | Ceyx | 0.17 | 2027-03-04 | 0.14 | 0.14 waits |
 | Ceyx | 0.20 | 2027-03-19 | 0.18 on its screens | Only in our panel |
