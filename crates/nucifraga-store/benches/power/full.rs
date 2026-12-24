@@ -42,14 +42,21 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
 
     let stream = storage::stream(0)?;
     let keep = |room| directory.keep(&stream, room, &vec![1; LARGE]);
-    if keep(Room::Common).is_ok() || storage::append(&directory, 0, 1, Room::Common).is_ok() {
-        return Err("a full disk took what is not of the last acts".into());
+    if keep(Room::Common).is_ok() {
+        return Err("a full disk took something large that is not of the last acts".into());
     }
+    // Something small may still have a place: NTFS keeps it in the table of its files. Then it has to be there.
+    let after = match storage::append(&directory, 0, 1, Room::Common) {
+        Ok(()) => 2,
+        Err(_) => 1,
+    };
+    println!("the full disk has {after} events of 2");
+    storage::has_events(&directory, 0, after)?;
     // Before anything is released, because some systems may need room to take something away.
     let deleted = directory.delete(&storage::stream(OTHER)?);
     deleted.map_err(|failure| format!("{failure:?}"))?;
     keep(Room::LastActs).map_err(|failure| format!("{failure:?}"))?;
-    storage::append(&directory, 0, 1, Room::LastActs)?;
+    storage::append(&directory, 0, after, Room::LastActs)?;
     // Until the last acts have no more room either.
     let mut streams = 1;
     while storage::append(&directory, streams, 0, Room::LastActs).is_ok() {

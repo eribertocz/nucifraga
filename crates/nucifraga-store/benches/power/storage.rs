@@ -101,6 +101,18 @@ impl Act {
     }
 }
 
+/// Looks at whether a stream has these events and no more.
+pub(crate) fn has_events(directory: &Directory, place: usize, count: i64) -> Outcome<()> {
+    let events = directory
+        .read(&stream(place)?, Known::Nothing)
+        .map_err(|failure| format!("{failure:?}"))?;
+    if events.last().is_some_and(|event| event.n.get() == count) {
+        Ok(())
+    } else {
+        Err(format!("the stream has {} events, and not {count}", events.len()).into())
+    }
+}
+
 /// Writes an event after the one with this number.
 pub(crate) fn append(directory: &Directory, place: usize, after: i64, room: Room) -> Outcome<()> {
     let after = match after {
