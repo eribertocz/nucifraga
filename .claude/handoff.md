@@ -8,8 +8,9 @@ Nothing. There is no code.
 
 ## What comes
 
-0.1, Foundations: `plans/0.1.md`, with its eight issues by area. It waits for the maintainer to approve the
-specification and the plan. No issue is open for it.
+0.1, Foundations: `plans/0.1.md`, approved by the maintainer on 2026-12-24. Its eight issues are #3 to #10, A to H, in
+the order of the plan. #3 begins when the change that completes the list of FLU-3.5 is merged. When it ends, the author completes
+`CONTRIBUTING.md` (ENG-2.3).
 
 ## Neighbors
 
