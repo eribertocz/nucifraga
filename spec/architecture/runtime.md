@@ -49,12 +49,13 @@ No lease or clock prevents that. The module that receives the change must be abl
 | `none` | The module offers neither |
 
 - **RUN-3.2.** The order is always: record the intent with its guard; call; record the outcome.
-- **RUN-3.3.** After an intent without an outcome, the replica that continues asks the module. "Done" is recorded as done. "Not done" is trusted as final only with guard `key` or `expected_state`; the same call, with the same guard, may then be sent again. With `key`, this holds only while the module still keeps it, counted from the intent with an hour of margin. Later, "not done" means what RUN-3.4 says.
+- **RUN-3.3.** After an intent without an outcome, the replica that continues asks the module. "Done" is recorded as done. (What `expected_state` asks of the module is in RUN-3.9.) "Not done" is trusted as final only with guard `key` or `expected_state`; the same call, with the same guard, may then be sent again. With `key`, this holds only while the module still keeps it, counted from the intent with an hour of margin. Later, "not done" means what RUN-3.4 says.
 - **RUN-3.4.** With guard `none`, "not done" means only "not yet". The proposal becomes `unknown`, nothing is sent again, and a person is told exactly what to look at. It is never presented as done or as failed.
 - **RUN-3.5.** A capability with guard `none` is never covered by a mandate, unless the registry marks it as harmless to repeat, which is decided when the capability is added.
 - **RUN-3.6.** The protocol of RUN-2 and RUN-3 has an executable model that explores every order of calls, pauses, crashes and losses within stated bounds. It runs in CI, and a change to these rules starts by changing the model.
 - **RUN-3.7.** Calls of level `observe` and `prepare` are retried at most 3 times with growing, jittered waits, only on errors the module marks as transient.
 - **RUN-3.8.** A change that replaces something that another person may have edited needs `expected_state`; `key` alone prevents repetition, not overwriting. Without it, the capability counts as guard `none` for its risk (APR-6.4).
+- **RUN-3.9.** **A state that can come back is not a guard.** `expected_state` counts only if the identifier of the state is never repeated, such as a number that only grows. Where it is calculated from the content, undoing gives back the same one, and a call that was asleep would be accepted again: there the capability needs `key` too, or counts as `none`. The registry says which it is. `models/effect_protocol.py` includes the person who undoes meanwhile.
 
 ## RUN-4 Order, stop and resume
 

@@ -117,6 +117,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_LOCKED`, restore | happened | A restore was left half done. | Una restauración quedó a medias. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Start Nucifraga, which finishes it, or repeat the restore with the same backup. Then try again. | Inicie Nucifraga, que la termina, o repita la restauración con la misma copia. Después inténtelo de nuevo. |
+| `NUC_STO_LOCKED`, restored before | happened | There is already a restore, and what there was before it is still kept. | Ya hay una restauración, y todavía se conserva lo que había antes. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | To go back, use --undo. To keep what was restored, --keep. To restore another backup over it, --again: what there was at first stays kept. | Para volver atrás, use --undo. Para quedarse con lo restaurado, --keep. Para restaurar otra copia encima, --again: lo que había al principio se conserva. |
 | `NUC_STO_LOCKED` | happened | Another Nucifraga is using the same data. | Otro Nucifraga está usando los mismos datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Wait until it ends, or stop it, and try again. | Espere a que termine, o deténgalo, e inténtelo de nuevo. |
@@ -178,7 +181,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `restore.damaged` | This was already damaged in the backup: {path}. It stays closed. | Esto ya estaba dañado en la copia: {path}. Queda cerrado. |
 | `notes.more` | There are {count} more like these. | Hay {count} más como estos. |
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
-| `restore.kept` | What there was before is kept in the folder {path} until Nucifraga starts well. | Lo que había antes se conserva en la carpeta {path} hasta que Nucifraga se inicie bien. |
+| `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run nucifraga restore --undo. If it is, nucifraga restore --keep frees that space. | Lo que había antes se conserva en {path} y ocupa {size}. Si no es la copia correcta, ejecute nucifraga restore --undo. Si lo es, nucifraga restore --keep libera ese espacio. |
+| `restore.undone` | What there was before the restore is back. | Volvió lo que había antes de la restauración. |
+| `restore.accepted` | The restored state stays, and the one before was deleted. | Queda lo restaurado, y se borró lo anterior. |
 | `restore.apart` | It was restored apart, in {path}. The one in use was not touched. | Se restauró aparte, en {path}. La que está en uso no se tocó. |
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
 
@@ -206,7 +211,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `audit.outside_copy` | 0.2 | A table with path, or with s3 | Una tabla con path, o con s3 |
 | `language` | 0.1 | es or en | es o en |
 | `time_zone` | 0.4 | A name such as Europe/Madrid, or UTC | Un nombre como Europe/Madrid, o UTC |
-| `identity.mode` | 0.3 | provider or local | provider o local |
+| `identity.mode` | 0.3 | provider; from 0.11, also local | provider; desde la 0.11, también local |
 | `identity.issuers` | 0.3 | One or more tables, each with id, issuer, client_id and client_secret | Una o más tablas, cada una con id, issuer, client_id y client_secret |
 | `identity.role_mapping` | 0.3 | For each group, one of the names of roles | Para cada grupo, uno de los nombres de roles |
 | `modules.accipiter` | 0.6 | A table with address | Una tabla con address |

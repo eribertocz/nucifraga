@@ -11,13 +11,14 @@ D,A,I,S,N="person's device","administrator's device",'sign-in provider','service
 AS_PERSON=[{D},{'recovery code',I},{A,I},{'machine',I},{S,N}]
 RULES={
  'Approve a high risk as another person':AS_PERSON,
- 'An auditor accepts a false approval':AS_PERSON,
+ 'An auditor accepts a false approval of high risk':AS_PERSON,
+ 'The same, of medium or low risk, which the service signs (FMT-2.4)':[{S},{D},{I}],
  'Make a change of medium or low risk without that person':[{D},{I},{S,N}],
  'The same, "no act"':[{D},{I},{S}],
  'Make a change of high risk that the module does not check':AS_PERSON,
  'The same, "no act" ':AS_PERSON+[{S}],
  'Make a `reserved` change, which the module checks':AS_PERSON,
- 'Govern the policy as a new administrator':[{A},{'machine',I},{S,N}],
+ 'Govern the policy as a new administrator':[{A},{'recovery code',I},{'machine',I},{S,N}],
  'Read what is kept':[{S},{'host'},{I},{D},{'storage','installation key'}],
  'Read a locked conversation':[{D},{S,N}],
  'Cut or rewrite the record unnoticed':[{'outside copy',S},{'outside copy','storage','signing key'}]}

@@ -24,7 +24,7 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 | **THR-3.2** | Hidden text steers a decision without its words appearing in it | What a branch produces is as suspect as what decided it, also in later revisions | FLW-2.5, PLA-4.6 |
 | **THR-3.3** | Taking data out through a link, an image, a mail | There is no such exit; code is tried only without network | FLW-2.3, FLW-3.4, APR-3.5 |
 | **THR-3.4** | Taking data out through the AI provider | Gate by class; closed list of addresses | MOD-5, THR-4.1 |
-| **THR-3.5** | A false figure or a wrong direction | The sentences with figures are of the kernel; the rest is marked as not verified | EVD-3.9 |
+| **THR-3.5** | A false figure or a wrong direction | The sentences of an answer are of the kernel; what the AI writes freely goes apart and marked | EVD-3.9 |
 | **THR-3.6** | Deceiving whoever approves | The kernel describes the change | APR-6 |
 | **THR-3.7** | A name that looks like another (letters of other alphabets, invisible characters) | They are shown, and the target is told apart by its place and identifier | THR-4.4 |
 | **THR-3.8** | Tiring whoever approves until they accept everything | Limits, one summary, no slicing | APR-5, APR-1.7 |
@@ -94,13 +94,14 @@ person (IDN-3.6). That of `ornis` asks for the passkey each time, except for a m
 | Harm | What must fall |
 |---|---|
 | Approve a high risk as another person | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
-| An auditor accepts a false approval | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
+| An auditor accepts a false approval of high risk | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
+| The same, of medium or low risk, which the service signs (FMT-2.4) | sign-in provider; or service; or person's device |
 | Make a change of medium or low risk without that person | sign-in provider; or person's device; or service + a person signing now |
 | The same, "no act" | sign-in provider; or service; or person's device |
 | Make a change of high risk that the module does not check | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
 | The same, "no act" | service; or person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device |
 | Make a `reserved` change, which the module checks | person's device; or machine + sign-in provider; or recovery code + sign-in provider; or sign-in provider + administrator's device; or service + a person signing now |
-| Govern the policy as a new administrator | administrator's device; or machine + sign-in provider; or service + a person signing now |
+| Govern the policy as a new administrator | administrator's device; or machine + sign-in provider; or recovery code + sign-in provider; or service + a person signing now |
 | Read what is kept | host; or sign-in provider; or service; or person's device; or storage + installation key |
 | Read a locked conversation | person's device; or service + a person signing now |
 | Cut or rewrite the record unnoticed | service + outside copy; or storage + signing key + outside copy |

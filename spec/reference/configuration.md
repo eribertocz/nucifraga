@@ -17,7 +17,7 @@ State every key that the administrator writes before the start. What is governed
 
 | Key | Default | Meaning |
 |---|---|---|
-| `server.address` | required | Public address |
+| `server.address` | required | Public address. In the mode `local` it is `http://nucifraga.localhost` with its port (IDN-5.8), from 0.11 |
 | `server.previous_address` | none | The one before, for 30 days (APR-4.17) |
 | `server.listen_address`, `server.listen_port` | `127.0.0.1`, `47403` | Where it listens |
 | `server.tls_certificate`, `server.tls_key` | none | Own certificate and its key; both or neither (DEL-4.3) |

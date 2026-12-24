@@ -108,7 +108,7 @@ State the shape of Nucifraga, its components, the direction of dependencies and 
   1. nothing of level `change` or `reserved` happens without a permit;
   2. an approved change happens at most once, wherever the module offers a guard;
   3. no value read for one person reaches another;
-  4. no figure is shown without evidence;
+  4. no answer or notice has a figure without evidence, and what the AI writes freely is never shown as one (EVD-3.8);
   5. every plan ends within its limits.
 - **ARC-5.2.** Each invariant has three independent checks: the type system or the build where it can express it; a property test or an exhaustive model; and an attack suite in which the model is replaced by an adversary.
 - **ARC-5.3.** An invariant that cannot be checked is not promised.

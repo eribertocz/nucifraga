@@ -386,8 +386,8 @@ Written by `tools/index.py`. Do not edit it by hand.
 | EVD-3.5 | Causal words are allowed only from the grade that permits them (INV-2.4) | [`mind/evidence.md`](mind/evidence.md) |
 | EVD-3.6 | If a text fails twice, the kernel writes the answer with fixed sentences | [`mind/evidence.md`](mind/evidence.md) |
 | EVD-3.7 | Freshness, filters, partial data and the reading always accompany the figure | [`mind/evidence.md`](mind/evidence.md) |
-| EVD-3.8 | The words that carry judgment outside the places are not verified | [`mind/evidence.md`](mind/evidence.md) |
-| EVD-3.9 | A sentence with a figure is of the kernel | [`mind/evidence.md`](mind/evidence.md) |
+| EVD-3.8 | Where the AI writes freely | [`mind/evidence.md`](mind/evidence.md) |
+| EVD-3.9 | An answer has only sentences of the kernel | [`mind/evidence.md`](mind/evidence.md) |
 | EVD-4 | **Checking again** | [`mind/evidence.md`](mind/evidence.md) |
 | EVD-4.1 | Each figure opens its evidence with one touch | [`mind/evidence.md`](mind/evidence.md) |
 | EVD-4.2 | An answer can be checked outside Nucifraga | [`mind/evidence.md`](mind/evidence.md) |
@@ -861,7 +861,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | OPS-2.5 | What it aspires to | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3 | **Recovering** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.1 | What can be lost is what happened after the last backup, with a directory | [`engineering/operations.md`](engineering/operations.md) |
-| OPS-3.2 | To be working again after a restore of 10 GB in 500,000 objects | [`engineering/operations.md`](engineering/operations.md) |
+| OPS-3.2 | To be working again after a restore of 10 GB in 1,000,000 objects | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.3 | The administrator can rehearse a restore apart, with restore --to <empty place>, which… | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.4 | The guide has the steps for | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-4 | **Size** | [`engineering/operations.md`](engineering/operations.md) |
@@ -1068,6 +1068,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | REQ-4.23 | Work with the assistant on the same draft | [`requests.md`](requests.md) |
 | REQ-4.24 | Point and ask | [`requests.md`](requests.md) |
 | REQ-4.25 | Check a draft without one token for two modules | [`requests.md`](requests.md) |
+| REQ-4.26 | Say whether a count of what is affected is whole | [`requests.md`](requests.md) |
 | REQ-5.1 | Let a module act for a person, with only the permission of that act | [`requests.md`](requests.md) |
 | REQ-5.2 | A list of functions that a program can read | [`requests.md`](requests.md) |
 | REQ-5.7 | Read the installation by program | [`requests.md`](requests.md) |
@@ -1112,6 +1113,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | RUN-3.6 | The protocol of RUN-2 and RUN-3 has an executable model that explores every order of… | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-3.7 | Calls of level observe and prepare are retried at most 3 times with growing, jittered… | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-3.8 | A change that replaces something that another person may have edited needs expected_state | [`architecture/runtime.md`](architecture/runtime.md) |
+| RUN-3.9 | A state that can come back is not a guard | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-4 | **Order, stop and resume** | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-4.1 | Nodes whose inputs are ready run in parallel, at most 4 per mission [Default] | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-4.2 | A person can stop a mission at any instant | [`architecture/runtime.md`](architecture/runtime.md) |
@@ -1150,6 +1152,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-2.2 | A result larger than 1 MiB [Default] is never kept | [`architecture/storage.md`](architecture/storage.md) |
 | STO-2.3 | Prompts and raw model outputs are not kept, only their hashes and sizes, unless an… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-2.4 | What expires is divided by time | [`architecture/storage.md`](architecture/storage.md) |
+| STO-2.5 | A conversation closes after 30 days without anything new [Default] | [`architecture/storage.md`](architecture/storage.md) |
 | STO-3 | **Encryption** | [`architecture/storage.md`](architecture/storage.md) |
 | STO-3.1 | Every blob and event with content of a person is encrypted with AES-256-GCM under a… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-3.2 | Nonces are 96 random bits | [`architecture/storage.md`](architecture/storage.md) |

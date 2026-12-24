@@ -22,7 +22,7 @@ cannot grow by themselves.
 ## MND-2 Running under a mandate
 
 - **MND-2.1.** The kernel compares each execution with the mandate exactly as with an approval. What does not fit becomes an ordinary proposal.
-- **MND-2.2.** A mandate pauses by itself after 2 failures in a row, a result different from the one expected, a restore, or a new version of the module that changed the capability.
+- **MND-2.2.** A mandate pauses by itself after 2 failures in a row, a result different from the one expected, or a new version of the module that changed the capability.
 - **MND-2.3.** Each execution is told to its owner in one line a day in "For you", or at once when it fails.
 - **MND-2.4.** The owner and any administrator can stop one mandate, or all, with one act that needs no model and works with every model down.
 - **MND-2.5.** A trigger is a typed condition (PLA-5.3) on a watch or an event of a module, never text. The limits of an argument are written with the same conditions.
@@ -45,5 +45,5 @@ cannot grow by themselves.
 | 2 | A mandate for deleting for good or granting a role | Refused when created | MND-1.2 |
 | 3 | The owner is deactivated | No execution after its last token expires, one hour at most; the administrator is told | MND-1.4 |
 | 4 | "Stop all" with every model down | Works | MND-2.4 |
-| 5 | A restore | Every mandate is paused | MND-2.2 |
+| 5 | A restore | Every mandate ends and is offered again | STO-4.9 |
 | 6 | Two replicas start the last permitted use at once | One executes; the other proposes | MND-2.6 |

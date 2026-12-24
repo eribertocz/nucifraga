@@ -4,7 +4,7 @@
 
 **Influence.** Every plan of up to 3 steps over a small set of operations was run twice, changing only
 the hostile text. Following only the values that are copied, the hostile text changed the result
-and passed as clean in 1,558 of 12,688 plans, through branches. With FLW-2.5, in none.
+and passed as clean in 1,554 of 12,688 plans, through branches. With FLW-2.5, in none.
 
 **Record.** What passes unnoticed for somebody who controls the storage but not the key:
 

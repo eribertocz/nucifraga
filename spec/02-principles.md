@@ -7,7 +7,7 @@ specification defect: stop and report it.
 |---|---|---|---|
 | **PRI-1** | The model proposes, the kernel disposes | No output of a model reaches a module, a person's screen or storage as an effect except through the kernel's checks. | PLA, FLW, EVD |
 | **PRI-2** | Assume a hostile model | Every safety guarantee MUST hold when the model is controlled by an attacker. A prompt is never a safety control. | THR-2, TST-3 |
-| **PRI-3** | No number without evidence | A figure shown to a person comes from a receipt of Accipiter, a document of a module, or a calculation over them. A model never writes a figure. | EVD-3 |
+| **PRI-3** | No number without evidence | A figure shown to a person comes from a receipt of Accipiter, a document of a module, or a calculation over them. A model never writes one, and its free words are always apart and marked. | EVD-3 |
 | **PRI-4** | The person's own eyes | Every read and change uses the identity and permissions of the person served. Nucifraga holds no broader access to business data, and none of its own. | IDN-3 |
 | **PRI-5** | Parity of functions, not of authority | Every function a person has is in the parity ledger with a level and a way, and the goal is that Nucifraga does all of them. What changes is who gives the word: always a person. | CAP-3 |
 | **PRI-6** | A person gives the word | A change that affects others needs the approval of a person for that exact change, or a bounded mandate. Nucifraga never approves. | APR, MND |

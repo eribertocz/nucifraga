@@ -82,7 +82,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-3.15** | What is used and what is not | N, P | 0.17 | — | `accipiter#505` |
 | **REQ-3.16** | What is usual, already calculated | N, P | 0.18 | REQ-2.12 to leave out known events | `accipiter#505` |
 
-### Ceyx (21)
+### Ceyx (22)
 
 | # | Request | Kind | Needed for | After | Issue |
 |---|---|---|---|---|---|
@@ -107,6 +107,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-4.23** | Work with the assistant on the same draft | N, P | 0.14, not urgent | — | `ceyx#828` |
 | **REQ-4.24** | Point and ask | N, P | 0.14, not urgent | REQ-4.1 | `ceyx#828` |
 | **REQ-4.25** | Check a draft without one token for two modules | N, P | 0.13 | REQ-4.12 | `ceyx#828` |
+| **REQ-4.26** | Say whether a count of what is affected is whole | N, P | 0.13 | REQ-4.12 | — |
 
 ### Mergus (16)
 

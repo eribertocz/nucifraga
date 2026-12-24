@@ -28,14 +28,14 @@ State what an answer is made of and how the kernel prevents a false figure from 
 ## EVD-3 The verifier
 
 - **EVD-3.1.** The writer never writes a figure, a date, a name of the data or a direction. It chooses a sentence of the catalog (EVD-3.9), and the kernel fills its places from evidence: value, unit, rounding, name, "rose" or "fell".
-- **EVD-3.2.** The kernel refuses text with digits, number words or words of direction ("rose", "fell", "collapsed", "better") outside a place, in Spanish and English. This filter helps; what guarantees is EVD-3.9.
+- **EVD-3.2.** The kernel refuses text with digits, number words or words of direction ("rose", "fell", "collapsed", "better") outside a place, in Spanish and English. Before looking, the text is normalized (NFKC), and any character that Unicode counts as a number, of any alphabet, is refused. This filter helps with what is left free (EVD-3.8); in an answer what guarantees is EVD-3.9.
 - **EVD-3.3.** Superlatives and comparisons ("the highest", "more than") are places too, computed over the complete set.
 - **EVD-3.4.** Claims of one answer cannot contradict each other over the same quantity; two different figures for one thing are shown as a disagreement with both receipts.
 - **EVD-3.5.** Causal words are allowed only from the grade that permits them (INV-2.4). "Probably" and the like come from a closed table.
 - **EVD-3.6.** If a text fails twice, the kernel writes the answer with fixed sentences. There is always an answer, less elegant and equally true.
 - **EVD-3.7.** Freshness, filters, partial data and the reading always accompany the figure. They cannot be omitted by the writer.
-- **EVD-3.8.** The words that carry judgment outside the places are not verified. They are marked as written by the AI.
-- **EVD-3.9.** **A sentence with a figure is of the kernel.** Every sentence with a place comes from a closed set of sentences of the release, in which the metric, the period and the segment are also places. The AI chooses which and in what order. What it writes freely has no figure and carries the mark "Written by AI, not verified". This includes questions, progress and reasons of proposals.
+- **EVD-3.8.** **Where the AI writes freely:** a question to the person, the reason of a proposal, and an idea that the person asks for expressly. Nowhere else. It goes apart from every answer, never beside a figure, with the mark "Written by AI, not verified". Its words may still be false ("it sold half"): what is promised is that nobody can take them for a verified figure, and not that the filter stops them all.
+- **EVD-3.9.** **An answer has only sentences of the kernel.** Every sentence of an answer, a notice, a signal, an advice or the progress comes from a closed set of the release (EVD-6), in which the metric, the period and the segment are places. The AI chooses which and in what order, and writes none. `nucifraga.answer` has no field of free text.
 
 ## EVD-4 Checking again
 

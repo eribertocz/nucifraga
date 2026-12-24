@@ -14,7 +14,7 @@ in data can neither command nor escape.
 | Origin, from most to least trusted | Comes from |
 |---|---|
 | `system` | Constants of Nucifraga; codes of a contract |
-| `person` | The person's words or choices in this mission |
+| `person` | The person's words, and their choices among what Nucifraga offers; what is chosen keeps the origin of its text |
 | `platform` | Numbers, dates, booleans and identifiers a module issued |
 | `author` | Text by people who write models, dashboards or projects: names, descriptions, `ai_context` |
 | `model` | Anything a model produced |
@@ -45,7 +45,7 @@ in data can neither command nor escape.
 If every word of the data were written by an attacker and the model obeyed it, the attacker could
 make a mission read other things *inside* the envelope, waste its budget or write a poor
 explanation. It could not read what the person may not, send anything elsewhere, change anything
-unseen, or show a figure without evidence.
+unseen, or put in an answer a figure without evidence.
 
 ## Test cases
 

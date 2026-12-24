@@ -308,3 +308,18 @@ Those of the contract with guests should be decided before its 0.17.
 - It works the same with a provider that does give both audiences.
 
 **Without it.** Beside `ornis`, Nucifraga prepares dashboards that nobody has checked until the person opens them.
+
+### REQ-4.26 Say whether a count of what is affected is whole
+
+**Kind** N, P · **Needed for** 0.13 · **Touches** CON-16.12, CON-63.1 · **Used by** APR-3.4, APR-6.4 · **After** REQ-4.12
+
+**Problem.** The lists of what a change affects have only what the person may see, and do not say whether there is more. So nobody can know whether the count is whole.
+
+**Proposal.** Beside each list, a field that says `true` or `false`: this is all that is affected, or there is something that you may not see. It says neither how much nor what.
+
+**Accepted when**
+- A dashboard used by three places that the person sees, and by none other, answers `true`.
+- With one more that they do not see, it answers `false`, without its name or a number.
+- The person who cannot see the rest learns nothing else.
+
+**Without it.** Every change in a shared folder counts as high risk: the person signs with their passkey also to change a label, and ends up signing without reading.

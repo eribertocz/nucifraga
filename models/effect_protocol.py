@@ -8,15 +8,19 @@ import sys
 
 # state: stream, replicas((alive, pc, view)), inflight(attempt count), effects, crashes left
 def explore(guard, retry_when_unsure, attempts=2, crashes=2, fence=True):
-    init = ((), ((1, 'idle', 0), (1, 'idle', 0)), 0, 0, crashes)
+    # guard: False; True (the module never forgets it); 'content' (the state comes back when the person undoes, RUN-3.9)
+    init = ((), ((1, 'idle', 0), (1, 'idle', 0)), 0, 0, crashes, 0)
     seen, todo, worst, ends, stuck = {init: None}, deque([init]), 0, set(), 0
     bad = None
     def nxt(s):
-        st, rs, fl, ef, cr = s
+        st, rs, fl, ef, cr, un = s
+        if ef and not un: yield 'the person undoes', (st, rs, fl, ef, cr, 1)
+        for a, n in step(st, rs, fl, ef, cr, un): yield a, n + (un,)
+    def step(st, rs, fl, ef, cr, un):
         def rep(i, r): return tuple(r if j == i else x for j, x in enumerate(rs))
         def cas(view): return view == len(st) or not fence
         if fl:                                        # module receives or network loses
-            applied = ef if (guard and ef >= 1) else ef + 1
+            applied = ef if guard and ef >= 1 and not (guard == 'content' and un) else ef + 1
             yield 'arrive', (st, rs, fl - 1, applied, cr)
             yield 'lost', (st, rs, fl - 1, ef, cr)
         for i, (al, pc, v) in enumerate(rs):
@@ -55,7 +59,8 @@ def explore(guard, retry_when_unsure, attempts=2, crashes=2, fence=True):
 
 for name, g, r in (('A first draft: ask, then try again', False, True),
                    ('B ask; when unsure, stop and tell a person', False, False),
-                   ('C key or expected state checked by the module, then try again', True, True)):
+                   ('C key, or a state that never comes back, checked by the module, then try again', True, True),
+                   ('D a state that comes back when the person undoes', 'content', True)):
     n, w, e, t = explore(g, r)
     print(f'{name}\n  states {n}; most effects of one change: {w}; ends {e}')
     if t: print('  shortest failure:', ' -> '.join(t))

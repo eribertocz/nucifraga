@@ -2,6 +2,7 @@
 able to reach an exit or a target it must not? Checked against the truth (does the output change when
 the hostile text changes?), not against the labels themselves."""
 from itertools import product
+from zlib import crc32   # the hash of Python changes in each run
 # values: (content, tainted by the rule?, really depends on hostile text?)
 OPS=('copy','read','judge','branch')
 def run(plan,hostile,branch_rule):
@@ -11,7 +12,7 @@ def run(plan,hostile,branch_rule):
         x,y=vals[a],vals[b]
         if op=='copy': vals.append(x)
         if op=='read': vals.append((f'r({x[0]})',x[1]))                      # model reading a text
-        if op=='judge': vals.append((('person-target','other')[hash(x[0])%2],max(x[1],y[1])))
+        if op=='judge': vals.append((('person-target','other')[crc32(str(x[0]).encode())%2],max(x[1],y[1])))
         if op=='branch':                                                    # when x: constant A else constant B
             c=('const-A','const-B')[len(str(x[0]))%2]; vals.append((c,x[1] if branch_rule else 0))
     return vals[-1]

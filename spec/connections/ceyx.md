@@ -9,7 +9,7 @@ State how Nucifraga lives inside Ceyx and how it prepares dashboards there.
 ## CEY-1 As a program
 
 - **CEY-1.1.** Dashboards are read and prepared through the program door with the person's token and the smallest scope.
-- **CEY-1.2.** In the personal folder of the person Nucifraga applies edits (`prepare`). In a shared folder it uses `propose`, so that nothing changes until a person accepts it: with `ceyx:edit` Ceyx allows nothing else there. Editing directly there, or creating, needs the scope that orders (REQ-4.14) and is a `change`.
+- **CEY-1.2.** In the personal folder of the person Nucifraga applies edits (`prepare`). In a shared folder it uses `propose`, so that nothing changes until a person accepts it: with `ceyx:edit` Ceyx will allow nothing else there. What the parity ledger says of "Create" and "Edit" is the level in the personal folder (CAP-2.1). Until Ceyx releases that (`ceyx#828`), its scope does allow more, so what protects is the kernel. Editing directly there, or creating, needs the scope that orders (REQ-4.14) and is a `change`.
 - **CEY-1.3.** Each edit names its base, so nobody's work is overwritten, and is tried before being applied.
 - **CEY-1.4.** Publishing, restoring, deleting, permissions, links and administration are done by Nucifraga with the signature of the person (FMT-6.7), when Ceyx opens them to a program (REQ-4.4). Today its principle PRI-24 forbids it, and it is respected: `handoff`, opening the exact place with everything ready.
 - **CEY-1.5.** A figure shown in Ceyx's panels comes from Ceyx and Accipiter, never copied by Nucifraga.

@@ -1,6 +1,6 @@
 """STO-4.10 and STO-4.11: a restore on disk, cut after every single move or deletion, up to three times in a row, and then
 a second one of another backup, cut too, before the service was ever ready. In the end there is one state, whole, and
-`replaced` is always the first one. Two wrong ways must fail, or the model proves nothing: deciding the step without
+`replaced` is always the first one; and `--undo`, cut too, always gives back the first one. Two wrong ways must fail, or the model proves nothing: deciding the step without
 the index, and a second restore that throws `replaced` away."""
 import itertools
 KEEP = {'lock', 'copying', 'reserve', 'socket', 'lost+found', 'restoring', 'replaced'}
@@ -23,6 +23,12 @@ def restore(d, backup, by_index, keep):
     for n in sorted(backup): d['restoring'][n] = backup[n]; yield
     d['restoring']['complete'] = 'again' if 'replaced' in d else 'first'; yield
     yield from steps(d, by_index)
+def undo(d, by_index):
+    if 'restoring' in d: yield from steps(d, by_index)
+    if 'replaced' not in d: return                   # it had already ended
+    r = d['replaced']; r['index'] = set(r) - {'index', 'complete'}; r['complete'] = 'undo'; yield
+    d['restoring'] = d.pop('replaced'); yield
+    yield from steps(d, by_index)
 def start(d, by_index):
     if 'restoring' in d: yield from steps(d, by_index)
 def run(g, cut):
@@ -41,6 +47,12 @@ def explore(by_index=True, keep=True):
             bad += (top not in (old, new, third) or (last and top != third) or (done and c < 0 and top != new)
                     or d['lock'] != 'L' or d['lost+found'] != 'R' or 'restoring' in d
                     or d.get('replaced', old) != old or (top != old and 'replaced' not in d))
+    for a in itertools.product(range(-1, 20), range(-1, 20)):          # the order to undo, cut twice
+        d = {'lock': 'L', 'lost+found': 'R', **{k: 'old' for k in names}}; run(restore(d, {k: 'new' for k in names}, by_index, keep), 10**6)
+        for x in a:
+            if x >= 0: run(undo(d, by_index), x)
+        run(undo(d, by_index), 10**6); n += 1
+        bad += {k: v for k, v in d.items() if k not in KEEP} != {k: 'old' for k in names} or 'restoring' in d or 'replaced' in d
     return n, bad
 good, no_index, no_keep = explore(), explore(by_index=False), explore(keep=False)
 print('as the rules say: %d cuts, %d faults' % good)

@@ -23,7 +23,7 @@ needs, and how parity with a person is measured instead of claimed.
 | `change` | Affects what others see, use or depend on | An approval, or a mandate |
 | `reserved` | Grants or removes rights, destroys for good, touches secrets, or puts a model in force | The explicit order of the person and their signature with the passkey, for that exact act (CAP-4) |
 
-- **CAP-2.1.** The level follows the worst effect the act can have, not the usual one. When in doubt, the higher level.
+- **CAP-2.1.** The level follows the worst effect the act can have, not the usual one. When in doubt, the higher level. **If the effect depends on the place,** the registry gives a level for each kind of place; the kernel chooses by what the module answers about that place, just before the call, and never by what the plan says. If the module does not say it, the higher one.
 - **CAP-2.2.** Always `reserved`, by no configuration changeable: granting access; managing people, roles, keys, secrets, issuers or public links; permanent deletion; putting a model in force or withdrawing it; restoring a backup or a table of data over what exists. Promoting between environments of Mergus is `change` of high risk.
 - **CAP-2.3.** An administrator may raise the level of a capability, never lower it below the registry's.
 - **CAP-2.4.** Raising or lowering a level in the registry is a specification change.
@@ -51,7 +51,7 @@ Whatever a person can do by hand in Ceyx, Mergus, Menura, Accipiter or `ornis`, 
 Working by hand stays possible always: nothing depends on Nucifraga.
 
 - **CAP-4.1.** The cycle is one for all: the person orders, Nucifraga prepares the exact act and shows its effect, the person authorizes, it is done, and it reads the result again. For `reserved`, authorizing is signing with the passkey (APR-4.10).
-- **CAP-4.2.** A `reserved` act is born only from the words of the person in that conversation. Nucifraga does not suggest it by itself, no text from data starts it, and no mandate covers it.
+- **CAP-4.2.** A `reserved` act is born only from the words of the person in that conversation. Nucifraga does not suggest it by itself, no text from data starts it, and no mandate covers it. Undoing or finishing one that the person ordered (APR-4.5, APR-4.20) is part of that order: Nucifraga prepares it, and it is signed the same.
 - **CAP-4.3.** It is `direct` only in a module that checks for itself the proof of approval (FMT-6). So the greatest acts do not depend on trusting Nucifraga.
 - **CAP-4.4.** **Secrets.** A password or key is written by the person in the form of the module itself, which Nucifraga opens; or, if the module publishes a key to seal it, in a field of the own address, that goes sealed to it. It is not in the conversation, a model, the record or the storage. Nucifraga does the rest of the act.
 - **CAP-4.5.** **What is not delegated, because it is the authority itself:** approving or signing its own proposals; being the second person where a module demands two; registering a passkey; and lowering the protections of Nucifraga (ADM-1.5). These are acts of the person, not functions of a module that are missing.
