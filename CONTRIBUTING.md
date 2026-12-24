@@ -1,6 +1,6 @@
 # Contributing
 
-Nucifraga is being specified; there is no program yet. How we work, and who decides what, is in
+Nucifraga is being built, version by version; there is no program to install yet. How we work, and who decides what, is in
 [`spec/engineering/development-workflow.md`](spec/engineering/development-workflow.md). This is the short way in.
 
 ## Before anything
@@ -11,21 +11,27 @@ Nucifraga is being specified; there is no program yet. How we work, and who deci
 - Everything in the repository is in English.
 - A vulnerability is not told in an issue: [`SECURITY.md`](SECURITY.md).
 
-## Check a change of the specification
+## From an empty computer to every check green
 
-It needs Python 3.11 or later, with `jsonschema`, and nothing else. At the root:
+Install Git, [Python](https://www.python.org/downloads/) 3.11 or later, [rustup](https://rustup.rs) and a C compiler, which the
+libraries of cryptography need. The version of Rust is written in `rust-toolchain.toml`, and rustup brings it by itself. Then,
+at the root:
 
 ```sh
-pip install jsonschema
-python3 tools/all.py
+python3 -m pip install jsonschema==4.26.0
+cargo install --locked cargo-deny@0.22.3
+cargo xtask check
 ```
 
-It says what fails and where. It also writes again `spec/INDEX.md`, `spec/requests.md` and `coverage/`, which go in the same change and are not edited
-by hand.
+The last one runs the same checks as the CI, and says what fails and where. What only the host can prove, such as its
+settings and the reviews of a change, is not proved here.
 
-## Check a change of the code
+## While you work
 
-`cargo xtask check` does it all. It exists from version 0.1, whose first issue completes this page (ENG-2.3).
+- **Only the specification:** `python3 tools/all.py` takes seconds. It also writes again `spec/INDEX.md`, `spec/requests.md` and
+  `coverage/`, which go in the same change and are not edited by hand.
+- **One part of the code:** `cargo xtask check lints tests` runs only those that you name.
+- **A version of a library, or a crate:** first its table in `spec/`, in a change of its own (FLU-3.3).
 
 ## A good change
 
