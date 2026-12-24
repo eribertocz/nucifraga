@@ -281,36 +281,65 @@ fn fails_once(fault: Fault) -> bool {
     disk.failed()
 }
 
+/// A stream with two batches and a blob, and its deletion, that stops after so many calls. It gives whether it ended.
+fn delete_for(calls: usize, storage: &Path) -> (ForgetfulDisk, bool) {
+    {
+        let directory = open(storage).unwrap();
+        append(&directory, "m1", 0, &["a"]).unwrap();
+        append(&directory, "m1", 1, &["b"]).unwrap();
+        directory.keep(&stream("m1"), Room::Common, BLOB).unwrap();
+    }
+    let disk = ForgetfulDisk::over(storage, Fault::None);
+    let directory = open_on(storage, disk.clone()).unwrap();
+    disk.put(Fault::Cut(calls));
+    let ended = directory.delete(&stream("m1")).is_ok();
+    (disk, ended)
+}
+
+/// All of the stream is there or nothing, and in this case no file of it. It gives whether it is there.
+fn is_whole(storage: &Path, when: &str) -> bool {
+    let held = Held::look(&open(storage).unwrap()).unwrap();
+    let is_whole = held.blob && held.said[0] == ["a", "b"];
+    assert!(is_whole || held == Held::default(), "{when}: {held:?}");
+    let has_files = paths(storage).iter().any(|path| path.contains("m1"));
+    assert_eq!(has_files, is_whole, "{when}");
+    is_whole
+}
+
 #[test]
 fn fmt_3_4_a_deletion_that_was_cut_goes_on_and_ends() {
     for calls in 0.. {
         let scratch = Scratch::new();
-        {
-            let directory = open(scratch.path()).unwrap();
-            append(&directory, "m1", 0, &["a"]).unwrap();
-            append(&directory, "m1", 1, &["b"]).unwrap();
-            directory.keep(&stream("m1"), Room::Common, BLOB).unwrap();
-        }
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-        let directory = open_on(scratch.path(), disk.clone()).unwrap();
-        disk.put(Fault::Cut(calls));
-        let deleted = directory.delete(&stream("m1"));
+        let (disk, ended) = delete_for(calls, scratch.path());
         for left in Left::ALL {
             let found = disk.after_a_cut(scratch.path(), left);
             let when = format!("{calls} calls, {left:?}");
-            let directory = open(found.path()).unwrap();
-            let held = Held::look(&directory).unwrap();
-            let is_whole = held.blob && held.said[0] == ["a", "b"];
-            let is_gone = held == Held::default();
-            assert!(
-                is_gone || (is_whole && deleted.is_err()),
-                "{when}: {held:?}"
-            );
-            let of_streams = paths(found.path()).iter().any(|path| path.contains("m1"));
-            assert_eq!(of_streams, is_whole, "{when}");
+            assert!(!(is_whole(found.path(), &when) && ended), "{when}");
         }
-        if deleted.is_ok() {
+        if ended {
             return;
+        }
+    }
+}
+
+/// A process that is killed may leave `gone` seen by the next one and not on disk. If that one began by deleting the
+/// blobs, a cut would leave the stream whole and without them.
+#[test]
+fn fmt_3_4_gone_is_on_disk_before_what_it_deletes_also_after_a_killed_process() {
+    for calls in 0.. {
+        for again in 0.. {
+            let scratch = Scratch::new();
+            let (disk, ended) = delete_for(calls, scratch.path());
+            if ended {
+                return;
+            }
+            disk.put(Fault::Cut(again));
+            let opened = open_on(scratch.path(), disk.clone()).is_ok();
+            let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+            is_whole(found.path(), &format!("{calls} calls and {again}"));
+            if opened {
+                break;
+            }
         }
     }
 }
