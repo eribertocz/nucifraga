@@ -551,13 +551,14 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FMT-2.9 | A calculated identifier is the first 32 digits of the HMAC-SHA-256, with the key names… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3 | **Storage** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.1 | Layout, the same in both places | [`architecture/formats.md`](architecture/formats.md) |
-| FMT-3.2 | A batch is one object, a JSON list of stored events, in canonical form, created only… | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-3.2 | A batch is one object | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.3 | A stored event (nucifraga.stored_event) is | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.4 | Expired streams are deleted once a day | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.5 | retention.backups is the age of the oldest backup that is kept, as the administrator… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.6 | format holds the text nucifraga <n> and a line feed | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.7 | The clock is not believed alone | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-3.8 | What ended is packed | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-3.9 | Each object proves itself | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4 | **The record** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.1 | A record is an event of audit/<replica> whose body is nucifraga.audit_record | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.2 | A replica is a random identifier made at each start | [`architecture/formats.md`](architecture/formats.md) |

@@ -72,7 +72,7 @@
       ]
     },
     "left_out": {
-      "description": "Streams that expired while it was being made.",
+      "description": "Streams that expired or were deleted while it was being made (STO-4.1).",
       "type": "array",
       "maxItems": 1000000,
       "uniqueItems": true,

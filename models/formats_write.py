@@ -14,8 +14,9 @@ def put(path, data):
 def seal(key, plain, *parts):                                                                          # FMT-5.1, 5.2
     n = os.urandom(12); return n + AESGCM(key).encrypt(n, plain, '\0'.join(parts).encode())
 BORN = '2026-12-23T10:00:00.000Z'
+summed = lambda b: hashlib.sha256(b).hexdigest().encode() + b'\n' + b                                  # FMT-3.9
 def new_key(path, wrapping, by='storage'):
-    k = os.urandom(32); put('keys/' + path, f'{by} {BORN}\n'.encode() + seal(wrapping, k, 'key', 'keys/' + path, BORN)); return k
+    k = os.urandom(32); put('keys/' + path, summed(f'{by} {BORN}\n'.encode() + seal(wrapping, k, 'key', 'keys/' + path, BORN))); return k
 master = os.urandom(32); sign = Ed25519PrivateKey.generate()
 os.makedirs(root); put('format', b'nucifraga 1\n')
 put('../outside.storage.key', master.hex().encode() + b'\n')
@@ -29,7 +30,7 @@ def stream(kind, id, bodies, secret=None):
         if secret: body = {'key': secret[0], 'data': b64(seal(secret[1], canon(body), 'event', kind, id, str(n)))}
         e = dict(contract='nucifraga.stored_event', contract_version='1.0.0', n=n, kind=kind, schema_version=1, at='2026-12-23T10:00:00.000Z', replica='r1', body=body, previous=prev)
         prev = digest(e).hexdigest(); batch.append(e)
-    put(f'streams/{kind}/{id}/{1:012d}', canon(batch)); return dict(kind=kind, id=id, n=len(bodies), hash=prev)
+    put(f'streams/{kind}/{id}/{1:012d}', summed(canon(batch))); return dict(kind=kind, id=id, n=len(bodies), hash=prev)
 doc = lambda name, **m: dict(contract='nucifraga.' + name, contract_version='1.0.0', **m)
 authority = stream('authority', '_', [{'accepted': p}]); mandate = stream('mandate', 'd1', [{'state': 'active'}, {'state': 'ended'}])
 stream('conversation', 'c1', [{'text': '¿Por qué bajó el norte?'}, {'text': 'Por falta de stock'}], (f'keys/{p}/c1', talk))
