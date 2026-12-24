@@ -50,6 +50,10 @@ pub(super) enum Fault {
     Denied(&'static str),
     /// The part of the disk that has what has this name fails.
     Unreadable(&'static str),
+    /// It is read, and nobody writes in it.
+    ReadOnly,
+    /// It says that it has no room only when a file is flushed, and this is all that it has.
+    FullAtFlush(usize),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
 }
@@ -177,6 +181,7 @@ impl ForgetfulDisk {
         let mut state = self.state();
         state.is_let(path)?;
         state.fault = match state.fault {
+            Fault::ReadOnly => return Err(ErrorKind::ReadOnlyFilesystem.into()),
             Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
             Fault::Once(0, reason) => {
                 state.fault = Fault::None;
@@ -338,6 +343,11 @@ impl Disk for ForgetfulDisk {
 
     fn flush(&self, file: Created) -> io::Result<()> {
         let mut state = self.change(file.path())?;
+        if let Fault::FullAtFlush(space) = state.fault
+            && state.used() > space
+        {
+            return Err(state.full.into());
+        }
         if let Some(Thing::File(file)) = state.seen.get(file.path()).copied() {
             state.files[file].flushed = true;
         }

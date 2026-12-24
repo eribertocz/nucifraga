@@ -9,7 +9,7 @@ use super::invented::{
     Chance, ChanceFor, Scratch, clock, open, open_on, open_with, opened, paths, said, written,
 };
 use crate::layout;
-use crate::{Disk, OpenFailure, SystemDisk};
+use crate::{Disk, OpenFailure, Opened, SystemDisk};
 
 const FIRST: [&str; 9] = [
     "format",
@@ -164,12 +164,15 @@ fn eng_1_4_a_storage_that_is_not_read_does_not_begin_again() {
     for looks in 0.. {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::BlindOnce(looks));
         let opened = opened(scratch.path(), disk.clone(), Chance, clock());
-        let is_told = opened.map_or(true, |opened| !opened.closed.is_empty());
+        if let Ok(Opened { directory, closed }) = opened {
+            let found = said(&directory, "m1");
+            let is_wrong = found.is_ok_and(|found| found != ["a"]);
+            assert!(!closed.is_empty() || !is_wrong, "{looks} looks");
+        }
         assert_eq!(said(&open(scratch.path()).unwrap(), "m1").unwrap(), ["a"]);
         if !disk.failed() {
             return;
         }
-        assert!(is_told, "{looks} looks");
     }
 }
 

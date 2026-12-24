@@ -8,6 +8,7 @@ use nucifraga_ports::Randomness;
 use crate::Disk;
 use crate::disk::Thing;
 use crate::layout::LOCK;
+use crate::refusal::is_full;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
 pub(crate) const UNFINISHED: &str = ".tmp-";
@@ -46,6 +47,17 @@ impl Files {
     /// It is not, or the disk does not answer.
     pub(crate) fn is_there(&self) -> io::Result<()> {
         self.disk.look(&self.storage.join(LOCK)).map(drop)
+    }
+
+    /// Whether the first level can be read and written. A disk without room answers.
+    pub(crate) fn answers(&self) -> bool {
+        let is_read = self
+            .is_there()
+            .and_then(|()| self.disk.names(&self.storage));
+        is_read.is_ok()
+            && self
+                .try_links()
+                .map_or_else(|failure| is_full(&failure), |()| true)
     }
 
     /// Whether a folder exists.

@@ -3,12 +3,13 @@
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
+use nucifraga_ports::StoreFailure;
 use uuid::Builder;
 
 use crate::OpenFailure;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::layout::{FORMAT, INSTALLATION, LOCK, RESERVE, damaged};
-use crate::refusal::not_written;
+use crate::refusal::strange;
 use crate::summed::{content, summed};
 
 /// The version of the layout that this program writes and reads.
@@ -56,6 +57,11 @@ pub(crate) fn make(files: &Files) -> io::Result<()> {
     files.disk.flush_folder(above)
 }
 
+/// Without one of the first files nothing is of use, so a disk that does not give it is not damage of the file.
+fn first_level(path: &str) -> impl Fn(io::Error) -> StoreFailure {
+    move |failure| strange(path, &failure).unwrap_or(StoreFailure::Unavailable)
+}
+
 /// Reads the version of the layout.
 ///
 /// # Errors
@@ -63,7 +69,7 @@ pub(crate) fn make(files: &Files) -> io::Result<()> {
 /// It is not one that this program reads.
 pub(crate) fn format(files: &Files) -> Result<Format, OpenFailure> {
     let read = files.read(STORAGE, FORMAT, BYTES_OF_A_FIRST_FILE);
-    let Some(content) = read.map_err(not_written(FORMAT))? else {
+    let Some(content) = read.map_err(first_level(FORMAT))? else {
         return Ok(Format::Missing);
     };
     let version = std::str::from_utf8(&content).ok().and_then(version);
@@ -88,7 +94,7 @@ fn version(content: &str) -> Option<u64> {
 /// It is not there, or its line does not match.
 pub(crate) fn check_installation(files: &Files) -> Result<(), OpenFailure> {
     let read = files.read(STORAGE, INSTALLATION, BYTES_OF_A_FIRST_FILE);
-    let read = read.map_err(not_written(INSTALLATION))?;
+    let read = read.map_err(first_level(INSTALLATION))?;
     if read.is_some_and(|object| content(&object).is_some()) {
         Ok(())
     } else {

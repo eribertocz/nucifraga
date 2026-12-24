@@ -12,7 +12,7 @@ use crate::files::{Files, Placed};
 use crate::layout;
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{not_read, not_written, unavailable};
+use crate::refusal::{at, refused, unavailable};
 use crate::room::{Need, Reserve};
 use crate::streams::{Seen, Streams};
 
@@ -106,7 +106,7 @@ impl Directory {
         let (folder, name) = (layout::blobs(stream), Hash::of_bytes(stored));
         self.files
             .has_folder(&folder)
-            .map_err(not_read(&self.files, &folder))?;
+            .map_err(refused(&self.files, &folder))?;
         state.streams.forget_blobs(stream);
         let placed = self.write(&mut state, room.into(), &folder, || {
             self.files.settle(&folder)?;
@@ -134,11 +134,11 @@ impl Directory {
         let exists = self
             .files
             .has_folder(&folder)
-            .map_err(not_read(&self.files, &folder))?;
+            .map_err(refused(&self.files, &folder))?;
         if exists && !state.streams.has_blobs_on_disk(stream) {
             self.files
                 .settle(&folder)
-                .map_err(not_read(&self.files, &folder))?;
+                .map_err(refused(&self.files, &folder))?;
             state.streams.remember_blobs(stream);
         }
         reading::blob(&self.files, stream, name)
@@ -165,7 +165,7 @@ impl Directory {
 
     fn look_at_disk(&self, stream: &StreamName) -> Result<Seen, StoreFailure> {
         let folder = layout::stream(stream);
-        let refused = not_read(&self.files, &folder);
+        let refused = refused(&self.files, &folder);
         if !self.files.has_folder(&folder).map_err(&refused)? {
             self.files.settle_missing(&folder).map_err(&refused)?;
             return Ok(Seen::Nothing);
@@ -188,7 +188,7 @@ impl Directory {
         End::of_nothing(stream).map_err(|_| StoreFailure::Unavailable)
     }
 
-    /// Writes in a folder of a stream.
+    /// Writes in a folder of a stream, with the room that this need has.
     pub(crate) fn write<T>(
         &self,
         state: &mut State,
@@ -196,8 +196,10 @@ impl Directory {
         folder: &str,
         write: impl Fn() -> io::Result<T>,
     ) -> Result<T, StoreFailure> {
-        let now = self.clock.now();
-        let written = state.reserve.write(&self.files, &now, need, write);
-        written.map_err(not_written(folder))
+        let write = || write().map_err(at(folder));
+        let written = state
+            .reserve
+            .write(&self.files, &self.clock.now(), need, write);
+        written.map_err(|refused| refused.told(&self.files))
     }
 }

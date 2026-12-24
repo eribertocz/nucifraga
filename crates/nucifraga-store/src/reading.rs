@@ -7,7 +7,7 @@ use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 use crate::batch::{self, BYTES_OF_BATCH, End};
 use crate::files::Files;
 use crate::layout::{self, damaged};
-use crate::refusal::not_read;
+use crate::refusal::refused;
 
 /// The name of the first batch of any stream.
 const FIRST: &str = "000000000001";
@@ -52,7 +52,7 @@ pub(crate) fn blob(
 ) -> Result<Option<Vec<u8>>, StoreFailure> {
     let (folder, path) = (layout::blobs(stream), layout::blob(stream, name));
     let stored = files.read(&folder, name.as_str(), usize::MAX);
-    let stored = stored.map_err(not_read(files, &path))?;
+    let stored = stored.map_err(refused(files, &path))?;
     match stored {
         Some(stored) if Hash::of_bytes(&stored) != *name => Err(damaged(&path)),
         stored => Ok(stored),
@@ -68,7 +68,7 @@ struct Read {
 /// The numbers of the batches of a stream, in their order. The first one is 1, or something is missing.
 fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, StoreFailure> {
     let folder = layout::stream(stream);
-    let names = files.names(&folder).map_err(not_read(files, &folder))?;
+    let names = files.names(&folder).map_err(refused(files, &folder))?;
     let batches = names
         .iter()
         .filter_map(|name| layout::number_of_batch(name));
@@ -94,7 +94,7 @@ fn batch(
         return Err(damaged(&path(next)));
     }
     let object = files.read(&folder, &layout::batch(from), BYTES_OF_BATCH);
-    let object = object.map_err(not_read(files, &path(from)))?;
+    let object = object.map_err(refused(files, &path(from)))?;
     let read = object.and_then(|object| {
         let events = batch::read(stream.kind, &object)?;
         let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;

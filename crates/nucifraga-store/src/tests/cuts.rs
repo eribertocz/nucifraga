@@ -8,7 +8,9 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, append, events, known, open_on, paths, said, stream};
+use super::invented::{
+    Chance, Scratch, append, clock, events, known, open_on, opened, paths, said, stream,
+};
 use crate::{Directory, OpenFailure};
 
 /// Nobody cuts the power of this one, so it flushes nothing: a true flush is most of what these tests would take.
@@ -139,7 +141,8 @@ fn sto_1_4_the_folder_of_the_storage_is_on_disk_when_it_opens() {
     for calls in 0.. {
         let scratch = Scratch::new();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
-        let opened = open_on(&scratch.path().join("storage"), disk.clone()).is_ok();
+        let storage = scratch.path().join("storage");
+        let opened = opened(&storage, disk.clone(), Chance, clock()).is_ok();
         let found = disk.after_a_cut(scratch.path(), Left::Nothing);
         let is_there = found.path().join("storage/format").exists();
         assert!(is_there || !opened, "{calls} calls");
@@ -242,8 +245,13 @@ fn fails_once(fault: Fault) -> bool {
             held = next;
             continue;
         }
+        if let Act::Delete(_) = act {
+            // What was half deleted is closed until it is asked for again.
+            ask(&directory, act, &held, Room::LastActs).unwrap();
+            held = next;
+            continue;
+        }
         let found = Held::look(&directory).unwrap();
-        // A deletion that began has already taken the stream from everybody.
         assert!(
             [&held, &next].contains(&&found),
             "{fault:?}, {act:?}: {found:?}"
@@ -314,6 +322,41 @@ fn fmt_3_4_gone_is_on_disk_before_what_it_deletes_also_after_a_killed_process() 
             if opened {
                 break;
             }
+        }
+    }
+}
+
+/// Also on a file system that needs room to take something away, as those that copy what they change.
+#[test]
+fn sto_1_10_a_deletion_has_the_room_of_the_reserve_in_every_call() {
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        let (disk, _) = delete_for(0, scratch.path());
+        disk.put(Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        disk.put(Fault::Once(calls, ErrorKind::StorageFull));
+        assert_eq!(directory.delete(&stream("m1")), Ok(()), "{calls} calls");
+        drop(directory);
+        assert!(!is_whole(scratch.path(), "deleted"));
+        if !disk.failed() {
+            return;
+        }
+    }
+}
+
+/// The same for a deletion that was cut. The first call is of the folder above, before there is a reserve.
+#[test]
+fn sto_1_10_the_start_has_the_room_of_the_reserve_to_end_a_deletion() {
+    for calls in 1.. {
+        let scratch = Scratch::new();
+        delete_for(0, scratch.path());
+        std::fs::write(scratch.path().join("streams/mission/m1/gone"), "").unwrap();
+        let full = Fault::Once(calls, ErrorKind::StorageFull);
+        let disk = ForgetfulDisk::over(scratch.path(), full);
+        drop(open_on(scratch.path(), disk.clone()).unwrap());
+        assert!(!is_whole(scratch.path(), "deleted"));
+        if !disk.failed() {
+            return;
         }
     }
 }

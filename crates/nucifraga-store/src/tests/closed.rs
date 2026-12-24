@@ -177,10 +177,57 @@ fn sto_4_13_a_deletion_over_a_part_of_the_disk_that_fails_does_not_prevent_the_s
         fs::write(scratch.path().join(M1).join("gone"), "").unwrap();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(name));
         let (directory, closed) = open_closed(scratch.path(), disk);
-        assert!(closed.contains(&M1.to_owned()), "{name}: {closed:?}");
+        assert!(closed.iter().all(|path| path.contains("mission/m1")));
+        assert!(!closed.is_empty(), "{name}");
         assert!(append(&directory, "m1", 0, &["a"]).is_err());
         the_rest_works(&directory);
     }
+}
+
+/// A file that is in use, or in a part of the disk that fails, closes only what it is of.
+#[test]
+fn sto_4_13_a_file_that_cannot_be_taken_away_does_not_prevent_the_start() {
+    for of_somebody in [
+        "streams/mission/m1/.tmp-1",
+        "blobs/mission/m1/.tmp-1",
+        ".tmp-1",
+    ] {
+        let scratch = storage();
+        fs::write(scratch.path().join(of_somebody), "").unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(".tmp-1"));
+        let (directory, closed) = open_closed(scratch.path(), disk);
+        assert_eq!(closed, [of_somebody]);
+        the_rest_works(&directory);
+    }
+}
+
+/// Nothing of it is damaged, so no stream is closed.
+#[test]
+fn sto_4_13_a_disk_where_nobody_writes_is_not_damage_of_a_stream() {
+    let scratch = storage();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let (directory, _) = open_closed(scratch.path(), disk.clone());
+    disk.put(Fault::ReadOnly);
+    let refused = Err(StoreFailure::Unavailable);
+    assert_eq!(append(&directory, "m1", 3, &["d"]).map(drop), refused);
+    assert_eq!(directory.delete(&stream("m1")), refused);
+    disk.put(Fault::None);
+    written(&directory, "m1", 3, &["d"]);
+}
+
+/// They may be of a person who asked for it.
+#[test]
+fn sto_4_13_a_deletion_takes_away_all_that_it_can_before_telling_what_it_could_not() {
+    let scratch = storage();
+    let first = format!("{M1}/000000000001");
+    folder(&scratch.path().join(&first));
+    let blobs = "blobs/mission/m1/a folder";
+    fs::create_dir(scratch.path().join(blobs)).unwrap();
+    let (directory, _) = open_closed(scratch.path(), SystemDisk);
+    assert_eq!(directory.delete(&stream("m1")), Err(damaged(blobs)));
+    let left = super::invented::paths(scratch.path());
+    let left: Vec<_> = left.iter().filter(|path| path.contains("m1/")).collect();
+    assert_eq!(left, [&format!("{M1}/gone")]);
 }
 
 /// Otherwise its blobs would go and its events would stay.

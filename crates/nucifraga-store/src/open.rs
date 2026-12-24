@@ -12,9 +12,9 @@ use crate::begin::{self, Format};
 use crate::deletion::remove;
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
-use crate::layout::{self, damaged};
+use crate::layout;
 use crate::lock::Lock;
-use crate::refusal::{not_read, not_written, unavailable};
+use crate::refusal::{at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::streams::Streams;
 use crate::{Directory, Disk};
@@ -106,10 +106,15 @@ impl Directory {
         let format = begin::format(&files)?;
         let mut closed = Vec::new();
         let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
-        tell(unfinished, &mut closed)?;
+        tell(
+            unfinished.map_err(|refused| refused.told(&files)),
+            &mut closed,
+        )?;
         let now = outside.clock.now();
         let mut reserve = Reserve::new(settings.reserve);
-        reserve.write(&files, &now, Need::Upkeep, || files.try_links())?;
+        let try_links = || files.try_links().map_err(at(STORAGE));
+        let tried = reserve.write(&files, &now, Need::Upkeep, try_links);
+        tried.map_err(|_| OpenFailure::Unavailable)?;
         match format {
             Format::Missing => begin::begin(&files)?,
             Format::Ours => begin::check_installation(&files)?,
@@ -133,49 +138,38 @@ impl Directory {
     fn end_what_was_cut(&self, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
         let mut state = self.state();
         for stream in streams(&self.files, layout::BLOBS, closed)? {
-            let folder = layout::blobs(&stream);
-            tell(self.or_closed(&folder, self.tidy(&folder)), closed)?;
+            tell(self.tidy(&mut state, &layout::blobs(&stream)), closed)?;
         }
         for stream in streams(&self.files, layout::STREAMS, closed)? {
             let folder = layout::stream(&stream);
-            let ended = self.tidy(&folder).and_then(|()| {
+            let tidied = self.tidy(&mut state, &folder);
+            let ended = tidied.and_then(|()| {
                 let is_gone = self.is_gone(&stream);
-                if is_gone.map_err(not_read(&self.files, &folder))? {
+                if is_gone.map_err(refused(&self.files, &folder))? {
                     self.end_deletion(&mut state, &stream)
                 } else {
                     Ok(())
                 }
             });
-            let ended = self.or_closed(&folder, ended);
             let ended = ended.map_err(|failure| state.streams.close(&stream, failure));
             tell(ended, closed)?;
         }
         Ok(())
     }
 
-    /// Whatever prevents ending what was half done in this folder is damage of it, if the storage is still there.
-    fn or_closed(&self, folder: &str, ended: Result<(), StoreFailure>) -> Result<(), StoreFailure> {
-        match ended {
-            Err(StoreFailure::Unavailable) if self.files.is_there().is_ok() => Err(damaged(folder)),
-            ended => ended,
-        }
-    }
-
     /// Deletes the files of a folder that were never whole, and the folder if nothing is left: a deletion that was cut at
     /// its end leaves it so.
-    fn tidy(&self, folder: &str) -> Result<(), StoreFailure> {
-        remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
-        if self
-            .files
-            .names(folder)
-            .map_err(not_read(&self.files, folder))?
-            .is_empty()
-        {
-            self.files
-                .remove_folder(folder)
-                .map_err(not_written(folder))?;
-        }
-        Ok(())
+    fn tidy(&self, state: &mut State, folder: &str) -> Result<(), StoreFailure> {
+        let tidy = || {
+            remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
+            if self.files.names(folder).map_err(at(folder))?.is_empty() {
+                self.files.remove_folder(folder).map_err(at(folder))?;
+            }
+            Ok(())
+        };
+        let now = self.clock.now();
+        let tidied = state.reserve.write(&self.files, &now, Need::Upkeep, tidy);
+        tidied.map_err(|refused| refused.told(&self.files))
     }
 }
 
@@ -199,7 +193,7 @@ fn streams(
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {
         let folder = format!("{what}/{}", kind.word());
-        let names = files.names(&folder).map_err(not_read(files, &folder));
+        let names = files.names(&folder).map_err(refused(files, &folder));
         let listed = names.map(|names| {
             let ids = names
                 .into_iter()

@@ -9,7 +9,7 @@ use nucifraga_contracts::UtcInstant;
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{Clock, Room, StoreFailure};
 
-use super::forgetful::{Fault, ForgetfulDisk};
+use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
     Chance, RESERVE, Scratch, append, clock, events, instant, known, open_on, opened, said, stream,
     written,
@@ -248,17 +248,56 @@ fn sto_1_10_it_is_made_again_at_most_once_every_ten_seconds() {
     assert!(is_whole(&one.reserve));
 }
 
+/// What deleting used is made again when it ends, and the rest only when it is needed.
 #[test]
-fn sto_1_10_it_is_made_again_after_a_deletion() {
+fn sto_1_10_after_a_deletion_only_the_last_files_are_made_again() {
     let one = tried();
     written(&one.directory, "m2", 0, &["a"]);
     one.disk.leave_space(0);
-    assert!(last_act(&one.directory, "m1", 1));
+    let used = (0..).take_while(|number| last_act(&one.directory, &format!("x{number}"), 0));
+    assert!(used.count() > 0);
+    let last = || ["last-1", "last-2"].map(|name| one.reserve.join(name).exists());
+    one.disk.put(Fault::FullAtFlush(0));
+    assert!(one.directory.delete(&stream("m2")).is_err());
+    assert_eq!(last(), [false, false], "nothing fits any more");
+    one.disk.put(Fault::None);
     one.disk.leave_space(usize::MAX);
-    assert!(!is_whole(&one.reserve));
     assert_eq!(one.directory.delete(&stream("m2")), Ok(()));
+    assert_eq!(last(), [true, true]);
+    assert!(!one.reserve.join("space").exists());
+    one.clock.0.put(instant("2026-12-23T10:00:10.000Z"));
+    written(&one.directory, "m1", 1, &["b"]);
     assert!(is_whole(&one.reserve));
-    written(&one.directory, "m1", 2, &["b"]);
+}
+
+/// Some systems say that there is no space only when it is flushed. Without flushing, the reserve would keep nothing.
+#[test]
+fn sto_1_10_the_space_of_the_reserve_is_really_written() {
+    let one = tried();
+    let storage = one.reserve.parent().unwrap().to_owned();
+    drop(one.directory);
+    fs::remove_dir_all(&one.reserve).unwrap();
+    let disk = ForgetfulDisk::over(&storage, Fault::FullAtFlush(RESERVE.bytes / 2));
+    let directory = open_on(&storage, disk).unwrap();
+    assert!(append(&directory, "m1", 1, &["b"]).is_err());
+}
+
+/// After any call in which the process that made it is killed, the next one does not believe it before flushing it.
+#[test]
+fn sto_1_10_a_reserve_that_is_believed_is_on_disk() {
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+        let opened = open_on(scratch.path(), disk.clone()).is_ok();
+        disk.put(Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        written(&directory, "m1", 0, &["a"]);
+        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+        assert!(is_whole(&found.path().join("reserve")), "{calls} calls");
+        if opened {
+            return;
+        }
+    }
 }
 
 /// A failure at each call while it is made leaves some of it, and then the disk is full.
