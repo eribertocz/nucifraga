@@ -89,7 +89,8 @@ fn sto_1_10_a_full_store_takes_only_the_last_acts() {
 fn eng_1_4_every_failure_of_a_port_has_its_code() {
     let path = StoredPath::ours("streams/audit/r1/000000000001").unwrap();
     for (failure, code) in [
-        (StoreFailure::Damaged(path), Code::StoDamaged),
+        (StoreFailure::Damaged(path.clone()), Code::StoDamaged),
+        (StoreFailure::Refused(path), Code::StoUnavailable),
         (StoreFailure::Unavailable, Code::StoUnavailable),
         (StoreFailure::TooLarge, Code::LimTooLarge),
     ] {

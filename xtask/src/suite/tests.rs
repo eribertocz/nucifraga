@@ -151,11 +151,11 @@ fn tst_2_1_a_region_run_by_only_one_of_two_copies_counts_as_run() {
 #[test]
 fn tst_2_1_each_layer_has_its_minimum() {
     let marked = "crates/nucifraga-store/src/keys.rs";
-    let text = this_repository()
-        .read("architecture/order.toml")
-        .unwrap()
-        .replace("files = []", &format!("files = [\"{marked}\"]"));
-    let order: Order = toml::from_str(&text).unwrap();
+    let text = this_repository().read("architecture/order.toml").unwrap();
+    let mut order: toml::Table = text.parse().unwrap();
+    // An invented list, whatever the real one has.
+    order["marked"]["files"] = vec![marked].into();
+    let order: Order = order.try_into().unwrap();
     for (path, least, name) in [
         (
             "crates/nucifraga-contracts/src/a.rs",

@@ -1,0 +1,114 @@
+//! How a stream is deleted, so that nobody ever sees half of it (FMT-3.4).
+
+use std::io;
+
+use nucifraga_ports::{StoreFailure, StreamName};
+
+use crate::Directory;
+use crate::directory::State;
+use crate::files::{Files, found};
+use crate::layout::{self, GONE};
+use crate::refusal::{Refused, at, refused};
+use crate::room::Need;
+
+impl Directory {
+    /// Deletes a stream whole, with its blobs, also if it is damaged. From when it begins, the stream does not exist for
+    /// anybody.
+    ///
+    /// # Errors
+    ///
+    /// The storage cannot be written, or the stream holds something that cannot be taken away: all the rest of it is. The
+    /// deletion may have begun: whoever uses the stream next, or the next start, goes on with it.
+    pub fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {
+        let mut state = self.state();
+        state.streams.forget_all(stream);
+        let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
+        let has = |folder: &str| self.files.has_folder(folder).map_err(refused(folder));
+        // Where there are events the blobs are not looked at yet: if they cannot be reached, the events go all the same.
+        let is_there = has(&events)? || has(&blobs)?;
+        if !is_there {
+            let settled = self.files.settle_missing(&events);
+            return settled.map_err(refused(&events));
+        }
+        let marked = self.write(&mut state, Need::Upkeep, &events, || {
+            self.files.settle(&events)?;
+            self.files.place(&events, GONE, b"")
+        });
+        // It may be there and not be on disk, and then what follows begins by flushing it.
+        if !self.is_gone(stream).is_ok_and(|is_gone| is_gone) {
+            marked?;
+        }
+        self.end_deletion(&mut state, stream)
+    }
+
+    /// Goes on with the deletion of a stream that has the mark `gone`. If something in it prevents ending it, it stays
+    /// pending: whoever uses the stream next goes on with it, and until it ends nobody reads or writes there.
+    ///
+    /// # Errors
+    ///
+    /// Those of `delete`.
+    pub(crate) fn end_deletion(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+    ) -> Result<(), StoreFailure> {
+        state.streams.forget_all(stream);
+        let delete = || self.delete_what_it_held(stream);
+        let now = self.clock.now();
+        let deleted = state.reserve.write(&self.files, &now, Need::Upkeep, delete);
+        deleted.map_err(|refused| refused.told())
+    }
+
+    pub(crate) fn is_gone(&self, stream: &StreamName) -> io::Result<bool> {
+        let mark = self.files.at(&layout::stream(stream)).join(GONE);
+        Ok(found(self.files.disk.look(&mark))?.is_some())
+    }
+
+    /// The mark is on disk before anything goes, also if a process that was killed left it without flushing, and goes only
+    /// when no name of the rest is left there.
+    fn delete_what_it_held(&self, stream: &StreamName) -> Result<(), Refused> {
+        let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
+        self.files.settle(&events).map_err(at(&events))?;
+        let blobs_removed = remove(&self.files, &blobs, |_| true)
+            .and_then(|()| self.files.remove_folder(&blobs).map_err(at(&blobs)));
+        let folder = self.files.at(&events);
+        let events_removed = remove(&self.files, &events, |name| name != GONE)
+            .and_then(|()| self.files.disk.flush_folder(&folder).map_err(at(&events)));
+        first_to_tell(blobs_removed.err(), events_removed.err())?;
+        remove(&self.files, &events, |_| true)?;
+        self.files.remove_folder(&events).map_err(at(&events))
+    }
+}
+
+/// Takes away the files of a folder whose name is one of these: all that it can, before telling what it could not.
+///
+/// # Errors
+///
+/// The disk refuses one.
+pub(crate) fn remove(
+    files: &Files,
+    folder: &str,
+    is_one: impl Fn(&str) -> bool,
+) -> Result<(), Refused> {
+    let names = files.names(folder).map_err(at(folder))?;
+    let mut kept = None;
+    for name in names.iter().filter(|name| is_one(name)) {
+        let path = if folder.is_empty() {
+            name.clone()
+        } else {
+            format!("{folder}/{name}")
+        };
+        let removed = files.remove(&files.at(&path)).map_err(at(&path));
+        kept = first_to_tell(kept, removed.err()).err();
+    }
+    kept.map_or(Ok(()), Err)
+}
+
+/// Of two refusals, that there is no room goes first, because the reserve can give it, and then the first one.
+fn first_to_tell(one: Option<Refused>, other: Option<Refused>) -> Result<(), Refused> {
+    match (one, other) {
+        (Some(one), Some(other)) if other.is_full() && !one.is_full() => Err(other),
+        (Some(refused), _) | (None, Some(refused)) => Err(refused),
+        (None, None) => Ok(()),
+    }
+}

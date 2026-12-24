@@ -359,9 +359,12 @@ fn arc_2_5_a_line_too_many_in_what_is_trusted_is_refused() {
     let lines = |count: usize| "struct A;\n".repeat(count);
     let kernel = |count| source("crates/nucifraga-kernel/src/lib.rs", &lines(count));
     let labels = || source("crates/nucifraga-labels/src/lib.rs", &lines(2_000));
-    assert!(check_trusted(&order(), &[kernel(9_999), labels()]).is_empty());
+    // Without the real marked files, which are not among these.
+    let mut order = order();
+    order.marked.files.clear();
+    assert!(check_trusted(&order, &[kernel(9_999), labels()]).is_empty());
     assert_one(
-        &check_trusted(&order(), &[kernel(10_000), labels()]),
+        &check_trusted(&order, &[kernel(10_000), labels()]),
         &["ARC-2.5", "12000"],
     );
 }
