@@ -1,6 +1,7 @@
 use std::fs;
 use std::time::{Duration, UNIX_EPOCH};
 
+use super::advisories::VERSION;
 use super::{
     Day, Index, Lock, Manifest, check_abandoned, check_ages, check_closed_list, check_hashes,
     check_notices, check_own_work, check_single_crate, write_notices,
@@ -271,7 +272,7 @@ fn a_day_is_counted_by_the_calendar() {
 /// only where the CI runs that check.
 #[cfg(target_os = "linux")]
 mod with_cargo_deny {
-    use super::super::advisories::{VERSION, command, judge};
+    use super::super::advisories::{command, judge};
     use crate::tests::invented::{Invented, this_repository, told};
 
     /// `cargo deny` asks for an address with a domain, and git is told that it is a folder of here.
@@ -355,40 +356,6 @@ mod with_cargo_deny {
             "{found:?}"
         );
     }
-
-    #[test]
-    fn tec_4_3_the_list_is_that_of_the_specification() {
-        let deny: toml::Table = this_repository()
-            .read("deny.toml")
-            .unwrap()
-            .parse()
-            .unwrap();
-        let allowed: Vec<_> = deny["licenses"]["allow"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(toml::Value::as_str)
-            .collect();
-        assert_eq!(
-            allowed,
-            [
-                "Apache-2.0",
-                "BSD-2-Clause",
-                "BSD-3-Clause",
-                "CC0-1.0",
-                "ISC",
-                "MIT",
-                "Unicode-3.0",
-                "Zlib"
-            ]
-        );
-    }
-
-    #[test]
-    fn the_command_that_installs_it_is_the_one_of_the_ci() {
-        let ci = this_repository().read(".github/workflows/ci.yml").unwrap();
-        assert!(ci.contains(&format!("cargo install --locked cargo-deny@{VERSION}")));
-    }
 }
 
 #[test]
@@ -445,4 +412,38 @@ fn arc_2_3_a_library_of_tests_that_depends_on_one_person_stays_in_one_crate() {
     let other = "[dev-dependencies]\nproptest = \"=1.12.0\"";
     let two = members(&[("nucifraga-a", other), ("nucifraga-b", other)]);
     assert!(check_single_crate(TECHNOLOGY, &two).is_empty());
+}
+
+#[test]
+fn tec_4_3_the_list_is_that_of_the_specification() {
+    let deny: toml::Table = this_repository()
+        .read("deny.toml")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let allowed: Vec<_> = deny["licenses"]["allow"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    assert_eq!(
+        allowed,
+        [
+            "Apache-2.0",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "CC0-1.0",
+            "ISC",
+            "MIT",
+            "Unicode-3.0",
+            "Zlib"
+        ]
+    );
+}
+
+#[test]
+fn the_command_that_installs_it_is_the_one_of_the_ci() {
+    let ci = this_repository().read(".github/workflows/ci.yml").unwrap();
+    assert!(ci.contains(&format!("cargo install --locked cargo-deny@{VERSION}")));
 }
