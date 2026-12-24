@@ -58,7 +58,7 @@ Only for tests: proptest 1.12.0, jsonschema 0.66.0, loom 0.7.3.
 - **TEC-4.1.** The list of direct ones is closed: adding one needs an issue that says what it replaces, who maintains it, its size and its license, and the approval of the maintainer.
 - **TEC-4.2.** Exact versions with their hash. A new one waits 7 days, except for a security fix.
 - **TEC-4.3.** Licenses: Apache-2.0, MIT, BSD, ISC, Zlib, Unicode-3.0, CC0, and MPL-2.0 only in tools. For typefaces, also OFL-1.1.
-- **TEC-4.4.** Each week a robot proposes the updates; none enters without the whole CI. The dependency table of the platform, kept by `ornis`, is followed.
+- **TEC-4.4.** Each week a robot proposes the updates. **Its proposal is only a notice and is never merged:** the author opens an issue with what is worth bringing, changes the table of TEC-2 first if the library is in it, and an implementer brings the update on its `issue-` branch, with the whole CI. The proposal is closed then, and a security fix goes before any other work. The dependency table of the platform, kept by `ornis`, is followed.
 - **TEC-4.5.** **No library can leave us alone.** Each week the CI looks at every direct one: a security notice, a notice that it is abandoned, or a year without a release and without an answer to its issues opens an issue of the area at once. **Those that depend on one person** have their way out written, and are used in one single crate, behind a type of ours, so that changing them touches one place:
 
 | Library | Way out |
