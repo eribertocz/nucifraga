@@ -24,7 +24,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 **Problem.** Outside a host, whoever enters sees and does everything. MG-REQ-1410.2 and decision 0082 leave restricting to the host.
 
-**Proposal.** In server mode, take the four permissions that exist (`view`, `operate`, `change`, `promote`) from a claim of the token, with its name in the configuration, and check them on every request. Mergus still keeps no users or roles.
+**Proposal.** In server mode, take the four permissions that exist (`view`, `operate`, `change`, `promote`), and that of only trials (`trial`, REQ-1.7), from a claim of the token, with its name in the configuration, and check them on every request. Mergus still keeps no users or roles.
 
 **Accepted when**
 - With only `view`, asking to run gets 403 and nothing starts.
@@ -68,7 +68,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 **Problem.** The trial that is planned works on the current branch of a folder. Code that an assistant has just written is in no branch, and there is no way to hand it over.
 
-**Proposal.** A route of its door for a trial that receives changed files (path, content and the commit they start from) and runs them in a temporary environment, erased at the end: personal columns masked, without network, secrets or publication. It answers what `mergus review` does, plus the engine's plan with rows read and time, and says `trial: true`. It demands a permission of its own, only for trials, that changes nothing and that Mergus gives to whoever has `change`: so an assistant can correct what it wrote without holding the permission to change. While Mergus has no permissions by table, whoever has it sees in the trial all the tables, masked: the sheet of its configuration says so.
+**Proposal.** A route of its door for a trial that receives changed files (path, content and the commit they start from) and runs them in a temporary environment, erased at the end: personal columns masked, without network, secrets or publication. It answers what `mergus review` does, plus the engine's plan with rows read and time, and says `trial: true`. It demands a permission of its own, `trial`, that changes nothing and that Mergus gives to whoever has `change`: so an assistant can correct what it wrote without holding the permission to change. While Mergus has no permissions by table, whoever has it sees in the trial all the tables, masked: the sheet of its configuration says so.
 
 **Accepted when**
 - An error says its code, file, line and column when the engine gives them, the step, and the names that exist and are near; the value that caused it comes in a field of its own, masked if its column is personal. The native message of the engine and, in Python, its traceback with the files of the project come whole in another field. As the trial runs over masked columns, they quote no personal value; their paths are relative to the project.
@@ -76,6 +76,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 - Code that opens a file or the network fails.
 - No personal value appears in the answer, the native message and the traceback included.
 - It ends at a stated limit of time and rows.
+- With only `view` and `trial`, a trial works and any change gets 403.
 
 **Without it.** The person sees all the code and authorizes each trial, or runs it.
 
@@ -85,7 +86,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 **Problem.** Only the browser that opened Mergus enters. The address and its key are new each time it starts, so another program has nothing stable to use.
 
-**Proposal.** In `mergus ui`, an act "Connect a program" that gives a credential with a name, which survives restarts. The person chooses "only read" or "read and act", sees the list and withdraws any. The program finds the present address in a file that only that user can read. The checks of `Host` and `Origin` stay.
+**Proposal.** In `mergus ui`, an act "Connect a program" that gives a credential with a name, which survives restarts. The person chooses "only read", "read and try" (REQ-1.7) or "read and act", sees the list and withdraws any. The program finds the present address in a file that only that user can read. The checks of `Host` and `Origin` stay.
 
 **Accepted when**
 - Withdrawn, the next request gets 401.

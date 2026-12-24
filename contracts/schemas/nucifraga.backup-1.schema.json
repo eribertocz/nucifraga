@@ -109,7 +109,7 @@
           "path": {
             "type": "string",
             "maxLength": 300,
-            "pattern": "^(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
+            "pattern": "^(?!streams/feed/)(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
           },
           "size": {
             "type": "integer",
