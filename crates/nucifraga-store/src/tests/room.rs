@@ -194,6 +194,16 @@ fn sto_1_10_a_larger_reserve_that_does_not_fit_keeps_the_room_that_there_is() {
     assert!(last_act(&directory, "m1", 1));
 }
 
+#[test]
+fn sto_1_10_a_reserve_that_lacks_a_file_is_made_again() {
+    let one = tried();
+    let storage = one.reserve.parent().unwrap().to_owned();
+    drop(one.directory);
+    fs::remove_file(one.reserve.join("2")).unwrap();
+    drop(open_on(&storage, SystemDisk).unwrap());
+    assert!(is_whole(&one.reserve));
+}
+
 /// Of the right length, and nothing kept: as a copy leaves it that passes over the zeros.
 #[cfg(target_os = "linux")]
 #[test]
