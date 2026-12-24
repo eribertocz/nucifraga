@@ -8,14 +8,16 @@ use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::{
     StoredEvent, StoredEventBody, StoredEventBodyClear,
 };
-use nucifraga_contracts::{Identifier, Json, List, Object, UtcInstant, Whole};
+use nucifraga_contracts::{Hash, Identifier, Json, List, Object, UtcInstant, Whole};
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{
-    Appended, Clock, EventNumber, Known, NoRandomness, Randomness, Room, StoreFailure, StreamName,
+    Appended, Batch, Clock, EventNumber, Known, NewEvent, NoRandomness, Owner, Randomness, Room,
+    Store, StoreFailure, StreamName,
 };
 
 use crate::{
-    ClosedEvent, Directory, Disk, OpenFailure, Opened, Outside, ReserveSize, Settings, SystemDisk,
+    Directory, Disk, InstallationKey, OpenFailure, Opened, Outside, ReserveSize, Settings,
+    SystemDisk,
 };
 
 static MADE: AtomicU64 = AtomicU64::new(0);
@@ -79,6 +81,69 @@ pub(super) const RESERVE: ReserveSize = ReserveSize {
     last_bytes: 100,
 };
 
+/// The installation key of the tests.
+pub(super) const KEY: u8 = 0x0f;
+
+pub(super) fn key(byte: u8) -> InstallationKey {
+    InstallationKey::of_file(format!("{byte:02x}").repeat(32).as_bytes()).unwrap()
+}
+
+/// What is stored, as it is: the tests of what does not depend on a key ask for it here, and write in clear.
+pub(super) trait Stored {
+    fn read(&self, stream: &StreamName, after: Known) -> Result<Vec<StoredEvent>, StoreFailure>;
+
+    fn append(
+        &self,
+        stream: &StreamName,
+        after: Known,
+        room: Room,
+        events: &List<NewEvent, 1, 500>,
+    ) -> Result<Appended, StoreFailure>;
+
+    fn keep(&self, stream: &StreamName, room: Room, stored: &[u8]) -> Result<Hash, StoreFailure>;
+
+    fn blob(&self, stream: &StreamName, name: &Hash) -> Result<Option<Vec<u8>>, StoreFailure>;
+
+    fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure>;
+}
+
+impl Stored for Directory {
+    fn read(&self, stream: &StreamName, after: Known) -> Result<Vec<StoredEvent>, StoreFailure> {
+        self.read_stored(&mut self.state(), stream, after)
+    }
+
+    fn append(
+        &self,
+        stream: &StreamName,
+        after: Known,
+        room: Room,
+        events: &List<NewEvent, 1, 500>,
+    ) -> Result<Appended, StoreFailure> {
+        let batch = Batch {
+            stream: stream.clone(),
+            after,
+            owner: Owner::Nobody,
+            room,
+            events: events.clone(),
+        };
+        Store::append(self, &batch)
+    }
+
+    fn keep(&self, stream: &StreamName, room: Room, stored: &[u8]) -> Result<Hash, StoreFailure> {
+        let mut state = self.state();
+        self.end_to_write(&mut state, stream)?;
+        self.keep_stored(&mut state, stream, room.into(), stored)
+    }
+
+    fn blob(&self, stream: &StreamName, name: &Hash) -> Result<Option<Vec<u8>>, StoreFailure> {
+        self.stored_blob(&mut self.state(), stream, name)
+    }
+
+    fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {
+        Store::delete(self, stream)
+    }
+}
+
 pub(super) fn open(path: &Path) -> Result<Directory, OpenFailure> {
     open_on(path, SystemDisk)
 }
@@ -108,6 +173,7 @@ pub(super) fn opened(
     let settings = Settings {
         path: path.to_owned(),
         replica: Identifier::ours("r1").unwrap(),
+        key: key(KEY),
         reserve: RESERVE,
     };
     let outside = Outside {
@@ -142,16 +208,16 @@ pub(super) fn known(number: i64) -> Known {
 }
 
 /// An event that says `{"said": "<text>"}`, as its first version.
-pub(super) fn event(text: &str) -> ClosedEvent {
+pub(super) fn event(text: &str) -> NewEvent {
     let member = ("said".to_owned(), Json::Text(text.to_owned()));
     let body = StoredEventBodyClear::new(Object::new(vec![member]).unwrap()).unwrap();
-    ClosedEvent {
+    NewEvent {
         schema_version: Whole::new(1).unwrap(),
-        body: StoredEventBody::Clear(body),
+        body,
     }
 }
 
-pub(super) fn events(texts: &[&str]) -> List<ClosedEvent, 1, 500> {
+pub(super) fn events(texts: &[&str]) -> List<NewEvent, 1, 500> {
     List::new(texts.iter().map(|text| event(text)).collect()).unwrap()
 }
 
@@ -161,7 +227,8 @@ pub(super) fn append(
     after: i64,
     texts: &[&str],
 ) -> Result<Appended, StoreFailure> {
-    directory.append(&stream(id), known(after), Room::Common, &events(texts))
+    let events = events(texts);
+    Stored::append(directory, &stream(id), known(after), Room::Common, &events)
 }
 
 /// Writes that nothing prevents.
@@ -179,7 +246,7 @@ pub(super) fn read(directory: &Directory, id: &str) -> Result<Vec<StoredEvent>, 
         let after = all
             .last()
             .map_or(Known::Nothing, |event| Known::UpTo(event.n));
-        let next = directory.read(&stream(id), after)?;
+        let next = Stored::read(directory, &stream(id), after)?;
         if next.is_empty() {
             return Ok(all);
         }

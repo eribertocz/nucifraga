@@ -1,26 +1,30 @@
-//! Streams and blobs in a directory, as they are stored: whoever calls has already closed them with their key.
+//! Streams and blobs in a directory, as they are stored: whoever calls has the lock, and has already closed them with their
+//! key.
 
 use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
-use nucifraga_contracts::{Hash, Identifier, List};
-use nucifraga_ports::{Appended, Clock, Known, Room, StoreFailure, StreamName};
+use nucifraga_contracts::{Hash, Identifier};
+use nucifraga_ports::{Appended, Clock, Known, StoreFailure, StreamName};
 
-use crate::batch::{self, ClosedEvent, End, Signature};
+use crate::batch::End;
+use crate::cipher::InstallationKey;
 use crate::files::{Files, Placed};
+use crate::keyring::Keys;
 use crate::layout;
 use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{at, refused, unavailable};
 use crate::room::{Need, Reserve};
-use crate::streams::{Pending, Streams};
+use crate::streams::{LastBatch, Pending, Streams};
 
 /// The storage of one replica, whose it is until it is dropped.
 pub struct Directory {
     pub(crate) files: Files,
     pub(crate) clock: Box<dyn Clock>,
     pub(crate) replica: Identifier,
+    pub(crate) key: InstallationKey,
     /// One thing is done at a time, so nobody sees a stream while it is deleted or while it is not yet on disk.
     pub(crate) state: Mutex<State>,
     pub(crate) _lock: Lock,
@@ -29,6 +33,7 @@ pub struct Directory {
 pub(crate) struct State {
     pub(crate) reserve: Reserve,
     pub(crate) streams: Streams,
+    pub(crate) keys: Keys,
 }
 
 impl Directory {
@@ -38,13 +43,13 @@ impl Directory {
     /// # Errors
     ///
     /// The storage cannot be read, or what comes next is damaged.
-    pub fn read(
+    pub(crate) fn read_stored(
         &self,
+        state: &mut State,
         stream: &StreamName,
         after: Known,
     ) -> Result<Vec<StoredEvent>, StoreFailure> {
-        let mut state = self.state();
-        let end = self.look(&mut state, stream)?;
+        let end = self.look(state, stream)?;
         if end.is_none_or(|end| end.last <= after) {
             return Ok(Vec::new());
         }
@@ -56,42 +61,34 @@ impl Directory {
         })
     }
 
-    /// Writes events at the end of a stream. Of two that continue the same event, one is written.
+    /// Writes the object of a batch where a stream ends, and says where it ends then.
     ///
     /// # Errors
     ///
-    /// The storage cannot be written, what it holds is damaged, or this is too large. Nothing was confirmed.
-    pub fn append(
+    /// The storage cannot be written. Nothing was confirmed.
+    pub(crate) fn append_stored(
         &self,
+        state: &mut State,
         stream: &StreamName,
-        after: Known,
-        room: Room,
-        events: &List<ClosedEvent, 1, 500>,
+        need: Need,
+        (after, object, end): (&End, &[u8], End),
     ) -> Result<Appended, StoreFailure> {
-        let mut state = self.state();
-        let end = self.end_to_write(&mut state, stream)?;
-        if end.last != after {
-            return Ok(Appended::EndsElsewhere);
-        }
-        let signature = Signature {
-            at: self.clock.now(),
-            replica: self.replica.clone(),
-        };
-        let (object, new_end) = batch::write(stream.kind, &end, events, &signature)?;
         state.streams.forget(stream);
         let folder = layout::stream(stream);
-        let name = layout::batch(end.next().map_err(|_| StoreFailure::TooLarge)?);
-        let is_new = after == Known::Nothing;
-        let placed = self.write(&mut state, room.into(), &folder, || {
+        let from = after.next().map_err(|_| StoreFailure::TooLarge)?;
+        let name = layout::batch(from);
+        let is_new = after.last == Known::Nothing;
+        let placed = self.write(state, need, &folder, || {
             if is_new {
                 self.files.settle(&folder)?;
             }
-            self.files.place(&folder, &name, &object)
+            self.files.place(&folder, &name, object)
         })?;
-        let (Placed::New, Known::UpTo(last)) = (placed, new_end.last) else {
+        let (Placed::New, Known::UpTo(last)) = (placed, end.last) else {
             return Ok(Appended::EndsElsewhere);
         };
-        state.streams.remember(stream, Some(new_end));
+        let batch = LastBatch { from, end };
+        state.streams.remember(stream, Some(batch));
         Ok(Appended::Written(last))
     }
 
@@ -100,18 +97,17 @@ impl Directory {
     /// # Errors
     ///
     /// The storage cannot be written.
-    pub fn keep(
+    pub(crate) fn keep_stored(
         &self,
+        state: &mut State,
         stream: &StreamName,
-        room: Room,
+        need: Need,
         stored: &[u8],
     ) -> Result<Hash, StoreFailure> {
-        let mut state = self.state();
-        self.end_to_write(&mut state, stream)?;
         let (folder, name) = (layout::blobs(stream), Hash::of_bytes(stored));
         self.files.has_folder(&folder).map_err(refused(&folder))?;
         state.streams.forget_blobs(stream);
-        let placed = self.write(&mut state, room.into(), &folder, || {
+        let placed = self.write(state, need, &folder, || {
             self.files.settle(&folder)?;
             self.files.place(&folder, name.as_str(), stored)
         })?;
@@ -128,9 +124,13 @@ impl Directory {
     /// # Errors
     ///
     /// The storage cannot be read, or the blob is damaged.
-    pub fn blob(&self, stream: &StreamName, name: &Hash) -> Result<Option<Vec<u8>>, StoreFailure> {
-        let mut state = self.state();
-        self.look(&mut state, stream)?;
+    pub(crate) fn stored_blob(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+        name: &Hash,
+    ) -> Result<Option<Vec<u8>>, StoreFailure> {
+        self.look(state, stream)?;
         let folder = layout::blobs(stream);
         let exists = self.files.has_folder(&folder).map_err(refused(&folder))?;
         if exists && !state.streams.has_blobs_on_disk(stream) {
@@ -155,12 +155,19 @@ impl Directory {
             return Err(damage);
         }
         self.try_again(state, stream)?;
-        if let Some(end) = state.streams.end(stream) {
-            return Ok(end);
-        }
-        let end = self.look_at_disk(state, stream)?;
-        state.streams.remember(stream, end.clone());
-        Ok(end)
+        let batch = if let Some(batch) = state.streams.end(stream) {
+            // Whoever wrote after one that is gone would leave a hole.
+            if let Some(LastBatch { from, .. }) = &batch {
+                let is_there = reading::is_there(&self.files, stream, *from);
+                is_there.map_err(|unread| state.streams.unread(stream, unread))?;
+            }
+            batch
+        } else {
+            let batch = self.look_at_disk(state, stream)?;
+            state.streams.remember(stream, batch.clone());
+            batch
+        };
+        Ok(batch.map(|batch| batch.end))
     }
 
     /// Does what the disk refused before, if there is something.
@@ -182,7 +189,7 @@ impl Directory {
         &self,
         state: &mut State,
         stream: &StreamName,
-    ) -> Result<Option<End>, StoreFailure> {
+    ) -> Result<Option<LastBatch>, StoreFailure> {
         let folder = layout::stream(stream);
         let refused = refused(&folder);
         if !self.files.has_folder(&folder).map_err(&refused)? {
@@ -198,22 +205,30 @@ impl Directory {
     }
 
     /// What whoever writes in a stream has to follow.
-    fn end_to_write(&self, state: &mut State, stream: &StreamName) -> Result<End, StoreFailure> {
+    ///
+    /// # Errors
+    ///
+    /// Those of `look`.
+    pub(crate) fn end_to_write(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+    ) -> Result<End, StoreFailure> {
         match self.look(state, stream)? {
             Some(end) => Ok(end),
             None => End::of_nothing(stream).map_err(|_| StoreFailure::Unavailable),
         }
     }
 
-    /// Writes in a folder of a stream, with the room that this need has.
+    /// Writes what has this path, with the room that this need has.
     pub(crate) fn write<T>(
         &self,
         state: &mut State,
         need: Need,
-        folder: &str,
+        path: &str,
         write: impl Fn() -> io::Result<T>,
     ) -> Result<T, StoreFailure> {
-        let write = || write().map_err(at(folder));
+        let write = || write().map_err(at(path));
         let written = state
             .reserve
             .write(&self.files, &self.clock.now(), need, write);

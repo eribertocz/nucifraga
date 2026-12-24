@@ -6,7 +6,7 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{Scratch, append, open, open_on, read, said, stream, written};
+use super::invented::{Scratch, Stored, append, open, open_on, read, said, stream, written};
 use crate::layout;
 
 fn damaged(path: &str) -> StoreFailure {

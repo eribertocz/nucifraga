@@ -25,12 +25,26 @@ pub trait Disk: Send + Sync {
     /// The system refuses it, and the file is not to be trusted.
     fn flush(&self, file: Created) -> io::Result<()>;
 
+    /// Flushes a file that somebody else wrote.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it.
+    fn flush_file(&self, path: &Path) -> io::Result<()>;
+
     /// Gives a file another name, if that name is free.
     ///
     /// # Errors
     ///
     /// The system refuses it: with `AlreadyExists`, the name is taken.
     fn link(&self, from: &Path, to: &Path) -> io::Result<()>;
+
+    /// Gives a file the name of another one, which it replaces whole if it is there.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it, and the other one stays.
+    fn replace(&self, from: &Path, to: &Path) -> io::Result<()>;
 
     /// Takes away the name of a file.
     ///
@@ -130,8 +144,16 @@ impl Disk for SystemDisk {
         file.file.sync_all()
     }
 
+    fn flush_file(&self, path: &Path) -> io::Result<()> {
+        system::open_to_flush(path)?.sync_all()
+    }
+
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::hard_link(from, to)
+    }
+
+    fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {
@@ -147,7 +169,7 @@ impl Disk for SystemDisk {
     }
 
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
-        system::open_folder(path)?.sync_all()
+        system::open_to_flush(path)?.sync_all()
     }
 
     fn names(&self, path: &Path) -> io::Result<Vec<String>> {
@@ -198,7 +220,7 @@ mod system {
         builder
     }
 
-    pub(super) fn open_folder(path: &Path) -> io::Result<File> {
+    pub(super) fn open_to_flush(path: &Path) -> io::Result<File> {
         File::open(path)
     }
 }
@@ -226,7 +248,7 @@ mod system {
     }
 
     /// To write, because Windows flushes only for whoever may do it.
-    pub(super) fn open_folder(path: &Path) -> io::Result<File> {
+    pub(super) fn open_to_flush(path: &Path) -> io::Result<File> {
         let mut options = OpenOptions::new();
         options.write(true).custom_flags(FOLDERS_TOO).open(path)
     }

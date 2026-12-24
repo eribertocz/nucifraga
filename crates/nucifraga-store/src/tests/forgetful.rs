@@ -366,6 +366,22 @@ impl Disk for ForgetfulDisk {
         Ok(())
     }
 
+    fn flush_file(&self, path: &Path) -> io::Result<()> {
+        let mut state = self.change(path)?;
+        if let Some(Thing::File(file)) = state.seen.get(path).copied() {
+            state.files[file].flushed = true;
+        }
+        Ok(())
+    }
+
+    fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let mut state = self.change(to)?;
+        SystemDisk.replace(from, to)?;
+        let file = state.seen.remove(from).unwrap();
+        state.seen.insert(to.to_owned(), file);
+        Ok(())
+    }
+
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
         let mut state = self.change(to)?;
         if state.fault == Fault::NoLinks {

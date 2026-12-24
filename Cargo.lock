@@ -952,9 +952,11 @@ dependencies = [
 name = "nucifraga-store"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "nucifraga-contracts",
  "nucifraga-ports",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]

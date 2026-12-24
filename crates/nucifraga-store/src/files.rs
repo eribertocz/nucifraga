@@ -138,6 +138,29 @@ impl Files {
         }
     }
 
+    /// Writes a file in a folder that is on disk, also if there was already one with that name. It is always one of the two,
+    /// whole.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it. The new one was not confirmed, although it may be there.
+    pub(crate) fn replace(&self, folder: &str, name: &str, content: &[u8]) -> io::Result<()> {
+        if !self.has_folder(folder)? {
+            return Err(ErrorKind::NotFound.into());
+        }
+        let folder = self.at(folder);
+        let unfinished = folder.join(self.unfinished_name()?);
+        let written = self.disk.create(&unfinished, content);
+        let written = written.and_then(|file| self.disk.flush(file));
+        let replaced = written.and_then(|()| self.disk.replace(&unfinished, &folder.join(name)));
+        if replaced.is_err() {
+            // The reason goes first: what is left is deleted at the next start.
+            self.disk.remove(&unfinished).unwrap_or_default();
+        }
+        replaced?;
+        self.disk.flush_folder(&folder)
+    }
+
     /// Makes what is missing of a folder, and leaves on disk all its names and those that lead to it. A process that was
     /// killed, or a call that failed, may have left names that everybody sees and that a cut of the power would take. Whoever
     /// calls has looked with `has_folder` at what there is.

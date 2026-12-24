@@ -1,16 +1,17 @@
-//! What it takes to write an event for certain, and to read and check a stream of 500 (PRF-1.6).
+//! What it takes to write an event for certain, closed with a key, and to read, check and open a stream of 500 (PRF-1.6).
 
 use std::error::Error;
 use std::fs;
-use std::hash::{BuildHasher, RandomState};
 use std::time::{Duration, Instant};
 
 use nucifraga_contracts::types::shared::StreamKind;
-use nucifraga_contracts::types::stored_event_1::{StoredEventBody, StoredEventBodyClear};
+use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
 use nucifraga_contracts::{Identifier, Json, List, Object, UtcInstant, Whole};
 use nucifraga_ports::doubles::FixedClock;
-use nucifraga_ports::{Known, NoRandomness, Randomness, Room, StreamName};
-use nucifraga_store::{ClosedEvent, Directory, Outside, ReserveSize, Settings, SystemDisk};
+use nucifraga_ports::{Batch, Known, NewEvent, Owner, Room, Store, StreamName};
+use nucifraga_store::{
+    Directory, InstallationKey, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness,
+};
 
 const EVENTS: usize = 500;
 /// The length of a body, as in the measure of the specification.
@@ -23,22 +24,12 @@ macro_rules! good {
     };
 }
 
-struct Chance;
-
-impl Randomness for Chance {
-    fn fill(&self, bytes: &mut [u8]) -> Result<(), NoRandomness> {
-        for byte in bytes {
-            [*byte, ..] = RandomState::new().hash_one(0).to_le_bytes();
-        }
-        Ok(())
-    }
-}
-
 fn main() -> Result<(), Box<dyn Error>> {
     let path = std::env::temp_dir().join(format!("nucifraga-measure-{}", std::process::id()));
     let settings = Settings {
         path: path.clone(),
         replica: good!(Identifier::ours("r1")),
+        key: good!(InstallationKey::new(&SystemRandomness)),
         reserve: ReserveSize {
             bytes: 0,
             files: 0,
@@ -50,7 +41,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let outside = Outside {
         disk: Box::new(SystemDisk),
         clock: Box::new(FixedClock::at(now)),
-        randomness: Box::new(Chance),
+        randomness: Box::new(SystemRandomness),
     };
     let directory = good!(Directory::open(settings, outside)).directory;
     let stream = StreamName {
@@ -58,20 +49,26 @@ fn main() -> Result<(), Box<dyn Error>> {
         id: good!(Identifier::ours("m1")),
     };
     let body = Object::new(vec![("said".to_owned(), Json::Text("a".repeat(BYTES)))]);
-    let event = ClosedEvent {
+    let event = NewEvent {
         schema_version: good!(Whole::new(1)),
-        body: StoredEventBody::Clear(good!(StoredEventBodyClear::new(body.unwrap_or_default()))),
+        body: good!(StoredEventBodyClear::new(body.unwrap_or_default())),
     };
-    let one = good!(List::new(vec![event]));
+    let mut one = Batch {
+        stream: stream.clone(),
+        after: Known::Nothing,
+        owner: Owner::Company,
+        room: Room::Common,
+        events: good!(List::new(vec![event])),
+    };
 
-    let (mut writes, mut after) = (Vec::new(), Known::Nothing);
+    let mut writes = Vec::new();
     for _ in 0..EVENTS {
         let begun = Instant::now();
-        good!(directory.append(&stream, after, Room::Common, &one));
+        good!(directory.append(&one));
         writes.push(begun.elapsed());
-        after = good!(directory.read(&stream, after))
+        one.after = good!(directory.read(&stream, one.after))
             .last()
-            .map_or(after, |event| Known::UpTo(event.n));
+            .map_or(one.after, |event| Known::UpTo(event.number));
     }
     let mut reads = Vec::new();
     for _ in 0..20 {

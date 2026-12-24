@@ -6,14 +6,17 @@ use std::sync::atomic::AtomicU64;
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
-    Chance, ChanceFor, Scratch, clock, open, open_on, open_with, opened, paths, said, written,
+    Chance, ChanceFor, Scratch, Stored, clock, open, open_on, open_with, opened, paths, said,
+    written,
 };
 use crate::layout;
 use crate::{Disk, OpenFailure, Opened, SystemDisk};
 
-const FIRST: [&str; 9] = [
+const FIRST: [&str; 11] = [
     "format",
     "installation",
+    "keys/_/company-1",
+    "keys/_/names",
     "lock",
     "reserve/1",
     "reserve/2",

@@ -3,7 +3,7 @@
 use nucifraga_contracts::Hash;
 use nucifraga_ports::Room;
 
-use super::invented::{Scratch, open, paths, stream, written};
+use super::invented::{Scratch, Stored, open, paths, stream, written};
 use crate::layout::{batch, number_of_batch};
 use nucifraga_ports::EventNumber;
 
@@ -21,6 +21,8 @@ fn fmt_3_1_the_paths_written_are_those_of_the_table() {
         blob.as_str(),
         "format",
         "installation",
+        "keys/_/company-1",
+        "keys/_/names",
         "lock",
         "reserve/1",
         "reserve/2",

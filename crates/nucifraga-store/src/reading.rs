@@ -5,9 +5,11 @@ use nucifraga_contracts::types::stored_event_1::StoredEvent;
 use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::{self, BYTES_OF_BATCH, End};
-use crate::files::Files;
+use crate::disk::Thing;
+use crate::files::{Files, found};
 use crate::layout::{self, damaged};
 use crate::refusal::refused;
+use crate::streams::LastBatch;
 
 /// The name of the first batch of any stream.
 const FIRST: &str = "000000000001";
@@ -57,11 +59,39 @@ pub(crate) fn events(
     Ok(events)
 }
 
-/// Where a stream ends. Nothing, if it has no events.
-pub(crate) fn end(files: &Files, stream: &StreamName) -> Result<Option<End>, Unread> {
+/// The last batch of a stream. Nothing, if it has no events.
+pub(crate) fn end(files: &Files, stream: &StreamName) -> Result<Option<LastBatch>, Unread> {
     let batches = batches(files, stream)?;
-    let last = batches.last().map(|from| batch(files, stream, *from, None));
-    Ok(last.transpose()?.map(|read| read.end))
+    let last = batches.last().map(|from| {
+        let end = batch(files, stream, *from, None)?.end;
+        Ok(LastBatch { from: *from, end })
+    });
+    last.transpose()
+}
+
+/// Sees that a batch that was there still is.
+pub(crate) fn is_there(
+    files: &Files,
+    stream: &StreamName,
+    from: EventNumber,
+) -> Result<(), Unread> {
+    let path = path_of(stream, from);
+    let looked = found(files.disk.look(&files.at(&path)));
+    match looked.map_err(refused(&path))? {
+        Some(Thing::File { .. }) => Ok(()),
+        _ => Err(wrong(&path)),
+    }
+}
+
+/// That the event with this number was read and does not open: its batch is wrong.
+pub(crate) fn does_not_open(files: &Files, stream: &StreamName, number: EventNumber) -> Unread {
+    match batches(files, stream) {
+        Ok(batches) => {
+            let before = batches.into_iter().take_while(|from| *from <= number);
+            wrong(&path_of(stream, before.last().unwrap_or(number)))
+        }
+        Err(unread) => unread,
+    }
 }
 
 /// A blob, if there is one with this name.
@@ -99,6 +129,10 @@ fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Unrea
     }
 }
 
+fn path_of(stream: &StreamName, from: EventNumber) -> String {
+    format!("{}/{}", layout::stream(stream), layout::batch(from))
+}
+
 /// A batch, after the end of the one before it. Without that end, only its first event is not compared with anything.
 fn batch(
     files: &Files,
@@ -106,22 +140,22 @@ fn batch(
     from: EventNumber,
     before: Option<&End>,
 ) -> Result<Read, Unread> {
-    let folder = layout::stream(stream);
-    let path = |number| format!("{folder}/{}", layout::batch(number));
     if let Some(next) = before.and_then(|end| end.next().ok())
         && next < from
     {
-        return Err(wrong(&path(next)));
+        return Err(wrong(&path_of(stream, next)));
     }
+    let path = path_of(stream, from);
+    let folder = layout::stream(stream);
     let object = files.read(&folder, &layout::batch(from), BYTES_OF_BATCH);
-    let object = object.map_err(refused(&path(from)))?;
+    let object = object.map_err(refused(&path))?;
     let read = object.and_then(|object| {
         let events = batch::read(stream.kind, &object)?;
         let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;
         let bytes = object.len();
         Some(Read { events, end, bytes })
     });
-    read.ok_or_else(|| wrong(&path(from)))
+    read.ok_or_else(|| wrong(&path))
 }
 
 /// The end that a batch has to follow. That of nothing is always known; another one is believed if nobody gives it.

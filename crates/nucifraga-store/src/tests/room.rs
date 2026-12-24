@@ -11,8 +11,8 @@ use nucifraga_ports::{Clock, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
-    Chance, RESERVE, Scratch, append, clock, events, instant, known, open_on, opened, said, stream,
-    written,
+    Chance, RESERVE, Scratch, Stored, append, clock, events, instant, known, open_on, opened, said,
+    stream, written,
 };
 use crate::layout::path;
 use crate::{Directory, Opened, SystemDisk};
@@ -167,7 +167,7 @@ fn sto_1_10_something_strange_in_the_reserve_prevents_neither_releasing_nor_maki
             let disk = ForgetfulDisk::over(&storage, Fault::None);
             let Opened { directory, closed } =
                 opened(&storage, disk.clone(), Chance, one.clock).unwrap();
-            assert_eq!(closed, [path(strange)]);
+            assert_eq!(closed, [StoreFailure::Damaged(path(strange))]);
             written(&directory, "m1", 1, &["b"]);
             fill(&disk, 0);
             assert!(append(&directory, "m1", 2, &["c"]).is_err());
@@ -196,7 +196,12 @@ fn sto_1_10_something_strange_in_the_place_of_the_reserve_closes_nothing_else() 
         };
         let disk = ForgetfulDisk::over(&storage, fault);
         let Opened { directory, closed } = opened(&storage, disk, Chance, one.clock).unwrap();
-        assert_eq!(closed, [path("reserve")]);
+        let kind = if is_denied {
+            StoreFailure::Refused
+        } else {
+            StoreFailure::Damaged
+        };
+        assert_eq!(closed, [kind(path("reserve"))]);
         written(&directory, "m1", 1, &["b"]);
         assert_eq!(directory.delete(&stream("m1")), Ok(()));
     }
@@ -271,7 +276,7 @@ fn sto_1_10_what_the_disk_refuses_of_the_reserve_is_tried_again() {
     fs::remove_file(one.reserve.join("2")).unwrap();
     let disk = ForgetfulDisk::over(&storage, Fault::Unreadable("reserve/2"));
     let opened = opened(&storage, disk.clone(), Chance, one.clock.clone()).unwrap();
-    assert_eq!(opened.closed, [path("reserve/2")]);
+    assert_eq!(opened.closed, [StoreFailure::Refused(path("reserve/2"))]);
     written(&opened.directory, "m1", 1, &["b"]);
     disk.put(Fault::None);
     assert!(!is_whole(&one.reserve));
@@ -329,7 +334,7 @@ fn sto_1_10_the_space_of_the_reserve_is_really_written() {
     let storage = one.reserve.parent().unwrap().to_owned();
     drop(one.directory);
     fs::remove_dir_all(&one.reserve).unwrap();
-    let disk = ForgetfulDisk::over(&storage, Fault::FullAtFlush(RESERVE.bytes / 2));
+    let disk = ForgetfulDisk::over(&storage, Fault::FullAtFlush(RESERVE.bytes));
     let directory = open_on(&storage, disk).unwrap();
     assert!(append(&directory, "m1", 1, &["b"]).is_err());
 }

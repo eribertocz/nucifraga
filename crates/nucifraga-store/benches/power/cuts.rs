@@ -120,6 +120,16 @@ impl Disk for CuttingDisk {
         self.after("flushing a file")
     }
 
+    fn flush_file(&self, path: &Path) -> io::Result<()> {
+        SystemDisk.flush_file(path)?;
+        self.after("flushing a file of somebody else")
+    }
+
+    fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
+        SystemDisk.replace(from, to)?;
+        self.after("replacing")
+    }
+
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
         SystemDisk.link(from, to)?;
         self.after("linking")

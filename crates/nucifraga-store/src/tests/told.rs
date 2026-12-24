@@ -8,7 +8,7 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, append, open_on, paths, said, stream};
+use super::invented::{Scratch, Stored, append, open_on, paths, said, stream};
 use crate::Directory;
 
 const BLOB: &[u8] = b"a blob";
