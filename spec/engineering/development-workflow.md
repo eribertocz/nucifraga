@@ -119,13 +119,14 @@ It is an AI built by AIs, so these are stricter than in the other modules.
 
 ## FLU-10 Sessions
 
-- **FLU-10.1.** The author creates the session of each issue when what it waits for is merged. It gives it the number of the issue and "follow `AGENTS.md`", and nothing else: what it needs is in the issue. The maintainer neither starts it nor speaks with it.
-- **FLU-10.2.** **One issue, one session, one change.** A session is not used for another issue, not even a small one, nor for reviewing. The second review of FLU-1.3 is also a new session.
+- **FLU-10.1.** The author creates the session of each issue when what it waits for is merged. Its first message has all that it needs, copied from the issue: the number, the files to read, those it may change and how it is known that it is ready; and "follow `AGENTS.md`". If they differ, the issue holds. The maintainer neither starts it nor speaks with it.
+- **FLU-10.2.** **One issue, one session, one change.** Each session has its own machine, and is not used for another issue, because one that grows long reads all its memory again at each step, not even a small one, nor for reviewing. The second review of FLU-1.3 is also a new session.
 - **FLU-10.3.** On merging the change or closing the issue, the author archives its session. If one stops by a doubt, the answer is written in the issue and another session goes on from its branch.
 - **FLU-10.4.** Sessions speak through the issue and the change, where everything stays written. What is said only in a conversation does not count.
 - **FLU-10.5.** The author follows issues, changes, checks and merges without being asked, and reads their state at that moment before saying anything about them. In each round it looks for what has waited longest and moves it.
-- **FLU-10.6.** An implementer spends on the work and not on telling it: no text between steps, short output of the commands, only the files under "Read", no other agents or searches unless the issue says so.
+- **FLU-10.6.** An implementer spends on the work and not on telling it: no text between steps, short output of the commands, only the files under "Read", no search that the issue does not need.
 - **FLU-10.7.** If the author cannot start or archive a session, it says so to the maintainer with the exact steps, and looks for no other way.
+- **FLU-10.8.** **Subagents, only for what is short and only reads:** to look for something in many files and bring back the conclusion, or an independent review, which receives the text or the code and the rules, and never the opinion of whoever asks for it. They write no code, send no change, comment nothing on the host and start no other subagent. At most two at once. None is started for what a few searches answer. What it says that matters is checked at its source before it is taken as true. The second review of FLU-1.3 is a session and not a subagent, because it has to try to break the change.
 
 ## FLU-11 What is seen
 
@@ -148,3 +149,4 @@ It is an AI built by AIs, so these are stricter than in the other modules.
 | 7 | A session that ended an issue is asked for another one | It refuses; the author creates a new one | FLU-10.2 |
 | 8 | An implementer asks which of two libraries to use | The author decides and writes why; the maintainer is not asked | FLU-2.3 |
 | 9 | A session ends without warning | Another one goes on from the repository alone | FLU-1.8, FLU-4.3 |
+| 10 | A subagent is asked to correct what it found | It does not: it returns the finding, and the session that asked for it checks it at its source | FLU-10.8 |

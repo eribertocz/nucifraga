@@ -509,6 +509,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FLU-10.5 | The author follows issues, changes, checks and merges without being asked, and reads… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-10.6 | An implementer spends on the work and not on telling it | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-10.7 | If the author cannot start or archive a session, it says so to the maintainer with the… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
+| FLU-10.8 | Subagents, only for what is short and only reads | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-11 | **What is seen** | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-11.1 | Sketches come with their version | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-11.2 | A change that is seen brings images of before and after, on a phone and on a computer,… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
