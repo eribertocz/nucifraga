@@ -3,6 +3,10 @@
 use serde_json::{Value, json};
 
 use super::altered::{Alterations, places};
+use crate::form::{
+    BackupPath, Base64url, Digest, ErrorCode, Form, FunctionName, Identifier, KeyPath, ModuleName,
+    Moment, ObjectPath, Release, StreamPath, Uuid, Version,
+};
 use crate::types::{
     backup_1::Backup, error_1::Error, functions_1::Functions, report_1::Report,
     stored_event_1::StoredEvent, stream_start_1::StreamStart,
@@ -20,6 +24,9 @@ const TYPES: [(&str, Through); 6] = [
     ("nucifraga.stored_event-1", through::<StoredEvent>),
     ("nucifraga.stream_start-1", through::<StreamStart>),
 ];
+
+/// How many texts are compared with each pattern.
+const TEXTS: usize = 20_000;
 
 /// How many altered documents of each contract are compared.
 const ALTERED: usize = 4_000;
@@ -81,6 +88,90 @@ fn con_1_3_every_invalid_example_is_refused_where_it_says() {
             let refusal = json!({"at": at, "keyword": keyword});
             assert_eq!(refusal, example["expected"], "{contract}, {name}");
         }
+    }
+}
+
+/// Whether a form admits a text.
+type Admits = fn(&str) -> bool;
+
+/// Each pattern of the schemas, with the form that says the same in the code.
+const FORMS: [(&str, Admits); 14] = [
+    ("^[0-9a-f]{64}$", Digest::admits),
+    (
+        "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+        Moment::admits,
+    ),
+    (
+        "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        Uuid::admits,
+    ),
+    (
+        "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+        Version::admits,
+    ),
+    (
+        "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+        Release::<1>::admits,
+    ),
+    ("^[a-z0-9_-]{1,64}$", Identifier::admits),
+    ("^NUC_[A-Z]+(_[A-Z0-9]+)+$", ErrorCode::admits),
+    ("^[A-Za-z0-9_-]+$", Base64url::admits),
+    ("^[a-z][a-z0-9-]{0,31}$", ModuleName::admits),
+    (
+        "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+        FunctionName::admits,
+    ),
+    ("^keys/[a-z0-9_-]+/[a-z0-9_-]+$", KeyPath::admits),
+    ("^streams/[a-z]+/[a-z0-9_-]+$", StreamPath::admits),
+    (
+        "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$",
+        ObjectPath::admits,
+    ),
+    (
+        "^(?!streams/feed/)(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+        BackupPath::admits,
+    ),
+];
+
+/// Every `pattern` of a schema, at any depth.
+fn patterns(schema: &Value) -> Vec<&str> {
+    let inner: Vec<&Value> = match schema {
+        Value::Object(words) => words.values().collect(),
+        Value::Array(items) => items.iter().collect(),
+        _ => Vec::new(),
+    };
+    let own = schema.get("pattern").and_then(Value::as_str);
+    own.into_iter()
+        .chain(inner.into_iter().flat_map(patterns))
+        .collect()
+}
+
+#[test]
+fn con_1_3_a_form_admits_exactly_what_its_pattern_admits() {
+    let sources: Value = serde_json::from_str(SOURCES).unwrap();
+    for pattern in patterns(&sources) {
+        assert!(
+            FORMS.iter().any(|(known, _)| *known == pattern),
+            "{pattern}"
+        );
+    }
+    let examples = TYPES.map(|(contract, _)| source(contract)["valid"].take());
+    for (pattern, admits) in FORMS {
+        let validator = jsonschema::validator_for(&json!({"pattern": pattern})).unwrap();
+        let mut alterations = Alterations::of(&examples);
+        let mut admitted = 0;
+        for _ in 0..TEXTS {
+            let text = alterations.near();
+            assert_eq!(
+                admits(&text),
+                validator.is_valid(&json!(text)),
+                "{pattern}: {text:?}"
+            );
+            admitted += usize::from(admits(&text));
+        }
+        // Both answers are proved.
+        let refused = TEXTS - admitted;
+        assert!(admitted.min(refused) > 50, "{pattern}: {admitted}");
     }
 }
 

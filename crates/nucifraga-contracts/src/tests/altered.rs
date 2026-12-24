@@ -27,7 +27,7 @@ const CHARACTERS: [char; 20] = [
     '\u{1f602}',
 ];
 /// Texts near what the forms admit. Those of the examples are added to them.
-const TEXTS: [&str; 24] = [
+const TEXTS: [&str; 26] = [
     "",
     "format",
     "installation",
@@ -41,6 +41,8 @@ const TEXTS: [&str; 24] = [
     "streams/feedback/a/1",
     "streams/audit/a",
     "streams/Audit/a",
+    "streams/a1/a",
+    "2026-12-31T23:59:59.999Z",
     "1.0.0",
     "1.10.200",
     "2.0.0",
@@ -83,6 +85,17 @@ impl Alterations {
             self.alter(document.pointer_mut(&place).unwrap());
         }
         document
+    }
+
+    /// A text near what some form admits.
+    pub(super) fn near(&mut self) -> String {
+        let Value::String(mut text) = self.text() else {
+            return String::new();
+        };
+        for _ in 0..self.below(3) {
+            self.alter_text(&mut text);
+        }
+        text
     }
 
     /// One of the numbers below this one: xorshift, which is enough to choose.
