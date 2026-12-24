@@ -50,6 +50,15 @@ impl<'a> Reader<'a> {
             .map_err(|_| self.problem(format!("`{word}` is not a list of texts")))
     }
 
+    /// The names of a word that joins names to something. Without it, there are none.
+    fn names(&mut self, word: &str) -> Result<Map<String, Value>, Problem> {
+        match self.words.remove(word) {
+            None => Ok(Map::new()),
+            Some(Value::Object(names)) => Ok(names),
+            Some(_) => Err(self.problem(format!("`{word}` is not an object"))),
+        }
+    }
+
     fn number<T: TryFrom<i64>>(&mut self, word: &str) -> Result<Option<T>, Problem> {
         let Some(value) = self.words.remove(word) else {
             return Ok(None);
@@ -120,12 +129,20 @@ impl<'a> Reader<'a> {
         let [first, second] = sides else {
             return Err(self.problem("`oneOf` has two sides"));
         };
-        let second = self.inner("oneOf/1", second)?.form()?;
+        let second = self.side("oneOf/1", second)?;
         if *first == serde_json::json!({"type": "null"}) {
             return Ok(Form::Nullable(Box::new(second)));
         }
-        let first = self.inner("oneOf/0", first)?.form()?;
+        let first = self.side("oneOf/0", first)?;
         Ok(Form::Either(Box::new([first, second])))
+    }
+
+    /// If a side had two of its own, a value could be in more than one, and the types would admit it.
+    fn side(&self, place: &str, schema: &Value) -> Result<Form, Problem> {
+        match self.inner(place, schema)?.form()? {
+            Form::Nullable(_) | Form::Either(_) => Err(self.problem("`oneOf` inside `oneOf`")),
+            form => Ok(form),
+        }
     }
 
     fn object(&mut self) -> Result<Form, Problem> {
@@ -147,8 +164,7 @@ impl<'a> Reader<'a> {
     }
 
     fn fields(&mut self, required: &[String]) -> Result<Vec<Field>, Problem> {
-        let properties = self.words.remove("properties").unwrap_or_default();
-        let properties = properties.as_object().cloned().unwrap_or_default();
+        let properties = self.names("properties")?;
         if let Some(name) = required.iter().find(|name| !properties.contains_key(*name)) {
             return Err(self.problem(format!("it requires `{name}` and does not say what it is")));
         }
@@ -174,8 +190,7 @@ impl<'a> Reader<'a> {
 
     /// `dependentRequired`: a field that asks for another goes with it, so that the type cannot have it alone.
     fn put_together(&mut self, fields: &mut Vec<Field>) -> Result<(), Problem> {
-        let pairs = self.words.remove("dependentRequired").unwrap_or_default();
-        for (name, needs) in pairs.as_object().cloned().unwrap_or_default() {
+        for (name, needs) in self.names("dependentRequired")? {
             let field = take_optional(fields, &name);
             let need = match needs.as_array().map(Vec::as_slice) {
                 Some([Value::String(need)]) => fields.iter_mut().find(|one| one.name == *need),

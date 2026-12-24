@@ -51,7 +51,7 @@ impl Writer<'_> {
                 most,
             } => {
                 let form = match pattern.as_deref() {
-                    None => "Free",
+                    None => "Free".to_owned(),
                     Some(pattern) => names::form(pattern).ok_or_else(|| {
                         self.problem(name, &format!("no form of the code has `{pattern}`"))
                     })?,

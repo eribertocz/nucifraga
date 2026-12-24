@@ -99,7 +99,12 @@ fn generate(repository: &Repository) -> Result<Files, Problem> {
     let shared = Shared::among(&models)?;
     let mut modules = BTreeMap::from([("shared".to_owned(), shared.code())]);
     for model in &models {
-        modules.insert(model.module(), document::code(model, &shared)?);
+        let module = model.module();
+        let before = modules.insert(module.clone(), document::code(model, &shared)?);
+        if before.is_some() {
+            let reason = format!("its types would be those of another contract, `{module}`");
+            return Err(Problem::new(&model.contract, reason));
+        }
     }
     let root = modules
         .iter()

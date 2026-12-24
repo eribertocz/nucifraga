@@ -61,8 +61,8 @@ impl Shape for {name} {{
             if field.presence == Presence::Optional {
                 return Err(self.problem(owner, &format!("the constant `{name}` is optional")));
             }
-            lines.read += &format!("fields.constant(\"{name}\", \"{text}\")?;\n");
-            lines.written += &format!("members.constant(\"{name}\", \"{text}\");\n");
+            lines.read += &format!("fields.constant(\"{name}\", {text:?})?;\n");
+            lines.written += &format!("members.constant(\"{name}\", {text:?});\n");
             return Ok(());
         }
         if !field.with.is_empty() {

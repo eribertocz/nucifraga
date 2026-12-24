@@ -21,7 +21,7 @@ fn object(properties: &str, words: &str) -> String {
         words.to_owned()
     };
     format!(
-        "{{\"title\": \"One\", \"type\": \"object\", \"additionalProperties\": false, \"properties\": {properties}, {words}}}"
+        "{{\"$schema\": \"https://json-schema.org/draft/2020-12/schema\", \"title\": \"One\", \"type\": \"object\", \"additionalProperties\": false, \"properties\": {properties}, {words}}}"
     )
 }
 
@@ -219,6 +219,22 @@ fn con_1_3_what_a_type_cannot_say_is_never_passed_over() {
             r#"{"type": "object", "additionalProperties": false, "properties": {"b": {"const": "c"}}}"#,
             "is optional",
         ),
+        (
+            r#"{"type": "object", "additionalProperties": false, "properties": ["b"]}"#,
+            "`properties` is not an object",
+        ),
+        (
+            r#"{"type": "object", "additionalProperties": false, "properties": {}, "dependentRequired": ["b"]}"#,
+            "`dependentRequired` is not an object",
+        ),
+        (
+            r#"{"oneOf": [{"type": "null"}, {"oneOf": [{"type": "null"}, {"enum": ["b"]}]}]}"#,
+            "`oneOf` inside `oneOf`",
+        ),
+        (
+            r#"{"oneOf": [{"type": "null", "description": "b"}, {"enum": ["b"]}]}"#,
+            "its `type`",
+        ),
     ] {
         let invented = repository(&object(&format!("{{\"a\": {property}}}"), ""));
         let problem = write_types(&invented.repository).unwrap_err().to_string();
@@ -227,9 +243,108 @@ fn con_1_3_what_a_type_cannot_say_is_never_passed_over() {
     }
 }
 
+/// What a field needs is another one that may not be there, and does not need a third.
+#[test]
+fn con_1_3_a_field_goes_only_with_one_that_is_optional() {
+    let group = |needs: &str, required: &str| {
+        let words = |name: &str| format!("\"{name}\": {{\"enum\": [\"{name}\"]}}");
+        let properties = ["b", "c", "d"].map(words).join(", ");
+        object(
+            &format!("{{{properties}}}"),
+            &format!("\"dependentRequired\": {needs}, \"required\": {required}"),
+        )
+    };
+    let code = generated(&group(r#"{"c": ["b"]}"#, "[]"));
+    assert!(
+        code.contains("pub b: Option<OneB>,") && !code.contains("pub c: Option<OneC>,\n}\n\nimpl")
+    );
+    for (needs, required) in [
+        (r#"{"c": ["b"]}"#, r#"["b"]"#),
+        (r#"{"c": ["b"]}"#, r#"["c"]"#),
+        (r#"{"c": ["b"], "d": ["c"]}"#, "[]"),
+        (r#"{"b": ["c"], "c": ["d"]}"#, "[]"),
+        (r#"{"c": ["b", "d"]}"#, "[]"),
+    ] {
+        let problem = write_types(&repository(&group(needs, required)).repository);
+        let problem = problem.unwrap_err().to_string();
+        assert!(problem.contains("`dependentRequired` joins"), "{problem}");
+    }
+}
+
+#[test]
+fn con_1_3_a_text_of_a_schema_is_the_same_in_the_code() {
+    let code = generated(&object(r#"{"a": {"const": "x\\ny\"z"}}"#, ""));
+    assert!(
+        code.contains(r#"fields.constant("a", "x\\ny\"z")?;"#),
+        "{code}"
+    );
+}
+
+/// In another draft the same words say other things.
+#[test]
+fn con_1_1_a_schema_is_of_its_only_draft() {
+    let good = object(NUMBER, "");
+    for other in ["http://json-schema.org/draft-07/schema#", ""] {
+        let bad = good.replace("https://json-schema.org/draft/2020-12/schema", other);
+        let problem = write_types(&repository(&bad).repository).unwrap_err();
+        assert!(problem.to_string().contains("2020-12"), "{problem}");
+    }
+}
+
+/// `one_1` would be of whoever comes second.
+#[test]
+fn con_1_3_two_contracts_do_not_have_the_same_type() {
+    let invented = repository(&object(NUMBER, ""));
+    let other = "contracts/schemas/other.one-1.schema.json";
+    invented.write(&[(other, &object(NUMBER, ""))]);
+    let problem = write_types(&invented.repository).unwrap_err().to_string();
+    assert!(
+        problem.contains("other.one") && problem.contains("one_1"),
+        "{problem}"
+    );
+}
+
+const VERSION: &str =
+    r#"{"type": "string", "maxLength": 40, "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"}"#;
+
+/// The major version enters in the hash, so the file and the documents say the same one.
+#[test]
+fn con_1_1_a_contract_says_the_version_of_its_file() {
+    let name = r#""contract": {"const": "invented.one"}"#;
+    let whole = object(&format!("{{{name}, \"contract_version\": {VERSION}}}"), "");
+    assert!(generated(&whole).contains("Release<1>"));
+    let second = whole.replace("^1", "^2");
+    for bad in [
+        &second,
+        &object(&format!("{{{name}}}"), ""),
+        &object(&format!("{{\"contract_version\": {VERSION}}}"), ""),
+    ] {
+        let problem = write_types(&repository(bad).repository).unwrap_err();
+        assert!(problem.to_string().contains("version 1"), "{problem}");
+    }
+    let invented = repository(&whole);
+    invented.write(&[("contracts/schemas/invented.one-2.schema.json", &second)]);
+    write_types(&invented.repository).unwrap();
+    let code = invented
+        .repository
+        .read(&ONE.replace("one_1", "one_2"))
+        .unwrap();
+    assert!(
+        code.contains("Release<2>") && code.contains("const MAJOR: u64 = 2;"),
+        "{code}"
+    );
+}
+
 #[test]
 fn con_1_3_a_contract_says_the_name_of_its_file() {
-    let schema = |name: &str| object(&format!("{{\"contract\": {{\"const\": \"{name}\"}}}}"), "");
+    let schema = |name: &str| {
+        object(
+            &format!(
+                "{{\"contract\": {{\"const\": \"{name}\"}}, \"contract_version\": {VERSION}}}"
+            ),
+            "",
+        )
+    };
     let code = generated(&schema("invented.one"));
     assert!(
         code.contains("const NAME: &'static str = \"invented.one\";"),
@@ -298,4 +413,16 @@ fn con_1_3_the_check_of_the_repository_compares_the_types() {
     command::run(&arguments, &context, &mut screen).unwrap();
     let screen = String::from_utf8(screen).unwrap();
     assert!(screen.contains("(CON-1.3)"), "{screen}");
+}
+
+#[test]
+fn con_1_3_two_lists_of_words_do_not_have_the_same_name() {
+    let schema = |words: &str| object(&format!("{{\"class\": {{\"enum\": [\"{words}\"]}}}}"), "");
+    let invented = repository(&schema("a"));
+    for (contract, words) in [("two", "a"), ("three", "b"), ("four", "b")] {
+        let path = format!("contracts/schemas/invented.{contract}-1.schema.json");
+        invented.write(&[(&path, &schema(words))]);
+    }
+    let problem = write_types(&invented.repository).unwrap_err().to_string();
+    assert!(problem.contains("already that of others"), "{problem}");
 }

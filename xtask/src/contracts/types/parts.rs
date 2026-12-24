@@ -12,7 +12,7 @@ pub(super) fn words(name: &str, about: &str, words: &[String]) -> String {
     };
     let variants = each(&|word, variant| format!("/// `{word}`.\n{variant},\n"));
     let all = each(&|_, variant| format!("Self::{variant},"));
-    let arms = each(&|word, variant| format!("Self::{variant} => \"{word}\",\n"));
+    let arms = each(&|word, variant| format!("Self::{variant} => {word:?},\n"));
     format!(
         "/// {about}
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -43,9 +43,11 @@ pub struct {name}(Object);
 impl {name} {{
     /// # Errors
     ///
-    /// It has {quoted}.
+    /// It has {quoted}, or it is deeper than FMT-1.5 admits.
     pub fn new(object: Object) -> Result<Self, Refusal> {{
-        if {has} {{ Err(Refusal::here(\"not\")) }} else {{ Ok(Self(object)) }}
+        if object.is_too_deep() {{ Err(Refusal::NotJson) }}
+        else if {has} {{ Err(Refusal::here(\"not\")) }}
+        else {{ Ok(Self(object)) }}
     }}
 
     /// What it holds.

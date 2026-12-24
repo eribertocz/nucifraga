@@ -6,39 +6,67 @@ use super::Schema;
 use crate::finding::Finding;
 
 pub(super) fn check(schema: &Schema) -> Vec<Finding> {
-    let mut places = Vec::new();
-    find(&schema.content, "", &mut places);
-    let finding = |place| {
-        Finding::new(
-            "CON-1.5",
-            &schema.path,
-            format!("`{place}` is a text or a list without a maximum"),
-        )
-    };
-    places.into_iter().map(finding).collect()
+    let mut found = Vec::new();
+    find(&schema.content, "", &mut found);
+    let finding =
+        |(place, reason)| Finding::new("CON-1.5", &schema.path, format!("`{place}` {reason}"));
+    found.into_iter().map(finding).collect()
 }
 
-fn find(value: &Value, at: &str, places: &mut Vec<String>) {
+/// What says which values are admitted. Without any of them, a text of any length is.
+const KINDS: [&str; 4] = ["type", "const", "enum", "oneOf"];
+
+type Found = Vec<(String, &'static str)>;
+
+fn find(value: &Value, at: &str, found: &mut Found) {
     match value {
         Value::Object(entries) => {
-            let has = |word: &str| entries.contains_key(word);
-            let endless_text =
-                is_of(value, "string") && !(has("maxLength") || has("enum") || has("const"));
-            let endless_list = is_of(value, "array") && !has("maxItems");
-            if endless_text || endless_list {
-                places.push(at.to_owned());
+            if is_endless(value) {
+                found.push((at.to_owned(), "is a text or a list without a maximum"));
             }
             for (key, inner) in entries {
-                find(inner, &format!("{at}/{key}"), places);
+                let place = format!("{at}/{key}");
+                match (key.as_str(), inner) {
+                    ("properties", Value::Object(properties)) => {
+                        for (name, property) in properties {
+                            admitted(property, &format!("{place}/{name}"), found);
+                        }
+                    }
+                    ("items", _) => admitted(inner, &place, found),
+                    ("oneOf", Value::Array(sides)) => {
+                        for (number, side) in sides.iter().enumerate() {
+                            admitted(side, &format!("{place}/{number}"), found);
+                        }
+                    }
+                    _ => find(inner, &place, found),
+                }
             }
         }
         Value::Array(items) => {
             for (number, item) in items.iter().enumerate() {
-                find(item, &format!("{at}/{number}"), places);
+                find(item, &format!("{at}/{number}"), found);
             }
         }
         _ => {}
     }
+}
+
+/// The schema of a value that a document may have.
+fn admitted(schema: &Value, at: &str, found: &mut Found) {
+    if KINDS.iter().any(|kind| schema.get(kind).is_some()) {
+        find(schema, at, found);
+    } else {
+        found.push((
+            at.to_owned(),
+            "does not say what it is, so it admits a text without a maximum",
+        ));
+    }
+}
+
+fn is_endless(schema: &Value) -> bool {
+    let has = |word: &str| schema.get(word).is_some();
+    let text = is_of(schema, "string") && !(has("maxLength") || has("enum") || has("const"));
+    text || (is_of(schema, "array") && !has("maxItems"))
 }
 
 /// `type` is one word or a list of them.
@@ -80,6 +108,17 @@ mod tests {
             ),
             (
                 r#"{"oneOf": [{"type": "null"}, {"type": "string"}]}"#,
+                "`/properties/one/oneOf/1`",
+            ),
+            ("{}", "`/properties/one`"),
+            ("true", "`/properties/one`"),
+            (r#"{"pattern": "^a+$"}"#, "`/properties/one`"),
+            (
+                r#"{"type": "array", "maxItems": 9, "items": {}}"#,
+                "`/properties/one/items`",
+            ),
+            (
+                r#"{"oneOf": [{"type": "null"}, {}]}"#,
                 "`/properties/one/oneOf/1`",
             ),
         ] {

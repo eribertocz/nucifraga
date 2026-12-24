@@ -3,8 +3,7 @@ use crate::finding::Finding;
 use crate::tests::invented::{Invented, assert_one, this_repository};
 
 const PATH: &str = "contracts/schemas/a-1.schema.json";
-const SCHEMA: &str =
-    r#"{"properties": {"one": {"enum": ["a", "b"]}, "two": {}}, "$defs": {"three": {}}}"#;
+const SCHEMA: &str = r#"{"additionalProperties": false, "properties": {"one": {"enum": ["a", "b"]}, "two": {}}, "$defs": {"three": {}}}"#;
 
 fn released(tag: &str) -> Invented {
     let invented = Invented::new(&[(PATH, SCHEMA)]);
@@ -139,7 +138,7 @@ fn con_1_4_what_admits_less_needs_a_major_version() {
         (
             r#"{"oneOf": [{"maximum": 9}]}"#,
             r#"{"oneOf": [{"maximum": 8}]}"#,
-            "/oneOf/0/maximum",
+            "/oneOf/0",
         ),
         (
             r#"{"oneOf": [{}, {"type": "null"}]}"#,
@@ -147,6 +146,27 @@ fn con_1_4_what_admits_less_needs_a_major_version() {
             "/oneOf",
         ),
         ("{}", "false", ""),
+        (
+            "{}",
+            r#"{"properties": {"two": {"type": "string"}}}"#,
+            "/properties/two",
+        ),
+        (
+            r#"{"type": "object", "not": {"required": ["a", "b"]}}"#,
+            r#"{"type": "object", "not": {"required": ["a", "b"]}, "properties": {"n": {"type": "integer"}}}"#,
+            "/properties/n",
+        ),
+        (
+            r#"{"oneOf": [{"maxLength": 5}, {"minLength": 6}]}"#,
+            r#"{"oneOf": [{"maxLength": 50}, {"minLength": 6}]}"#,
+            "/oneOf/0",
+        ),
+        (
+            r#"{"oneOf": [{"items": {"enum": ["a"]}}, {}]}"#,
+            r#"{"oneOf": [{"items": {"enum": ["a", "b"]}}, {}]}"#,
+            "/oneOf/0",
+        ),
+        (r#"{"$schema": "a"}"#, r#"{"$schema": "b"}"#, "/$schema"),
     ] {
         let place = format!("`/properties/one{place}`");
         assert_one(
@@ -163,7 +183,19 @@ fn con_1_4_what_only_adds_does_not() {
         (r#"{"enum": ["a"]}"#, r#"{"enum": ["b", "a"]}"#),
         (r#"{"maxLength": 9}"#, r#"{"maxLength": 10}"#),
         (r#"{"minimum": 2}"#, r#"{"minimum": 1}"#),
-        ("{}", r#"{"properties": {"two": {"type": "string"}}}"#),
+        (
+            r#"{"additionalProperties": false}"#,
+            r#"{"additionalProperties": false, "properties": {"two": {"type": "string"}}}"#,
+        ),
+        ("{}", r#"{"$defs": {"two": {"type": "string"}}}"#),
+        (
+            r#"{"oneOf": [{"type": "null"}, {"type": "integer", "maximum": 1}]}"#,
+            r#"{"oneOf": [{"type": "null"}, {"type": "integer", "maximum": 2}]}"#,
+        ),
+        (
+            r#"{"oneOf": [{"title": "a"}, {"maximum": 1}]}"#,
+            r#"{"oneOf": [{"title": "b"}, {"maximum": 1}]}"#,
+        ),
         (
             r#"{"items": {"maxItems": 1}}"#,
             r#"{"items": {"maxItems": 2}}"#,

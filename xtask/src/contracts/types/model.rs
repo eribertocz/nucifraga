@@ -7,6 +7,9 @@ use super::super::Schema;
 use crate::problem::Problem;
 use reader::Reader;
 
+/// The only one in which the schemas are written. In another, the same words say other things.
+const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
+
 /// A whole contract.
 pub(super) struct Model {
     /// The name of its contract, as `nucifraga.error`.
@@ -72,7 +75,9 @@ impl Model {
     /// It fails, with its place, on what the types could not say.
     pub(super) fn read(schema: &Schema) -> Result<Self, Problem> {
         let mut root = Reader::root(&schema.path, &schema.content)?;
-        root.text("$schema")?;
+        if root.text("$schema")?.as_deref() != Some(DRAFT) {
+            return Err(root.problem(format!("its `$schema` is not {DRAFT} (CON-1.1)")));
+        }
         let title = root
             .text("title")?
             .ok_or_else(|| root.problem("it has no title"))?;
@@ -87,8 +92,16 @@ impl Model {
             title,
             fields,
         };
-        if model.named().is_some_and(|name| name != model.contract) {
-            return Err(root.problem("its file and its `contract` say two names"));
+        match (model.named(), model.versions()) {
+            (None, None) => {}
+            (Some(name), Some(major)) if name == model.contract && major == model.major => {}
+            _ => {
+                let reason = format!(
+                    "its `contract` and its `contract_version` say {}, version {}, as its file (CON-1.1)",
+                    model.contract, model.major
+                );
+                return Err(root.problem(reason));
+            }
         }
         Ok(model)
     }
@@ -99,11 +112,27 @@ impl Model {
     }
 
     fn named(&self) -> Option<&str> {
-        let field = self.fields.iter().find(|field| field.name == "contract")?;
-        match &field.form {
+        match &self.field("contract")?.form {
             Form::Constant(name) => Some(name),
-            _ => None,
+            _ => Some(""),
         }
+    }
+
+    /// The major number of the versions that its documents may say. One that says it in another way has none that exists.
+    fn versions(&self) -> Option<u64> {
+        let field = self.field("contract_version")?;
+        let major = match &field.form {
+            Form::Text {
+                pattern: Some(pattern),
+                ..
+            } if field.presence == Presence::Required => super::names::release(pattern),
+            _ => None,
+        };
+        Some(major.unwrap_or(0))
+    }
+
+    fn field(&self, name: &str) -> Option<&Field> {
+        self.fields.iter().find(|field| field.name == name)
     }
 
     /// Its own name, without that of whoever publishes it.

@@ -133,7 +133,7 @@ const OTHERS: [(&str, &str); 24] = [
     ),
     (
         "contracts/schemas/a-1.schema.json",
-        "{\"properties\": {\"one\": {}}}",
+        "{\"properties\": {\"one\": {\"type\": \"integer\"}}}",
     ),
     (
         "spec/engineering/standards.md",

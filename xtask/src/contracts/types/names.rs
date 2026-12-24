@@ -2,7 +2,7 @@
 //! no name is invented by a machine.
 
 /// The forms of `nucifraga_contracts::form`, each with its pattern.
-const FORMS: [(&str, &str); 14] = [
+const FORMS: [(&str, &str); 13] = [
     ("^[0-9a-f]{64}$", "Digest"),
     (
         "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
@@ -16,7 +16,6 @@ const FORMS: [(&str, &str); 14] = [
         "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
         "Version",
     ),
-    ("^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", "Release<1>"),
     ("^[a-z0-9_-]{1,64}$", "Identifier"),
     ("^NUC_[A-Z]+(_[A-Z0-9]+)+$", "ErrorCode"),
     ("^[A-Za-z0-9_-]+$", "Base64url"),
@@ -40,8 +39,20 @@ const SHARED: [(&str, &str); 2] = [("class", "Class"), ("kind", "StreamKind")];
 /// The two sides of a field that is one of two objects, by the type that has it.
 const SIDES: [(&str, [&str; 2]); 1] = [("StoredEventBody", ["Encrypted", "Clear"])];
 
-pub(super) fn form(pattern: &str) -> Option<&'static str> {
-    of(&FORMS, pattern)
+/// The versions with one major number, `^1` and this. It is the only pattern that says a number.
+const RELEASE: &str = "\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$";
+
+pub(super) fn form(pattern: &str) -> Option<String> {
+    match release(pattern) {
+        Some(major) => Some(format!("Release<{major}>")),
+        None => of(&FORMS, pattern).map(str::to_owned),
+    }
+}
+
+/// The major number that a pattern of versions admits.
+pub(super) fn release(pattern: &str) -> Option<u64> {
+    let major = pattern.strip_prefix('^')?.strip_suffix(RELEASE)?;
+    major.parse().ok()
 }
 
 pub(super) fn shared(field: &str) -> Option<&'static str> {
