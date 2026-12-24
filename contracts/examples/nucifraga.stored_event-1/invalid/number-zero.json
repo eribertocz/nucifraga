@@ -1,0 +1,13 @@
+{
+  "contract": "nucifraga.stored_event",
+  "contract_version": "1.0.0",
+  "n": 0,
+  "kind": "models",
+  "schema_version": 1,
+  "at": "2026-12-23T10:00:00.000Z",
+  "replica": "r1",
+  "body": {
+    "state": "new"
+  },
+  "previous": "abababababababababababababababababababababababababababababababab"
+}

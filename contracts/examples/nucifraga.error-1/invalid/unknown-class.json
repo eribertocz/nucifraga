@@ -1,0 +1,11 @@
+{
+  "contract": "nucifraga.error",
+  "contract_version": "1.0.0",
+  "class": "bad",
+  "code": "NUC_STO_LOCKED",
+  "message": "Another Nucifraga is using this storage.",
+  "did_not_happen": "Nothing was touched.",
+  "what_to_do": "Stop the other one, or use another directory.",
+  "retry": "no",
+  "request_id": "q1"
+}
