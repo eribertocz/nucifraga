@@ -59,7 +59,8 @@ pub fn asks_for_a_report(arguments: &[OsString]) -> bool {
 /// They are not a command of this version: here is what is answered.
 pub fn read(arguments: &[OsString]) -> Result<Command, Answer> {
     let Some((name, rest)) = arguments.split_first() else {
-        return Err(badly_written(UNKNOWN, "nucifraga"));
+        let commands = vec![("commands", Value::Whole(CHECK.to_owned()))];
+        return Err(refused(UNKNOWN, Code::DelCommand, "none", commands));
     };
     let name = name.to_string_lossy();
     if name == CHECK {
@@ -91,10 +92,10 @@ fn read_check(arguments: &[OsString]) -> Result<Command, Answer> {
         } else if argument == CONFIGURATION && configuration.is_none() {
             configuration = left.next().map(PathBuf::from);
         } else {
-            return Err(badly_written(CHECK, CHECK));
+            return Err(badly_written(CHECK));
         }
     }
-    let configuration = configuration.ok_or_else(|| badly_written(CHECK, CHECK))?;
+    let configuration = configuration.ok_or_else(|| badly_written(CHECK))?;
     Ok(Command::Check { configuration })
 }
 
@@ -110,15 +111,15 @@ fn unknown(name: &str) -> Answer {
     refused(UNKNOWN, Code::DelCommand, "unknown", values)
 }
 
-/// `command` is the one of the list, and `written` what is said of it.
-fn badly_written(command: &'static str, written: &str) -> Answer {
+fn badly_written(command: &'static str) -> Answer {
     let values = vec![
-        ("command", Value::Whole(written.to_owned())),
+        ("command", Value::Whole(command.to_owned())),
         ("form", Value::Whole(FORM_OF_CHECK.to_owned())),
     ];
     refused(command, Code::DelCommand, "form", values)
 }
 
+/// `command` is the one of the list, and `written` what is said of it.
 fn comes_later(command: &'static str, written: &str, later: Version) -> Answer {
     let values = vec![
         ("command", Value::Whole(written.to_owned())),

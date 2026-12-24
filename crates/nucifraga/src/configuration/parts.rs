@@ -39,12 +39,12 @@ pub(super) const OUTSIDE_COPY: &[Part] = &[
     part("s3", Need::Never, Admits::Table(S3)),
 ];
 const S3: &[Part] = &[
-    part("bucket", Need::Never, NAME),
+    part("bucket", Need::Always, NAME),
     part("prefix", Need::Never, NAME),
-    part("region", Need::Never, NAME),
+    part("region", Need::Always, NAME),
     part("endpoint", Need::Never, ANY_ADDRESS),
-    part("access_key_id", Need::Never, SECRET),
-    part("secret_access_key", Need::Never, SECRET),
+    part("access_key_id", Need::Always, SECRET),
+    part("secret_access_key", Need::Always, SECRET),
 ];
 
 pub(super) const ISSUER: &[Part] = &[

@@ -25,6 +25,11 @@ happened = "La orden {command} no existe."
 not_done = "No se hizo nada."
 next = "¿Quiso decir {near}? Estas son las órdenes: {commands}."
 
+[nuc_del_command.none]
+happened = "No se indicó ninguna orden."
+not_done = "No se hizo nada."
+next = "Estas son las órdenes: {commands}."
+
 [nuc_del_command.form]
 happened = "La orden {command} no se escribe así."
 not_done = "No se hizo nada."

@@ -29,8 +29,12 @@ pub enum Form {
     Folder,
     /// `UTC`, or a name of the list of time zones, such as `Europe/Madrid`.
     Zone,
-    /// A time between two, both included: a number with `m`, `h` or `d`.
+    /// A time between two, both included: a number with `s`, `m`, `h` or `d`.
     Span(&'static str, &'static str),
+    /// A whole number between a tenth of this one, rounded up, and ten times it.
+    Near(i64),
+    /// The same of a time, whose seconds are these.
+    TimeNear(i64),
     /// Three capital letters.
     Currency,
     /// A figure of money, in text.
@@ -58,6 +62,7 @@ impl Form {
             Self::Number(least, most) => value
                 .as_integer()
                 .is_some_and(|number| (least..=most).contains(&number)),
+            Self::Near(amount) => value.as_integer().is_some_and(|one| is_near(one, amount)),
             Self::Truth => value.is_bool(),
             Self::Names => value
                 .as_array()
@@ -68,15 +73,16 @@ impl Form {
 
     fn admits_text(self, text: &str) -> bool {
         match self {
-            Self::Number(..) | Self::Truth | Self::Names => false,
+            Self::Number(..) | Self::Near(_) | Self::Truth | Self::Names => false,
             Self::Name => !text.trim().is_empty(),
             Self::OneOf(words) => words.contains(&text),
             Self::Address(kind) => kind.admits(text),
             Self::IpAddress => text.parse::<IpAddr>().is_ok(),
             Self::Folder => Path::new(text).is_absolute(),
             Self::Zone => is_zone(text),
-            Self::Span(least, most) => minutes(text)
-                .is_some_and(|time| minutes(least) <= Some(time) && Some(time) <= minutes(most)),
+            Self::Span(least, most) => seconds(text)
+                .is_some_and(|time| seconds(least) <= Some(time) && Some(time) <= seconds(most)),
+            Self::TimeNear(time) => seconds(text).is_some_and(|one| is_near(one, time)),
             Self::Currency => text.len() == 3 && text.chars().all(|one| one.is_ascii_uppercase()),
             Self::Price => is_price(text),
             Self::Amount => is_price(text) && text.contains(|one| matches!(one, '1'..='9')),
@@ -107,12 +113,17 @@ fn is_zone(text: &str) -> bool {
     text == "UTC" || (text.contains('/') && text.split('/').all(is_name))
 }
 
-fn minutes(text: &str) -> Option<u64> {
-    let (number, unit) = [('m', 1), ('h', 60), ('d', 24 * 60)]
+/// Ten times the number reaches the amount only if the number is at least its tenth, rounded up.
+fn is_near(number: i64, amount: i64) -> bool {
+    number.saturating_mul(10) >= amount && number <= amount.saturating_mul(10)
+}
+
+fn seconds(text: &str) -> Option<i64> {
+    let (number, unit) = [('s', 1), ('m', 60), ('h', 60 * 60), ('d', 24 * 60 * 60)]
         .iter()
-        .find_map(|(letter, minutes)| Some((text.strip_suffix(*letter)?, *minutes)))?;
+        .find_map(|(letter, seconds)| Some((text.strip_suffix(*letter)?, *seconds)))?;
     let is_number = number.chars().all(|one| one.is_ascii_digit());
-    let number: u64 = number.parse().ok().filter(|_| is_number)?;
+    let number: i64 = number.parse().ok().filter(|_| is_number)?;
     number.checked_mul(unit)
 }
 

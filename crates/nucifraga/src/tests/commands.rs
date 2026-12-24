@@ -111,13 +111,14 @@ fn del_2_3_a_command_that_is_badly_written_shows_its_form() {
             assert_eq!(ended.said, expected);
         }
     }
-    let nothing = run(&[]);
-    assert_eq!(nothing.exit, 2);
-    assert!(
-        nothing
-            .said
-            .contains(&format!("Write it like this: {FORM}."))
-    );
+}
+
+#[test]
+fn del_2_3_without_a_command_it_shows_the_commands() {
+    let ended = run(&[]);
+    assert_eq!(ended.exit, 2);
+    let said = "No command was given. Nothing was done. These are the commands: check.";
+    assert_eq!(ended.said, format!("NUC_DEL_COMMAND {said}\n"));
 }
 
 #[test]

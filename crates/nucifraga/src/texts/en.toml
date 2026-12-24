@@ -25,6 +25,11 @@ happened = "The command {command} does not exist."
 not_done = "Nothing was done."
 next = "Did you mean {near}? These are the commands: {commands}."
 
+[nuc_del_command.none]
+happened = "No command was given."
+not_done = "Nothing was done."
+next = "These are the commands: {commands}."
+
 [nuc_del_command.form]
 happened = "The command {command} is not written that way."
 not_done = "Nothing was done."

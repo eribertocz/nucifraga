@@ -226,3 +226,16 @@ fn err_1_4_no_error_holds_a_path_nor_a_text_of_the_system() {
         assert!(!invalid.contains(outside), "{outside}: {invalid}");
     }
 }
+
+#[test]
+fn txt_1_1_the_end_counts_also_the_errors_that_a_report_leaves_out() {
+    let folder = Folder::new();
+    let many: String = (0..1_200)
+        .map(|number| format!("k{number} = 1\n"))
+        .collect();
+    let (exit, said) = folder.check(&format!("{many}{REQUIRED}"));
+    assert_eq!(exit, 3);
+    let findings = said.iter().filter(|line| line.starts_with("NUC_"));
+    assert_eq!(findings.count(), 1_000);
+    assert_eq!(said.last().unwrap(), "Things to correct: 1200.");
+}

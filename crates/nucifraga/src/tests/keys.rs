@@ -134,6 +134,7 @@ fn cfg_1_2_a_key_out_of_its_limits_is_refused_by_name() {
         ),
         ("mcp", "enabled", "true", "\"true\""),
         ("sessions", "idle", "\"5m\"", "\"4m\""),
+        ("sessions", "idle", "\"300s\"", "\"299s\""),
         ("sessions", "idle", "\"480m\"", "\"481m\""),
         ("sessions", "longest", "\"24h\"", "\"25h\""),
         ("sessions", "longest", "\"60m\"", "\"59m\""),
@@ -174,8 +175,8 @@ fn cfg_1_2_a_key_out_of_its_limits_is_refused_by_name() {
         (
             "audit",
             "outside_copy",
-            "{ s3 = { bucket = \"a\", access_key_id = { file = \"/etc/nucifraga/oidc.secret\" } } }",
-            "{ path = \"/mnt/outside/nucifraga\", s3 = { bucket = \"a\" } }",
+            "{ s3 = { bucket = \"a\", region = \"b\", access_key_id = { file = \"/etc/nucifraga/oidc.secret\" }, secret_access_key = { file = \"/etc/nucifraga/oidc.secret\" } } }",
+            "{ path = \"/mnt/outside/nucifraga\", s3 = { bucket = \"a\", region = \"b\", access_key_id = { file = \"/etc/nucifraga/oidc.secret\" }, secret_access_key = { file = \"/etc/nucifraga/oidc.secret\" } } }",
         ),
     ] {
         let key = format!("{table}.{name}");
@@ -215,9 +216,9 @@ fn cfg_1_1_an_unknown_key_suggests_the_nearest_one() {
         ("", "\"time.zone\" = 1", "\"time.zone\"", Some("time_zone")),
         (
             "limits",
-            "kinds = { answer = 5 }",
-            "limits.kinds.answer",
-            None,
+            "kinds = { answer = { token = 6000 } }",
+            "limits.kinds.answer.token",
+            Some("limits.kinds.answer.tokens"),
         ),
         (
             "modules",
@@ -381,4 +382,16 @@ fn cfg_1_1_an_error_speaks_of_its_key() {
         report.findings.items()[0].about.as_str(),
         "server.listen_port"
     );
+}
+
+#[test]
+fn cfg_1_2_an_object_store_says_what_it_lacks() {
+    let folder = Folder::new();
+    let said = faults(&folder, &with("audit", "outside_copy = { s3 = {} }"));
+    let missing = ["bucket", "region", "access_key_id", "secret_access_key"].map(|name| {
+        format!(
+            "The key audit.outside_copy.s3.{name} is missing. Add it. It admits this: A table with path, or with s3."
+        )
+    });
+    assert_eq!(said, missing);
 }

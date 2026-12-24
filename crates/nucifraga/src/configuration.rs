@@ -8,6 +8,7 @@ mod faults;
 mod files;
 mod forms;
 mod keys;
+mod kinds;
 mod parts;
 
 use std::path::Path;

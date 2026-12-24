@@ -2,6 +2,7 @@
 
 use super::files::Content;
 use super::forms::{Address, Form};
+use super::kinds::KINDS;
 use super::parts::{ANY_ADDRESS, FOLDER, ISSUER, MERGUS, MODEL, MODULE, MONEY, OUTSIDE_COPY, Part};
 use crate::version::Version;
 
@@ -277,11 +278,10 @@ pub const KEYS: &[Key] = &[
         Need::Never,
         ANY_ADDRESS,
     ),
-    // No rule gives the names of what goes inside, so until one does each of them is unknown (CFG-3.1).
     key(
         "limits.kinds",
         Version(0, 4),
         Need::Never,
-        Admits::Table(&[]),
+        Admits::Table(KINDS),
     ),
 ];

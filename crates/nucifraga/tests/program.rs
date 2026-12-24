@@ -26,7 +26,7 @@ path = '{path}'
 key = {{ file = "a.key" }}
 [audit]
 signing_key = {{ file = "a.key" }}
-outside_copy = {{ s3 = {{ endpoint = "{address}" }} }}
+outside_copy = {{ s3 = {{ endpoint = "{address}", bucket = "a", region = "a", access_key_id = {{ file = "a.key" }}, secret_access_key = {{ file = "a.key" }} }} }}
 [[identity.issuers]]
 id = "a"
 issuer = "{address}"
