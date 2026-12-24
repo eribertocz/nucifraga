@@ -1,2 +1,2 @@
-19b8eb3d7bf4f5e47ac8b5705c0062a745e059696ebcf3ff40d99e64668a6dc3
-[{"at":"2026-12-23T10:00:00.000Z","body":{"accepted":"3cf693b25feda8c4eea4ee1689598b21"},"contract":"nucifraga.stored_event","contract_version":"1.0.0","kind":"authority","n":1,"previous":"31feb34b9ea5cfadf6f5eb721370a2a6d946223dae3bd7fb92da58f76bb2a9c7","replica":"r1","schema_version":1}]
+b43ce08df0e8f523c704d544e2a06db7b680daac26852784285abc16309d7fbd
+[{"at":"2026-12-23T10:00:00.000Z","body":{"accepted":"0c3788c7713b157157ad9dc99dfbdb98"},"contract":"nucifraga.stored_event","contract_version":"1.0.0","kind":"authority","n":1,"previous":"31feb34b9ea5cfadf6f5eb721370a2a6d946223dae3bd7fb92da58f76bb2a9c7","replica":"r1","schema_version":1}]

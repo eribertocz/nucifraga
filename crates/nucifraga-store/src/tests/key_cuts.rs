@@ -439,3 +439,29 @@ fn eng_1_4_without_random_bytes_nothing_is_written_with_a_key() {
         assert!(!matches!(answer, Err(StoreFailure::Damaged(_))));
     }
 }
+
+/// Looking at the key, closing and writing are one act. Whoever wins, nothing that is written can be read afterwards.
+#[test]
+fn fmt_5_8_a_key_is_not_destroyed_while_somebody_writes_with_it() {
+    for _ in 0..20 {
+        let scratch = Scratch::new();
+        let store = open_on(scratch.path(), SystemDisk);
+        let both = std::sync::Barrier::new(2);
+        std::thread::scope(|threads| {
+            threads.spawn(|| {
+                both.wait();
+                for after in 0.. {
+                    match append(&store, "c1", after, &talk(), "a").unwrap() {
+                        Appended::Written(_) => {}
+                        answer => return assert_eq!(answer, Appended::KeyDestroyed),
+                    }
+                }
+            });
+            threads.spawn(|| {
+                both.wait();
+                store.destroy(&ana(Some("c1"))).unwrap();
+            });
+        });
+        assert!(said(&store, "c1").unwrap().iter().all(Option::is_none));
+    }
+}
