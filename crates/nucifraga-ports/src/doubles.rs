@@ -3,6 +3,7 @@
 mod clock;
 mod randomness;
 mod store;
+pub mod suite;
 
 pub use clock::FixedClock;
 pub use randomness::CountedRandomness;

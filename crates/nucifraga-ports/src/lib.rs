@@ -11,8 +11,8 @@ pub mod doubles;
 pub use clock::Clock;
 pub use randomness::{NoRandomness, Randomness};
 pub use store::{
-    Appended, Batch, Blob, Body, Event, EventNumber, NewEvent, Owner, PersonalKey, Room, Store,
-    StoreFailure, StoredPath, StreamName,
+    Appended, Batch, Blob, Content, Event, EventNumber, Kept, Known, NewEvent, Owner, PersonalKey,
+    Room, Store, StoreFailure, StoredPath, StreamName,
 };
 
 #[cfg(test)]

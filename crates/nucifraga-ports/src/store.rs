@@ -1,11 +1,22 @@
 //! What is kept: streams of events and blobs (STO-1.2), each with the key of its owner (STO-3).
 
+use std::fmt;
+
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
 use nucifraga_contracts::{Code, Hash, Identifier, List, Text, UtcInstant, Whole, form};
 
-/// The number of an event of a stream. The first one is 1, and 0 is the beginning, before it.
-pub type EventNumber = Whole<0, 9_007_199_254_740_991>;
+/// The number of an event of a stream. The first one is 1.
+pub type EventNumber = Whole<1, 9_007_199_254_740_991>;
+
+/// Up to where whoever reads or writes knows a stream.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Known {
+    /// Nothing: it is before the first event.
+    Nothing,
+    /// All, up to this event and with it.
+    UpTo(EventNumber),
+}
 
 /// A path inside the storage, as a report names it.
 pub type StoredPath = Text<form::Free, 1, 300>;
@@ -62,8 +73,8 @@ pub struct NewEvent {
 pub struct Batch {
     /// Where.
     pub stream: StreamName,
-    /// The last event that whoever writes has read.
-    pub after: EventNumber,
+    /// What whoever writes knows of the stream.
+    pub after: Known,
     /// Whose key closes them.
     pub owner: Owner,
     /// Whether they may use the last room.
@@ -79,6 +90,8 @@ pub enum Appended {
     Written(EventNumber),
     /// Nothing was written: the stream does not end where the batch says. Read it, and decide again.
     EndsElsewhere,
+    /// Nothing was written: the key of its owner was destroyed, and that thing is over (FMT-5.8).
+    KeyDestroyed,
 }
 
 /// An event that is kept.
@@ -93,21 +106,33 @@ pub struct Event {
     /// The version of the schema of its body.
     pub schema_version: Whole<1, 9_007_199_254_740_991>,
     /// What it says.
-    pub body: Body,
+    pub body: Content<StoredEventBodyClear>,
 }
 
-/// What an event says, if it can still be read.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Body {
+/// What an event or a blob says, if it can still be read.
+#[derive(Clone, Eq, PartialEq)]
+pub enum Content<T> {
     /// It can.
-    Readable(StoredEventBodyClear),
-    /// Its key was destroyed, and nobody can read it again.
+    Readable(T),
+    /// Its key was destroyed, and nobody can read it again. It is not damage.
     Destroyed,
 }
 
-/// A content that is written once.
-#[derive(Clone, Copy, Debug)]
+/// It may be of a person, so it is not printed (ENG-1.13).
+impl<T> fmt::Debug for Content<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Readable(_) => "a content",
+            Self::Destroyed => "a destroyed content",
+        })
+    }
+}
+
+/// A content that is written once, and that belongs to one stream (FMT-3.4).
+#[derive(Clone, Copy)]
 pub struct Blob<'a> {
+    /// The stream that will name it, and with which it is deleted.
+    pub stream: &'a StreamName,
     /// Whose key closes it.
     pub owner: &'a Owner,
     /// Whether it may use the last room.
@@ -116,14 +141,30 @@ pub struct Blob<'a> {
     pub content: &'a [u8],
 }
 
+/// Its content may be of a person, so it is not printed (ENG-1.13).
+impl fmt::Debug for Blob<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a blob")
+    }
+}
+
+/// What became of a blob.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Kept {
+    /// It is on disk, and in its stream it has this name.
+    As(Hash),
+    /// Nothing was written: the key of its owner was destroyed, and that thing is over (FMT-5.8).
+    KeyDestroyed,
+}
+
 /// Keeps streams and blobs. What it confirms is still there after a cut of the power.
 pub trait Store: Send + Sync {
-    /// The events that follow one, in their order: at least one if there are more, and none at the end of the stream.
+    /// The events that follow what is known, in their order: at least one if there are more, and none at the end of the stream.
     ///
     /// # Errors
     ///
     /// The storage cannot be read, or what comes next is damaged.
-    fn read(&self, stream: &StreamName, after: EventNumber) -> Result<Vec<Event>, StoreFailure>;
+    fn read(&self, stream: &StreamName, after: Known) -> Result<Vec<Event>, StoreFailure>;
 
     /// Writes a batch at the end of its stream. Of two that continue the same event, one is written.
     ///
@@ -132,28 +173,34 @@ pub trait Store: Send + Sync {
     /// The storage cannot be written, or the batch is too large. Nothing was confirmed.
     fn append(&self, batch: &Batch) -> Result<Appended, StoreFailure>;
 
-    /// Deletes a stream whole. From then on it does not exist for anybody. Deleting it twice is the same as once.
+    /// Deletes a stream whole, with its blobs. From then on it does not exist for anybody. Deleting it twice is the same as once.
     ///
     /// # Errors
     ///
     /// The storage cannot be written. The deletion may have begun, and is to be asked for again.
     fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure>;
 
-    /// Keeps a blob, and gives the name with which it is read.
+    /// Keeps a blob, and gives the name with which its stream reads it. The name depends on the owner: it is not to be
+    /// calculated from the content.
     ///
     /// # Errors
     ///
     /// The storage cannot be written.
-    fn keep(&self, blob: Blob<'_>) -> Result<Hash, StoreFailure>;
+    fn keep(&self, blob: Blob<'_>) -> Result<Kept, StoreFailure>;
 
-    /// The content of a blob. Nothing, if there is none with this name or its key was destroyed.
+    /// The content of a blob of a stream. Nothing, if that stream has none with this name.
     ///
     /// # Errors
     ///
     /// The storage cannot be read, or the blob is damaged.
-    fn blob(&self, name: &Hash) -> Result<Option<Vec<u8>>, StoreFailure>;
+    fn blob(
+        &self,
+        stream: &StreamName,
+        name: &Hash,
+    ) -> Result<Option<Content<Vec<u8>>>, StoreFailure>;
 
     /// Destroys a key for ever, and with that of a person those of their things. Destroying it twice is the same as once.
+    /// A thing whose key was destroyed is never written again. A person may come back, with another key.
     ///
     /// # Errors
     ///

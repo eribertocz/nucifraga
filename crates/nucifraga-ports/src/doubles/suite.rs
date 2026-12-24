@@ -1,0 +1,73 @@
+//! What any store has to fulfil (STO-1.1, ARC-3.6). Whoever writes one runs all of it over an empty one.
+
+mod blobs;
+mod events;
+mod keys;
+mod tried;
+
+use nucifraga_contracts::Refusal;
+
+use crate::{Store, StoreFailure};
+
+/// Looks at one thing. It writes in streams and with keys that no other one uses, so all may run over the same store.
+pub type Case = fn(&dyn Store) -> Result<(), Broken>;
+
+/// Each one with what it looks at.
+pub const CASES: [(&str, Case); 9] = [
+    (
+        "a stream is written only at its end",
+        events::only_at_the_end,
+    ),
+    (
+        "a stream is read from where it is known",
+        events::from_what_is_known,
+    ),
+    ("what is too large is not written", events::too_large),
+    ("a blob is of one stream", blobs::of_one_stream),
+    (
+        "a stream is deleted with its blobs",
+        blobs::deleted_with_its_stream,
+    ),
+    ("two owners do not share a blob", blobs::of_one_owner),
+    (
+        "the key of a thing closes only that thing",
+        keys::of_a_thing,
+    ),
+    ("the key of a person closes their things", keys::of_a_person),
+    ("nothing is written with a destroyed key", keys::destroyed),
+];
+
+/// Why a store does not pass.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Broken {
+    /// It does not do this.
+    Promise(&'static str),
+    /// It failed where nothing prevents it.
+    Failed(StoreFailure),
+    /// An example of this suite is badly written: it is not of the store.
+    Example(Refusal),
+}
+
+impl From<StoreFailure> for Broken {
+    fn from(failure: StoreFailure) -> Self {
+        Self::Failed(failure)
+    }
+}
+
+impl From<Refusal> for Broken {
+    fn from(refusal: Refusal) -> Self {
+        Self::Example(refusal)
+    }
+}
+
+fn equal<T: PartialEq + ?Sized>(
+    found: &T,
+    expected: &T,
+    promise: &'static str,
+) -> Result<(), Broken> {
+    if found == expected {
+        Ok(())
+    } else {
+        Err(Broken::Promise(promise))
+    }
+}

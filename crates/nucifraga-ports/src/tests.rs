@@ -1,10 +1,12 @@
+mod broken;
+
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
-use nucifraga_contracts::{Code, Hash, Identifier, List, Shape, UtcInstant, Whole};
+use nucifraga_contracts::{Code, Identifier, List, Shape, UtcInstant, Whole};
 
-use crate::doubles::{CountedRandomness, FixedClock, MemoryStore};
+use crate::doubles::{CountedRandomness, FixedClock, MemoryStore, suite};
 use crate::{
-    Appended, Batch, Blob, Body, Clock, Event, EventNumber, NewEvent, NoRandomness, Owner,
+    Batch, Blob, Clock, Content, Event, EventNumber, Known, NewEvent, NoRandomness, Owner,
     PersonalKey, Randomness, Room, Store, StoreFailure, StoredPath, StreamName,
 };
 
@@ -17,126 +19,55 @@ fn store() -> MemoryStore<FixedClock> {
     MemoryStore::new(clock, Identifier::ours("r1").unwrap())
 }
 
-fn stream(id: &str) -> StreamName {
+fn stream() -> StreamName {
     StreamName {
         kind: StreamKind::Conversation,
-        id: Identifier::ours(id).unwrap(),
+        id: Identifier::ours("c1").unwrap(),
     }
 }
 
-fn key(person: &str, thing: Option<&str>) -> PersonalKey {
-    PersonalKey {
-        person: Identifier::ours(person).unwrap(),
-        thing: thing.map(|thing| Identifier::ours(thing).unwrap()),
-    }
-}
-
-/// The body `{"said": <number>}`.
-fn body(number: i64) -> StoredEventBodyClear {
-    StoredEventBodyClear::read(format!("{{\"said\": {number}}}").as_bytes()).unwrap()
-}
-
-fn batch(id: &str, after: i64, said: &[i64], owner: Owner) -> Batch {
-    let event = |number: &i64| NewEvent {
+/// One event that says the secret of the tests.
+fn batch(owner: Owner) -> Batch {
+    let event = NewEvent {
         schema_version: Whole::new(1).unwrap(),
-        body: body(*number),
+        body: StoredEventBodyClear::read(br#"{"salary": 4242}"#).unwrap(),
     };
     Batch {
-        stream: stream(id),
-        after: number(after),
+        stream: stream(),
+        after: Known::Nothing,
         owner,
         room: Room::Common,
-        events: List::new(said.iter().map(event).collect()).unwrap(),
+        events: List::new(vec![event]).unwrap(),
     }
 }
 
-fn number(number: i64) -> EventNumber {
-    EventNumber::new(number).unwrap()
-}
-
-fn bodies(events: Vec<Event>) -> Vec<Body> {
-    events.into_iter().map(|event| event.body).collect()
+#[test]
+fn sto_1_1_the_store_in_memory_passes_the_suite_of_the_port() {
+    let one = store();
+    for (name, case) in suite::CASES {
+        assert_eq!(case(&one), Ok(()), "{name}");
+        assert_eq!(case(&store()), Ok(()), "{name}, alone");
+    }
 }
 
 #[test]
-fn sto_1_2_only_whoever_knows_the_end_of_a_stream_writes_in_it() {
+fn sto_1_2_an_event_says_when_and_who_wrote_it() {
     let store = store();
-    let append = |after, said: &[i64]| store.append(&batch("a", after, said, Owner::Company));
-    assert_eq!(append(0, &[1, 2]), Ok(Appended::Written(number(2))));
-    assert_eq!(append(0, &[3]), Ok(Appended::EndsElsewhere));
-    assert_eq!(append(3, &[4]), Ok(Appended::EndsElsewhere));
-    assert_eq!(append(2, &[3]), Ok(Appended::Written(number(3))));
-    let events = store.read(&stream("a"), number(1)).unwrap();
-    let numbers: Vec<i64> = events.iter().map(|event| event.number.get()).collect();
-    assert_eq!(numbers, [2, 3]);
+    store.append(&batch(Owner::Company)).unwrap();
+    let events = store.read(&stream(), Known::Nothing).unwrap();
     assert_eq!(events[0].at, instant("2026-12-23T10:00:00.000Z"));
     assert_eq!(events[0].replica.as_str(), "r1");
-    assert_eq!(
-        bodies(events),
-        [Body::Readable(body(2)), Body::Readable(body(3))]
-    );
-    assert_eq!(store.read(&stream("a"), number(3)), Ok(Vec::new()));
-    assert_eq!(store.read(&stream("b"), number(0)), Ok(Vec::new()));
-    store.delete(&stream("a")).unwrap();
-    assert_eq!(store.read(&stream("a"), number(0)), Ok(Vec::new()));
-}
-
-#[test]
-fn sto_1_2_a_blob_has_the_name_of_its_content() {
-    let store = store();
-    let blob = Blob {
-        owner: &Owner::Company,
-        room: Room::Common,
-        content: b"abc",
-    };
-    let name = store.keep(blob).unwrap();
-    assert_eq!(name, Hash::of_bytes(b"abc"));
-    assert_eq!(store.blob(&name), Ok(Some(b"abc".to_vec())));
-    assert_eq!(store.blob(&Hash::of_bytes(b"other")), Ok(None));
-}
-
-#[test]
-fn sto_3_5_what_a_destroyed_key_closed_cannot_be_read() {
-    let store = store();
-    let owners = [
-        ("company", Owner::Company),
-        ("clear", Owner::Nobody),
-        ("person", Owner::Person(key("p1", None))),
-        ("thing", Owner::Person(key("p1", Some("c1")))),
-        ("other", Owner::Person(key("p2", None))),
-    ];
-    let mut blobs = Vec::new();
-    for (id, owner) in &owners {
-        store.append(&batch(id, 0, &[1], owner.clone())).unwrap();
-        let blob = Blob {
-            owner,
-            room: Room::Common,
-            content: id.as_bytes(),
-        };
-        blobs.push((*id, store.keep(blob).unwrap()));
-    }
-    let closed = || -> Vec<&str> {
-        let is_closed = |(id, blob): &&(&'static str, Hash)| {
-            let events = store.read(&stream(id), number(0)).unwrap();
-            let destroyed = bodies(events) == [Body::Destroyed];
-            assert_eq!(destroyed, store.blob(blob).unwrap().is_none(), "{id}");
-            destroyed
-        };
-        blobs.iter().filter(is_closed).map(|(id, _)| *id).collect()
-    };
-    assert_eq!(closed(), [""; 0]);
-    store.destroy(&key("p1", Some("c1"))).unwrap();
-    assert_eq!(closed(), ["thing"]);
-    store.destroy(&key("p1", None)).unwrap();
-    assert_eq!(closed(), ["person", "thing"]);
+    assert_eq!(events[0].schema_version.get(), 1);
 }
 
 #[test]
 fn sto_1_10_a_full_store_takes_only_the_last_acts() {
     let store = store();
     store.fill();
-    let mut batch = batch("a", 0, &[1], Owner::Company);
+    let stream = stream();
+    let mut batch = batch(Owner::Company);
     let mut blob = Blob {
+        stream: &stream,
         owner: &Owner::Company,
         room: Room::Common,
         content: b"abc",
@@ -177,12 +108,34 @@ fn eng_1_5_the_doubles_give_the_same_in_every_run() {
     assert_ne!(first, given(&one));
 }
 
+/// All that goes through the ports with a content or with whose it is.
 #[test]
-fn eng_1_13_an_event_does_not_print_what_it_says() {
-    let batch = batch("a", 0, &[4242], Owner::Person(key("ana", None)));
-    let printed = format!("{batch:?} {:?}", Body::Readable(body(4242)));
-    assert!(
-        !printed.contains("4242") && !printed.contains("ana"),
-        "{printed}"
-    );
+fn eng_1_13_no_port_prints_what_it_carries() {
+    let person = PersonalKey {
+        person: Identifier::ours("ana").unwrap(),
+        thing: Some(Identifier::ours("letter").unwrap()),
+    };
+    let (stream, owner) = (stream(), Owner::Person(person));
+    let batch = batch(owner.clone());
+    let body = Content::Readable(batch.events.items()[0].body.clone());
+    let event = Event {
+        number: EventNumber::new(1).unwrap(),
+        at: instant("2026-12-23T10:00:00.000Z"),
+        replica: Identifier::ours("r1").unwrap(),
+        schema_version: Whole::new(1).unwrap(),
+        body: body.clone(),
+    };
+    let blob = Blob {
+        stream: &stream,
+        owner: &owner,
+        room: Room::Common,
+        content: b"4242",
+    };
+    let content = Some(Content::Readable(blob.content.to_vec()));
+    let failure = StoreFailure::Damaged(StoredPath::ours("keys/ana/letter").unwrap());
+    let printed = format!("{batch:?} {body:?} {event:?} {blob:?} {content:?} {failure:?}");
+    // The last ones are the bytes of `4242`, as a list prints them.
+    for held in ["salary", "4242", "ana", "letter", "52, 50"] {
+        assert!(!printed.contains(held), "{printed}");
+    }
 }
