@@ -11,7 +11,7 @@ State the documents Nucifraga publishes and the rules they all follow.
 - **CON-1.1.** JSON Schema 2020-12, closed: an unknown field is an error in what is received. Every document of Nucifraga carries `contract` and `contract_version`; `module.functions`, `person.proof` and `person.call`, which are not of this module, carry what their schema says.
 - **CON-1.2.** Identity by SHA-256 of the canonical JSON, in the form of FMT-1 and FMT-2. Figures travel as decimal text; instants in UTC with their zone apart.
 - **CON-1.3.** The types of the code are generated from the schemas. Each contract has valid examples, invalid examples with their expected error, and a kit so that others can test themselves. Beside each invalid example, `<name>.expected.json` says where and which word of the schema refuses it: `{"at": "<JSON Pointer>", "keyword": "<word>"}`.
-- **CON-1.4.** Semantic versions by contract. A minor one only adds; a major one lives together with the previous one for a minor version of the product.
+- **CON-1.4.** Semantic versions by contract. A minor one only adds, and what was valid stays valid: to give a form to what an open object already admitted takes away; a major one lives together with the previous one for a minor version of the product.
 - **CON-1.5.** Every text and list has a maximum in the schema.
 
 ## CON-2 The list

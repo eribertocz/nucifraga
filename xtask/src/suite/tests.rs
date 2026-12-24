@@ -47,6 +47,19 @@ fn tst_1_1_a_failing_test_stops_the_change() {
     );
 }
 
+/// Only the second run counts what is run, so only there this variable exists.
+#[test]
+fn tst_1_1_a_test_that_fails_only_in_the_second_run_stops_the_change() {
+    let found = check(&with_test(
+        "assert!(std::env::var_os(\"LLVM_PROFILE_FILE\").is_none());",
+    ));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("(TST-1.1)") && found[0].contains("tests::one"),
+        "{found:?}"
+    );
+}
+
 #[test]
 fn tst_1_1_a_failing_test_of_a_feature_stops_the_change() {
     let found = check(
@@ -103,13 +116,36 @@ fn eng_1_5_two_runs_say_the_same_but_for_the_clock_of_the_suite() {
 
 /// What `llvm-cov` says of a file with 100 regions, of which these were run.
 fn export(path: &str, run: usize) -> String {
-    let regions: Vec<String> = (1..=100)
-        .map(|line| format!("[{line},1,{line},9,{},0,0,0]", usize::from(line <= run)))
-        .collect();
-    format!(
-        "{{\"data\":[{{\"functions\":[{{\"filenames\":[\"/root/{path}\"],\"regions\":[{}]}}]}}]}}",
-        regions.join(",")
-    )
+    export_of_copies(path, &[run])
+}
+
+/// The same, when several programs bring a copy of its only function and each one ran these.
+fn export_of_copies(path: &str, runs: &[usize]) -> String {
+    let copy = |run: &usize| {
+        let regions: Vec<String> = (1..=100)
+            .map(|line| format!("[{line},1,{line},9,{},0,0,0]", usize::from(line <= *run)))
+            .collect();
+        format!(
+            "{{\"filenames\":[\"/root/{path}\"],\"regions\":[{}]}}",
+            regions.join(",")
+        )
+    };
+    let copies: Vec<String> = runs.iter().map(copy).collect();
+    format!("{{\"data\":[{{\"functions\":[{}]}}]}}", copies.join(","))
+}
+
+#[test]
+fn tst_2_1_a_region_run_by_only_one_of_two_copies_counts_as_run() {
+    let path = "crates/nucifraga-kernel/src/lib.rs";
+    let sources = [source(path, "struct A;")];
+    let check = |runs: &[usize]| {
+        let export = export_of_copies(path, runs);
+        coverage::check(&export, Path::new("/root"), &order(), &sources).unwrap()
+    };
+    for runs in [[100, 0], [0, 100]] {
+        assert!(check(&runs).is_empty(), "{runs:?}");
+    }
+    assert_one(&check(&[0, 0]), &["TST-2.1", "run 0 of its 100 regions"]);
 }
 
 #[test]

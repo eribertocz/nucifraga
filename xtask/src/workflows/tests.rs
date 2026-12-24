@@ -245,6 +245,54 @@ fn tst_2_2_a_step_that_checks_has_only_that_line() {
 }
 
 #[test]
+fn tst_2_2_a_step_does_not_choose_its_shell() {
+    for shell in ["bash {0}", "bash", "sh", "\"bash {0}\""] {
+        let of_step = after(
+            "      - name: Tell\n",
+            &format!("      - name: Tell\n        shell: {shell}\n"),
+        );
+        assert_one(&of_step, &["TST-2.2", "ci.yml", "`shell`", "first failure"]);
+    }
+    let with_a_capital = after(
+        "      - name: Tell\n",
+        "      - name: Tell\n        Shell: bash {0}\n",
+    );
+    assert_one(&with_a_capital, &["TST-2.2", "`shell`"]);
+    let of_job = after(
+        "    needs: linux\n",
+        "    needs: linux\n    defaults:\n      run:\n        shell: bash {0}\n",
+    );
+    assert_one(&of_job, &["TST-2.2", "`shell`"]);
+    let of_all = after(
+        "permissions: {}\n",
+        "permissions: {}\ndefaults:\n  run:\n    shell: bash {0}\n",
+    );
+    assert_one(&of_all, &["TST-2.2", "`shell`"]);
+}
+
+/// The shell of Windows goes on after a program that fails, and only the last one counts.
+#[test]
+fn tst_2_2_a_step_that_may_run_outside_linux_has_only_one_command() {
+    let step = |system: &str, run: &str| {
+        let job = format!("    runs-on: {system}\n    steps:\n      - run: {run}\n");
+        after("    runs-on: ${{ matrix.system }}\n", &job)
+    };
+    let several =
+        "|\n          git config a b\n          cargo test --workspace\n          echo done";
+    for system in ["${{ matrix.system }}", "windows-2025", "[self-hosted, a]"] {
+        for run in [several, "cargo test; echo done"] {
+            assert_one(
+                &step(system, run),
+                &["TST-2.2", "others", "one command", "Linux"],
+            );
+        }
+        assert!(step(system, "cargo test").is_empty(), "{system}");
+        assert!(step(system, "|\n          cargo test").is_empty());
+    }
+    assert!(step("ubuntu-24.04-arm", several).is_empty());
+}
+
+#[test]
 fn tst_2_2_nothing_is_tried_again_in_a_loop() {
     for run in [
         "until cargo test; do sleep 1; done",
