@@ -184,6 +184,31 @@ fn sto_1_4_a_second_cut_while_it_starts_again_loses_nothing() {
     }
 }
 
+/// The next process begins over what the one that was killed left without flushing, and then the power is cut.
+#[test]
+fn sto_1_4_a_cut_while_it_starts_after_being_killed_loses_nothing() {
+    for calls in 0.. {
+        for again in 0.. {
+            let scratch = Scratch::new();
+            let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+            let admitted = write(scratch.path(), &disk);
+            if !disk.failed() {
+                return;
+            }
+            disk.put(Fault::Cut(again));
+            let opened = open_on(scratch.path(), disk.clone()).is_ok();
+            for left in [Left::Nothing, Left::Some(1)] {
+                let found = disk.after_a_cut(scratch.path(), left);
+                let when = format!("{calls} calls and {again}, {left:?}");
+                check(found.path(), &admitted, &when);
+            }
+            if opened {
+                break;
+            }
+        }
+    }
+}
+
 /// A process that is killed leaves what everybody sees and is not on disk. Whoever reads it acts on it, so from then on no
 /// cut takes it away.
 #[test]

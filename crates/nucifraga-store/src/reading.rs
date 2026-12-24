@@ -9,6 +9,9 @@ use crate::directory::unavailable;
 use crate::files::{Files, found};
 use crate::layout::{self, damaged};
 
+/// The name of the first batch of any stream.
+const FIRST: &str = "000000000001";
+
 /// The events after what is known. They are read by whole batches, until they are as much as the largest one.
 pub(crate) fn events(
     files: &Files,
@@ -74,8 +77,6 @@ fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Store
         _ => Ok(batches),
     }
 }
-
-const FIRST: &str = "000000000001";
 
 /// A batch, after the end of the one before it. Without that end, only its first event is not compared with anything.
 fn batch(

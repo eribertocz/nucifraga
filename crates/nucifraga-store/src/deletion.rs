@@ -52,9 +52,11 @@ impl Directory {
             .has(&format!("{}/{GONE}", layout::stream(stream)))
     }
 
-    /// The mark goes only when no name of the rest is left on disk.
+    /// The mark is on disk before anything goes, also if a process that was killed left it without flushing, and goes only
+    /// when no name of the rest is left there.
     fn delete_what_it_held(&self, stream: &StreamName) -> io::Result<()> {
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
+        self.files.settle(&events)?;
         self.remove(&blobs, self.files.names(&blobs)?)?;
         self.files.remove_folder(&blobs)?;
         let mut batches = self.files.names(&events)?;
