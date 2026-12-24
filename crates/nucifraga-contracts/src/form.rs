@@ -185,10 +185,9 @@ pub struct FunctionName;
 
 impl Form for FunctionName {
     fn admits(text: &str) -> bool {
+        let admitted = |one| matches!(one, 'a'..='z' | '0'..='9' | '_');
         text.split('.').all(|part| {
-            part.starts_with(|one: char| one.is_ascii_lowercase())
-                && !part.contains('-')
-                && is_name(part)
+            part.starts_with(|one: char| one.is_ascii_lowercase()) && all(part, admitted)
         })
     }
 }
