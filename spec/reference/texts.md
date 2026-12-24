@@ -161,8 +161,8 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `together.tls` | Give both the certificate and its key, or neither. | Indique el certificado y su clave, o ninguno de los dos. |
 | `together.http` | Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address. | Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address. |
 | `together.sessions` | The time without use cannot be longer than the longest one of a session. | El tiempo sin uso no puede ser mayor que el máximo de una sesión. |
-| `together.repeated` | Each one needs its own name. | Cada uno necesita su propio nombre. |
-| `together.outside` | What goes outside needs an https address. | Lo que sale fuera necesita una dirección https. |
+| `together.repeated` | They are the same, and each one needs its own name. | Son iguales, y cada uno necesita su propio nombre. |
+| `together.outside` | A model that is outside needs an https address. | Un modelo de fuera necesita una dirección https. |
 | `together.inside` | One cannot be inside the other: use folders apart. | Uno no puede estar dentro del otro: use carpetas aparte. |
 
 ## TXT-3 What the commands of 0.1 say
@@ -243,7 +243,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `notices.per_day` | 0.16 | A number from 0 to 10 | Un número de 0 a 10 |
 | `limits.missions_per_person` | 0.4 | A number from 1 to 20 | Un número de 1 a 20 |
 | `limits.missions_per_replica` | 0.4 | A number from 1 to 500 | Un número de 1 a 500 |
-| `limits.kinds` | 0.4 | Between a tenth and ten times the default value | Entre la décima parte y diez veces el valor predeterminado |
+| `limits.kinds` | 0.4 | A time such as "20m", or a number of tokens or calls, between a tenth and ten times the default value | Un tiempo como "20m", o un número de tokens o de llamadas, entre la décima parte y diez veces el valor predeterminado |
 | `limits.tokens_per_day` | 0.7 | A whole number, from 1000 | Un número entero, desde 1000 |
 | `limits.money_per_month` | 0.7 | A table with currency and amount, the amount greater than 0 | Una tabla con currency y amount, con un amount mayor que 0 |
 
