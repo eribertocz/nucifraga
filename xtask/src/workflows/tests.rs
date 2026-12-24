@@ -32,7 +32,9 @@ jobs:
       - name: Check
         run: |
           cargo xtask check
-          echo \"${{{{ github.sha }}}}\"
+          echo \"$COMMIT\"
+        env:
+          COMMIT: ${{{{ github.sha }}}}
   others:
     needs: linux
     runs-on: ${{{{ matrix.system }}}}
@@ -96,7 +98,7 @@ fn cin_1_2_wider_permissions_are_refused() {
 
 #[test]
 fn cin_1_2_a_change_from_outside_reaches_no_secret() {
-    let secret = after("cargo xtask check", "echo ${{ secrets.KEY }}");
+    let secret = after("COMMIT: ${{ github.sha }}", "COMMIT: ${{ secrets.KEY }}");
     assert_one(&secret, &["CIN-1.2", "secret"]);
     let target = after("  pull_request:", "  pull_request_target:\n  pull_request:");
     assert_one(&target, &["CIN-1.2", "pull_request_target"]);
@@ -122,13 +124,184 @@ fn tst_2_2_nothing_is_repeated_or_hidden() {
     );
     assert_one(&hidden, &["TST-2.2", "linux", "continue-on-error"]);
     assert_one(
-        &after("cargo xtask check", "cargo xtask check || true"),
-        &["TST-2.2", "linux"],
+        &after("cargo xtask check", "cargo xtask check || :"),
+        &["TST-2.2", "linux", "hides"],
     );
     assert_one(
         &after("cargo xtask check", "cargo nextest run --retries 2"),
         &["TST-2.2", "retries"],
     );
+}
+
+#[test]
+fn cin_1_2_only_these_events_are_admitted() {
+    for event in ["issue_comment", "workflow_run", "workflow_dispatch"] {
+        let findings = after(
+            "  pull_request:\n",
+            &format!("  {event}:\n  pull_request:\n"),
+        );
+        assert_one(&findings, &["CIN-1.2", event]);
+    }
+    let schedule = "on:\n  schedule:\n    - cron: a\npermissions: {}\njobs: {}\n";
+    assert!(check_workflows(&[page(PATH, schedule)]).is_empty());
+    assert_one(
+        &check_workflows(&[page(
+            PATH,
+            &schedule.replace("on:\n  schedule:\n    - cron: a", "on: [push, delete]"),
+        )]),
+        &["`delete`"],
+    );
+}
+
+#[test]
+fn cin_1_2_a_secret_is_seen_in_any_of_its_forms() {
+    for form in ["${{ secrets['KEY'] }}", "${{ toJSON(secrets) }}"] {
+        assert_one(
+            &after("COMMIT: ${{ github.sha }}", &format!("COMMIT: {form}")),
+            &["CIN-1.2", "a secret"],
+        );
+    }
+    let inherits = after(
+        "    needs: linux\n",
+        "    needs: linux\n    secrets: inherit\n",
+    );
+    assert_one(&inherits, &["CIN-1.2", "a secret"]);
+}
+
+#[test]
+fn cin_1_2_a_command_holds_no_expression() {
+    for form in [
+        "env.TITLE",
+        "github.event['comment']['body']",
+        "toJSON(github.event)",
+        "github.sha",
+    ] {
+        let findings = after(
+            "cargo xtask check\n",
+            &format!("cargo xtask check ${{{{ {form} }}}}\n"),
+        );
+        assert_one(&findings, &["CIN-1.2", form, "env"]);
+    }
+    let script = after(
+        "          persist-credentials: false\n",
+        "          persist-credentials: false\n          script: a(${{ github.event.comment.body }})\n",
+    );
+    assert_one(&script, &["CIN-1.2", "github.event.comment.body"]);
+}
+
+#[test]
+fn cin_1_2_an_image_without_its_hash_is_refused() {
+    for image in [
+        "    container: node:latest\n",
+        "    services:\n      a:\n        image: node:latest\n",
+        "    container:\n      image: node:latest\n",
+    ] {
+        assert_one(
+            &after("    needs: linux\n", &format!("    needs: linux\n{image}")),
+            &["CIN-1.2", "node:latest"],
+        );
+    }
+    let fixed = format!(
+        "    needs: linux\n    container: node@sha256:{}\n",
+        "a".repeat(64)
+    );
+    assert!(after("    needs: linux\n", &fixed).is_empty());
+}
+
+#[test]
+fn tst_2_2_nothing_is_tried_again_in_a_loop() {
+    for run in [
+        "until cargo test; do sleep 1; done",
+        "for i in 1 2 3; do cargo test; done",
+        "cd a; while true; do cargo test; done",
+    ] {
+        assert_one(
+            &after("cargo xtask check\n", &format!("{run}\n")),
+            &["TST-2.2", "linux", "once"],
+        );
+    }
+    assert!(after("cargo xtask check\n", "echo what is for you\n").is_empty());
+}
+
+/// Changing what decides is seen here: the job waits for all the others, its command is this one, and the others have
+/// only these conditions.
+#[test]
+fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
+    let ci = read(&this_repository().read(PATH).unwrap()).unwrap();
+    let jobs = ci.get("jobs").unwrap();
+    let decides = jobs.get("ci").unwrap();
+    let mut others = jobs.names();
+    others.retain(|name| *name != "ci");
+    assert_eq!(decides.get("needs").unwrap().names(), others);
+    let open = "github.event.action != 'closed'";
+    let conditions: Vec<_> = jobs
+        .entries()
+        .iter()
+        .map(|(name, job)| (name.as_str(), job.get("if").and_then(Node::text)))
+        .collect();
+    assert_eq!(
+        conditions,
+        [
+            ("text", Some(open)),
+            ("host", Some(open)),
+            ("linux", Some("needs.text.outputs.builds == 'true'")),
+            ("platforms", None),
+            ("ci", Some("always() && github.event.action != 'closed'")),
+        ]
+    );
+    let [step] = decides.get("steps").unwrap().items() else {
+        panic!("it has one step")
+    };
+    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS\" in\n\"success success true success success\") ;;\n\"success success false skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
+    assert_eq!(
+        step.get("run").and_then(Node::text).map(str::trim),
+        Some(command.trim())
+    );
+    let values = step.get("env").unwrap().texts();
+    assert_eq!(
+        values,
+        [
+            ("TEXT", "${{ needs.text.result }}"),
+            ("HOST", "${{ needs.host.result }}"),
+            ("BUILDS", "${{ needs.text.outputs.builds }}"),
+            ("LINUX", "${{ needs.linux.result }}"),
+            ("PLATFORMS", "${{ needs.platforms.result }}"),
+        ]
+    );
+    let change = read(
+        &this_repository()
+            .read(".github/workflows/change.yml")
+            .unwrap(),
+    )
+    .unwrap();
+    let jobs = change.get("jobs").unwrap();
+    assert_eq!(jobs.names(), ["change"]);
+    assert_eq!(
+        jobs.get("change").unwrap().get("if").and_then(Node::text),
+        Some(open)
+    );
+}
+
+/// A step with a condition may not run, and one that goes on after a failure decides nothing.
+#[test]
+fn cin_1_1_the_steps_that_check_have_no_condition() {
+    for name in ["ci", "change"] {
+        let workflow = read(
+            &this_repository()
+                .read(&format!(".github/workflows/{name}.yml"))
+                .unwrap(),
+        )
+        .unwrap();
+        for (_, job) in workflow.get("jobs").unwrap().entries() {
+            for step in job.get("steps").unwrap().items() {
+                let run = step.get("run").and_then(Node::text).unwrap_or_default();
+                assert!(
+                    !run.contains("xtask check") || step.get("if").is_none(),
+                    "{run}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -151,7 +324,7 @@ fn flu_1_7_each_run_is_limited_and_gives_way() {
     assert_one(
         &after(
             "timeout-minutes: 10\n    permissions",
-            "timeout-minutes: 360\n    permissions",
+            "timeout-minutes: 91\n    permissions",
         ),
         &["FLU-1.7", "limit of time"],
     );

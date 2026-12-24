@@ -1,5 +1,5 @@
-use super::{Kind, Source};
-use crate::tests::invented::source;
+use super::{Kind, Source, check_reached, sources};
+use crate::tests::invented::{assert_one, page, source};
 
 fn words(source: &Source) -> Vec<&str> {
     source
@@ -32,25 +32,92 @@ fn a_text_that_never_ends_ends_with_the_file() {
     assert_eq!(words(&source("a.rs", "r\"open")), ["open"]);
 }
 
-#[test]
-fn only_what_is_of_a_test_is_marked() {
-    let read = source(
-        "crates/a/src/lib.rs",
-        "fn one() {}\n#[cfg(test)]\nmod tests {\n    fn two() {}\n}\n#[cfg(not(test))]\nfn three() {}\n#[test]\n#[ignore]\nfn four() {\n}\n",
-    );
-    let product: Vec<_> = read
-        .functions()
+/// The names of the functions that are of the product.
+fn product(code: &str) -> Vec<String> {
+    let read = source("crates/a/src/lib.rs", code);
+    let functions = read.functions();
+    functions
         .iter()
         .filter(|one| !one.test)
-        .map(|one| one.name)
-        .collect();
-    assert_eq!(product, ["one", "three"]);
-    assert_eq!(read.lines_without_tests(), 3);
+        .map(|one| one.name.to_owned())
+        .collect()
+}
+
+#[test]
+fn eng_1_1_only_what_only_the_tests_have_is_left_out() {
+    let code = "fn one() {}\n#[cfg(test)]\nmod tests {\n    fn two() {}\n}\nfn three() {}\n";
+    assert_eq!(product(code), ["one", "three"]);
+    assert_eq!(source("crates/a/src/lib.rs", code).lines_without_tests(), 2);
+    for condition in [
+        "any(test, unix)",
+        "all(test, unix)",
+        "not(test)",
+        "any(test, feature = \"a\")",
+    ] {
+        assert_eq!(
+            product(&format!("#[cfg({condition})]\nfn one() {{}}")),
+            ["one"],
+            "{condition}"
+        );
+    }
     assert_eq!(
-        source("crates/a/src/a/tests.rs", "fn one() {}").lines_without_tests(),
-        0
+        product("enum A {\n    B,\n    #[cfg(test)]\n    C\n}\nfn one() {}"),
+        ["one"]
     );
-    assert_eq!(source("crates/a/src/lib.rs", "").lines_without_tests(), 0);
+    assert_eq!(
+        product("struct A {\n    #[cfg(test)]\n    b: u8,\n    c: u8,\n}\nfn one() {}"),
+        ["one"]
+    );
+    assert_eq!(
+        product("#[cfg(test)]\n#[derive(Debug)]\nstruct A { b: [u8; 2] }\nfn one() {}"),
+        ["one"]
+    );
+}
+
+#[test]
+fn eng_1_1_a_file_is_a_test_only_if_tests_alone_bring_it() {
+    let pages = [
+        page(
+            "crates/a/src/lib.rs",
+            "#[cfg(test)]\nmod tests;\nmod benches;\nmod b;",
+        ),
+        page("crates/a/src/tests.rs", "mod inner;\nmod shared;"),
+        page("crates/a/src/tests/inner.rs", "fn a() {}"),
+        page("crates/a/src/tests/shared.rs", "fn a() {}"),
+        page("crates/a/src/benches/mod.rs", "fn a() {}"),
+        page("crates/a/src/b.rs", "mod c;"),
+        page("crates/a/src/b/c.rs", "fn a() {}"),
+        page("crates/a/tests/whole.rs", "fn a() {}"),
+    ];
+    let sources = sources(&pages, &[]);
+    let tests: Vec<_> = sources
+        .iter()
+        .filter(|one| one.tokens.iter().all(|token| token.test))
+        .map(|one| one.path.as_str())
+        .collect();
+    assert_eq!(
+        tests,
+        [
+            "crates/a/src/tests.rs",
+            "crates/a/src/tests/inner.rs",
+            "crates/a/src/tests/shared.rs",
+            "crates/a/tests/whole.rs"
+        ]
+    );
+    assert!(check_reached(&sources).is_empty());
+}
+
+#[test]
+fn eng_1_8_a_file_that_nobody_builds_is_refused() {
+    let pages = [
+        page("crates/a/src/lib.rs", "mod b;"),
+        page("crates/a/src/b.rs", ""),
+        page("crates/a/src/c.rs", ""),
+    ];
+    assert_one(
+        &check_reached(&sources(&pages, &[])),
+        &["ENG-1.8", "crates/a/src/c.rs"],
+    );
 }
 
 #[test]
@@ -74,4 +141,42 @@ fn a_function_has_its_lines_and_who_may_call_it() {
             ("seven", 2, true)
         ]
     );
+}
+
+#[test]
+fn eng_1_1_the_end_of_a_function_is_not_in_its_types() {
+    let body = "    a();\n".repeat(80);
+    for head in [
+        "pub fn long(a: &[u8]) -> [u8; 32]",
+        "pub fn long<F: Fn(u8) -> [u8; 2]>(a: F)",
+        "pub fn long<T>(a: T) -> u8 where T: Fn([u8; 2]) -> [u8; 3]",
+    ] {
+        let read = source("crates/a/src/lib.rs", &format!("{head} {{\n{body}}}\n"));
+        let functions = read.functions();
+        assert_eq!(
+            (functions[0].name, functions[0].lines),
+            ("long", 82),
+            "{head}"
+        );
+    }
+}
+
+#[test]
+fn cin_1_1_a_test_proves_only_if_the_suite_runs_it() {
+    let proves = |code: &str| source("crates/a/src/tests.rs", code).functions()[0].proves;
+    for code in [
+        "#[test]\nfn a() {}",
+        "#[tokio::test(start_paused = true)]\nasync fn a() {}",
+        "#[test]\n#[should_panic]\nfn a() {}",
+    ] {
+        assert!(proves(code), "{code}");
+    }
+    for code in [
+        "fn a() {}",
+        "#[cfg(any())]\n#[test]\nfn a() {}",
+        "#[cfg_attr(unix, test)]\nfn a() {}",
+        "#[doc = \"test\"]\nfn a() {}",
+    ] {
+        assert!(!proves(code), "{code}");
+    }
 }

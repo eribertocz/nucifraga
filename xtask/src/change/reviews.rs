@@ -16,16 +16,26 @@ const SHORTEST_COMMIT: usize = 7;
 struct Review<'a> {
     session: &'a str,
     commit: &'a str,
+    result: &'a str,
 }
 
+/// The only result with which a review counts.
+const GOOD: &str = "nothing blocking";
+
+/// `orders` has the order of the change and that of the main branch: taking a crate from its lists does not take away
+/// its reviews. A review counts only with nothing blocking.
 pub(crate) fn check_reviews(
     files: &[String],
-    order: &Order,
+    orders: &[Order],
     sources: &[Source],
     description: &str,
     commits: &[Commit],
 ) -> Vec<Finding> {
-    let Some(cause) = files.iter().find(|file| asks_for_two(file, order, sources)) else {
+    let Some(cause) = files.iter().find(|file| {
+        orders
+            .iter()
+            .any(|order| asks_for_two(file, order, sources))
+    }) else {
         return Vec::new();
     };
     let mut findings = Vec::new();
@@ -44,10 +54,14 @@ pub(crate) fn check_reviews(
             ));
         }
     }
-    let sessions: BTreeSet<&str> = reviews.iter().map(|review| review.session).collect();
+    let sessions: BTreeSet<&str> = reviews
+        .iter()
+        .filter(|review| review.result == GOOD)
+        .map(|review| review.session)
+        .collect();
     if sessions.len() < REVIEWS {
         let reason = format!(
-            "it asks for {REVIEWS} reviews by different sessions, and the description of the change has {}",
+            "it asks for {REVIEWS} reviews by different sessions with the result `{GOOD}`, and the description of the change has {}",
             sessions.len()
         );
         findings.push(Finding::new(RULE, cause, reason));
@@ -80,8 +94,12 @@ fn reviews(description: &str) -> Vec<Review<'_>> {
         .skip(2);
     rows.filter_map(|row| {
         let mut cells = row.split('|').map(|cell| cell.trim().trim_matches('`'));
-        let (session, commit) = (cells.next()?, cells.next()?);
-        (!session.is_empty() && !commit.is_empty()).then_some(Review { session, commit })
+        let (session, commit, result) = (cells.next()?, cells.next()?, cells.next()?);
+        (!session.is_empty() && !commit.is_empty()).then_some(Review {
+            session,
+            commit,
+            result,
+        })
     })
     .collect()
 }

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use crate::problem::Problem;
 use crate::repository::Repository;
 
-const PATH: &str = "architecture/order.toml";
+pub(crate) const PATH: &str = "architecture/order.toml";
 
 /// The order of the crates and its lists.
 #[derive(Deserialize)]
@@ -15,6 +15,8 @@ const PATH: &str = "architecture/order.toml";
 pub(crate) struct Order {
     layer: Vec<Layer>,
     pub(super) shared: Vec<Shared>,
+    #[serde(default)]
+    pub(super) library: Vec<Library>,
     pub(super) trusted: TrustedCrates,
     pub(super) marked: MarkedFiles,
     two_reviews: TwoReviews,
@@ -41,6 +43,15 @@ pub(super) struct Shared {
     /// The only module of the library that a crate may name.
     #[serde(default)]
     pub(super) only: BTreeMap<String, String>,
+}
+
+/// A library with the only crate that names it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Library {
+    pub(super) name: String,
+    #[serde(rename = "crate")]
+    owner: String,
 }
 
 /// Crates that are trusted whole.
@@ -81,11 +92,37 @@ impl Order {
         repository.read_toml(PATH)
     }
 
+    /// The order that an earlier commit had. It fails if its text has another shape.
+    pub(crate) fn of_text(text: &str) -> Result<Self, Problem> {
+        toml::from_str(text).map_err(|error| Problem::new(PATH, error))
+    }
+
     pub(crate) fn layer_of(&self, name: &str) -> Option<u8> {
         self.layer
             .iter()
             .find(|layer| layer.crates.iter().any(|one| one == name))
             .map(|layer| layer.number)
+    }
+
+    /// Every crate with its layer.
+    pub(super) fn crates(&self) -> impl Iterator<Item = (u8, &str)> {
+        let layers = self.layer.iter();
+        layers.flat_map(|layer| {
+            layer
+                .crates
+                .iter()
+                .map(|name| (layer.number, name.as_str()))
+        })
+    }
+
+    /// Whether a crate may name a library in what it delivers (ARC-2.3).
+    pub(super) fn lets(&self, name: &str, layer: u8, library: &str) -> bool {
+        let shared = self.shared.iter().find(|one| one.library == library);
+        shared.is_some_and(|shared| shared.admits(name, layer))
+            || self
+                .library
+                .iter()
+                .any(|one| one.name == library && one.owner == name)
     }
 
     /// Whether a file is trusted by itself, and not with its whole crate (ARC-2.5).

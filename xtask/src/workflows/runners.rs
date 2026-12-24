@@ -28,9 +28,11 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
             findings.push(workflow.finding(RULE, name, reason));
         }
         let texts = job.texts();
-        let expensive = texts
-            .iter()
-            .any(|(_, text)| AFTER_LINUX.iter().any(|system| text.starts_with(system)));
+        let expensive = texts.iter().any(|(_, text)| {
+            AFTER_LINUX
+                .iter()
+                .any(|system| text.to_lowercase().starts_with(system))
+        });
         if expensive && !job.get("needs").is_some_and(|needs| needs.has(LINUX)) {
             let reason = format!("macOS and Windows begin after Linux passes: `needs: {LINUX}`");
             findings.push(workflow.finding(RULE, name, reason));

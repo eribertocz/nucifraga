@@ -47,6 +47,27 @@ impl Node {
         }
     }
 
+    /// The words of a list, the keys of a map, or the only word.
+    pub(super) fn names(&self) -> Vec<&str> {
+        match self {
+            Self::Text(text) => vec![text],
+            Self::List(items) => items.iter().filter_map(Self::text).collect(),
+            Self::Map(entries) => entries.iter().map(|(key, _)| key.as_str()).collect(),
+        }
+    }
+
+    /// Every key, at any depth.
+    pub(super) fn keys(&self) -> Vec<&str> {
+        match self {
+            Self::Text(_) => Vec::new(),
+            Self::List(items) => items.iter().flat_map(Self::keys).collect(),
+            Self::Map(entries) => entries
+                .iter()
+                .flat_map(|(key, value)| std::iter::once(key.as_str()).chain(value.keys()))
+                .collect(),
+        }
+    }
+
     /// Every text that is inside, with the key that has it.
     pub(super) fn texts(&self) -> Vec<(&str, &str)> {
         match self {

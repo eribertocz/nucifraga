@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use crate::change::{Change, Issue};
+use crate::change::{Branch, Change, Issue};
 use crate::dependencies::Day;
 use crate::problem::Problem;
 use crate::process;
@@ -37,38 +37,60 @@ const MAIN: &str = "origin/main";
 #[derive(Deserialize)]
 struct Text {
     body: Option<String>,
+    /// The host answers a change where an issue is asked for, and this says so.
+    pull_request: Option<serde_json::Value>,
+}
+
+impl Text {
+    fn body(self) -> String {
+        self.body.unwrap_or_default().replace("\r\n", "\n")
+    }
 }
 
 impl Context {
     /// What this branch adds to the main one.
     pub(crate) fn change(&self) -> Result<Change, Problem> {
         let branch = match &self.branch {
-            Some(branch) => branch.clone(),
-            None => process::read(&mut self.repository.git(["branch", "--show-current"]))?,
+            Some(name) => Branch::of_change(name),
+            None => {
+                let name = process::read(&mut self.repository.git(["branch", "--show-current"]))?;
+                Branch::of_here(name.trim())
+            }
         };
-        Change::read(&self.repository, branch.trim(), MAIN)
+        Change::read(&self.repository, branch, MAIN)
     }
 
     /// The issue, or nothing if this computer cannot ask the host. In the CI it has to answer.
     pub(super) fn issue(&self, number: u64) -> Result<Option<Issue>, Problem> {
-        let body = self.body(&format!("issues/{number}"))?;
-        Ok(body.map(|body| Issue::new(number, body)))
+        let address = format!("issues/{number}");
+        let Some(text) = self.text(&address)? else {
+            return Ok(None);
+        };
+        if text.pull_request.is_some() {
+            return Err(Problem::new(
+                address,
+                "it is a change, and a change is not its own issue",
+            ));
+        }
+        Ok(Some(Issue::new(number, text.body())))
     }
 
     /// The description of the change, or nothing if it is not open yet.
     pub(super) fn description(&self) -> Result<Option<String>, Problem> {
-        self.number
-            .map_or(Ok(None), |number| self.body(&format!("pulls/{number}")))
+        let Some(number) = self.number else {
+            return Ok(None);
+        };
+        Ok(self.text(&format!("pulls/{number}"))?.map(Text::body))
     }
 
-    fn body(&self, address: &str) -> Result<Option<String>, Problem> {
+    fn text(&self, address: &str) -> Result<Option<Text>, Problem> {
         let answer = match (self.ask)(&format!("repos/{}/{address}", self.slug()?)) {
             Err(_) if self.place == Place::Here => return Ok(None),
             answer => answer?,
         };
-        let text: Text =
-            serde_json::from_str(&answer).map_err(|error| Problem::new(address, error))?;
-        Ok(Some(text.body.unwrap_or_default().replace("\r\n", "\n")))
+        serde_json::from_str(&answer)
+            .map(Some)
+            .map_err(|error| Problem::new(address, error))
     }
 
     /// The owner and the name of the repository in the host.

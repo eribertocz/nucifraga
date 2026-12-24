@@ -3,9 +3,8 @@
 use std::io::Write;
 
 use crate::change::{Branch, only_text};
-use crate::checks::{self, Answer, Check, Context, LIST};
+use crate::checks::{self, Check, Context, LIST, WATCH};
 use crate::dependencies::write_notices;
-use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::version::check_tag;
 
@@ -31,18 +30,18 @@ pub(crate) fn run(
 ) -> Result<Ended, Problem> {
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match words.as_slice() {
-        ["check", parts @ ..] => check(parts, context, screen),
+        ["check", parts @ ..] => verdict(&chosen(parts)?, context, screen),
         ["notices"] => write_notices(&context.repository).map(|()| Ended::Well),
         ["builds"] => {
             let change = context.change()?;
             let builds = change.branch == Branch::Main || !only_text(&change.files);
             write(screen, &format!("builds={builds}")).map(|()| Ended::Well)
         }
-        ["tag", tag] => tell(check_tag(tag).as_slice(), screen),
-        ["watch"] => match checks::watch_libraries(context)? {
-            Answer::Found(findings) => tell(&findings, screen),
-            Answer::NotHere(reason) => Err(Problem::new("watch", reason)),
+        ["tag", tag] => match check_tag(tag) {
+            Some(finding) => write(screen, &finding.to_string()).map(|()| Ended::Badly),
+            None => Ok(Ended::Well),
         },
+        ["watch"] => verdict(&WATCH.iter().collect::<Vec<_>>(), context, screen),
         [] => write(screen, HELP).map(|()| Ended::Well),
         _ => Err(Problem::new(
             words.join(" "),
@@ -51,10 +50,13 @@ pub(crate) fn run(
     }
 }
 
-fn check(parts: &[&str], context: &Context, screen: &mut impl Write) -> Result<Ended, Problem> {
-    let chosen = chosen(parts)?;
+fn verdict(
+    checks: &[&Check],
+    context: &Context,
+    screen: &mut impl Write,
+) -> Result<Ended, Problem> {
     let failed =
-        checks::run(&chosen, context, screen).map_err(|error| Problem::new("the screen", error))?;
+        checks::run(checks, context, screen).map_err(|error| Problem::new("the screen", error))?;
     Ok(if failed == 0 {
         Ended::Well
     } else {
@@ -80,17 +82,6 @@ fn chosen(parts: &[&str]) -> Result<Vec<&'static Check>, Problem> {
             })
         })
         .collect()
-}
-
-fn tell(findings: &[Finding], screen: &mut impl Write) -> Result<Ended, Problem> {
-    for finding in findings {
-        write(screen, &finding.to_string())?;
-    }
-    Ok(if findings.is_empty() {
-        Ended::Well
-    } else {
-        Ended::Badly
-    })
 }
 
 fn write(screen: &mut impl Write, text: &str) -> Result<(), Problem> {

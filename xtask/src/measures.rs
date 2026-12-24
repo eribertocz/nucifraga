@@ -4,6 +4,7 @@
 //! `instructions`. Less is always better.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::Path;
 
 use crate::change::{Change, reasons_for_slower};
@@ -31,12 +32,12 @@ pub(crate) fn check_measures(
     change: &Change,
 ) -> Result<Vec<Finding>, Problem> {
     let head = process::read(&mut repository.git(["rev-parse", "HEAD"]))?;
-    if head.trim() == change.base || !has_benches(repository)? {
+    if head.trim() == change.base {
         return Ok(Vec::new());
     }
     let (before, after) = both(repository, &change.base)?;
     let reasons = reasons_for_slower(&change.commits);
-    Ok(compare(before, after)
+    Ok(compare(&before, &after)
         .into_iter()
         .filter(|(name, _)| !reasons.contains_key(name))
         .map(|(name, reason)| {
@@ -50,10 +51,8 @@ pub(crate) fn check_measures(
 /// The measures of the main branch and those of the change, in the same run and in turns.
 fn both(repository: &Repository, base: &str) -> Result<(Measures, Measures), Problem> {
     let folder = repository.root().join("target").join("main-branch");
-    // One that a cut run left is only a copy of what git has.
-    if folder.exists() {
-        remove(repository, &folder)?;
-    }
+    // What a cut run left is only a copy of what git has.
+    remove(repository, &folder)?;
     let path = folder.to_string_lossy();
     process::read(&mut repository.git([
         "worktree", "add", "--quiet", "--detach", "--force", &path, base,
@@ -70,10 +69,12 @@ fn both(repository: &Repository, base: &str) -> Result<(Measures, Measures), Pro
     Ok((before, after))
 }
 
+/// Also what is half removed, which `git worktree remove` does not know.
 fn remove(repository: &Repository, folder: &Path) -> Result<(), Problem> {
-    let path = folder.to_string_lossy();
-    process::read(&mut repository.git(["worktree", "remove", "--force", "--force", &path]))
-        .map(drop)
+    if folder.exists() {
+        fs::remove_dir_all(folder).map_err(|error| Problem::new("target/main-branch", error))?;
+    }
+    process::read(&mut repository.git(["worktree", "prune"])).map(drop)
 }
 
 fn has_benches(repository: &Repository) -> Result<bool, Problem> {
@@ -115,31 +116,40 @@ fn read(line: &str) -> Option<(Name, u64)> {
         .then(|| ((name.to_owned(), unit), number))
 }
 
-/// The names of those that are worse, with why. One that the main branch does not have is new, and is not compared.
-fn compare(before: Measures, mut after: Measures) -> Vec<(String, String)> {
+/// The names of those that are worse or that disappear, with why. One that the main branch does not have is new, and is
+/// not compared. Where instructions are counted, time is not looked at.
+fn compare(before: &Measures, after: &Measures) -> Vec<(String, String)> {
     let mut worse = Vec::new();
     for ((name, unit), main) in before {
-        let change = after.remove(&(name.clone(), unit)).unwrap_or_default();
-        let (Some(old), Some(new)) = (median(main), median(change.clone())) else {
+        if *unit == Unit::Nanoseconds && before.contains_key(&(name.clone(), Unit::Instructions)) {
+            continue;
+        }
+        let Some(change) = after.get(&(name.clone(), *unit)) else {
+            worse.push((
+                name.clone(),
+                "the main branch measures it and the change does not".to_owned(),
+            ));
+            continue;
+        };
+        let (Some(old), Some(new)) = (median(main), median(change)) else {
             continue;
         };
         let limit = old.saturating_mul(WORSE_BY_PERCENT.saturating_add(100));
         let slower = new.saturating_mul(100) >= limit && new > old;
         // Time varies with what else the computer does: also the best turn has to be worse.
         let certain =
-            unit == Unit::Instructions || change.iter().min().is_some_and(|best| *best > old);
+            *unit == Unit::Instructions || change.iter().min().is_some_and(|best| *best > old);
         if slower && certain {
             let what = format!("{unit:?}").to_lowercase();
-            worse.push((
-                name,
-                format!("from {old} to {new} {what}, {WORSE_BY_PERCENT} % worse or more"),
-            ));
+            let reason = format!("from {old} to {new} {what}, {WORSE_BY_PERCENT} % worse or more");
+            worse.push((name.clone(), reason));
         }
     }
     worse
 }
 
-fn median(mut turns: Vec<u64>) -> Option<u64> {
+fn median(turns: &[u64]) -> Option<u64> {
+    let mut turns = turns.to_vec();
     turns.sort_unstable();
     turns.get(turns.len() / 2).copied()
 }

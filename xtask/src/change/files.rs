@@ -70,9 +70,13 @@ pub(crate) fn check_files(files: &[String], issue: &Issue) -> Vec<Finding> {
         .collect()
 }
 
+/// The folders whose files are of the program, whatever their form: a page in them may be a prompt.
+const OF_THE_PROGRAM: [&str; 3] = ["crates/", "pieces/", "xtask/"];
+
 /// Whether nothing has to be built: the change has only pages (FLU-1.7).
 pub(crate) fn only_text(files: &[String]) -> bool {
-    files
-        .iter()
-        .all(|file| file.ends_with(".md") || matches!(file.as_str(), "LICENSE" | "NOTICES"))
+    files.iter().all(|file| {
+        let page = file.ends_with(".md") || matches!(file.as_str(), "LICENSE" | "NOTICES");
+        page && !OF_THE_PROGRAM.iter().any(|folder| file.starts_with(folder))
+    })
 }

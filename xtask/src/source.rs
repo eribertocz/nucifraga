@@ -2,11 +2,13 @@
 
 mod functions;
 mod lexer;
+mod modules;
 
 use std::collections::BTreeSet;
 
 pub(crate) use functions::Function;
 pub(crate) use lexer::{Kind, Token};
+pub(crate) use modules::check_reached;
 
 use crate::repository::Page;
 
@@ -20,11 +22,7 @@ pub(crate) struct Source {
 impl Source {
     pub(crate) fn new(page: &Page) -> Self {
         let mut tokens = lexer::read(&page.content);
-        if only_for_tests(&page.path) {
-            tokens.iter_mut().for_each(|token| token.test = true);
-        } else {
-            lexer::mark_tests(&mut tokens);
-        }
+        lexer::mark_tests(&mut tokens);
         Self {
             path: page.path.clone(),
             lines: page.content.lines().count(),
@@ -35,6 +33,24 @@ impl Source {
     /// The crate that owns the file, by its folder in `crates/`.
     pub(crate) fn owner(&self) -> Option<&str> {
         self.path.strip_prefix("crates/")?.split('/').next()
+    }
+
+    /// Each `#[…]` and `#![…]`, whole.
+    pub(crate) fn attributes(&self) -> Vec<&[Token]> {
+        let mut attributes = Vec::new();
+        for (at, pair) in self.tokens.windows(2).enumerate() {
+            let [first, second] = pair else { continue };
+            let opens = at.saturating_add(if lexer::is_sign(second, "!") { 2 } else { 1 });
+            let bracket = self
+                .tokens
+                .get(opens)
+                .is_some_and(|one| lexer::is_sign(one, "["));
+            if lexer::is_sign(first, "#") && bracket {
+                let end = lexer::closing(&self.tokens, opens);
+                attributes.extend(self.tokens.get(at..end));
+            }
+        }
+        attributes
     }
 
     /// The code of the product: what is not of a test.
@@ -79,20 +95,16 @@ pub(crate) fn reads(tokens: &[&Token], from: usize, words: &[&str]) -> bool {
     })
 }
 
-/// The files of code of this repository, without those of the specification.
+/// The files of code of this repository, without those of the specification. One that only tests bring is a test.
 pub(crate) fn sources(pages: &[Page], specification: &[String]) -> Vec<Source> {
-    pages
+    let mut sources: Vec<Source> = pages
         .iter()
         .filter(|page| page.path.ends_with(".rs"))
         .filter(|page| !crate::change::within(&page.path, specification))
         .map(Source::new)
-        .collect()
-}
-
-/// By its place: `tests.rs`, and what is under `tests/` or `benches/`.
-fn only_for_tests(path: &str) -> bool {
-    path.split('/')
-        .any(|part| matches!(part, "tests" | "tests.rs" | "benches"))
+        .collect();
+    modules::mark_test_files(&mut sources);
+    sources
 }
 
 #[cfg(test)]

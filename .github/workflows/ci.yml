@@ -82,12 +82,12 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/bin/cargo-deny
             ~/.cargo/registry
             target
-          key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.github/workflows/ci.yml') }}
-      - run: test -x ~/.cargo/bin/cargo-deny || cargo install --locked cargo-deny@0.22.3
-      - run: cargo xtask check lints dependencies
+          key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      # Built each time: a program that comes from a cache may have been changed.
+      - run: cargo install --locked cargo-deny@0.22.3
+      - run: cargo xtask check lints versions advisories
       - run: cargo xtask check tests libraries
       - run: cargo xtask check measures
 
@@ -113,14 +113,13 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/bin/cargo-deny
             ~/.cargo/registry
             target
-          key: ${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.github/workflows/ci.yml') }}
+          key: ${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       # The tests of the notices and the licenses run on every Linux.
       - if: runner.os == 'Linux'
-        run: test -x ~/.cargo/bin/cargo-deny || cargo install --locked cargo-deny@0.22.3
-      - run: cargo xtask check tests libraries
+        run: cargo install --locked cargo-deny@0.22.3
+      - run: cargo xtask check lints tests libraries
 
   # The one that the host asks for before merging: it passes only if every other one passed, or had nothing to build.
   ci:
@@ -130,7 +129,12 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - run: test "$TEXT $HOST" = "success success" && { test "$BUILDS" = false || test "$LINUX $PLATFORMS" = "success success"; }
+      - run: |
+          case "$TEXT $HOST $BUILDS $LINUX $PLATFORMS" in
+            "success success true success success") ;;
+            "success success false skipped skipped") ;;
+            *) exit 1 ;;
+          esac
         env:
           TEXT: ${{ needs.text.result }}
           HOST: ${{ needs.host.result }}

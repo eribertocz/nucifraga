@@ -3,7 +3,7 @@ use std::path::Path;
 use super::{check_suite, coverage, output};
 use crate::architecture::Order;
 use crate::source::sources;
-use crate::tests::invented::{Invented, assert_one, source, this_repository, told};
+use crate::tests::invented::{Invented, assert_one, page, source, this_repository, told};
 
 fn order() -> Order {
     Order::read(&this_repository()).unwrap()
@@ -155,6 +155,16 @@ fn tst_2_1_the_code_of_the_tests_is_not_counted() {
         .unwrap()
     };
     assert!(check(&code, path).is_empty());
-    assert!(check("struct A;", "crates/nucifraga-kernel/src/tests.rs").is_empty());
+    let pages = [
+        page(path, "#[cfg(test)]\nmod tests;"),
+        page("crates/nucifraga-kernel/src/tests.rs", "struct A;"),
+    ];
+    let export = export("crates/nucifraga-kernel/src/tests.rs", 1);
+    let brought = sources(&pages, &[]);
+    assert!(
+        coverage::check(&export, Path::new("/root"), &order(), &brought)
+            .unwrap()
+            .is_empty()
+    );
     assert!(coverage::check("nothing", Path::new("/root"), &order(), &[]).is_err());
 }

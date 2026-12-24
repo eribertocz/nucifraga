@@ -3,7 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::{
     Day, Index, Lock, Manifest, check_abandoned, check_ages, check_closed_list, check_hashes,
-    check_notices, check_single_crate, write_notices,
+    check_notices, check_own_work, check_single_crate, write_notices,
 };
 use crate::architecture::{Member, read_members};
 use crate::tests::invented::{Invented, assert_one, this_repository, told};
@@ -107,38 +107,14 @@ fn tec_2_1_one_crate_builds_every_library_of_the_file() {
     built.sort_unstable();
     assert_eq!(fixed, built);
     let ci = this.read(".github/workflows/ci.yml").unwrap();
-    assert!(ci.contains("cargo xtask check tests libraries"));
+    assert!(ci.contains("cargo xtask check lints tests libraries"));
 }
 
 #[test]
-fn tec_2_2_no_library_does_what_is_written_by_us() {
-    let technology = this_repository()
-        .read("spec/engineering/technology.md")
-        .unwrap();
-    for library in [
-        "object_store",
-        "aws-sdk-s3",
-        "rust-s3",
-        "jsonwebtoken",
-        "openidconnect",
-        "oauth2",
-        "webauthn-rs",
-        "passkey",
-        "async-openai",
-        "openai",
-        "rig-core",
-        "langchain-rust",
-        "reqwest",
-        "openssl",
-        "rust_decimal",
-        "ring",
-    ] {
-        let named = manifest(&format!("{library} = \"=1.0.0\""));
-        assert_one(
-            &check_closed_list(&technology, &named, &[]),
-            &["TEC-4.1", library],
-        );
-    }
+fn tec_2_2_the_table_admits_no_library_that_does_what_is_written_by_us() {
+    assert!(check_own_work(TECHNOLOGY).is_empty());
+    let with = TECHNOLOGY.replace("| libm |", "| object_store | 1.0.0 | a | b |\n| libm |");
+    assert_one(&check_own_work(&with), &["TEC-2.2", "`object_store`"]);
 }
 
 #[test]
@@ -165,14 +141,20 @@ const REGISTRY: &str = "source = \"registry+https://github.com/rust-lang/crates.
 
 #[test]
 fn tec_4_2_a_version_without_its_hash_is_refused() {
+    let check = |rest: &str| check_hashes(&lock(rest), &[]);
+    assert_one(&check(REGISTRY), &["TEC-4.2", "abcd 1.0.0", "no hash"]);
+    assert!(check(&format!("{REGISTRY}\nchecksum = \"a\"")).is_empty());
+    let git = "source = \"git+https://example.com/a#b\"";
+    assert_one(&check(git), &["TEC-4.2", "abcd 1.0.0", "crates.io"]);
+}
+
+#[test]
+fn tec_4_2_what_has_no_source_is_a_crate_of_this_repository() {
     assert_one(
-        &check_hashes(&lock(REGISTRY)),
-        &["TEC-4.2", "abcd 1.0.0", "no hash"],
+        &check_hashes(&lock(""), &[]),
+        &["TEC-4.2", "abcd 1.0.0", "no source"],
     );
-    assert!(check_hashes(&lock(&format!("{REGISTRY}\nchecksum = \"a\""))).is_empty());
-    assert!(check_hashes(&lock("")).is_empty());
-    let git = lock("source = \"git+https://example.com/a#b\"");
-    assert_one(&check_hashes(&git), &["TEC-4.2", "abcd 1.0.0", "crates.io"]);
+    assert!(check_hashes(&lock(""), &members(&[("abcd", "")])).is_empty());
 }
 
 /// An index with one library, `abcd`, and these versions with their days.
@@ -454,20 +436,13 @@ fn eng_2_2_the_notices_are_those_of_what_is_delivered() {
 
 #[test]
 fn arc_2_3_a_library_of_tests_that_depends_on_one_person_stays_in_one_crate() {
-    let technology = this_repository()
-        .read("spec/engineering/technology.md")
-        .unwrap();
-    let uses = |library: &str| format!("[dev-dependencies]\n{library} = \"=1.0.0\"");
-    let two = |library: &str| {
-        members(&[
-            ("nucifraga-a", &uses(library)),
-            ("nucifraga-b", &uses(library)),
-        ])
-    };
-    let findings = check_single_crate(&technology, &two("jsonschema"));
+    let uses = "[dev-dependencies]\nhyper-util = \"=0.1.22\"";
+    let two = members(&[("nucifraga-a", uses), ("nucifraga-b", uses)]);
     assert_one(
-        &findings,
-        &["TEC-4.5", "jsonschema", "nucifraga-a, nucifraga-b"],
+        &check_single_crate(TECHNOLOGY, &two),
+        &["TEC-4.5", "hyper-util", "nucifraga-a, nucifraga-b"],
     );
-    assert!(check_single_crate(&technology, &two("proptest")).is_empty());
+    let other = "[dev-dependencies]\nproptest = \"=1.12.0\"";
+    let two = members(&[("nucifraga-a", other), ("nucifraga-b", other)]);
+    assert!(check_single_crate(TECHNOLOGY, &two).is_empty());
 }

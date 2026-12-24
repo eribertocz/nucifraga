@@ -69,14 +69,27 @@ impl Repository {
             "--others",
             "--exclude-standard",
             "--deduplicate",
+            "-z",
         ]))?;
         let mut files: Vec<String> = list
-            .lines()
+            .split_terminator('\0')
             .filter(|path| self.root.join(path).is_file())
             .map(str::to_owned)
             .collect();
         files.sort();
         Ok(files)
+    }
+
+    /// Every file, also what is not text: a byte that is not UTF-8 is only a strange letter.
+    pub(crate) fn everything(&self) -> Result<Vec<Page>, Problem> {
+        let mut pages = Vec::new();
+        for path in self.files()? {
+            let bytes =
+                fs::read(self.root.join(&path)).map_err(|error| Problem::new(&path, error))?;
+            let content = String::from_utf8_lossy(&bytes).into_owned();
+            pages.push(Page { path, content });
+        }
+        Ok(pages)
     }
 
     /// Every file that is text.

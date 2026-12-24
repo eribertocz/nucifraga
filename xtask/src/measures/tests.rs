@@ -1,5 +1,5 @@
 use super::{Measures, Unit, check_measures, compare, read};
-use crate::change::Change;
+use crate::change::{Branch, Change};
 use crate::tests::invented::{Invented, assert_one};
 
 fn measures(unit: Unit, turns: &[u64]) -> Measures {
@@ -10,26 +10,48 @@ fn measures(unit: Unit, turns: &[u64]) -> Measures {
 fn prf_1_4_a_measure_10_percent_worse_is_refused() {
     let time = |turns: &[u64]| measures(Unit::Nanoseconds, turns);
     let main = [100, 90, 110];
-    let worse = compare(time(&main), time(&[110, 101, 120]));
+    let worse = compare(&time(&main), &time(&[110, 101, 120]));
     assert_eq!(worse.len(), 1);
     assert!(
         worse[0].0 == "read" && worse[0].1.contains("from 100 to 110 nanoseconds"),
         "{worse:?}"
     );
-    assert!(compare(time(&main), time(&[109, 101, 120])).is_empty());
+    assert!(compare(&time(&main), &time(&[109, 101, 120])).is_empty());
     assert!(
-        compare(time(&main), time(&[130, 100, 140])).is_empty(),
+        compare(&time(&main), &time(&[130, 100, 140])).is_empty(),
         "its best turn is as good as the main branch"
     );
-    assert!(compare(time(&main), Measures::new()).is_empty());
-    assert!(compare(Measures::new(), time(&main)).is_empty());
+    assert!(compare(&Measures::new(), &time(&main)).is_empty());
+}
+
+#[test]
+fn prf_1_4_a_measure_that_disappears_is_told() {
+    let gone = compare(&measures(Unit::Nanoseconds, &[100]), &Measures::new());
+    assert!(
+        gone.len() == 1 && gone[0].1.contains("the change does not"),
+        "{gone:?}"
+    );
+}
+
+#[test]
+fn prf_1_4_where_instructions_are_counted_time_is_not_looked_at() {
+    let both = |time: u64| {
+        let mut both = measures(Unit::Instructions, &[100]);
+        both.extend(measures(Unit::Nanoseconds, &[time]));
+        both
+    };
+    assert!(compare(&both(100), &both(150)).is_empty());
+    assert_eq!(
+        compare(&both(100), &measures(Unit::Nanoseconds, &[100])).len(),
+        1
+    );
 }
 
 #[test]
 fn prf_1_4_instructions_are_compared_and_not_time() {
     let count = |turns: &[u64]| measures(Unit::Instructions, turns);
-    assert_eq!(compare(count(&[100]), count(&[99, 110, 111])).len(), 1);
-    assert!(compare(count(&[100]), count(&[109])).is_empty());
+    assert_eq!(compare(&count(&[100]), &count(&[99, 110, 111])).len(), 1);
+    assert!(compare(&count(&[100]), &count(&[109])).is_empty());
 }
 
 #[test]
@@ -50,12 +72,15 @@ fn prf_1_4_a_line_with_another_form_is_not_a_measure() {
 
 const PATH: &str = "crates/a/benches/speed.rs";
 
+/// A bench that writes its measure, and leaves a letter in a file of the folder for each turn.
 fn bench(number: u32) -> String {
-    format!("fn main() {{\n    println!(\"measure: read {number} instructions\");\n}}\n")
+    format!(
+        "use std::io::Write;\nfn main() {{\n    let place = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../target/turns\");\n    let file = std::fs::OpenOptions::new().append(true).create(true).open(place);\n    file.unwrap().write_all(b\"a\").unwrap();\n    println!(\"measure: read {number} instructions\");\n}}\n"
+    )
 }
 
-#[test]
-fn prf_1_4_the_change_is_measured_against_the_main_branch_until_a_reason_is_written() {
+/// A repository with that bench in its main branch, and in the branch of an issue.
+fn with_bench() -> Invented {
     let invented = Invented::new(&[
         (
             "Cargo.toml",
@@ -70,15 +95,22 @@ fn prf_1_4_the_change_is_measured_against_the_main_branch_until_a_reason_is_writ
         (PATH, &bench(100)),
     ]);
     invented.git(&["checkout", "--quiet", "-b", "issue-3-a"]);
-    let check = || {
-        let change = Change::read(&invented.repository, "issue-3-a", "main").unwrap();
-        check_measures(&invented.repository, &change).unwrap()
-    };
-    assert!(check().is_empty());
+    invented
+}
+
+fn check(invented: &Invented) -> Vec<crate::finding::Finding> {
+    let change = Change::read(&invented.repository, Branch::Issue(3), "main").unwrap();
+    check_measures(&invented.repository, &change).unwrap()
+}
+
+#[test]
+fn prf_1_4_the_change_is_measured_against_the_main_branch_until_a_reason_is_written() {
+    let invented = with_bench();
+    assert!(check(&invented).is_empty());
     invented.write(&[(PATH, &bench(150))]);
     invented.commit("feat: more (#3)");
     assert_one(
-        &check(),
+        &check(&invented),
         &[
             "PRF-1.4",
             "read: ",
@@ -86,7 +118,41 @@ fn prf_1_4_the_change_is_measured_against_the_main_branch_until_a_reason_is_writ
             "Slower: read: <reason>",
         ],
     );
+    assert_eq!(invented.repository.read("target/turns").unwrap().len(), 10);
     invented.commit("docs: say why (#3)\n\nSlower: read: it checks more");
-    assert!(check().is_empty());
+    assert!(check(&invented).is_empty());
     assert!(!invented.repository.exists("target/main-branch"));
+}
+
+#[test]
+fn prf_1_4_taking_the_bench_away_does_not_avoid_the_measure() {
+    let invented = with_bench();
+    let manifest = "[package]\nname = \"a\"\nedition = \"2024\"\nautobenches = false\n";
+    invented.write(&[("crates/a/Cargo.toml", manifest)]);
+    invented.commit("feat: less (#3)");
+    assert_one(
+        &check(&invented),
+        &["PRF-1.4", "read: ", "the change does not"],
+    );
+}
+
+/// Cut while it is removed: the folder is there and git no longer knows it. And cut before: git knows it.
+#[test]
+fn eng_1_15_the_copy_that_a_cut_run_leaves_is_always_removed() {
+    let invented = with_bench();
+    invented.commit("feat: nothing (#3)");
+    invented.write(&[("target/main-branch/Cargo.toml", "half removed")]);
+    assert!(check(&invented).is_empty());
+    let place = invented.repository.root().join("target/main-branch");
+    invented.git(&[
+        "worktree",
+        "add",
+        "--quiet",
+        "--detach",
+        &place.to_string_lossy(),
+        "main",
+    ]);
+    std::fs::remove_file(place.join(".git")).unwrap();
+    assert!(check(&invented).is_empty());
+    assert!(!place.exists());
 }

@@ -14,13 +14,21 @@ pub(crate) enum Branch {
 }
 
 impl Branch {
-    pub(crate) fn read(name: &str) -> Self {
+    /// The branch where this computer is.
+    pub(crate) fn of_here(name: &str) -> Self {
+        if name == "main" {
+            Self::Main
+        } else {
+            Self::of_change(name)
+        }
+    }
+
+    /// The branch of a change. The main one is never sent as a change, so here its name is not a good one.
+    pub(crate) fn of_change(name: &str) -> Self {
         let issue = name
             .strip_prefix("issue-")
             .and_then(|rest| rest.split_once('-'));
-        if name == "main" {
-            Self::Main
-        } else if name.strip_prefix("spec/").is_some_and(is_simple) {
+        if name.strip_prefix("spec/").is_some_and(is_simple) {
             Self::Specification
         } else if let Some((number, title)) = issue
             && is_simple(title)

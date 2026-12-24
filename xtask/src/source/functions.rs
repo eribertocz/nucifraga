@@ -12,6 +12,8 @@ pub(crate) struct Function<'a> {
     /// Whether another file may call it: by its own word, or by that of its trait.
     pub(crate) public: bool,
     pub(crate) test: bool,
+    /// Whether the suite runs it as a test.
+    pub(crate) proves: bool,
 }
 
 /// What may be between `pub` and `fn`.
@@ -25,9 +27,7 @@ pub(crate) fn find(tokens: &[Token]) -> Vec<Function<'_>> {
         if !is_word(keyword, "fn") || name.kind != Kind::Word {
             continue;
         }
-        let Some(opens) = position(tokens, at, "(") else {
-            continue;
-        };
+        let opens = after_generics(tokens, at.saturating_add(2));
         let after = closing(tokens, opens);
         let end = body_end(tokens, after);
         let last = tokens
@@ -40,6 +40,7 @@ pub(crate) fn find(tokens: &[Token]) -> Vec<Function<'_>> {
             parameters: tokens.get(opens..after).unwrap_or_default(),
             public: is_public(tokens, at) || traits.iter().any(|range| range.contains(&at)),
             test: keyword.test,
+            proves: is_built_test(tokens, at),
         });
     }
     functions
@@ -54,11 +55,34 @@ fn position(tokens: &[Token], from: usize, sign: &str) -> Option<usize> {
     Some(from.saturating_add(rest.iter().position(|token| is_sign(token, sign))?))
 }
 
-/// The position after the body, or after the `;` of a function that has none.
+/// The position after `<…>`, if it begins here. What a type of function gives, `->`, closes nothing.
+fn after_generics(tokens: &[Token], from: usize) -> usize {
+    if !tokens.get(from).is_some_and(|token| is_sign(token, "<")) {
+        return from;
+    }
+    let mut depth: usize = 0;
+    for (at, token) in tokens.iter().enumerate().skip(from) {
+        if is_sign(token, "<") {
+            depth = depth.saturating_add(1);
+        } else if is_sign(token, ">") {
+            depth = depth.saturating_sub(1);
+        }
+        if depth == 0 {
+            return at.saturating_add(1);
+        }
+    }
+    tokens.len()
+}
+
+/// The position after the body, or after the `;` of a function that has none. The `;` of `[u8; 32]` is not of them.
 fn body_end(tokens: &[Token], mut from: usize) -> usize {
     while let Some(token) = tokens.get(from) {
         if is_sign(token, "{") {
             return closing(tokens, from);
+        }
+        if is_sign(token, "[") || is_sign(token, "(") {
+            from = closing(tokens, from);
+            continue;
         }
         from = from.saturating_add(1);
         if is_sign(token, ";") {
@@ -66,6 +90,33 @@ fn body_end(tokens: &[Token], mut from: usize) -> usize {
         }
     }
     tokens.len()
+}
+
+/// Whether it has `#[test]`, or another that ends so, and no condition that may leave it out.
+fn is_built_test(tokens: &[Token], keyword: usize) -> bool {
+    let mut before = tokens.get(..keyword).unwrap_or_default();
+    while let [rest @ .., last] = before
+        && is_word(last, "async")
+    {
+        before = rest;
+    }
+    let (mut is_test, mut is_conditional) = (false, false);
+    while before.last().is_some_and(|token| is_sign(token, "]")) {
+        let opens = before.iter().enumerate().rev().find(|(at, token)| {
+            is_sign(token, "#") && closing(before, at.saturating_add(1)) == before.len()
+        });
+        let Some((begins, _)) = opens else { break };
+        let attribute = before.get(begins..).unwrap_or_default();
+        let name = attribute
+            .iter()
+            .take_while(|token| !is_sign(token, "(") && !is_sign(token, "]"));
+        is_test |= name.last().is_some_and(|token| is_word(token, "test"));
+        is_conditional |= attribute
+            .iter()
+            .any(|token| is_word(token, "cfg") || is_word(token, "cfg_attr"));
+        before = before.get(..begins).unwrap_or_default();
+    }
+    is_test && !is_conditional
 }
 
 fn is_public(tokens: &[Token], keyword: usize) -> bool {

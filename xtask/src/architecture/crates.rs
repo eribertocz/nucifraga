@@ -1,6 +1,6 @@
-//! Who depends on whom (ARC-2.1) and who names each library that is delivered (ARC-2.3).
+//! Where each crate is and on whom it depends (ARC-2.1).
 
-use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Deserialize;
 
@@ -9,12 +9,12 @@ use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::process;
 use crate::repository::Repository;
-use crate::source::{Source, reads};
 
 /// A crate of the workspace, as Cargo tells it.
 #[derive(Deserialize)]
 pub(crate) struct Member {
     pub(crate) name: String,
+    /// The whole path of its `Cargo.toml`.
     manifest_path: String,
     pub(crate) dependencies: Vec<Dependency>,
     pub(crate) targets: Vec<Target>,
@@ -41,6 +41,7 @@ impl Dependency {
 #[derive(Deserialize)]
 pub(crate) struct Target {
     pub(crate) kind: Vec<String>,
+    src_path: String,
 }
 
 #[derive(Deserialize)]
@@ -48,15 +49,21 @@ struct Metadata {
     packages: Vec<Member>,
 }
 
+/// The only crates that are of no layer, because nothing of them is delivered.
+const TOOLS: [&str; 2] = ["xtask", "nucifraga-libraries"];
+
 impl Member {
-    /// Whether it is a tool of the repository and not a part of the product: it is in no layer.
     pub(crate) fn is_tool(&self) -> bool {
-        let path = self.manifest_path.replace('\\', "/");
-        path.split('/')
-            .rev()
-            .skip(1)
-            .take(2)
-            .any(|part| part == "xtask")
+        TOOLS.contains(&self.name.as_str())
+    }
+
+    /// Its only place: `crates/<name>`, or that of its tool.
+    fn folder(&self) -> String {
+        match self.name.as_str() {
+            "xtask" => "xtask".to_owned(),
+            "nucifraga-libraries" => "xtask/nucifraga-libraries".to_owned(),
+            name => format!("crates/{name}"),
+        }
     }
 }
 
@@ -72,51 +79,45 @@ pub(crate) fn read_members(repository: &Repository) -> Result<Vec<Member>, Probl
     Ok(metadata.packages)
 }
 
-pub(crate) fn check_crates(order: &Order, members: &[Member], sources: &[Source]) -> Vec<Finding> {
+pub(crate) fn check_crates(order: &Order, members: &[Member], root: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let mut named: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for member in members.iter().filter(|member| !member.is_tool()) {
-        let name = member.name.as_str();
-        let Some(layer) = order.layer_of(name) else {
+    for member in members {
+        findings.extend(misplaced(member, root));
+        if member.is_tool() {
+            continue;
+        }
+        let Some(layer) = order.layer_of(&member.name) else {
             findings.push(Finding::new(
                 "ARC-2.1",
-                name,
+                &member.name,
                 "this crate is not in architecture/order.toml",
             ));
             continue;
         };
         findings.extend(inner(order, member, layer));
-        for dependency in member
-            .dependencies
-            .iter()
-            .filter(|one| one.source.is_some() && !one.is_only_for_tests())
-        {
-            let library = dependency.name.as_str();
-            let shared = order.shared.iter().find(|one| one.library == library);
-            if shared.is_some_and(|shared| shared.admits(name, layer)) {
-                continue;
-            }
-            let crates = named.entry(library).or_default();
-            if shared.is_some() {
-                findings.push(Finding::new(
-                    "ARC-2.3",
-                    name,
-                    format!("architecture/order.toml does not let it name `{library}`"),
-                ));
-            } else if !crates.contains(&name) {
-                crates.push(name);
-            }
-        }
     }
-    for (library, crates) in named.iter().filter(|(_, crates)| crates.len() > 1) {
-        findings.push(Finding::new(
-            "ARC-2.3",
-            *library,
-            format!("more than one crate names it: {}", crates.join(", ")),
-        ));
-    }
-    findings.extend(check_only(order, sources));
     findings
+}
+
+/// The other checks know a crate by its folder, so the folder has its name and all its code.
+fn misplaced(member: &Member, root: &Path) -> Vec<Finding> {
+    let folder = member.folder();
+    let whole = format!("{}/{folder}/", root.display()).replace('\\', "/");
+    let paths = std::iter::once(&member.manifest_path)
+        .chain(member.targets.iter().map(|target| &target.src_path));
+    let outside = paths.map(|path| path.replace('\\', "/")).filter(|path| {
+        let inside = path.strip_prefix(&whole);
+        inside.is_none_or(|inside| inside.split('/').any(|part| part == ".."))
+    });
+    outside
+        .map(|path| {
+            Finding::new(
+                "ARC-2.1",
+                &member.name,
+                format!("{path} is not inside {folder}, its only place"),
+            )
+        })
+        .collect()
 }
 
 /// The crates of this repository that it names have to be of a lower layer.
@@ -136,33 +137,6 @@ fn inner(order: &Order, member: &Member, layer: u8) -> Vec<Finding> {
             None => format!("depends on {}, which is in no layer", dependency.name),
         };
         findings.push(Finding::new("ARC-2.1", &member.name, reason));
-    }
-    findings
-}
-
-/// The part of a shared library that a crate may name.
-fn check_only(order: &Order, sources: &[Source]) -> Vec<Finding> {
-    let mut findings = Vec::new();
-    for shared in &order.shared {
-        let library = shared.library.replace('-', "_");
-        for (owner, module) in &shared.only {
-            for source in sources.iter().filter(|one| one.owner() == Some(owner)) {
-                let tokens: Vec<_> = source.tokens.iter().collect();
-                for (at, token) in tokens.iter().enumerate() {
-                    if reads(&tokens, at, &[&library])
-                        && !reads(&tokens, at, &[&library, "::", module])
-                    {
-                        findings.push(Finding::new(
-                            "ARC-2.3",
-                            format!("{}:{}", source.path, token.line),
-                            format!(
-                                "of `{library}` this crate may name only `{library}::{module}`"
-                            ),
-                        ));
-                    }
-                }
-            }
-        }
     }
     findings
 }

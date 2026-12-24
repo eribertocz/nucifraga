@@ -3,7 +3,7 @@
 mod answers;
 mod context;
 
-use crate::architecture::{self, Order};
+use crate::architecture::{self, Member, Order};
 use crate::change::{self, Branch};
 use crate::code;
 use crate::contracts::check_contracts;
@@ -14,7 +14,8 @@ use crate::measures::check_measures;
 use crate::pages;
 use crate::problem::Problem;
 use crate::process;
-use crate::source::sources;
+use crate::repository::{Page, Repository};
+use crate::source::{Source, check_reached, sources};
 use crate::suite::check_suite;
 use crate::workflows;
 
@@ -29,7 +30,7 @@ pub(crate) struct Check {
 }
 
 /// In this order: what takes less goes first.
-pub(crate) const LIST: [Check; 9] = [
+pub(crate) const LIST: [Check; 10] = [
     Check {
         name: "repository",
         judge: repository,
@@ -51,8 +52,12 @@ pub(crate) const LIST: [Check; 9] = [
         judge: lints,
     },
     Check {
-        name: "dependencies",
-        judge: dependencies,
+        name: "versions",
+        judge: versions,
+    },
+    Check {
+        name: "advisories",
+        judge: advisories,
     },
     Check {
         name: "libraries",
@@ -68,46 +73,91 @@ pub(crate) const LIST: [Check; 9] = [
     },
 ];
 
+/// What is looked at each week, although nobody changes anything (TEC-4.5).
+pub(crate) const WATCH: [Check; 2] = [
+    Check {
+        name: "abandoned",
+        judge: abandoned,
+    },
+    Check {
+        name: "advisories",
+        judge: advisories,
+    },
+];
+
 /// All that is read in the files, without building anything.
 fn repository(context: &Context) -> Result<Answer, Problem> {
     let repository = &context.repository;
     let pages = repository.pages()?;
     let sources = sources(&pages, &change::specification(repository)?);
-    let order = Order::read(repository)?;
     let members = architecture::read_members(repository)?;
-    let technology = repository.read("spec/engineering/technology.md")?;
-    let manifest = Manifest::read(repository)?;
     let mut findings = pages::check_required(repository)?;
     findings.extend(pages::check_links(repository, &pages));
     findings.extend(pages::check_language(&pages));
-    findings.extend(pages::check_secrets(&pages));
+    findings.extend(pages::check_secrets(&repository.everything()?));
+    findings.extend(pages::check_names(&repository.files()?));
     findings.extend(pages::check_citations(
         &pages,
         &pages::defined_rules(&pages),
     ));
     findings.extend(pages::check_catalogs(&pages));
-    findings.extend(architecture::check_crates(&order, &members, &sources));
-    findings.extend(architecture::check_purity(&order, &sources));
-    findings.extend(architecture::check_module_names(&order, &sources));
-    findings.extend(architecture::check_trusted(&order, &sources));
-    findings.extend(code::check_size(&sources, &order.exception));
-    findings.extend(code::check_parameters(&sources));
-    findings.extend(code::check_queues(&sources));
-    findings.extend(code::check_globals(&sources));
-    findings.extend(code::check_discards(&sources));
-    findings.extend(code::check_silenced(&sources));
-    findings.extend(code::check_inheritance(&pages));
-    findings.extend(dependencies::check_closed_list(
-        &technology,
-        &manifest,
-        &members,
-    ));
-    findings.extend(dependencies::check_single_crate(&technology, &members));
-    findings.extend(dependencies::check_hashes(&Lock::read(repository)?));
+    findings.extend(code::check_manifests(&pages));
     findings.extend(workflows::check_workflows(&pages));
     findings.extend(workflows::check_robot(&pages));
     findings.extend(check_contracts(repository)?);
+    findings.extend(shape(repository, &pages, &sources, &members)?);
+    findings.extend(libraries_named(repository, &members)?);
+    findings.extend(writing(&Order::read(repository)?, &sources));
     Ok(Answer::Found(findings))
+}
+
+/// The crates against their order (ARC-2).
+fn shape(
+    repository: &Repository,
+    pages: &[Page],
+    sources: &[Source],
+    members: &[Member],
+) -> Result<Vec<Finding>, Problem> {
+    let order = Order::read(repository)?;
+    let overview = repository.read("spec/architecture/overview.md")?;
+    let mut findings = architecture::check_crates(&order, members, repository.root());
+    findings.extend(architecture::check_table(&order, &overview));
+    findings.extend(architecture::check_libraries(&order, members, sources));
+    findings.extend(architecture::check_pure_crates(&order, pages));
+    findings.extend(architecture::check_purity(&order, sources));
+    findings.extend(architecture::check_module_names(&order, sources));
+    findings.extend(architecture::check_trusted(&order, sources));
+    Ok(findings)
+}
+
+/// The libraries against the table of the specification (TEC-2, TEC-4).
+fn libraries_named(repository: &Repository, members: &[Member]) -> Result<Vec<Finding>, Problem> {
+    let technology = repository.read("spec/engineering/technology.md")?;
+    let manifest = Manifest::read(repository)?;
+    let mut findings = dependencies::check_own_work(&technology);
+    findings.extend(dependencies::check_closed_list(
+        &technology,
+        &manifest,
+        members,
+    ));
+    findings.extend(dependencies::check_single_crate(&technology, members));
+    findings.extend(dependencies::check_hashes(
+        &Lock::read(repository)?,
+        members,
+    ));
+    Ok(findings)
+}
+
+/// How the code is written (ENG-1).
+fn writing(order: &Order, sources: &[Source]) -> Vec<Finding> {
+    let mut findings = check_reached(sources);
+    findings.extend(code::check_size(sources, &order.exception));
+    findings.extend(code::check_forms(sources));
+    findings.extend(code::check_parameters(sources));
+    findings.extend(code::check_queues(sources));
+    findings.extend(code::check_globals(sources));
+    findings.extend(code::check_discards(sources));
+    findings
 }
 
 /// The specification keeps its own checks. What they write again has to be already in the change.
@@ -164,21 +214,47 @@ fn change(context: &Context) -> Result<Answer, Problem> {
             }
         }
     }
+    findings.extend(pages::check_secrets_of_history(&patches(
+        repository,
+        &change.base,
+    )?));
     match context.description()? {
-        Some(text) => {
-            let order = Order::read(repository)?;
-            findings.extend(change::check_reviews(
-                &change.files,
-                &order,
-                &sources,
-                &text,
-                &change.commits,
-            ));
-        }
+        Some(text) => findings.extend(change::check_reviews(
+            &change.files,
+            &orders(context, &change.base)?,
+            &sources,
+            &text,
+            &change.commits,
+        )),
         None if change.branch == Branch::Main => {}
         None => missing.push("the reviews, which are in the description of the change"),
     }
     Ok(Answer::of(findings, &missing))
+}
+
+/// What each commit of the change adds and takes away.
+fn patches(repository: &Repository, base: &str) -> Result<String, Problem> {
+    process::read(&mut repository.git([
+        "log",
+        "--patch",
+        "--text",
+        "--no-color",
+        "--no-ext-diff",
+        "--format=commit %H",
+        &format!("{base}..HEAD"),
+    ]))
+}
+
+/// The order of the change, and that of the main branch if it has one.
+fn orders(context: &Context, base: &str) -> Result<Vec<Order>, Problem> {
+    let repository = &context.repository;
+    let mut orders = vec![Order::read(repository)?];
+    let place = format!("{base}:{}", architecture::ORDER);
+    if process::run(&mut repository.git(["cat-file", "-e", &place]))?.success {
+        let text = process::read(&mut repository.git(["show", &place]))?;
+        orders.push(Order::of_text(&text)?);
+    }
+    Ok(orders)
 }
 
 fn host(context: &Context) -> Result<Answer, Problem> {
@@ -197,31 +273,67 @@ fn lints(context: &Context) -> Result<Answer, Problem> {
     if !format.success {
         return Ok(found("CIN-1.1", "cargo fmt", format.everything()));
     }
-    let clippy = process::run(process::cargo(root).args([
-        "clippy",
-        "--workspace",
-        "--all-targets",
-        "--locked",
-        "--quiet",
-        "--",
-        "--deny",
-        "warnings",
-    ]))?;
-    if clippy.success {
-        return Ok(Answer::Found(Vec::new()));
+    // First the product alone, with all that is asked of it; then everything, where the tests of the crates without
+    // input or output may read their examples.
+    let product: [&str; 2] = ["--lib", "--bins"];
+    let everything = ["--all-targets"];
+    let admitted = [
+        "--allow",
+        DISALLOWED[0],
+        "--allow",
+        DISALLOWED[1],
+        "--allow",
+        DISALLOWED[2],
+    ];
+    for (targets, admitted) in [(&product[..], &[][..]), (&everything[..], &admitted[..])] {
+        let mut clippy = process::cargo(root);
+        clippy.args([
+            "clippy",
+            "--workspace",
+            "--all-features",
+            "--locked",
+            "--quiet",
+        ]);
+        clippy
+            .args(targets)
+            .args(["--", "--deny", "warnings"])
+            .args(admitted);
+        let ended = process::run(&mut clippy)?;
+        if !ended.success {
+            return Ok(found("TEC-1.3", "cargo clippy", ended.everything()));
+        }
     }
-    Ok(found("TEC-1.3", "cargo clippy", clippy.everything()))
+    Ok(Answer::Found(Vec::new()))
 }
 
-fn dependencies(context: &Context) -> Result<Answer, Problem> {
+/// The lists of `clippy.toml` of the crates without input or output (ARC-2.2).
+const DISALLOWED: [&str; 3] = [
+    "clippy::disallowed_macros",
+    "clippy::disallowed_methods",
+    "clippy::disallowed_types",
+];
+
+/// The age of each version and what is said of them.
+fn versions(context: &Context) -> Result<Answer, Problem> {
     let repository = &context.repository;
     let index = Index::of_cargo(repository, context.cargo_home.clone())?;
     let manifest = Manifest::read(repository)?;
-    let mut findings =
-        dependencies::check_ages(&Lock::read(repository)?, &manifest, &index, context.today)?;
-    findings.extend(dependencies::check_advisories(repository)?);
+    let lock = Lock::read(repository)?;
+    let mut findings = dependencies::check_ages(&lock, &manifest, &index, context.today)?;
     findings.extend(dependencies::check_notices(repository)?);
     Ok(Answer::Found(findings))
+}
+
+/// Licenses and notices, with `cargo deny`.
+fn advisories(context: &Context) -> Result<Answer, Problem> {
+    dependencies::check_advisories(&context.repository).map(Answer::Found)
+}
+
+fn abandoned(context: &Context) -> Result<Answer, Problem> {
+    let repository = &context.repository;
+    let index = Index::of_cargo(repository, context.cargo_home.clone())?;
+    let manifest = Manifest::read(repository)?;
+    dependencies::check_abandoned(&manifest, &index, context.today).map(Answer::Found)
 }
 
 /// Every library of the file of versions, on the system that runs it (TEC-2.1).
@@ -248,16 +360,6 @@ fn tests(context: &Context) -> Result<Answer, Problem> {
 
 fn measures(context: &Context) -> Result<Answer, Problem> {
     check_measures(&context.repository, &context.change()?).map(Answer::Found)
-}
-
-/// What is looked at each week, although nobody changes anything (TEC-4.5).
-pub(crate) fn watch_libraries(context: &Context) -> Result<Answer, Problem> {
-    let repository = &context.repository;
-    let index = Index::of_cargo(repository, context.cargo_home.clone())?;
-    let mut findings =
-        dependencies::check_abandoned(&Manifest::read(repository)?, &index, context.today)?;
-    findings.extend(dependencies::check_advisories(repository)?);
-    Ok(Answer::Found(findings))
 }
 
 #[cfg(test)]

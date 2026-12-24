@@ -1,6 +1,6 @@
 use super::{
-    check_catalogs, check_citations, check_language, check_links, check_required, check_secrets,
-    defined_rules,
+    check_catalogs, check_citations, check_language, check_links, check_names, check_required,
+    check_secrets, check_secrets_of_history, defined_rules,
 };
 use crate::repository::Page;
 use crate::tests::invented::{Invented, assert_one, page, this_repository, told};
@@ -46,7 +46,7 @@ fn cin_1_4_a_secret_is_refused_by_its_form() {
         let findings = check_secrets(&[page(PATH, &content)]);
         assert_one(&findings, &["CIN-1.4", "docs/page.md:2", "secret"]);
     }
-    let innocent = "ghp_ and sk-something-that-is-only-a-long-name-of-a-thing AKIA eyJ.eyJ.a";
+    let innocent = "https://someone@example.com https://a.b/c:d ftask-force_ghp ghp_ and sk-something-that-is-only-a-long-name-of-a-thing AKIA eyJ.eyJ.a";
     assert!(check_secrets(&[page(PATH, innocent)]).is_empty());
 }
 
@@ -76,6 +76,11 @@ fn secrets() -> Vec<String> {
         format!("sk-{long}"),
         format!("AKIA{}", "A1B2".repeat(4)),
         format!("eyJ{long}.eyJ{long}.{long}"),
+        format!("xapp-{long}"),
+        format!("hf_{long}"),
+        format!("rk_live_{long}"),
+        format!("key_ghp_{long}"),
+        format!("https://someone:{long}{}example.com/a", "@"),
         format!("-----BEGIN {} KEY-----", "RSA PRIVATE"),
     ]
 }
@@ -154,38 +159,14 @@ fn eng_2_2_a_link_that_goes_nowhere_is_refused() {
     assert!(told[1].starts_with("README.md:3: ") && told[1].contains("#two"));
 }
 
-/// A copy of what the rules ask for, without this page or with another content.
+/// What is found in a copy of this repository without this page or with another content.
 fn required(changed: &str, content: Option<&str>) -> Vec<String> {
-    let this = this_repository();
-    let names = [
-        "README.md",
-        "CONTRIBUTING.md",
-        "SECURITY.md",
-        "CHANGELOG.md",
-        "LICENSE",
-        "NOTICES",
-        "AGENTS.md",
-        ".claude/handoff.md",
-        ".claude/lessons.md",
-        ".github/CODEOWNERS",
-        ".github/PULL_REQUEST_TEMPLATE.md",
-        ".github/ISSUE_TEMPLATE/implementation.md",
-        ".github/ISSUE_TEMPLATE/spec-defect.md",
-        ".github/ISSUE_TEMPLATE/failure.md",
-        "contracts/examples/a.json",
-        "spec/02-principles.md",
-        "spec/engineering/development-workflow.md",
-        "tools/all.py",
-    ];
-    let mut files: Vec<(&str, String)> = Vec::new();
-    for name in names.into_iter().filter(|name| *name != changed) {
-        files.push((name, this.read(name).unwrap_or_default()));
-    }
-    files.extend(content.map(|content| (changed, content.to_owned())));
-    let files: Vec<_> = files
-        .iter()
-        .map(|(name, content)| (*name, content.as_str()))
+    let pages = this_repository().pages().unwrap();
+    let kept = pages.iter().filter(|page| page.path != changed);
+    let mut files: Vec<_> = kept
+        .map(|page| (page.path.as_str(), page.content.as_str()))
         .collect();
+    files.extend(content.map(|content| (changed, content)));
     told(&check_required(&Invented::new(&files).repository).unwrap())
 }
 
@@ -278,4 +259,64 @@ fn flu_3_4_one_line_gives_everything_to_the_maintainer() {
             "{content}: {told:?}"
         );
     }
+}
+
+#[test]
+fn cin_1_4_a_secret_beside_a_byte_that_is_not_text_is_found() {
+    let invented = Invented::new(&[]);
+    let mut content = format!("ghp_{}", "a1B2".repeat(12)).into_bytes();
+    content.push(0xff);
+    std::fs::write(invented.repository.root().join("a.txt"), content).unwrap();
+    assert!(invented.repository.pages().unwrap().is_empty());
+    assert_one(
+        &check_secrets(&invented.repository.everything().unwrap()),
+        &["CIN-1.4", "a.txt:1"],
+    );
+}
+
+#[test]
+fn cin_1_4_a_secret_that_a_commit_adds_and_another_deletes_is_found() {
+    let secret = format!("ghp_{}", "a1B2".repeat(12));
+    let patches = format!(
+        "commit abc\n+++ b/a\n+one\ncommit def\n+key {secret}\ncommit fed\n-key {secret}\n"
+    );
+    assert_one(
+        &check_secrets_of_history(&patches),
+        &["CIN-1.4", "commit def"],
+    );
+}
+
+#[test]
+fn cin_1_4_a_name_that_a_tool_may_read_in_another_way_is_refused() {
+    let invented = Invented::new(&[("a.md", ""), ("b-1_2/c.rs", "")]);
+    assert!(check_names(&invented.repository.files().unwrap()).is_empty());
+    for name in ["a b.md", "a\"b.rs", "\u{e1}.md", "a\tb"] {
+        assert_one(&check_names(&[name.to_owned()]), &["CIN-1.4"]);
+    }
+}
+
+/// Windows has no such name.
+#[cfg(unix)]
+#[test]
+fn cin_1_4_a_file_with_a_strange_name_is_seen() {
+    let invented = Invented::new(&[("a\"b.txt", "")]);
+    assert_eq!(invented.repository.files().unwrap(), ["a\"b.txt"]);
+}
+
+#[test]
+fn cin_1_4_a_short_text_in_spanish_is_found_by_its_letters() {
+    for text in [
+        String::from_iter(["Error: la clave no es v", "\u{e1}", "lida"]),
+        String::from_iter(["\u{bf}", "Quieres continuar?"]),
+        String::from_iter(["Ma", "\u{f1}", "ana"]),
+    ] {
+        assert_one(&check_language(&[page(PATH, &text)]), &["CIN-1.4"]);
+        assert!(check_language(&[page(PATH, &format!("It says \"{text}\""))]).is_empty());
+    }
+    let formula = String::from_iter([
+        "The sum of ",
+        "\u{3b1}",
+        " and 2 \u{d7} 3 \u{2264} 7 \u{2014} yes",
+    ]);
+    assert!(check_language(&[page(PATH, &formula)]).is_empty());
 }

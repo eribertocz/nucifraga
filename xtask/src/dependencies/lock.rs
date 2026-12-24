@@ -2,6 +2,7 @@
 
 use serde::Deserialize;
 
+use crate::architecture::Member;
 use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::repository::Repository;
@@ -37,8 +38,19 @@ impl Lock {
     }
 }
 
-pub(crate) fn check_hashes(lock: &Lock) -> Vec<Finding> {
+/// What has no source is a crate of this repository, and nothing else.
+pub(crate) fn check_hashes(lock: &Lock, members: &[Member]) -> Vec<Finding> {
     let mut findings = Vec::new();
+    for local in lock.package.iter().filter(|one| one.source.is_none()) {
+        if !members.iter().any(|member| member.name == local.name) {
+            let place = format!("{PATH}, {} {}", local.name, local.version);
+            findings.push(Finding::new(
+                "TEC-4.2",
+                place,
+                "it has no source, and it is not a crate of this repository",
+            ));
+        }
+    }
     for library in lock.libraries() {
         let place = format!("{PATH}, {} {}", library.name, library.version);
         if library.source.as_deref() != Some(REGISTRY) {

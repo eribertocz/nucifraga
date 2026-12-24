@@ -1,7 +1,9 @@
-use super::{Order, check_crates, check_module_names, check_purity, check_trusted, read_members};
+use super::{
+    Member, Order, check_crates, check_libraries, check_module_names, check_pure_crates,
+    check_purity, check_table, check_trusted, read_members,
+};
 use crate::finding::Finding;
-use crate::source::{Source, sources};
-use crate::tests::invented::{Invented, assert_one, source, this_repository, told};
+use crate::tests::invented::{Invented, assert_one, page, source, this_repository, told};
 
 const WORKSPACE: &str = "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\"]\n";
 
@@ -13,8 +15,8 @@ fn manifest(name: &str, dependencies: &str) -> String {
     format!("[package]\nname = \"{name}\"\nedition = \"2024\"\n[dependencies]\n{dependencies}")
 }
 
-/// The findings of an invented workspace with these crates and what each one depends on.
-fn check(crates: &[(&str, &str)], sources: &[Source]) -> Vec<Finding> {
+/// An invented workspace with these crates and what each one depends on.
+fn workspace(crates: &[(&str, &str)]) -> Invented {
     let invented = Invented::new(&[("Cargo.toml", WORKSPACE)]);
     for (name, dependencies) in crates {
         let folder = format!("crates/{name}");
@@ -26,14 +28,32 @@ fn check(crates: &[(&str, &str)], sources: &[Source]) -> Vec<Finding> {
             (&format!("{folder}/src/lib.rs"), ""),
         ]);
     }
+    invented
+}
+
+fn members(crates: &[(&str, &str)]) -> Vec<Member> {
+    read_members(&workspace(crates).repository).unwrap()
+}
+
+fn check(crates: &[(&str, &str)]) -> Vec<Finding> {
+    let invented = workspace(crates);
     let members = read_members(&invented.repository).unwrap();
-    check_crates(&order(), &members, sources)
+    check_crates(&order(), &members, invented.repository.root())
+}
+
+/// An order that says that this crate names this library.
+fn order_with(library: &str, owner: &str) -> Order {
+    let text = this_repository().read("architecture/order.toml").unwrap();
+    Order::of_text(&format!(
+        "{text}\n[[library]]\nname = \"{library}\"\ncrate = \"{owner}\"\n"
+    ))
+    .unwrap()
 }
 
 #[test]
 fn arc_2_1_a_lower_crate_that_names_a_higher_one_is_refused_with_both() {
     let up = "nucifraga-models = { path = \"../nucifraga-models\" }";
-    let findings = check(&[("nucifraga-kernel", up), ("nucifraga-models", "")], &[]);
+    let findings = check(&[("nucifraga-kernel", up), ("nucifraga-models", "")]);
     assert_one(
         &findings,
         &[
@@ -46,20 +66,20 @@ fn arc_2_1_a_lower_crate_that_names_a_higher_one_is_refused_with_both() {
     );
 
     let beside = "nucifraga-store = { path = \"../nucifraga-store\" }";
-    let findings = check(&[("nucifraga-audit", beside), ("nucifraga-store", "")], &[]);
+    let findings = check(&[("nucifraga-audit", beside), ("nucifraga-store", "")]);
     assert_one(
         &findings,
         &["ARC-2.1", "nucifraga-audit", "nucifraga-store"],
     );
 
     let down = "nucifraga-kernel = { path = \"../nucifraga-kernel\" }";
-    assert!(check(&[("nucifraga-store", down), ("nucifraga-kernel", "")], &[]).is_empty());
+    assert!(check(&[("nucifraga-store", down), ("nucifraga-kernel", "")]).is_empty());
 }
 
 #[test]
 fn arc_2_1_a_dependency_only_for_tests_counts_too() {
     let up = "[dev-dependencies]\nnucifraga-models = { path = \"../nucifraga-models\" }";
-    let findings = check(&[("nucifraga-kernel", up), ("nucifraga-models", "")], &[]);
+    let findings = check(&[("nucifraga-kernel", up), ("nucifraga-models", "")]);
     assert_one(
         &findings,
         &["ARC-2.1", "nucifraga-kernel", "nucifraga-models"],
@@ -69,78 +89,151 @@ fn arc_2_1_a_dependency_only_for_tests_counts_too() {
 #[test]
 fn arc_2_1_a_crate_out_of_the_order_is_refused() {
     let unknown = "nucifraga-other = { path = \"../nucifraga-other\" }";
-    let findings = told(&check(
-        &[("nucifraga-store", unknown), ("nucifraga-other", "")],
-        &[],
-    ));
+    let findings = told(&check(&[
+        ("nucifraga-store", unknown),
+        ("nucifraga-other", ""),
+    ]));
     assert_eq!(findings.len(), 2, "{findings:?}");
     assert!(findings.iter().all(|one| one.contains("nucifraga-other")));
 }
 
 #[test]
-fn arc_2_1_the_order_has_every_crate_of_the_specification() {
-    let overview = this_repository()
+fn arc_2_1_the_order_is_that_of_the_table_of_the_specification() {
+    let overview = "## ARC-2 Components\n\n| Layer | Crate | Owns |\n|---|---|---|\n| 0 | `nucifraga-contracts` | a |\n| 8 | `nucifraga-store`, `-audit` | b |\n\n## ARC-3 Growing\n| 9 | `other` | c |\n";
+    let order = |layer: u8| {
+        let text = this_repository().read("architecture/order.toml").unwrap();
+        let (_, rest) = text.split_once("# Libraries that more").unwrap();
+        Order::of_text(&format!("[[layer]]\nnumber = 0\ncrates = [\"nucifraga-contracts\"]\n[[layer]]\nnumber = {layer}\ncrates = [\"nucifraga-store\", \"nucifraga-audit\"]\n#{rest}")).unwrap()
+    };
+    assert!(check_table(&order(8), overview).is_empty());
+    assert_one(
+        &check_table(&order(8), &overview.replace(", `-audit`", "")),
+        &["ARC-2.1", "nucifraga-audit", "layer 8"],
+    );
+    assert_eq!(check_table(&order(7), overview).len(), 4);
+    let real = this_repository()
         .read("spec/architecture/overview.md")
         .unwrap();
-    let (_, after) = overview.split_once("## ARC-2 Components").unwrap();
-    let (table, _) = after.split_once("\n- **").unwrap();
-    let mut seen = 0;
-    for row in table.lines().filter(|line| line.starts_with("| ")).skip(1) {
-        let cells: Vec<_> = row.split('|').map(str::trim).collect();
-        for name in cells[2]
-            .split(',')
-            .map(|name| name.trim().trim_matches('`'))
-        {
-            let name = if name.starts_with('-') {
-                format!("nucifraga{name}")
-            } else {
-                name.to_owned()
-            };
-            assert_eq!(order().layer_of(&name), cells[1].parse().ok(), "{name}");
-            seen += 1;
-        }
-    }
-    assert_eq!(seen, 26);
+    assert_eq!(
+        told(&check_table(
+            &super::Order::read(&this_repository()).unwrap(),
+            &real
+        )),
+        [""; 0]
+    );
 }
 
 #[test]
-fn arc_2_3_a_library_named_by_two_crates_is_refused() {
-    let library = "jiff = \"=1.1.1\"";
-    let findings = check(&[("nucifraga-store", library), ("nucifraga", library)], &[]);
-    assert_one(
-        &findings,
-        &["ARC-2.3", "jiff", "nucifraga, nucifraga-store"],
+fn arc_2_1_a_crate_has_its_only_place_with_all_its_code() {
+    let with = |folder: &str, name: &str, rest: &str| {
+        let members = format!("[workspace]\nresolver = \"3\"\nmembers = [\"{folder}\"]\n");
+        let invented = Invented::new(&[
+            ("Cargo.toml", &members),
+            (
+                &format!("{folder}/Cargo.toml"),
+                &format!("[package]\nname = \"{name}\"\n{rest}"),
+            ),
+            (&format!("{folder}/src/lib.rs"), ""),
+            ("shared/evidence.rs", ""),
+        ]);
+        let members = read_members(&invented.repository).unwrap();
+        check_crates(&order(), &members, invented.repository.root())
+    };
+    assert!(with("crates/nucifraga-kernel", "nucifraga-kernel", "").is_empty());
+    assert!(with("xtask/nucifraga-libraries", "nucifraga-libraries", "").is_empty());
+    for folder in [
+        "crates/nucifraga-kernel2",
+        "pieces/nucifraga-kernel",
+        "xtask/nucifraga-kernel",
+    ] {
+        let found = told(&with(folder, "nucifraga-kernel", ""));
+        assert!(
+            !found.is_empty()
+                && found
+                    .iter()
+                    .all(|one| one.contains("crates/nucifraga-kernel, its only place")),
+            "{found:?}"
+        );
+    }
+    let elsewhere = with(
+        "crates/nucifraga-evidence",
+        "nucifraga-evidence",
+        "[lib]\npath = \"../../shared/evidence.rs\"\n",
     );
-    assert!(check(&[("nucifraga-store", library)], &[]).is_empty());
+    assert_one(
+        &elsewhere,
+        &["ARC-2.1", "nucifraga-evidence", "shared/evidence.rs"],
+    );
+}
+
+#[test]
+fn arc_2_3_a_library_is_named_only_by_the_crate_of_its_row() {
+    let library = "jiff = \"=1.1.1\"";
+    let two = members(&[("nucifraga-store", library), ("nucifraga", library)]);
+    let of_store = order_with("jiff", "nucifraga-store");
+    assert_one(
+        &check_libraries(&of_store, &two, &[]),
+        &["ARC-2.3", "nucifraga: ", "`jiff`"],
+    );
+    let one = members(&[("nucifraga-store", library)]);
+    assert!(check_libraries(&of_store, &one, &[]).is_empty());
+    assert_one(
+        &check_libraries(&order(), &one, &[]),
+        &["ARC-2.3", "nucifraga-store", "does not say it"],
+    );
+    let twice = order_with("serde", "nucifraga-store");
+    assert_one(
+        &check_libraries(&twice, &[], &[]),
+        &["ARC-2.3", "`serde` is in it twice"],
+    );
 }
 
 #[test]
 fn arc_2_3_a_shared_library_is_named_only_by_those_of_its_list() {
+    let check = |crates: &[(&str, &str)]| check_libraries(&order(), &members(crates), &[]);
     let everywhere = "serde = \"=1.0.230\"";
     assert!(
-        check(
-            &[
-                ("nucifraga-store", everywhere),
-                ("nucifraga-labels", everywhere)
-            ],
-            &[]
-        )
+        check(&[
+            ("nucifraga-store", everywhere),
+            ("nucifraga-labels", everywhere)
+        ])
         .is_empty()
     );
-
     let high = "tokio = \"=1.54.1\"";
-    let findings = check(
-        &[("nucifraga-store", high), ("nucifraga-kernel", high)],
-        &[],
+    assert_one(
+        &check(&[("nucifraga-store", high), ("nucifraga-kernel", high)]),
+        &["ARC-2.3", "nucifraga-kernel", "tokio"],
     );
-    assert_one(&findings, &["ARC-2.3", "nucifraga-kernel", "tokio"]);
-
     let listed = "aws-lc-rs = \"=1.20.0\"";
-    let findings = check(
-        &[("nucifraga-store", listed), ("nucifraga-api", listed)],
-        &[],
+    assert_one(
+        &check(&[("nucifraga-store", listed), ("nucifraga-api", listed)]),
+        &["ARC-2.3", "nucifraga-api", "aws-lc-rs"],
     );
-    assert_one(&findings, &["ARC-2.3", "nucifraga-api", "aws-lc-rs"]);
+}
+
+#[test]
+fn arc_2_3_a_library_is_not_given_to_the_other_crates() {
+    let ports = members(&[("nucifraga-ports", "jiff = \"=1.1.1\"")]);
+    let order = order_with("jiff", "nucifraga-ports");
+    let check = |code: &str| {
+        check_libraries(
+            &order,
+            &ports,
+            &[source("crates/nucifraga-ports/src/lib.rs", code)],
+        )
+    };
+    for code in [
+        "pub use jiff;",
+        "pub use jiff::civil::Date;",
+        "pub use {crate::a, jiff as time};",
+        "pub extern crate jiff;",
+    ] {
+        assert_one(
+            &check(code),
+            &["ARC-2.3", "nucifraga-ports/src/lib.rs:1", "`jiff`"],
+        );
+    }
+    assert!(check("use jiff::civil::Date;\npub use crate::day::Day;").is_empty());
 }
 
 #[test]
@@ -151,11 +244,12 @@ fn arc_2_3_the_contracts_name_only_the_hashes_of_the_cryptography() {
     );
     let bad = source(
         "crates/nucifraga-contracts/src/b.rs",
-        "\nuse aws_lc_rs::aead;",
+        "\nuse aws_lc_rs::{digest, rand};",
     );
     let elsewhere = source("crates/nucifraga-store/src/a.rs", "use aws_lc_rs::aead;");
+    let findings = check_libraries(&order(), &[], &[good, bad, elsewhere]);
     assert_one(
-        &check_crates(&order(), &[], &[good, bad, elsewhere]),
+        &findings,
         &["ARC-2.3", "nucifraga-contracts/src/b.rs:2", "digest"],
     );
 }
@@ -265,15 +359,6 @@ fn arc_2_5_the_marked_files_have_their_own_maximum_and_exist() {
 }
 
 #[test]
-fn arc_2_1_this_repository_follows_its_order() {
-    let repository = this_repository();
-    let sources = sources(&repository.pages().unwrap(), &[]);
-    let members = read_members(&repository).unwrap();
-    assert!(members.iter().any(crate::architecture::Member::is_tool));
-    assert_eq!(told(&check_crates(&order(), &members, &sources)), [""; 0]);
-}
-
-#[test]
 fn arc_2_1_an_order_with_another_shape_is_said_with_its_file() {
     let invented = Invented::new(&[("architecture/order.toml", "layers = 1")]);
     let problem = Order::read(&invented.repository).err().unwrap().to_string();
@@ -286,16 +371,31 @@ fn arc_2_1_an_order_with_another_shape_is_said_with_its_file() {
 #[test]
 fn arc_2_3_a_library_that_only_the_tests_use_may_be_named_by_two_crates() {
     let tests = "[dev-dependencies]\nproptest = \"=1.12.0\"";
-    let crates = [("nucifraga-contracts", tests), ("nucifraga-store", tests)];
-    assert!(check(&crates, &[]).is_empty());
+    let crates = members(&[("nucifraga-contracts", tests), ("nucifraga-store", tests)]);
+    assert!(check_libraries(&order(), &crates, &[]).is_empty());
+}
 
-    let delivered = "jiff = \"=1.1.1\"";
-    let of_tests = "[dev-dependencies]\njiff = \"=1.1.1\"";
-    assert!(
-        check(
-            &[("nucifraga-store", delivered), ("nucifraga", of_tests)],
-            &[]
-        )
-        .is_empty()
+#[test]
+fn arc_2_2_each_pure_crate_has_the_list_of_what_it_may_not_use() {
+    let good = super::layers::PURE;
+    let crate_of = |name: &str, list: Option<&str>| {
+        let mut pages = vec![page(&format!("crates/{name}/Cargo.toml"), "")];
+        pages.extend(list.map(|list| page(&format!("crates/{name}/clippy.toml"), list)));
+        check_pure_crates(&order(), &pages)
+    };
+    assert!(crate_of("nucifraga-kernel", Some(good)).is_empty());
+    assert_one(
+        &crate_of("nucifraga-kernel", None),
+        &["ARC-2.2", "crates/nucifraga-kernel", "pure.clippy.toml"],
+    );
+    let shorter = good.replace("    \"std::path::Path::exists\",\n", "");
+    assert_one(
+        &crate_of("nucifraga-mind", Some(&shorter)),
+        &["ARC-2.2", "crates/nucifraga-mind"],
+    );
+    assert!(crate_of("nucifraga-store", None).is_empty());
+    assert_one(
+        &crate_of("nucifraga-store", Some(good)),
+        &["TEC-1.3", "crates/nucifraga-store/clippy.toml"],
     );
 }

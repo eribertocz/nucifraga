@@ -30,22 +30,30 @@ pub(crate) struct Change {
 
 impl Change {
     /// It fails if git does not know the main branch.
-    pub(crate) fn read(repository: &Repository, branch: &str, main: &str) -> Result<Self, Problem> {
+    pub(crate) fn read(
+        repository: &Repository,
+        branch: Branch,
+        main: &str,
+    ) -> Result<Self, Problem> {
         let base = process::read(&mut repository.git(["merge-base", main, "HEAD"]))?
             .trim()
             .to_owned();
         let mut files: Vec<String> = Vec::new();
         for list in [
-            repository.git(["diff", "--name-only", "--no-renames", &base]),
-            repository.git(["ls-files", "--others", "--exclude-standard"]),
+            repository.git(["diff", "--name-only", "--no-renames", "-z", &base]),
+            repository.git(["ls-files", "--others", "--exclude-standard", "-z"]),
         ] {
             let mut list = list;
-            files.extend(process::read(&mut list)?.lines().map(str::to_owned));
+            files.extend(
+                process::read(&mut list)?
+                    .split_terminator('\0')
+                    .map(str::to_owned),
+            );
         }
         files.sort();
         files.dedup();
         Ok(Self {
-            branch: Branch::read(branch),
+            branch,
             commits: commits::read(repository, &base)?,
             base,
             files,

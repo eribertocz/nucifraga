@@ -31,13 +31,22 @@ fn flu_3_2_a_branch_with_another_name_is_refused() {
         "",
     ] {
         assert_one(
-            check_branch(&Branch::read(name)).as_slice(),
+            check_branch(&Branch::of_change(name)).as_slice(),
             &["FLU-3.2", name],
         );
     }
-    assert_eq!(Branch::read("issue-3-repository-and-ci"), Branch::Issue(3));
-    assert_eq!(Branch::read("spec/prepare-0.1"), Branch::Specification);
-    assert_eq!(check_branch(&Branch::read("main")), None);
+    assert_eq!(
+        Branch::of_change("issue-3-repository-and-ci"),
+        Branch::Issue(3)
+    );
+    assert_eq!(Branch::of_change("spec/prepare-0.1"), Branch::Specification);
+    // The main branch is never sent as a change: from a fork it would escape every rule.
+    assert_one(
+        check_branch(&Branch::of_change("main")).as_slice(),
+        &["FLU-3.2", "main"],
+    );
+    assert_eq!(Branch::of_here("main"), Branch::Main);
+    assert_eq!(Branch::of_here("issue-3-a"), Branch::Issue(3));
 }
 
 #[test]
@@ -109,8 +118,9 @@ If a rule differs, stop (FLU-5.2).
 
 ## Files
 
-- `Cargo.toml`, and the files of the root that fix the compiler, the format, the lints and the licenses
-- `xtask/`, only to compare
+- `Cargo.toml`, `clippy.toml`, `deny.toml`, `rust-toolchain.toml`
+- `xtask/`, only to compare, and never `spec/`
+- the pages of `docs/`
 - `Cargo.lock`, `NOTICES`
 
 Nothing else.
@@ -132,7 +142,14 @@ fn cin_1_4_a_file_outside_the_files_of_the_issue_is_refused() {
         "xtask/src/a.rs",
     ]);
     assert_eq!(told(&check_files(&good, &issue)), [""; 0]);
-    for file in ["other/a.rs", "xtask.rs", "crates/xtask/a.rs", "build.rs"] {
+    for file in [
+        "other/a.rs",
+        "xtask.rs",
+        "crates/xtask/a.rs",
+        "build.rs",
+        "spec/a.md",
+        "docs/a.md",
+    ] {
         assert_one(
             &check_files(&files(&[file]), &issue),
             &["CIN-1.4", file, "#3"],
@@ -166,7 +183,7 @@ fn cin_1_1_a_rule_without_a_test_is_refused_unless_somebody_reviews_it() {
     );
 }
 
-const TWO: &str = "## Reviews\n\n| Session | Commit | Result |\n|---|---|---|\n| one | 0123456 | good |\n| two | `0123456789` | good |\n\n- [ ] a";
+const TWO: &str = "## Reviews\n\n| Session | Commit | Result |\n|---|---|---|\n| one | 0123456 | nothing blocking |\n| two | `0123456789` | nothing blocking |\n\n- [ ] a";
 
 #[test]
 fn flu_1_3_what_asks_for_two_reviews_is_refused_with_one() {
@@ -179,7 +196,13 @@ fn flu_1_3_what_asks_for_two_reviews_is_refused_with_one() {
         )
     };
     let check = |file: &str, body: &str| {
-        check_reviews(&files(&[file]), &order, &[cryptography()], body, &commits)
+        check_reviews(
+            &files(&[file]),
+            std::slice::from_ref(&order),
+            &[cryptography()],
+            body,
+            &commits,
+        )
     };
     for file in [
         "crates/nucifraga-kernel/src/lib.rs",
@@ -195,7 +218,10 @@ fn flu_1_3_what_asks_for_two_reviews_is_refused_with_one() {
             &["FLU-1.3", file, "has 1"],
         );
         assert_one(
-            &check(file, &TWO.replace("| one | 0123456 | good |\n", "")),
+            &check(
+                file,
+                &TWO.replace("| one | 0123456 | nothing blocking |\n", ""),
+            ),
             &["FLU-1.3", "has 1"],
         );
         assert_one(&check(file, ""), &["FLU-1.3", "has 0"]);
@@ -214,6 +240,13 @@ fn flu_1_3_what_asks_for_two_reviews_is_refused_with_one() {
 fn flu_1_7_a_change_of_only_text_builds_nothing() {
     assert!(only_text(&files(&["spec/a.md", "LICENSE"])));
     assert!(!only_text(&files(&["spec/a.md", "tools/all.py"])));
+    for page in [
+        "crates/nucifraga-mind/src/prompt.md",
+        "xtask/a.md",
+        "pieces/a/README.md",
+    ] {
+        assert!(!only_text(&files(&[page])), "{page}");
+    }
 }
 
 #[test]
@@ -234,7 +267,7 @@ fn cin_1_4_a_change_is_all_that_its_branch_adds() {
     std::fs::remove_file(invented.repository.root().join("a.md")).unwrap();
     let hash = invented.commit("feat: one (#3)\n\nBody.");
     invented.write(&[("c.md", "c"), ("b.md", "other")]);
-    let change = Change::read(&invented.repository, "issue-3-a", "main").unwrap();
+    let change = Change::read(&invented.repository, Branch::Issue(3), "main").unwrap();
     assert_eq!(change.files, ["a.md", "b.md", "c.md"]);
     assert_eq!(change.branch, Branch::Issue(3));
     assert_eq!(change.commits.len(), 1);
@@ -245,5 +278,44 @@ fn cin_1_4_a_change_is_all_that_its_branch_adds() {
         ),
         (hash.as_str(), "feat: one (#3)\n\nBody.")
     );
-    assert!(Change::read(&invented.repository, "issue-3-a", "nothing").is_err());
+    assert!(Change::read(&invented.repository, Branch::Issue(3), "nothing").is_err());
+}
+
+#[test]
+fn flu_1_3_a_review_that_says_no_does_not_count() {
+    let order = [Order::read(&this_repository()).unwrap()];
+    let check = |body: &str| {
+        let changed = files(&["crates/nucifraga-kernel/src/lib.rs"]);
+        check_reviews(&changed, &order, &[], body, &[commit("feat: a")])
+    };
+    for result in [
+        "blocking: it fails",
+        "not made yet",
+        "",
+        "nothing blocking but one",
+    ] {
+        let body = TWO.replacen("nothing blocking", result, 1);
+        assert_one(&check(&body), &["FLU-1.3", "has 1"]);
+    }
+}
+
+#[test]
+fn flu_1_3_taking_a_crate_from_the_lists_does_not_take_away_its_reviews() {
+    let text = this_repository().read("architecture/order.toml").unwrap();
+    let before = Order::of_text(&text).unwrap();
+    let (layers, lists) = text.split_once("# What has to be trusted").unwrap();
+    let after = Order::of_text(&format!(
+        "{layers}#{}",
+        lists.replace("\"nucifraga-kernel\", ", "")
+    ))
+    .unwrap();
+    let changed = files(&["crates/nucifraga-kernel/src/lib.rs"]);
+    let check = |orders: &[Order]| check_reviews(&changed, orders, &[], "", &[]);
+    assert!(check(&[after]).is_empty());
+    let after = Order::of_text(&format!(
+        "{layers}#{}",
+        lists.replace("\"nucifraga-kernel\", ", "")
+    ))
+    .unwrap();
+    assert_one(&check(&[after, before]), &["FLU-1.3", "nucifraga-kernel"]);
 }

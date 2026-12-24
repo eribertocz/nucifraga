@@ -17,6 +17,41 @@ struct Allowed {
     only_for_tests: bool,
 }
 
+/// What each of these does is written by us (TEC-2.2), or was discarded in TEC-2.
+const NEVER: [&str; 16] = [
+    "async-openai",
+    "aws-sdk-s3",
+    "jsonwebtoken",
+    "langchain-rust",
+    "oauth2",
+    "object_store",
+    "openai",
+    "openidconnect",
+    "openssl",
+    "passkey",
+    "reqwest",
+    "rig-core",
+    "ring",
+    "rust-s3",
+    "rust_decimal",
+    "webauthn-rs",
+];
+
+/// The table of the specification itself has none of them.
+pub(crate) fn check_own_work(technology: &str) -> Vec<Finding> {
+    let list = closed_list(technology);
+    let named = NEVER.iter().filter(|name| list.contains_key(**name));
+    named
+        .map(|name| {
+            Finding::new(
+                "TEC-2.2",
+                PAGE,
+                format!("it admits `{name}`, and what it does is written by us"),
+            )
+        })
+        .collect()
+}
+
 pub(crate) fn check_closed_list(
     technology: &str,
     manifest: &Manifest,

@@ -152,6 +152,17 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
     );
     let secret = format!("key = \"ghp_{}\"", "a1B2".repeat(12));
     let kernel = "[package]\nname = \"nucifraga-kernel\"\n[dependencies]\nreqwest = \"1\"\njiff = \"=1.1.1\"\nnucifraga = { path = \"../nucifraga\" }\n";
+    let technology = this_repository()
+        .read("spec/engineering/technology.md")
+        .unwrap();
+    let technology = technology.replace("| axum |", "| object_store | 1.0.0 | a | b |\n| axum |");
+    let overview = this_repository()
+        .read("spec/architecture/overview.md")
+        .unwrap();
+    let overview = overview.replace(
+        "| 0 | `nucifraga-contracts` |",
+        "| 1 | `nucifraga-contracts` |",
+    );
     let invented = copy(&[
         ("crates/nucifraga-kernel/Cargo.toml", kernel),
         ("crates/nucifraga-kernel/src/lib.rs", &code),
@@ -176,6 +187,15 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
             "version = 4\n[[package]]\nname = \"a\"\nversion = \"1.0.0\"\nsource = \"git+https://example.com\"\n",
         ),
         (".github/CODEOWNERS", ""),
+        ("docs/a b.md", ""),
+        ("spec/engineering/technology.md", &technology),
+        ("spec/architecture/overview.md", &overview),
+        (
+            "crates/nucifraga-memory/Cargo.toml",
+            "[package]\nname = \"nucifraga-map\"\n",
+        ),
+        ("crates/nucifraga-memory/src/lib.rs", ""),
+        ("rustfmt.toml", ""),
         ("contracts/schemas/nucifraga.error-1.schema.json", "{}"),
     ]);
     invented.git(&["tag", "v0.1.0"]);
@@ -209,6 +229,13 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         "it does not take the lints",
         "it silences a check",
         "(ARC-2.3)",
+        "is not a copy of xtask/src/architecture/pure.clippy.toml",
+        "so nobody builds it",
+        "a name of a file has only",
+        "the format is that of the tool",
+        "it has nucifraga-contracts in layer 0",
+        "TEC-2.2",
+        "its only place",
         "(TEC-4.5)",
         "(ENG-3.1)",
     ] {
@@ -288,4 +315,201 @@ fn cin_1_1_what_the_specification_generates_goes_in_the_change() {
     assert!(judge("specification", &context).is_empty());
     invented.write(&[("tools/all.py", "raise SystemExit('a rule fails')\n")]);
     assert!(judge("specification", &context)[0].contains("a rule fails"));
+}
+
+#[test]
+fn flu_1_1_a_change_is_not_its_own_issue() {
+    let invented = copy(&[("docs/page.md", "One")]);
+    let mut context = context(invented.repository.clone(), Place::Ci);
+    context.ask = |_| Ok("{\"body\": \"## Files\\n- `docs/`\", \"pull_request\": {}}".to_owned());
+    let change = LIST.iter().find(|check| check.name == "change").unwrap();
+    let problem = (change.judge)(&context).unwrap_err().to_string();
+    assert!(
+        problem.contains("issues/3") && problem.contains("not its own issue"),
+        "{problem}"
+    );
+}
+
+#[test]
+fn cin_1_4_a_secret_in_the_history_of_a_change_is_told() {
+    let secret = format!("ghp_{}", "a1B2".repeat(12));
+    let invented = copy(&[("docs/page.md", &secret)]);
+    invented.commit("docs: add (#3)");
+    std::fs::remove_file(invented.repository.root().join("docs/page.md")).unwrap();
+    invented.commit("docs: take away (#3)");
+    let mut context = context(invented.repository.clone(), Place::Ci);
+    context.ask = |_| Ok("{\"body\": \"\"}".to_owned());
+    assert!(
+        judge("change", &context)
+            .iter()
+            .any(|one| one.starts_with("commit ") && one.contains("a secret"))
+    );
+}
+
+/// A repository with one crate, that builds and passes, and whatever is changed in it.
+fn small(changed: &[(&str, &str)]) -> Invented {
+    let order = this_repository().read("architecture/order.toml").unwrap();
+    let invented = Invented::new(&[
+        (
+            "Cargo.toml",
+            "[workspace]\nresolver = \"3\"\nmembers = [\"xtask/*\"]\n[workspace.dependencies]\nabcd = \"=1.0.0\"\n",
+        ),
+        (
+            "Cargo.lock",
+            "version = 4\n\n[[package]]\nname = \"nucifraga-libraries\"\nversion = \"0.0.0\"\n",
+        ),
+        (
+            "xtask/nucifraga-libraries/Cargo.toml",
+            "[package]\nname = \"nucifraga-libraries\"\nedition = \"2024\"\n",
+        ),
+        (CODE, GOOD),
+        (".gitignore", "target\n"),
+        (".github/specification-scope.txt", "spec/\n"),
+        ("architecture/order.toml", &order),
+        ("NOTICES", ""),
+    ]);
+    invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    invented.git(&["checkout", "--quiet", "-b", "issue-3-a"]);
+    invented.write(changed);
+    invented
+}
+
+const CODE: &str = "xtask/nucifraga-libraries/src/lib.rs";
+const GOOD: &str = "//! One.\n\n/// Two.\npub fn two() -> u8 {\n    2\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {\n        assert_eq!(super::two(), 2);\n    }\n}\n";
+
+/// The same call that the command makes, over a repository where only that part finds something.
+#[test]
+fn cin_1_1_each_part_that_builds_is_seen_to_fail_by_its_own_call() {
+    for (part, code, words) in [
+        ("lints", "//! One.\nfn  one( ) {}\n", "cargo fmt"),
+        ("lints", "//! One.\n\nfn one() {}\n", "cargo clippy"),
+        ("libraries", "//! One.\n\nuse other as _;\n", "(TEC-2.1)"),
+        (
+            "tests",
+            "//! One.\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {\n        panic!();\n    }\n}\n",
+            "(TST-1.1)",
+        ),
+    ] {
+        let good = small(&[]);
+        let here = |invented: &Invented| context(invented.repository.clone(), Place::Here);
+        assert_eq!(judge(part, &here(&good)), [""; 0], "{part}");
+        let told = judge(part, &here(&small(&[(CODE, code)])));
+        assert!(
+            told.len() == 1 && told[0].contains(words),
+            "{part}: {told:?}"
+        );
+    }
+}
+
+#[test]
+fn arc_2_2_the_part_of_the_lints_asks_more_of_a_pure_crate_but_not_of_its_tests() {
+    let folder = "xtask/nucifraga-libraries";
+    let read = "std::fs::read(\"a\").is_ok()";
+    let test = format!(
+        "//! One.\n\n#[cfg(test)]\nmod tests {{\n    #[test]\n    fn a() {{\n        assert!(!{read});\n    }}\n}}\n"
+    );
+    let list = (format!("{folder}/clippy.toml"), crate::architecture::PURE);
+    let judge = |code: &str| {
+        let invented = small(&[(CODE, code), (&list.0, list.1)]);
+        judge("lints", &context(invented.repository.clone(), Place::Here))
+    };
+    assert_eq!(judge(&test), [""; 0]);
+    let product = format!("//! One.\n\n/// Two.\npub fn a() -> bool {{\n    {read}\n}}\n");
+    let told = judge(&product);
+    assert!(
+        told.len() == 1 && told[0].contains("disallowed"),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn prf_1_4_the_part_of_the_measures_is_seen_to_fail_by_its_own_call() {
+    let bench = |number: u8| {
+        format!("fn main() {{\n    println!(\"measure: read {number} instructions\");\n}}\n")
+    };
+    let place = "xtask/nucifraga-libraries/benches/speed.rs";
+    let manifest = "[package]\nname = \"nucifraga-libraries\"\nedition = \"2024\"\n[[bench]]\nname = \"speed\"\nharness = false\n";
+    let invented = small(&[
+        ("xtask/nucifraga-libraries/Cargo.toml", manifest),
+        (place, &bench(100)),
+    ]);
+    invented.commit("feat: one (#3)");
+    invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    invented.write(&[(place, &bench(200))]);
+    invented.commit("feat: two (#3)");
+    let told = judge(
+        "measures",
+        &context(invented.repository.clone(), Place::Here),
+    );
+    assert!(told.len() == 1 && told[0].contains("(PRF-1.4)"), "{told:?}");
+}
+
+/// Cargo reads no index for a repository without libraries, so an invented one is enough and nothing needs the network.
+fn with_index(invented: &Invented) -> Context {
+    let home = invented.repository.root().join("target/home");
+    let folder = "target/home/registry/index/index.crates.io-0/.cache/ab/cd/abcd";
+    invented.write(&[(
+        folder,
+        "\0{\"vers\":\"1.0.0\",\"pubtime\":\"2026-01-10T00:00:00Z\"}\0",
+    )]);
+    let mut context = context(invented.repository.clone(), Place::Here);
+    context.cargo_home = home;
+    context
+}
+
+/// A day of 2026, or of two years later.
+fn day(days: u64) -> Day {
+    Day::of(
+        std::time::UNIX_EPOCH
+            .checked_add(std::time::Duration::from_secs(
+                86_400_u64.saturating_mul(days),
+            ))
+            .unwrap(),
+    )
+}
+const IN_2026: u64 = 20_600;
+const IN_2028: u64 = 21_300;
+
+#[test]
+fn tec_4_2_the_part_of_the_versions_is_seen_to_fail_by_its_own_call() {
+    let invented = small(&[]);
+    let mut context = with_index(&invented);
+    context.today = day(IN_2026);
+    assert!(judge("versions", &context)[0].starts_with("NOTICES: "));
+    crate::dependencies::write_notices(&invented.repository).unwrap();
+    assert_eq!(judge("versions", &context), [""; 0]);
+    let fix = "[[workspace.metadata.security-fix]]\nlibrary = \"abcd\"\nversion = \"1.0.0\"\nnotice = \"\"\n";
+    let manifest = format!("{}{fix}", invented.repository.read("Cargo.toml").unwrap());
+    invented.write(&[("Cargo.toml", &manifest)]);
+    let told = judge("versions", &context);
+    assert!(
+        told.len() == 1 && told[0].contains("without its notice"),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn tec_4_5_what_is_looked_at_each_week_is_seen_to_fail_by_its_own_call() {
+    let invented = small(&[("deny.toml", "nothing that it understands")]);
+    let mut context = with_index(&invented);
+    let mut told = |days: u64| {
+        context.today = day(days);
+        let mut screen = Vec::new();
+        let checks: Vec<&Check> = super::WATCH.iter().collect();
+        let failed = run(&checks, &context, &mut screen).unwrap();
+        (failed, String::from_utf8(screen).unwrap())
+    };
+    let (failed, text) = told(IN_2028);
+    assert!(
+        failed == 2 && text.contains("abcd: its last version is") && text.contains("(TEC-4.5)"),
+        "{text}"
+    );
+    // `cargo deny` is not everywhere: it is called, and what it cannot do never passes.
+    assert!(
+        text.contains("FAILS  advisories\n       it could not be made: cargo deny: "),
+        "{text}"
+    );
+    let (failed, text) = told(IN_2026);
+    assert!(failed == 1 && text.contains("ok     abandoned"), "{text}");
+    assert!(LIST.iter().any(|check| check.name == "advisories"));
 }

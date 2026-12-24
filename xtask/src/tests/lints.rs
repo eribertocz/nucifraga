@@ -5,10 +5,13 @@ use serde_json::Value;
 use crate::process;
 use crate::tests::invented::{Invented, this_repository};
 
-/// The names of the lints that a crate with this code breaks.
-fn broken(code: &str) -> Vec<String> {
-    let this = this_repository();
-    let manifest: toml::Table = this.read("Cargo.toml").unwrap().parse().unwrap();
+/// The names of the lints that a crate with this code breaks, with this configuration of clippy.
+fn broken_with(code: &str, configuration: &str) -> Vec<String> {
+    let manifest: toml::Table = this_repository()
+        .read("Cargo.toml")
+        .unwrap()
+        .parse()
+        .unwrap();
     let mut invented = toml::Table::new();
     invented.insert(
         "package".to_owned(),
@@ -17,17 +20,20 @@ fn broken(code: &str) -> Vec<String> {
     invented.insert("lints".to_owned(), manifest["workspace"]["lints"].clone());
     let invented = Invented::new(&[
         ("Cargo.toml", &invented.to_string()),
-        ("clippy.toml", &this.read("clippy.toml").unwrap()),
+        ("clippy.toml", configuration),
         ("src/lib.rs", &format!("//! Invented.\n{code}")),
     ]);
     let mut clippy = process::cargo(invented.repository.root());
-    let ended = process::run(clippy.args([
+    clippy.args([
         "clippy",
         "--quiet",
         "--all-targets",
         "--message-format=json",
-    ]))
-    .unwrap();
+        "--",
+        "--deny",
+        "warnings",
+    ]);
+    let ended = process::run(&mut clippy).unwrap();
     let lines = ended
         .output
         .lines()
@@ -40,6 +46,10 @@ fn broken(code: &str) -> Vec<String> {
     names.dedup();
     assert_eq!(names.is_empty(), ended.success, "{}", ended.everything());
     names
+}
+
+fn broken(code: &str) -> Vec<String> {
+    broken_with(code, &this_repository().read("clippy.toml").unwrap())
 }
 
 fn function(body: &str) -> String {
@@ -108,5 +118,43 @@ fn eng_1_8_code_without_use_is_refused() {
     assert_eq!(
         broken("mod one {\n    /// Two.\n    pub fn two() {}\n}"),
         ["dead_code", "unreachable_pub"]
+    );
+}
+
+/// The compiler solves the names, so no other name for the same thing passes.
+#[test]
+fn arc_2_2_a_pure_crate_does_not_reach_outside_by_another_name() {
+    for (body, lint) in [
+        (
+            "use std as s; let _a = s::fs::read_to_string(\"a\").is_ok();",
+            "clippy::disallowed_methods",
+        ),
+        (
+            "use std::*; let _a = fs::read_to_string(\"a\").is_ok();",
+            "clippy::disallowed_methods",
+        ),
+        (
+            "let _a = std::path::Path::new(\"a\").exists();",
+            "clippy::disallowed_methods",
+        ),
+        (
+            "let _a = std::path::PathBuf::from(\"a\").read_dir().is_ok();",
+            "clippy::disallowed_methods",
+        ),
+        (
+            "use std::println as say; say!(\"a\");",
+            "clippy::disallowed_macros",
+        ),
+        (
+            "let _a: Option<std::time::Instant> = None;",
+            "clippy::disallowed_types",
+        ),
+    ] {
+        let found = broken_with(&function(body), crate::architecture::PURE);
+        assert!(found.contains(&lint.to_owned()), "{body}: {found:?}");
+    }
+    assert_eq!(
+        broken_with(&function(""), crate::architecture::PURE),
+        broken(&function(""))
     );
 }

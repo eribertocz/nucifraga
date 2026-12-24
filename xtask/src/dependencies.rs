@@ -9,7 +9,7 @@ mod notices;
 
 pub(crate) use advisories::check_advisories;
 pub(crate) use age::{Day, check_abandoned, check_ages};
-pub(crate) use closed_list::{check_closed_list, check_single_crate};
+pub(crate) use closed_list::{check_closed_list, check_own_work, check_single_crate};
 pub(crate) use index::Index;
 pub(crate) use lock::{Lock, check_hashes};
 pub(crate) use notices::{check_notices, write_notices};

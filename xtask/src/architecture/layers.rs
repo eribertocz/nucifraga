@@ -1,7 +1,11 @@
 //! What the code of a layer may not say (ARC-2.2, ARC-2.6).
+//!
+//! Here it is seen by its words, which is enough for what is written without intention. The names that the words hide are
+//! for the compiler: each pure crate has a `clippy.toml` with all that it may not call.
 
 use super::order::Order;
 use crate::finding::Finding;
+use crate::repository::Page;
 use crate::source::{Source, reads};
 
 /// The last layer without input, output, clock or randomness.
@@ -41,6 +45,50 @@ const OUTSIDE: [&[&str]; 24] = [
 
 /// The names of `std` that reach outside, when they are brought together: `use std::{fs, io}`.
 const OUTSIDE_OF_STD: [&str; 6] = ["fs", "net", "env", "process", "thread", "os"];
+
+/// What each pure crate has in its `clippy.toml`, byte for byte.
+pub(crate) const PURE: &str = include_str!("pure.clippy.toml");
+
+/// Each pure crate has its list, and the others have none.
+pub(crate) fn check_pure_crates(order: &Order, pages: &[Page]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let pure = |name: &str| {
+        order
+            .layer_of(name)
+            .is_some_and(|layer| layer <= LAST_PURE_LAYER)
+    };
+    let content = |path: &str| {
+        pages
+            .iter()
+            .find(|page| page.path == path)
+            .map(|page| page.content.as_str())
+    };
+    for page in pages {
+        let Some((name, file)) = page
+            .path
+            .strip_prefix("crates/")
+            .and_then(|rest| rest.split_once('/'))
+        else {
+            continue;
+        };
+        if file == "Cargo.toml"
+            && pure(name)
+            && content(&format!("crates/{name}/clippy.toml")) != Some(PURE)
+        {
+            let reason =
+                "its `clippy.toml` is not a copy of xtask/src/architecture/pure.clippy.toml";
+            findings.push(Finding::new("ARC-2.2", format!("crates/{name}"), reason));
+        }
+        if file.ends_with("clippy.toml") && !(pure(name) && file == "clippy.toml") {
+            findings.push(Finding::new(
+                "TEC-1.3",
+                &page.path,
+                "this crate has the configuration of the root",
+            ));
+        }
+    }
+    findings
+}
 
 pub(crate) fn check_purity(order: &Order, sources: &[Source]) -> Vec<Finding> {
     let mut findings = Vec::new();

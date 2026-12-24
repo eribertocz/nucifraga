@@ -62,13 +62,13 @@ fn is_foreign(line: &str) -> bool {
         .map(str::to_lowercase)
         .filter(|word| FOREIGN.contains(&word.as_str()))
         .collect();
-    words.len() >= ENOUGH || line.chars().any(is_of_another_alphabet)
+    words.len() >= ENOUGH || line.chars().any(is_not_of_english)
 }
 
-/// A letter that is not of the Latin alphabet nor of a formula in Greek.
-fn is_of_another_alphabet(letter: char) -> bool {
-    letter.is_alphabetic()
-        && matches!(letter, '\u{0400}'..='\u{1cff}' | '\u{2e80}'..='\u{d7ff}' | '\u{f900}'..='\u{fdff}')
+/// A letter with an accent, one of another alphabet but the Greek of the formulas, or a sign of Spanish.
+fn is_not_of_english(letter: char) -> bool {
+    let greek = matches!(letter, '\u{0370}'..='\u{03ff}');
+    matches!(letter, '¿' | '¡') || (letter.is_alphabetic() && !letter.is_ascii() && !greek)
 }
 
 /// The line without what is between quotes. A quote that does not close in the line closes nothing.

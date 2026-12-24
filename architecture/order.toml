@@ -84,6 +84,11 @@ from_layer = 7
 library = "tracing"
 from_layer = 7
 
+# Any other library that is delivered, with the only crate that names it. Whoever brings it adds its row:
+# [[library]]
+# name = "…"
+# crate = "…"
+
 # What has to be trusted (ARC-2.5), in lines without tests. The total is always under `maximum`.
 
 [trusted]

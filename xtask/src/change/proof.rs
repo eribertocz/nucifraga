@@ -13,7 +13,7 @@ pub(crate) fn check_proof(issue: &Issue, plan: &str, sources: &[Source]) -> Vec<
     let tests: BTreeSet<&str> = sources
         .iter()
         .flat_map(Source::functions)
-        .filter(|function| function.test)
+        .filter(|function| function.proves)
         .map(|function| function.name)
         .collect();
     let mut findings = Vec::new();

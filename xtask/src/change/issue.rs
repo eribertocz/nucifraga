@@ -8,14 +8,6 @@ pub(crate) struct Issue {
     body: String,
 }
 
-/// The files of the root that an issue names by what they fix, and not by their name.
-const OF_THE_ROOT: [(&str, &str); 4] = [
-    ("the compiler", "rust-toolchain.toml"),
-    ("the format", "rustfmt.toml"),
-    ("the lints", "clippy.toml"),
-    ("the licenses", "deny.toml"),
-];
-
 impl Issue {
     pub(crate) fn new(number: u64, body: impl Into<String>) -> Self {
         Self {
@@ -48,18 +40,12 @@ impl Issue {
             .collect()
     }
 
-    /// The paths between accents, and those of the root that it names by what they fix.
+    /// The paths between accents with which each point of the list begins. What a sentence names after them is only said.
     pub(crate) fn files(&self) -> Vec<String> {
-        let mut files = Vec::new();
-        for line in self.section("Files") {
-            let named = line.split('`').skip(1).step_by(2);
-            files.extend(named.filter(|name| !name.contains(' ')).map(str::to_owned));
-            if line.contains("files of the root that fix") {
-                let fixed = OF_THE_ROOT.iter().filter(|(what, _)| line.contains(what));
-                files.extend(fixed.map(|(_, file)| (*file).to_owned()));
-            }
-        }
-        files
+        let points = self
+            .section("Files")
+            .filter_map(|line| line.trim_start().strip_prefix("- "));
+        points.flat_map(paths).collect()
     }
 
     /// The plan of its version, `plans/0.1.md`.
@@ -68,4 +54,15 @@ impl Issue {
         let rest = self.body.get(start..)?;
         rest.get(..rest.find(".md")?.checked_add(3)?)
     }
+}
+
+/// `one`, `two`, up to the first thing that is not a path.
+fn paths(point: &str) -> Vec<String> {
+    let mut paths = Vec::new();
+    let mut rest = point;
+    while let Some((path, after)) = rest.strip_prefix('`').and_then(|rest| rest.split_once('`')) {
+        paths.push(path.to_owned());
+        rest = after.trim_start_matches([',', ' ']);
+    }
+    paths
 }

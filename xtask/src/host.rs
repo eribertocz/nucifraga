@@ -58,6 +58,8 @@ struct Conditions {
 #[derive(Deserialize)]
 struct References {
     include: Vec<String>,
+    #[serde(default)]
+    exclude: Vec<String>,
 }
 
 /// `ask` reads an address of the interface of the host, relative to the repository.
@@ -77,12 +79,16 @@ pub(crate) fn check_host(
             .iter()
             .any(|name| EVERY_VERSION.contains(&name.as_str()));
         let creation = set.rules.iter().any(|rule| rule.kind == "creation");
-        protected |= listed.enforcement == "active" && versions && creation;
+        // One that leaves tags out does not protect, whatever they are.
+        let without = &set.conditions.ref_name.exclude;
+        let whole = versions && without.is_empty();
+        protected |= listed.enforcement == "active" && whole && creation;
         let rules: Vec<&str> = set.rules.iter().map(|rule| rule.kind.as_str()).collect();
         seen.push(format!(
-            "{} for {}: {}",
+            "{} for {} except {}: {}",
             listed.enforcement,
             told(names),
+            told(without),
             told(&rules)
         ));
     }
@@ -230,12 +236,22 @@ mod tests {
         );
         assert_refused(
             &check(BRANCH, SETS, &TAGS.replace("creation", "update")),
-            "active for refs/tags/v*: update",
+            "active for refs/tags/v* except none: update",
         );
         assert_refused(
             &check(BRANCH, SETS, &TAGS.replace("v*", "trial*")),
             "create a tag",
         );
+    }
+
+    #[test]
+    fn flu_3_1_a_rule_that_leaves_tags_out_does_not_protect() {
+        let without = r#"["refs/tags/v*"]"#;
+        for include in ["refs/tags/v*", "~ALL"] {
+            let tags = TAGS.replace("refs/tags/v*", include);
+            let tags = tags.replace("]}}", &format!("], \"exclude\": {without}}}}}"));
+            assert_refused(&check(BRANCH, SETS, &tags), "except refs/tags/v*");
+        }
     }
 
     #[test]

@@ -56,14 +56,14 @@ fn flu_1_7_the_ci_asks_whether_there_is_something_to_build() {
     let invented = Invented::new(&[("README.md", "")]);
     invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     let root = invented.repository.root().to_owned();
-    let builds = |branch: &str| {
+    let builds = |branch: Option<&str>| {
         let mut context = context(crate::repository::Repository::new(&root), Place::Ci);
-        context.branch = Some(branch.to_owned());
+        context.branch = branch.map(str::to_owned);
         call(&["builds"], &context).1
     };
     invented.write(&[("README.md", "Other")]);
-    assert_eq!(builds("spec/a"), "builds=false\n");
-    assert_eq!(builds("main"), "builds=true\n");
+    assert_eq!(builds(Some("spec/a")), "builds=false\n");
+    assert_eq!(builds(None), "builds=true\n");
     invented.write(&[("Cargo.toml", "")]);
-    assert_eq!(builds("spec/a"), "builds=true\n");
+    assert_eq!(builds(Some("spec/a")), "builds=true\n");
 }

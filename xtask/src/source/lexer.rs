@@ -202,17 +202,17 @@ impl Reader {
     }
 }
 
-/// Marks what exists only in tests: each `#[test]` and each `#[cfg(test)]`, with the item that follows it.
+/// Marks what exists only in tests: `#[cfg(test)]`, exactly, with the item that follows it. Any other condition is of
+/// the product, so that nothing that may be delivered is taken as a test.
 pub(crate) fn mark_tests(tokens: &mut [Token]) {
     let mut from = 0;
     while from < tokens.len() {
-        let end = attribute_end(tokens, from);
-        let of_test = tokens.get(from..end).is_some_and(is_of_test);
-        if !of_test {
-            from = end.max(from.saturating_add(1));
+        let after = from.saturating_add(ONLY_FOR_TESTS.len());
+        if !tokens.get(from..after).is_some_and(is_only_for_tests) {
+            from = from.saturating_add(1);
             continue;
         }
-        let end = item_end(tokens, end);
+        let end = item_end(tokens, after);
         if let Some(item) = tokens.get_mut(from..end) {
             item.iter_mut().for_each(|token| token.test = true);
         }
@@ -220,44 +220,29 @@ pub(crate) fn mark_tests(tokens: &mut [Token]) {
     }
 }
 
-/// The position after the attribute that begins here, or this same position if none does.
-fn attribute_end(tokens: &[Token], from: usize) -> usize {
-    let begins = tokens.get(from).is_some_and(|token| is_sign(token, "#"));
-    let opens = from.saturating_add(1);
-    if begins && tokens.get(opens).is_some_and(|token| is_sign(token, "[")) {
-        closing(tokens, opens)
-    } else {
-        from
-    }
+const ONLY_FOR_TESTS: [&str; 7] = ["#", "[", "cfg", "(", "test", ")", "]"];
+
+fn is_only_for_tests(tokens: &[Token]) -> bool {
+    let mut pairs = tokens.iter().zip(ONLY_FOR_TESTS);
+    pairs.all(|(token, word)| token.kind != Kind::Text && token.text == word)
 }
 
-fn is_of_test(attribute: &[Token]) -> bool {
-    let words: Vec<&str> = attribute
-        .iter()
-        .filter(|token| token.kind == Kind::Word)
-        .map(|token| token.text.as_str())
-        .collect();
-    match words.split_first() {
-        Some((&"cfg", rest)) => rest.contains(&"test") && !rest.contains(&"not"),
-        Some((_, _)) => words.last() == Some(&"test"),
-        None => false,
-    }
-}
-
-/// The position after the item that begins here: its other attributes, and up to its `;` or the end of its braces.
+/// The position after the item that begins here: up to its `;`, the end of its braces, or the end of what holds it, as
+/// for the last variant of an `enum`.
 fn item_end(tokens: &[Token], mut from: usize) -> usize {
     while let Some(token) = tokens.get(from) {
-        if is_sign(token, ";") {
-            return from.saturating_add(1);
-        }
-        if is_sign(token, "{") {
-            return closing(tokens, from);
-        }
-        from = if is_sign(token, "(") || is_sign(token, "[") {
-            closing(tokens, from)
+        let sign = if token.kind == Kind::Sign {
+            token.text.as_str()
         } else {
-            from.saturating_add(1)
+            ""
         };
+        match sign {
+            ";" => return from.saturating_add(1),
+            "{" => return closing(tokens, from),
+            "}" | ")" | "]" | "," => return from,
+            "(" | "[" => from = closing(tokens, from),
+            _ => from = from.saturating_add(1),
+        }
     }
     tokens.len()
 }
