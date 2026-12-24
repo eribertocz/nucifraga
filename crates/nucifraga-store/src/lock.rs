@@ -16,9 +16,8 @@ pub(crate) struct Lock {
 impl Drop for Lock {
     /// Closing the file is not enough: a process that this one has just started may still have it.
     fn drop(&mut self) {
-        if self.file.unlock().is_err() {
-            // Then it ends when nobody has the file.
-        }
+        // If the system refuses it, it ends when nobody has the file.
+        self.file.unlock().unwrap_or_default();
     }
 }
 
