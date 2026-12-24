@@ -68,7 +68,7 @@ fn cin_1_2_an_action_without_its_hash_is_refused() {
     assert_one(
         &after(
             "    needs: linux\n",
-            &format!("    needs: linux\n    uses: a/b/c.yml@v1\n"),
+            "    needs: linux\n    uses: a/b/c.yml@v1\n",
         ),
         &["others", "a/b/c.yml@v1"],
     );

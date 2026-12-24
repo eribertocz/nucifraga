@@ -103,7 +103,7 @@ Issue A of [`plans/0.1.md`](https://example.com/plans/0.1.md).
 
 ## Rules
 
-ENG-1.1, ENG-1.2, FLU-1.5.
+ENG-1.1, ENG-1.2, FLU-1.2, FLU-1.5.
 
 If a rule differs, stop (FLU-5.2).
 
@@ -149,9 +149,9 @@ fn cin_1_4_a_file_outside_the_files_of_the_issue_is_refused() {
 #[test]
 fn cin_1_1_a_rule_without_a_test_is_refused_unless_somebody_reviews_it() {
     let issue = Issue::new(3, ISSUE);
-    assert_eq!(issue.rules(), ["ENG-1.1", "ENG-1.2", "FLU-1.5"]);
+    assert_eq!(issue.rules(), ["ENG-1.1", "ENG-1.2", "FLU-1.2", "FLU-1.5"]);
     assert_eq!(issue.plan(), Some("plans/0.1.md"));
-    let plan = "| ENG-1.1 | A file fails |\n| ENG-1.2 | Review against the glossary |\n| FLU-1.5 | A tag fails |\n";
+    let plan = "| ENG-1.1 | A file fails |\n| ENG-1.2 | Review against the glossary |\n| FLU-1.2 | It is named by the review |\n| FLU-1.5 | A tag fails |\n";
     let tested = source(
         "xtask/src/a.rs",
         "#[test]\nfn eng_1_1_a_file() {}\n#[test]\nfn flu_1_50_a() {}\nfn flu_1_5_a() {}",

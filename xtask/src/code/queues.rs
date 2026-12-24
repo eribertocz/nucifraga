@@ -12,8 +12,9 @@ pub(crate) fn check_queues(sources: &[Source]) -> Vec<Finding> {
     for source in sources {
         let tokens = source.product();
         for (at, token) in tokens.iter().enumerate() {
-            let unbounded = UNBOUNDED.iter().any(|name| reads(&tokens, at, &[name]));
-            if unbounded || is_channel(&tokens, at) || is_queue(&tokens, at) {
+            let endless = UNBOUNDED.iter().any(|name| reads(&tokens, at, &[name]))
+                && reads(&tokens, after_types(&tokens, at), &["("]);
+            if endless || is_channel(&tokens, at) || is_queue(&tokens, at) {
                 findings.push(Finding::new(
                     "ENG-1.6",
                     format!("{}:{}", source.path, token.line),

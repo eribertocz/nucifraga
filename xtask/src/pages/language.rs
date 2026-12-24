@@ -19,8 +19,14 @@ const FOREIGN: [&str; 96] = [
 ];
 const ENOUGH: usize = 3;
 
-const PAIRS_OF_QUOTES: [(char, char); 5] =
-    [('"', '"'), ('`', '`'), ('“', '”'), ('«', '»'), ('‘', '’')];
+const PAIRS_OF_QUOTES: [(char, char); 6] = [
+    ('\'', '\''),
+    ('"', '"'),
+    ('`', '`'),
+    ('“', '”'),
+    ('«', '»'),
+    ('‘', '’'),
+];
 
 pub(crate) fn check_language(pages: &[Page]) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -72,6 +78,9 @@ fn without_quotes(line: &str) -> String {
     while let Some(first) = rest.chars().next() {
         let after = rest.strip_prefix(first).unwrap_or_default();
         let close = PAIRS_OF_QUOTES.iter().find(|(open, _)| *open == first);
+        // After a letter it is an apostrophe.
+        let apostrophe = first == '\'' && outside.ends_with(char::is_alphanumeric);
+        let close = close.filter(|_| !apostrophe);
         let quoted = close.and_then(|(_, close)| after.split_once(*close));
         rest = if let Some((_, after)) = quoted {
             outside.push(' ');

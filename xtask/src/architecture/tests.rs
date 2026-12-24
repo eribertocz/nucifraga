@@ -254,7 +254,7 @@ fn arc_2_5_the_marked_files_have_their_own_maximum_and_exist() {
         &check_trusted(&order, &[]),
         &["ARC-2.5", path, "does not exist"],
     );
-    assert!(order.trusts(path) && !order.trusts("crates/nucifraga-store/src/lib.rs"));
+    assert!(order.marks(path) && !order.marks("crates/nucifraga-store/src/lib.rs"));
 
     let strange = "crates/nucifraga-api/src/lib.rs";
     order.marked.files = vec![strange.to_owned()];

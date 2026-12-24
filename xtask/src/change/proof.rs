@@ -31,7 +31,7 @@ pub(crate) fn check_proof(issue: &Issue, plan: &str, sources: &[Source]) -> Vec<
             test.strip_prefix(name.as_str())
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
         };
-        if !tests.iter().any(|test| named(test)) && !is_by_somebody(plan, &rule) {
+        if !tests.iter().any(named) && !is_by_somebody(plan, &rule) {
             findings.push(Finding::new(
                 "CIN-1.1",
                 rule,
@@ -46,5 +46,7 @@ pub(crate) fn check_proof(issue: &Issue, plan: &str, sources: &[Source]) -> Vec<
 fn is_by_somebody(plan: &str, rule: &str) -> bool {
     let begins = format!("| {rule} | ");
     let row = plan.lines().find_map(|line| line.strip_prefix(&begins));
-    row.is_some_and(|row| BY_SOMEBODY.iter().any(|start| row.starts_with(start)))
+    row.is_some_and(|row| {
+        BY_SOMEBODY.iter().any(|start| row.starts_with(start)) || row.contains(" by the review")
+    })
 }

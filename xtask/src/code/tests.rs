@@ -1,5 +1,6 @@
 use super::{
-    check_globals, check_inheritance, check_parameters, check_queues, check_silenced, check_size,
+    check_discards, check_globals, check_inheritance, check_parameters, check_queues,
+    check_silenced, check_size,
 };
 use crate::architecture::SizeException;
 use crate::tests::invented::{assert_one, page, source};
@@ -15,7 +16,8 @@ fn exception(function: Option<&str>, reason: &str) -> SizeException {
 }
 
 fn function(lines: usize) -> String {
-    format!("fn long() {{\n{}}}\n", "    call();\n".repeat(lines - 2))
+    let body = "    call();\n".repeat(lines.saturating_sub(2));
+    format!("fn long() {{\n{body}}}\n")
 }
 
 #[test]
@@ -171,4 +173,21 @@ fn tec_1_3_a_line_that_silences_a_check_is_refused() {
     let innocent =
         "#[doc = \"allow(\"]\n#[derive(Debug)]\nstruct A;\nfn allow(b: u8) { c.expect(1); }";
     assert!(check_silenced(&[source(PATH, innocent)]).is_empty());
+}
+
+#[test]
+fn eng_1_4_a_result_thrown_away_by_its_place_is_refused() {
+    for code in [
+        "fn a() { _ = save(); }",
+        "fn a() { one(); _ = if b { save() } else { c() }; }",
+    ] {
+        assert_one(&check_discards(&[source(PATH, code)]), &["ENG-1.4", PATH]);
+    }
+    for code in [
+        "fn a() { select! { _ = stop.wait() => {} } }",
+        "fn a() { match b { _ => {} } }",
+        "fn a() { let _guard = lock(); }",
+    ] {
+        assert!(check_discards(&[source(PATH, code)]).is_empty(), "{code}");
+    }
 }

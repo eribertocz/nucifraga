@@ -88,15 +88,16 @@ impl Order {
             .map(|layer| layer.number)
     }
 
-    /// Whether a file is of what has to be trusted (ARC-2.5).
-    pub(crate) fn trusts(&self, path: &str) -> bool {
-        is_of_crates(path, &self.trusted.crates)
-            || self.marked.files.iter().any(|file| file == path)
+    /// Whether a file is trusted by itself, and not with its whole crate (ARC-2.5).
+    pub(crate) fn marks(&self, path: &str) -> bool {
+        self.marked.files.iter().any(|file| file == path)
     }
 
     /// Whether a changed file asks for two reviews by its place (FLU-1.3).
     pub(crate) fn asks_for_two_reviews(&self, path: &str) -> bool {
-        self.trusts(path) || is_of_crates(path, &self.two_reviews.crates)
+        self.marks(path)
+            || is_of_crates(path, &self.trusted.crates)
+            || is_of_crates(path, &self.two_reviews.crates)
     }
 
     /// The libraries of cryptography, as the code names them.

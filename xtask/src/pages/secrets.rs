@@ -43,7 +43,8 @@ pub(crate) fn check_secrets(pages: &[Page]) -> Vec<Finding> {
 
 /// The kind of the secret of a line, never its content.
 fn secret(line: &str) -> Option<String> {
-    if line.contains("-----BEGIN ") && line.contains("PRIVATE KEY") {
+    let begins = line.contains("-----BEGIN ");
+    if begins && line.contains("PRIVATE KEY") {
         return Some("a private key".to_owned());
     }
     line.split(|one: char| !(one.is_ascii_alphanumeric() || "_-.".contains(one)))

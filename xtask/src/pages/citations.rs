@@ -5,6 +5,10 @@ use std::collections::BTreeSet;
 use crate::finding::Finding;
 use crate::repository::Page;
 
+/// What reads the contracts of the other modules cites their rules too, and these families are of several modules.
+const READ_OTHERS: [&str; 2] = ["models/", "tools/"];
+const OF_SEVERAL: [&str; 4] = ["ADM", "CON", "PRI", "REQ"];
+
 /// The rules, chapters and principles that the specification defines.
 pub(crate) fn defined_rules(pages: &[Page]) -> BTreeSet<String> {
     let mut rules = BTreeSet::new();
@@ -26,10 +30,13 @@ pub(crate) fn check_citations(pages: &[Page], rules: &BTreeSet<String>) -> Vec<F
     let families: BTreeSet<&str> = rules.iter().filter_map(|rule| family(rule)).collect();
     let mut findings = Vec::new();
     for page in pages.iter().filter(|page| !page.path.starts_with("spec/")) {
+        let reads_others = READ_OTHERS.iter().any(|place| page.path.starts_with(place));
+        let ours = |family: &str| {
+            families.contains(family) && !(reads_others && OF_SEVERAL.contains(&family))
+        };
         for (number, line) in page.lines() {
             for rule in cited(line) {
-                let ours = family(&rule).is_some_and(|family| families.contains(family));
-                if ours && !rules.contains(&rule) {
+                if family(&rule).is_some_and(ours) && !rules.contains(&rule) {
                     findings.push(Finding::new(
                         "CIN-1.4",
                         format!("{}:{number}", page.path),

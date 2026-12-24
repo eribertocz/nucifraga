@@ -31,6 +31,12 @@ fn cin_1_4_a_rule_that_does_not_exist_is_refused() {
     let test = format!("{}-1.10", "ENG");
     assert_one(&check_citations(&[page(PATH, &test)], &rules), &[&test]);
     assert!(check_citations(&[page("spec/b.md", &missing)], &rules).is_empty());
+    let of_others = format!("{}-24", "PRI");
+    assert!(check_citations(&[page("tools/a.py", &of_others)], &rules).is_empty());
+    assert_one(
+        &check_citations(&[page("tools/a.py", &missing)], &rules),
+        &[&missing],
+    );
 }
 
 #[test]
@@ -97,7 +103,9 @@ fn cin_1_4_a_text_in_another_language_is_refused() {
         ] {
             assert!(check_language(&[page(path, text)]).is_empty(), "{path}");
         }
-        let quoted = format!("It says \"{text}\", `{text}` and «{text}», and it's all.");
+        let quoted = format!(
+            "The users' page says '{text}', \"{text}\", `{text}` and «{text}», and it's all."
+        );
         assert!(check_language(&[page(PATH, &quoted)]).is_empty());
     }
 }
