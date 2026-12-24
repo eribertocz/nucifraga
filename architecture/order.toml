@@ -105,7 +105,18 @@ maximum = 12000
 
 # Files of nucifraga-engine, -store, -identity and -audit that have to be trusted, each one by its path.
 [marked]
-files = []
+files = [
+    "crates/nucifraga-store/src/batch.rs",
+    "crates/nucifraga-store/src/deletion.rs",
+    "crates/nucifraga-store/src/directory.rs",
+    "crates/nucifraga-store/src/disk.rs",
+    "crates/nucifraga-store/src/files.rs",
+    "crates/nucifraga-store/src/lock.rs",
+    "crates/nucifraga-store/src/open.rs",
+    "crates/nucifraga-store/src/reading.rs",
+    "crates/nucifraga-store/src/room.rs",
+    "crates/nucifraga-store/src/summed.rs",
+]
 maximum = 6000
 
 # What has two reviews (FLU-1.3), besides what is trusted and what names a library of cryptography.

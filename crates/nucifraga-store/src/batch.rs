@@ -107,22 +107,21 @@ pub(crate) fn write(
         end = End::of_event(&event);
         stored.push(event);
     }
-    let stored = Events::new(stored).map_err(|_| StoreFailure::TooLarge)?;
-    let object = summed(&stored.to_json().canonical());
-    if is_admitted(&object, &stored) {
-        Ok((object, end))
-    } else {
-        Err(StoreFailure::TooLarge)
+    let object = summed(&list(&stored).ok_or(StoreFailure::TooLarge)?);
+    if object.len() > BYTES_OF_BATCH {
+        return Err(StoreFailure::TooLarge);
     }
+    Ok((object, end))
 }
 
 /// The events of the object of a batch, if it is one that `write` gives.
 pub(crate) fn read(kind: StreamKind, object: &[u8]) -> Option<Vec<StoredEvent>> {
     let content = content(object)?;
     let events = Events::<StoredEvent>::read(content).ok()?;
-    let is_exact = events.to_json().canonical() == content;
-    let is_of_kind = events.items().iter().all(|event| event.kind == kind);
-    (is_exact && is_of_kind && is_admitted(object, &events)).then(|| events.items().to_vec())
+    let events = events.items().to_vec();
+    let is_of_kind = events.iter().all(|event| event.kind == kind);
+    let is_exact = list(&events).as_deref() == Some(content);
+    (is_of_kind && is_exact && object.len() <= BYTES_OF_BATCH).then_some(events)
 }
 
 /// Where a stream ends after these events. Nothing, if one does not follow the one before it.
@@ -132,10 +131,12 @@ pub(crate) fn follow(after: &End, events: &[StoredEvent]) -> Option<End> {
     })
 }
 
-fn is_admitted(object: &[u8], events: &Events<StoredEvent>) -> bool {
-    let mut lengths = events
-        .items()
+/// The canonical form of a list of events, written one by one to see how long each one is. Nothing, if one is too long.
+fn list(events: &[StoredEvent]) -> Option<Vec<u8>> {
+    let events: Vec<Vec<u8>> = events
         .iter()
-        .map(|event| event.to_json().canonical().len());
-    object.len() <= BYTES_OF_BATCH && lengths.all(|length| length <= BYTES_OF_EVENT)
+        .map(|event| event.to_json().canonical())
+        .collect();
+    let are_short = events.iter().all(|event| event.len() <= BYTES_OF_EVENT);
+    are_short.then(|| [b"[", events.join(&b","[..]).as_slice(), b"]"].concat())
 }

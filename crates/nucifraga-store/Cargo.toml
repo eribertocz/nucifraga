@@ -16,6 +16,10 @@ uuid.workspace = true
 [dev-dependencies]
 nucifraga-ports = { path = "../nucifraga-ports", features = ["doubles"] }
 
+[[bench]]
+name = "storage"
+harness = false
+
 # It mounts disks of its own and looks at them after a cut. Only whoever names it runs it: the CI, on each system.
 [[bench]]
 name = "power"
