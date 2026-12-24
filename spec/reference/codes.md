@@ -48,6 +48,7 @@ the codes that it can give.
 | `NUC_DEL_COMMAND` | `invalid` | That command does not exist or is badly written | Look at the forms it shows |
 | `NUC_DEL_CONFIGURATION` | `invalid` | The configuration has an error. It does not start | Correct the key it names |
 | `NUC_DEL_LISTEN` | `unavailable` | It cannot listen on that address | Free the port or change it |
+| `NUC_DEL_NOT_ANSWERING` | `unavailable` | The service does not answer | Look at whether it is started, and at its last log line |
 | `NUC_DEL_STATE_NEWER` | `conflict` | The data is of a newer version. Nothing was touched | Use that version, or restore its copy |
 | `NUC_IDN_FRESH_REQUIRED` | `not_signed_in` | This needs a sign-in of just now | Sign in again |
 | `NUC_IDN_GRANT_ENDED` | `not_signed_in` | The permission to act for you ended | Give it again |

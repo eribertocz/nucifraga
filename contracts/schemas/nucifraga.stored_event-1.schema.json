@@ -32,6 +32,10 @@
     "kind": {
       "enum": [
         "person",
+        "grant",
+        "catalog",
+        "feed",
+        "work",
         "conversation",
         "incidents",
         "notices",
@@ -45,13 +49,15 @@
         "seals",
         "audit",
         "authority",
+        "removals",
+        "uses",
         "sessions",
         "usage",
+        "allowance",
         "models",
         "egress",
         "signals",
-        "quality",
-        "aliases"
+        "quality"
       ]
     },
     "schema_version": {

@@ -1097,7 +1097,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | RUN-1.7 | A final mission does not come back | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-1.8 | The identifier of a mission is calculated, not drawn | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-2 | **One owner at a time** | [`architecture/runtime.md`](architecture/runtime.md) |
-| RUN-2.1 | The owner of a mission is the replica that wrote its first event or, if it was taken… | [`architecture/runtime.md`](architecture/runtime.md) |
+| RUN-2.1 | The owner of a mission is the replica that wrote the last of these events | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-2.2 | Taking over is itself an event of the mission's stream | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-2.3 | A replica acts only on a stream it has read to the end | [`architecture/runtime.md`](architecture/runtime.md) |
 | RUN-3 | **An effect at most once** | [`architecture/runtime.md`](architecture/runtime.md) |
@@ -1169,6 +1169,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-4.11 | A restore that was cut is ended by the next start or by the same command, before… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.12 | A copy is not made of what is damaged without saying so | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.13 | Damage stays where it is | [`architecture/storage.md`](architecture/storage.md) |
+| STO-4.14 | No place inside another | [`architecture/storage.md`](architecture/storage.md) |
 | TEC-1 | **Languages** | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-1.1 | Python, Node or a database are not needed to use Nucifraga | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-1.2 | Nucifraga writes SQL, Polars, TOML and YAML (EXP) but carries neither DuckDB nor Polars | [`engineering/technology.md`](engineering/technology.md) |
@@ -1293,8 +1294,12 @@ Written by `tools/index.py`. Do not edit it by hand.
 | TXT-1.2 | What is between braces is filled by the program and never translated | [`reference/texts.md`](reference/texts.md) |
 | TXT-1.3 | In Spanish the person is addressed as usted, as in ornis, and nobody is blamed | [`reference/texts.md`](reference/texts.md) |
 | TXT-1.4 | The key is stable | [`reference/texts.md`](reference/texts.md) |
+| TXT-1.5 | What fills the braces | [`reference/texts.md`](reference/texts.md) |
 | TXT-2 | **Errors of 0.1** | [`reference/texts.md`](reference/texts.md) |
 | TXT-3 | **What the commands of 0.1 say** | [`reference/texts.md`](reference/texts.md) |
+| TXT-4 | **Keys and commands** | [`reference/texts.md`](reference/texts.md) |
+| TXT-4.1 | {admitted} and {later} come from here | [`reference/texts.md`](reference/texts.md) |
+| TXT-4.2 | The commands that come later, for NUC_DEL_COMMAND_LATER | [`reference/texts.md`](reference/texts.md) |
 | UND-1 | **From words to a reading** | [`mind/understanding.md`](mind/understanding.md) |
 | UND-1.1 | A reading is a typed question | [`mind/understanding.md`](mind/understanding.md) |
 | UND-1.2 | The mind proposes up to 3 readings | [`mind/understanding.md`](mind/understanding.md) |

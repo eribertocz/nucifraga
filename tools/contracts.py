@@ -21,4 +21,11 @@ for f in sorted(glob.glob('contracts/schemas/*.json')):
             for k, v in x.items(): bounds(v, f'{at}/{k}')
         elif isinstance(x, list): [bounds(v, f'{at}/{i}') for i, v in enumerate(x)]
     bounds(s, '')
+# the kinds of stream are those of STO-2
+import re
+s = open('spec/architecture/storage.md').read(); s = s[s.index('| Stream | Content |'):s.index('- **STO-2.1.**')]
+table = {k for l in s.splitlines() if l.startswith('| `') for k in re.findall(r'`([a-z]+)', l.split('|')[1])}
+for w in ('stream_start', 'stored_event'):
+    t = open(f'contracts/schemas/nucifraga.{w}-1.schema.json').read(); found = next(set(re.findall(r'"([a-z]+)"', e)) for e in re.findall(r'"enum": \[(.*?)\]', t, re.S) if '"seals"' in e)
+    if found != table: print('kinds of', w, 'and STO-2 differ:', found ^ table); bad = 1
 print(n, 'examples'); sys.exit(bad)

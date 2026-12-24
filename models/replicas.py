@@ -159,7 +159,7 @@ def slow(settle, kind):
         if b=='mark': yield 'B marks the feed',(st,a,aend,'own' if 'taken' in st else 'end',bend,True,acts,asked)
         if b=='own' and 'A' in st and not acts: yield 'B begins',(st+('beginB',),a,aend,'end',bend,mark,acts+('B',),asked)
         # the client was not answered and asks again with the same key; only what is not born begins, at any replica
-        if a=='stop' and mark and 'A' not in st and not asked: yield 'asked again: begins',(st+('again',),a,aend,b,bend,mark,acts+('B',),True)
+        if a=='stop' and mark and 'A' not in st and not asked: yield 'asked again: C begins',(st+('beginC',),a,aend,b,bend,mark,acts+('C',),True)
     return explore((base,'write',len(base),'read',0,False,(),False),steps,lambda s:len(s[6])>1,lambda s:not s[6])
 for k in ('mission','approval'):
     print(f'slow replica, {k}: unborn ignored  ',slow(False,k)); print('  settled, as STO-1.12               ',slow(True,k))

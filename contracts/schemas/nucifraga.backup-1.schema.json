@@ -13,6 +13,7 @@
     "layout",
     "seal",
     "left_out",
+    "damaged",
     "files"
   ],
   "properties": {
@@ -79,6 +80,17 @@
         "type": "string",
         "maxLength": 200,
         "pattern": "^streams/[a-z]+/[a-z0-9_-]+$"
+      }
+    },
+    "damaged": {
+      "description": "What was damaged and is not in the backup (STO-4.12). Empty without --with-damage.",
+      "type": "array",
+      "maxItems": 1000000,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$"
       }
     },
     "files": {

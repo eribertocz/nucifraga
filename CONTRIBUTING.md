@@ -20,7 +20,7 @@ pip install jsonschema
 python3 tools/all.py
 ```
 
-It says what fails and where. It also writes again `spec/INDEX.md` and `coverage/`, which go in the same change and are not edited
+It says what fails and where. It also writes again `spec/INDEX.md`, `spec/requests.md` and `coverage/`, which go in the same change and are not edited
 by hand.
 
 ## Check a change of the code

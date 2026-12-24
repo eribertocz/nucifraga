@@ -10,6 +10,7 @@ for line in t.splitlines():
         if c[0]: now=c[0]; parts[now]=[]
         parts[now].append(c[1]); pair=c[2:]
     elif len(c)==3 and re.match(r'`[a-z.-]+`$',c[0]): now=c[0]; pair=c[1:]
+    elif len(c)==4 and re.match(r'\d+\.\d+$',c[1]): now=c[0]; pair=c[2:]
     else: continue
     n+=1
     if not all(pair): bad.append(f'{now}: a language is missing')
@@ -21,4 +22,20 @@ for k,v in parts.items():
 have={re.match(r'`(\w+)`',k)[1] for k in parts}
 plan=set(re.findall(r'NUC_[A-Z_]+',open('plans/0.1.md').read()))
 bad+=[f'{c}: named by plans/0.1.md, without text' for c in sorted(plan-have)]
+rules=set(re.findall(r'[A-Z]{3}-\d+\.\d+',open('coverage/0.1.md').read()))
+import glob
+for f in glob.glob('spec/**/*.md',recursive=True):
+    if f.endswith('texts.md') or '/requests' in f: continue
+    for r,b in re.findall(r'^- \*\*([A-Z]{3}-\d+\.\d+)\.\*\* (.*)$',open(f).read(),re.M):
+        if r in rules: bad+=[f'{c}: named by {r}, without text' for c in set(re.findall(r'NUC_[A-Z_]+',b))-have]
+keys=set(re.findall(r'^\| `([a-z_.0-9]+)` \| \d+\.\d+ \|',t,re.M)); conf=open('spec/reference/configuration.md').read(); want=set()
+for l in conf[conf.index('## CFG-2'):conf.index('## CFG-3')].splitlines():
+    if l.startswith('| `'):
+        first=''
+        for k in re.findall(r'`([^`]+)`',l.split('|')[1]):
+            k=k.replace('[]','').replace('.*','')
+            if k.startswith('.'): k=first.rsplit('.',1)[0]+k
+            else: first=k
+            want.add(k)
+bad+=[f'{k}: of CFG-2, without words in TXT-4' for k in sorted(want-keys)]+[f'{k}: in TXT-4 and not in CFG-2' for k in sorted(keys-want)]
 print(n,'texts',len(have),'codes'); [print(b) for b in bad]; sys.exit(bool(bad))
