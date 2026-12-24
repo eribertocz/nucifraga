@@ -1,13 +1,14 @@
 //! Whenever the power is cut, what was confirmed is there, and what was half done is whole or is not there (STO-1.4,
 //! STO-1.2, FMT-3.4, ENG-1.15).
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use nucifraga_contracts::Hash;
-use nucifraga_ports::{Room, StoreFailure};
+use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, append, open, open_on, paths, said, stream};
+use super::invented::{Scratch, append, events, known, open, open_on, paths, said, stream};
 use crate::Directory;
 
 const IDS: [&str; 2] = ["m1", "m2"];
@@ -22,12 +23,13 @@ enum Act {
 }
 
 /// New streams, batches after others, a blob, a deletion, and a stream that is born again.
-const ACTS: [Act; 7] = [
+const ACTS: [Act; 8] = [
     Act::Append("m1", &["a"]),
     Act::Append("m2", &["p"]),
     Act::Keep("m1"),
     Act::Append("m1", &["b", "c"]),
     Act::Delete("m1"),
+    Act::Keep("m1"),
     Act::Append("m1", &["d"]),
     Act::Append("m2", &["q"]),
 ];
@@ -66,14 +68,17 @@ impl Held {
     }
 }
 
-fn ask(directory: &Directory, act: Act, held: &Held) -> Result<(), StoreFailure> {
+fn ask(directory: &Directory, act: Act, held: &Held, room: Room) -> Result<(), StoreFailure> {
     match act {
         Act::Append(id, texts) => {
             let place = IDS.iter().position(|one| *one == id).unwrap();
-            let after = i64::try_from(held.said[place].len()).unwrap();
-            append(directory, id, after, texts).map(drop)
+            let after = known(i64::try_from(held.said[place].len()).unwrap());
+            let answer = directory.append(&stream(id), after, room, &events(texts))?;
+            // Whoever asks has read what there is, and nobody else writes.
+            assert!(matches!(answer, Appended::Written(_)), "{answer:?}");
+            Ok(())
         }
-        Act::Keep(id) => directory.keep(&stream(id), Room::Common, BLOB).map(drop),
+        Act::Keep(id) => directory.keep(&stream(id), room, BLOB).map(drop),
         Act::Delete(id) => directory.delete(&stream(id)),
     }
 }
@@ -87,7 +92,7 @@ fn write(storage: &Path, disk: &ForgetfulDisk) -> [Held; 2] {
     };
     for act in ACTS {
         let next = held.after(act);
-        if ask(&directory, act, &held).is_err() {
+        if ask(&directory, act, &held, Room::Common).is_err() {
             return [held, next];
         }
         held = next;
@@ -121,6 +126,15 @@ fn sto_1_4_what_was_confirmed_is_there_after_a_cut_in_any_call() {
             return;
         }
     }
+}
+
+#[test]
+fn sto_1_4_the_folder_of_the_storage_is_on_disk_when_it_opens() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    drop(open_on(&scratch.path().join("storage"), disk.clone()).unwrap());
+    let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+    assert!(found.path().join("storage/format").exists());
 }
 
 /// Starting again deletes and goes on with what was half done, and it may be cut too.
@@ -175,43 +189,54 @@ fn sto_1_4_what_a_killed_process_left_is_given_only_once_it_is_on_disk() {
     }
 }
 
-/// After a failure that passes, whoever asks reads again and goes on. What they read is kept, and so is what follows.
+/// Whoever asks reads again and goes on. What they read is kept, and so is what follows. A disk that is full only once is
+/// tried again with the space of the last acts, and never writes a thing twice.
 #[test]
 fn eng_1_4_a_call_that_fails_once_loses_nothing_and_confirms_nothing() {
-    let begun = Scratch::new();
-    drop(open(begun.path()).unwrap());
-    for calls in 0.. {
-        let scratch = Scratch::new();
-        drop(open(scratch.path()).unwrap());
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-        let directory = open_on(scratch.path(), disk.clone()).unwrap();
-        disk.put(Fault::Once(calls));
-        let mut held = Held::default();
-        for act in ACTS {
-            let next = held.after(act);
-            let asked = ask(&directory, act, &held);
-            if asked.is_ok() {
-                held = next;
-                continue;
+    for reason in [ErrorKind::Other, ErrorKind::StorageFull] {
+        for calls in 0.. {
+            if !fails_once(calls, reason) {
+                break;
             }
-            let found = Held::look(&directory).unwrap();
-            // A deletion that began has already taken the stream from everybody.
-            assert!(
-                [&held, &next].contains(&&found),
-                "{calls} calls, {act:?}: {found:?}"
-            );
-            held = found;
-        }
-        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-        check(
-            found.path(),
-            &[held.clone(), held],
-            &format!("{calls} calls"),
-        );
-        if !disk.failed() {
-            return;
         }
     }
+}
+
+/// Whether there were so many calls.
+fn fails_once(calls: usize, reason: ErrorKind) -> bool {
+    let scratch = Scratch::new();
+    drop(open(scratch.path()).unwrap());
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let directory = open_on(scratch.path(), disk.clone()).unwrap();
+    disk.put(Fault::Once(calls, reason));
+    let mut held = Held::default();
+    for act in ACTS {
+        let next = held.after(act);
+        if ask(&directory, act, &held, Room::LastActs).is_ok() {
+            held = next;
+            continue;
+        }
+        if let Act::Keep(_) = act {
+            // Its name was not given, so no event has it: whoever asks can only ask again.
+            ask(&directory, act, &held, Room::LastActs).unwrap();
+            held = next;
+            continue;
+        }
+        let found = Held::look(&directory).unwrap();
+        // A deletion that began has already taken the stream from everybody.
+        assert!(
+            [&held, &next].contains(&&found),
+            "{calls} calls, {act:?}: {found:?}"
+        );
+        held = found;
+    }
+    let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+    check(
+        found.path(),
+        &[held.clone(), held],
+        &format!("{calls} calls, {reason:?}"),
+    );
+    disk.failed()
 }
 
 #[test]

@@ -219,6 +219,7 @@ fn fmt_3_3_inside_a_batch_each_event_follows_the_one_before_it() {
     for changed in [
         text.replace(r#""said":"a""#, r#""said":"x""#),
         text.replace(r#""n":2"#, r#""n":4"#),
+        text.replace(r#""n":3"#, r#""n":4"#),
         text.replace("mission", "watch"),
         text.replace("},{", "}, {"),
     ] {

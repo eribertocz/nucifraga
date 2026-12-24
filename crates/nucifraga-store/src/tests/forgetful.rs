@@ -35,7 +35,7 @@ pub(super) enum Fault {
     /// The power is cut after so many calls.
     Cut(usize),
     /// After so many calls one is refused, and the others are not.
-    Once(usize),
+    Once(usize, ErrorKind),
     /// No file has two names.
     NoLinks,
 }
@@ -144,12 +144,12 @@ impl ForgetfulDisk {
         let mut state = self.state();
         state.fault = match state.fault {
             Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
-            Fault::Once(0) => {
+            Fault::Once(0, reason) => {
                 state.fault = Fault::None;
-                return Err(io::Error::other("the disk refuses"));
+                return Err(reason.into());
             }
             Fault::Cut(calls) => Fault::Cut(calls.saturating_sub(1)),
-            Fault::Once(calls) => Fault::Once(calls.saturating_sub(1)),
+            Fault::Once(calls, reason) => Fault::Once(calls.saturating_sub(1), reason),
             fault => fault,
         };
         Ok(state)
@@ -190,8 +190,11 @@ impl State {
         self.flushed.insert(folder.to_owned(), names);
     }
 
+    /// The space of a file comes back only when the disk no longer has its name.
     fn used(&self) -> usize {
-        let files: BTreeSet<usize> = self.seen.values().filter_map(Thing::file).collect();
+        let flushed = self.flushed.values().flat_map(Names::values);
+        let things = self.seen.values().chain(flushed);
+        let files: BTreeSet<usize> = things.filter_map(Thing::file).collect();
         files
             .iter()
             .map(|file| self.files[*file].content.len())

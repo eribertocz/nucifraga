@@ -112,7 +112,6 @@ impl Directory {
         if format(&files)? == Format::Missing {
             begin(&files)?;
         }
-        files.disk.flush_folder(&files.storage)?;
         let state = State {
             reserve: Reserve::open(&files, settings.reserve)?,
             ends: BTreeMap::new(),
