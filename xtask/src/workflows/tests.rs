@@ -245,6 +245,27 @@ fn tst_2_2_a_step_that_checks_has_only_that_line() {
 }
 
 #[test]
+fn tst_2_2_a_step_does_not_choose_its_shell() {
+    for shell in ["bash {0}", "bash", "sh", "\"bash {0}\""] {
+        let of_step = after(
+            "      - name: Tell\n",
+            &format!("      - name: Tell\n        shell: {shell}\n"),
+        );
+        assert_one(&of_step, &["TST-2.2", "ci.yml", "`shell`", "first failure"]);
+    }
+    let of_job = after(
+        "    needs: linux\n",
+        "    needs: linux\n    defaults:\n      run:\n        shell: bash {0}\n",
+    );
+    assert_one(&of_job, &["TST-2.2", "`shell`"]);
+    let of_all = after(
+        "permissions: {}\n",
+        "permissions: {}\ndefaults:\n  run:\n    shell: bash {0}\n",
+    );
+    assert_one(&of_all, &["TST-2.2", "`shell`"]);
+}
+
+#[test]
 fn tst_2_2_nothing_is_tried_again_in_a_loop() {
     for run in [
         "until cargo test; do sleep 1; done",

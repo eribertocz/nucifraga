@@ -57,6 +57,7 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
             }
         }
     }
+    findings.extend(shell(workflow));
     if workflow.is_of_changes() && names_secrets(&workflow.content) {
         let reason = "it uses a secret in changes that may come from outside";
         findings.push(workflow.finding(RULE, "", reason));
@@ -190,6 +191,14 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
         ));
     }
     findings
+}
+
+/// That of the host ends on the first failure, and another one may not. Nobody needs to choose it.
+fn shell(workflow: &Workflow<'_>) -> Option<Finding> {
+    let reason =
+        "`shell` may take away the end on the first failure: the steps use that of the host";
+    let chosen = workflow.content.keys().contains(&"shell");
+    chosen.then(|| workflow.finding("TST-2.2", "", reason))
 }
 
 /// Nothing goes on after a failure, and nothing is tried again.
