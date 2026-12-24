@@ -17,6 +17,8 @@ const RESERVE: ReserveSize = ReserveSize {
     last_files: 16,
     last_bytes: 64 << 10,
 };
+/// The stream that is deleted when the disk has just been filled.
+const OTHER: usize = 9_999;
 /// More than what a full file system still finds among its own things.
 const LARGE: usize = 1 << 20;
 
@@ -32,6 +34,7 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
     let open = || storage::open(volume.folder(), SystemDisk, RESERVE);
     let directory = open()?;
     storage::append(&directory, 0, 0, Room::Common)?;
+    storage::append(&directory, OTHER, 0, Room::Common)?;
     let filled = fill(volume.folder());
     if !filled.is_err_and(|failure| failure.kind() == ErrorKind::StorageFull) {
         return Err("this disk is not full".into());
@@ -42,6 +45,9 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
     if keep(Room::Common).is_ok() || storage::append(&directory, 0, 1, Room::Common).is_ok() {
         return Err("a full disk took what is not of the last acts".into());
     }
+    // Before anything is released, because some systems may need room to take something away.
+    let deleted = directory.delete(&storage::stream(OTHER)?);
+    deleted.map_err(|failure| format!("{failure:?}"))?;
     keep(Room::LastActs).map_err(|failure| format!("{failure:?}"))?;
     storage::append(&directory, 0, 1, Room::LastActs)?;
     // Until the last acts have no more room either.

@@ -97,6 +97,10 @@ crate = "nucifraga-contracts"
 name = "uuid"
 crate = "nucifraga-store"
 
+[[library]]
+name = "toml"
+crate = "nucifraga"
+
 # What has to be trusted (ARC-2.5), in lines without tests. The total is always under `maximum`.
 
 [trusted]

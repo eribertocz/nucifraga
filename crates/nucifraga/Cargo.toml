@@ -1,0 +1,17 @@
+[package]
+name = "nucifraga"
+description = "The program: its commands, its texts and its configuration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+nucifraga-contracts = { path = "../nucifraga-contracts" }
+toml.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true
