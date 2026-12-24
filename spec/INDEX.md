@@ -308,7 +308,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | CRF-1.6 | The release brings a first set | [`mind/crafts.md`](mind/crafts.md) |
 | DEL-1 | **What is delivered** | [`delivery.md`](delivery.md) |
 | DEL-1.1 | From the first version, complete C6 as a service, in the newest version that the… | [`delivery.md`](delivery.md) |
-| DEL-1.2 | One program, with the screens inside | [`delivery.md`](delivery.md) |
+| DEL-1.2 | One program, with the screens inside from the version that brings the first one (0.3) | [`delivery.md`](delivery.md) |
 | DEL-1.3 | The image has only the program, without a system shell or administrator user | [`delivery.md`](delivery.md) |
 | DEL-1.4 | What C6 asks and is easy to forget | [`delivery.md`](delivery.md) |
 | DEL-1.5 | Tags v* and the environment that publishes are protected | [`delivery.md`](delivery.md) |
@@ -576,6 +576,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FMT-5.4 | nucifraga keys change <new key file>, with the service stopped, writes every key of… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5.5 | storage.key and audit.signing_key are files with 32 random bytes in 64 hexadecimal… | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5.6 | When something passes to another person (DEL-4.1, APR-4.17), its key keeps its path,… | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-5.7 | The keys that an administrator keeps | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-6 | **The proof, for the module that checks it** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-6.1 | It travels in the header Person-Proof | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-6.2 | The envelope holds, in order, the hash (FMT-2.1) of each call, a document person.call | [`architecture/formats.md`](architecture/formats.md) |
@@ -1171,6 +1172,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-4.12 | A backup is a faithful copy, and says what is damaged | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.13 | Damage stays where it is | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.14 | No place inside another | [`architecture/storage.md`](architecture/storage.md) |
+| STO-4.15 | What a backup promises | [`architecture/storage.md`](architecture/storage.md) |
 | TEC-1 | **Languages** | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-1.1 | Python, Node or a database are not needed to use Nucifraga | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-1.2 | Nucifraga writes SQL, Polars, TOML and YAML (EXP) but carries neither DuckDB nor Polars | [`engineering/technology.md`](engineering/technology.md) |

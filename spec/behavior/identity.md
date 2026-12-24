@@ -34,7 +34,7 @@ it can do so when the person is not present, without ever holding power of its o
 | Way | When |
 |---|---|
 | Token exchange (RFC 8693) with Nucifraga named as actor | Only if the provider offers it. The one that `ornis` includes does not |
-| A token for that audience from the person's own grant | Otherwise. The token carries Nucifraga's own client (`client_id` or `azp`), which Accipiter and Ceyx already record as the actor. **[Checked]** by `ornis` with Pocket ID 3.3.0 on 2026-12-23 (its `reports/acting-for-a-person.md`); that Accipiter answers with it is still to be tried |
+| A token for that audience from the person's own grant | Otherwise. The token carries Nucifraga's own client (`client_id` or `azp`), which Accipiter and Ceyx already record as the actor. **[Checked]** by `ornis` with Pocket ID 3.3.0 on 2026-12-23 (its `reports/acting-for-a-person.md`); that Accipiter answers with it is tried before the plan of 0.6 is approved, with the issuer, subject, audience, scopes, client, expiry, renewal and withdrawal of the token |
 
 - **IDN-3.3.** If neither works with the provider, Nucifraga does not start for that person, with `NUC_IDN_NO_DELEGATION`. It never uses a shared or stronger account instead.
 - **IDN-3.4.** The client for acting for persons and the client for machine work are different. The machine client reads only public information of the modules, such as versions and capabilities, never business data.
