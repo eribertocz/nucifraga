@@ -79,7 +79,7 @@
       "items": {
         "type": "string",
         "maxLength": 200,
-        "pattern": "^streams/[a-z]+/[a-z0-9_-]+$"
+        "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))streams/[a-z]+/[a-z0-9_-]+$"
       }
     },
     "damaged": {
@@ -90,7 +90,7 @@
       "items": {
         "type": "string",
         "maxLength": 300,
-        "pattern": "^(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$"
+        "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+$"
       }
     },
     "files": {
@@ -109,7 +109,7 @@
           "path": {
             "type": "string",
             "maxLength": 300,
-            "pattern": "^(?!streams/feed/)(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
+            "pattern": "^(?!streams/feed/)(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
           },
           "size": {
             "type": "integer",
