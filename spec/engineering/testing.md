@@ -33,7 +33,7 @@ State how it is proved that Nucifraga does what this specification says.
 - **TST-2.2.** A test that fails sometimes is a defect of the first order: it is corrected, never repeated until it passes.
 - **TST-2.3.** Each defect found gains a test that fails without its correction.
 - **TST-2.4.** **The load of the storage gates 0.2:** 400 days of invented streams in a directory, at the reference load (OPS-4.1) and at 10 times it, for start, seal, backup, restore and expiry. If a target of PRF-1, PRF-1.8 or OPS-3.2 fails at the reference load, `storage.md` is opened again before anything is built on it; at 10 times, it is published. The same is tried on an object store with several replicas before those are offered.
-- **TST-2.5.** **That of the missions gates 0.4:** 50 programmed missions at once, without a model, with the process killed every minute and started again, and 1 % of the answers of the storage lost after success. No effect twice, no mission lost, and the targets of PRF-1.
+- **TST-2.5.** **That of the missions gates 0.4:** 50 programmed missions at once, without a model, with the process stopped every minute, in turns by killing it and by an orderly stop (RUN-4.3), and started again, also over a backup made at the change of day, and 1 % of the answers of the storage lost after success. No effect twice, no mission lost, and the targets of PRF-1.
 
 ## TST-3 Exams of the mind
 

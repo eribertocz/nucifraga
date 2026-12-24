@@ -61,7 +61,7 @@ No lease or clock prevents that. The module that receives the change must be abl
 
 - **RUN-4.1.** Nodes whose inputs are ready run in parallel, at most 4 per mission [Default]. Results are recorded in node order, so the same inputs give the same stream.
 - **RUN-4.2.** A person can stop a mission at any instant. No new node starts; running reads are cancelled at the module; a `change` already sent is followed to its outcome.
-- **RUN-4.3.** On the stop signal the service accepts no new mission, ends or checkpoints its steps, closes its feed and exits 0 within 30 seconds.
+- **RUN-4.3.** On the stop signal the service accepts no new mission, ends or checkpoints its steps, closes its feed if nothing in it is open (STO-1.12), and exits 0 within 30 seconds.
 - **RUN-4.4.** Closing the screen does not stop a mission. A door reads events after a sequence number, so nothing is lost on reconnecting.
 - **RUN-4.5.** When permissions change, the next call uses them. Results already read under lost permissions are not used in a new answer (IDN-4.4).
 
@@ -101,3 +101,4 @@ No lease or clock prevents that. The module that receives the change must be abl
 | 7 | "Read only" with a mission about to change something | The change does not start | RUN-6.1 |
 | 8 | A question already confirmed, asked again | Answered without a model, with a new receipt | RUN-7.1 |
 | 9 | The brake while a replica that had already checked is asleep; it wakes | It starts nothing | RUN-6.4 |
+| 10 | An orderly stop with a mission that waits, an approved act and a watch; it starts again, also two days later | All three go on | RUN-4.3, STO-1.12 |

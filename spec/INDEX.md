@@ -494,7 +494,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FLU-8.2 | Whoever writes prompts or packs does not see the secret tasks of the exams (TST-3.2) | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-8.3 | An exam, its answers or its minimum is never changed in the same change as what it… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-8.4 | Tests, exams, issues and examples have only invented data | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
-| FLU-8.5 | Real models are called only by the job of the exams, with its own key and the maximum… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
+| FLU-8.5 | Real models are called only by the job of the exams, and once by that of the trial of… | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-8.6 | What the development agents wrote is not proof that it works | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-9 | **When something goes wrong** | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
 | FLU-9.1 | Weights | [`engineering/development-workflow.md`](engineering/development-workflow.md) |
@@ -1138,7 +1138,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-1 | **One model, two places** | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.1 | Storage is a local directory (storage.path), behind one port with its own test suite | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.2 | A blob is written once, named by the SHA-256 of its stored bytes, and never changed | [`architecture/storage.md`](architecture/storage.md) |
-| STO-1.3 | On an object store, "only if it does not exist" is a conditional write | [`architecture/storage.md`](architecture/storage.md) |
+| STO-1.3 | On an object store for the storage (that of the outside copy follows FMT-4.9), "only… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.4 | On a local directory, a file is written in the same folder with the name… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.5 | Indexes and lists are built from streams, are kept as a cache, and can be deleted at… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.6 | Events without effect may be written together, at most 200 ms apart [Default] | [`architecture/storage.md`](architecture/storage.md) |

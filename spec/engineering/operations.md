@@ -42,7 +42,7 @@ and a verification that finds something, 5; something outside that does not answ
 | Refusals by code; quarantines | Is someone trying something? |
 | Size, slowness and objects of storage, by kind of stream | Will it last? |
 | Writes refused because another won, by kind of stream; takeovers | Are the replicas in each other's way? |
-| Delay of the last round of feeds | Does each one know what the others do? |
+| Delay of the last round of feeds (after 1.0) | Does each one know what the others do? |
 | Places used, by lane; rounds joined or stopped | Who gives way? |
 | Time from a change to its seal outside | Is the record slowing the work? |
 
