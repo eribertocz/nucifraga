@@ -1,0 +1,19 @@
+[package]
+name = "nucifraga-ports"
+description = "What the product asks of the outside: interfaces, and their doubles of test"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# For the tests of other crates.
+doubles = []
+
+[dependencies]
+nucifraga-contracts = { path = "../nucifraga-contracts" }
+
+[lints]
+workspace = true
