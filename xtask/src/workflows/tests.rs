@@ -254,8 +254,8 @@ fn tst_2_2_a_step_does_not_choose_its_shell() {
         assert_one(&of_step, &["TST-2.2", "ci.yml", "`shell`", "first failure"]);
     }
     let with_a_capital = after(
-        "      - name: Tell\n",
-        "      - name: Tell\n        Shell: bash {0}\n",
+        "    needs: linux\n",
+        "    needs: linux\n    defaults:\n      run:\n        Shell: bash {0}\n",
     );
     assert_one(&with_a_capital, &["TST-2.2", "`shell`"]);
     let of_job = after(
@@ -290,6 +290,56 @@ fn tst_2_2_a_step_that_may_run_outside_linux_has_only_one_command() {
         assert!(step(system, "|\n          cargo test").is_empty());
     }
     assert!(step("ubuntu-24.04-arm", several).is_empty());
+}
+
+/// `bash -e` does not see the failure of what is left behind, nor that of the left of `&&`.
+#[test]
+fn tst_2_2_a_command_is_not_left_behind() {
+    for run in [
+        "cargo test & echo done",
+        "cargo test& echo done",
+        "cargo test &",
+        "cargo test 2>&1& echo done",
+        "cargo test \\&& echo done",
+        "cargo test && echo done",
+    ] {
+        for (from, to) in [
+            ("cargo test\n", format!("{run}\n")),
+            (
+                "    runs-on: ${{ matrix.system }}\n",
+                format!("    runs-on: windows-2025\n    steps:\n      - run: {run}\n"),
+            ),
+        ] {
+            assert_one(&after(from, &to), &["TST-2.2", "`&`", "may hide a failure"]);
+        }
+    }
+    assert!(after("cargo test\n", "cargo test > a.txt 2>&1\n").is_empty());
+}
+
+#[test]
+fn tst_2_2_a_key_with_a_capital_is_refused() {
+    let command = "      - run: cargo xtask check\n";
+    for step in ["Run: cargo test", "RUN: cargo test", "Uses: a/b@v1"] {
+        let key = step.split_once(':').unwrap().0;
+        assert_one(
+            &after(command, &format!("      - {step}\n")),
+            &["TST-2.2", "linux", &format!("`{key}`"), "capital"],
+        );
+    }
+    for job in ["Steps:\n      - run: a", "Continue-On-Error: true"] {
+        let key = job.split_once(':').unwrap().0;
+        assert_one(
+            &after(
+                "    needs: linux\n",
+                &format!("    needs: linux\n    {job}\n"),
+            ),
+            &["TST-2.2", "others", &format!("`{key}`"), "capital"],
+        );
+    }
+    let of_env = after("COMMIT: ${{ github.sha }}", "RUN: ${{ github.sha }}");
+    assert!(of_env.is_empty());
+    let with = "          persist-credentials: false\n";
+    assert!(after(with, &format!("{with}          Name: a\n")).is_empty());
 }
 
 #[test]

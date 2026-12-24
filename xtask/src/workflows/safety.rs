@@ -57,6 +57,7 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
                 findings.extend(command(workflow, name, text));
             }
         }
+        findings.extend(capitals(workflow, name, job));
     }
     findings.extend(shell(workflow));
     if workflow.is_of_changes() && names_secrets(&workflow.content) {
@@ -64,6 +65,17 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
         findings.push(workflow.finding(RULE, "", reason));
     }
     findings
+}
+
+/// The other checks look for each key as it is written here, so one with a capital would pass without being looked at.
+fn capitals(workflow: &Workflow<'_>, name: &str, job: &Node) -> Vec<Finding> {
+    let entries = std::iter::once(job)
+        .chain(steps(job))
+        .flat_map(Node::entries);
+    entries
+        .filter(|(key, _)| key.contains(char::is_uppercase))
+        .map(|(key, _)| workflow.finding("TST-2.2", name, format!("the key `{key}` has a capital")))
+        .collect()
 }
 
 fn permissions(workflow: &Workflow<'_>, job: &str, asked: Option<&Node>) -> Vec<Finding> {
@@ -180,6 +192,10 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
         .filter(|hides| text.contains(**hides))
     {
         findings.push(workflow.finding("TST-2.2", job, format!("`{hides}` hides a failure")));
+    }
+    if text.replace(" 2>&1", " ").contains('&') {
+        let reason = "`&` may hide a failure: only ` 2>&1` is admitted";
+        findings.push(workflow.finding("TST-2.2", job, reason));
     }
     let mut begins = text
         .split(['\n', ';', '&', '|', '{', '('])
