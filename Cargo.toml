@@ -1,8 +1,7 @@
 [workspace]
 resolver = "3"
-# A new crate is a new folder of `crates/`: nobody changes this list. The first pattern takes only `crates/nucifraga*`
-# and `xtask/nucifraga-libraries`, because Cargo refuses one that finds nothing, as `crates/*` until the first crate.
-members = ["[cx][rt]a*/nucifraga*", "xtask"]
+# A new crate is a new folder with its name: nobody changes this list.
+members = ["crates/nucifraga*", "xtask", "xtask/nucifraga*"]
 
 [workspace.package]
 version = "0.1.0"

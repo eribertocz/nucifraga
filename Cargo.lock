@@ -894,6 +894,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nucifraga-contracts"
+version = "0.1.0"
+dependencies = [
+ "aws-lc-rs",
+ "icu_normalizer",
+ "jsonschema",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nucifraga-libraries"
 version = "0.1.0"
 dependencies = [
