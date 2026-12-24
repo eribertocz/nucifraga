@@ -48,6 +48,7 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
         findings.extend(repetition(workflow, name, job));
         findings.extend(action(workflow, name, job));
         findings.extend(images(workflow, name, job));
+        findings.extend(several_commands(workflow, name, job));
         for step in steps(job) {
             findings.extend(action(workflow, name, step));
         }
@@ -57,6 +58,7 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
             }
         }
     }
+    findings.extend(shell(workflow));
     if workflow.is_of_changes() && names_secrets(&workflow.content) {
         let reason = "it uses a secret in changes that may come from outside";
         findings.push(workflow.finding(RULE, "", reason));
@@ -190,6 +192,29 @@ fn command(workflow: &Workflow<'_>, job: &str, text: &str) -> Vec<Finding> {
         ));
     }
     findings
+}
+
+/// On Linux that of the host ends on the first failure, and another one may not. Nobody needs to choose it.
+fn shell(workflow: &Workflow<'_>) -> Option<Finding> {
+    let reason = "`shell` may take away the end on the first failure: no step chooses it";
+    let keys = workflow.content.keys();
+    let chosen = keys.iter().any(|key| key.eq_ignore_ascii_case("shell"));
+    chosen.then(|| workflow.finding("TST-2.2", "", reason))
+}
+
+/// The shell of Windows goes on after a program that fails, and the step ends as its last one. So a job that is not
+/// always of Linux has one command in each step.
+fn several_commands(workflow: &Workflow<'_>, name: &str, job: &Node) -> Vec<Finding> {
+    let system = job.get("runs-on").and_then(Node::text);
+    if system.is_some_and(|system| system.starts_with("ubuntu-") && !system.contains("${{")) {
+        return Vec::new();
+    }
+    let commands = steps(job).iter().filter_map(|step| step.get("run")?.text());
+    let several = commands.filter(|text| text.trim().contains(['\n', ';']));
+    let reason = "a step has one command where the system is not a fixed Linux: another shell may go on after a failure";
+    several
+        .map(|_| workflow.finding("TST-2.2", name, reason))
+        .collect()
 }
 
 /// Nothing goes on after a failure, and nothing is tried again.

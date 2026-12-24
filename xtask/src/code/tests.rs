@@ -223,6 +223,35 @@ fn tec_2_1_a_crate_takes_its_libraries_from_the_workspace() {
 }
 
 #[test]
+fn arc_2_2_a_crate_gives_no_feature_to_the_library_of_the_time_zones() {
+    let manifest = |more: &str| {
+        let content = format!("{more}\n[lints]\nworkspace = true\n");
+        check_manifests(&[page("crates/nucifraga-store/Cargo.toml", &content)])
+    };
+    for more in [
+        "[dependencies]\njiff = { workspace = true, features = [\"tzdb-zoneinfo\"] }",
+        "[dependencies.jiff]\nworkspace = true\nfeatures = [\"tz-system\"]",
+        "[dependencies]\njiff = { workspace = true, default-features = true }",
+        "[target.'cfg(unix)'.dependencies]\njiff = { workspace = true, features = [\"tzdb-zoneinfo\"] }",
+        "[dev-dependencies]\njiff = { workspace = true, features = [\"tzdb-zoneinfo\"] }",
+        "[dependencies]\njiff.workspace = true\n[features]\nzones = [\"jiff/tzdb-zoneinfo\"]",
+        "[dependencies]\njiff.workspace = true\n[features]\nzones = [\"jiff?/tzdb-zoneinfo\"]",
+    ] {
+        assert_one(
+            &manifest(more),
+            &["ARC-2.2", "nucifraga-store", "`jiff`", "system"],
+        );
+    }
+    for more in [
+        "[dependencies]\njiff.workspace = true",
+        "[dependencies]\njiff = { workspace = true }\n[features]\nextra = []",
+        "[dependencies]\nserde = { workspace = true, features = [\"derive\"] }",
+    ] {
+        assert!(manifest(more).is_empty(), "{more}");
+    }
+}
+
+#[test]
 fn tec_4_1_a_library_is_not_replaced_by_another_code() {
     for (content, name) in [
         (

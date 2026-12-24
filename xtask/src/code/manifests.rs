@@ -1,4 +1,4 @@
-//! What the `Cargo.toml` of a crate and the configuration of the tools may say (TEC-1.3, TEC-2.1, TST-1.1).
+//! What the `Cargo.toml` of a crate and the configuration of the tools may say (ARC-2.2, TEC-1.3, TEC-2.1, TST-1.1).
 
 use toml::{Table, Value};
 
@@ -10,6 +10,9 @@ const ROOT: &str = "Cargo.toml";
 const DEPENDENCIES: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
 /// What replaces a library by another code.
 const REPLACES: [&str; 3] = ["patch", "replace", "source"];
+/// The library of dates. With another feature it reads the time zones of the system, and Cargo gives the features that
+/// one crate asks for to all of them.
+const DATES: &str = "jiff";
 
 pub(crate) fn check_manifests(pages: &[Page]) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -81,6 +84,12 @@ fn faults_of_crate(manifest: &Table) -> Vec<Fault> {
             format!("`{library}` has a version of its own: `{library} = {{ workspace = true }}`");
         faults.push(("TEC-2.1", reason));
     }
+    if changes_dates(manifest) {
+        let reason = format!(
+            "it may give back to `{DATES}` the time zones of the system: only `{DATES}.workspace = true`, and its features are in the root"
+        );
+        faults.push(("ARC-2.2", reason));
+    }
     faults
 }
 
@@ -133,8 +142,8 @@ fn leaves_tests_out(manifest: &Table) -> bool {
     targets.any(|target| no(target, "test") || no(target, "harness"))
 }
 
-/// The libraries that do not come from the workspace. A crate of this repository comes by its path.
-fn own_versions(manifest: &Table) -> Vec<&str> {
+/// What the crate names, of any kind and for any system.
+fn dependencies(manifest: &Table) -> impl Iterator<Item = (&String, &Value)> {
     let by_system = manifest.get("target").and_then(Value::as_table);
     let systems = by_system
         .into_iter()
@@ -146,8 +155,12 @@ fn own_versions(manifest: &Table) -> Vec<&str> {
             .iter()
             .filter_map(|kind| table.get(*kind)?.as_table())
     });
-    lists
-        .flatten()
+    lists.flatten()
+}
+
+/// The libraries that do not come from the workspace. A crate of this repository comes by its path.
+fn own_versions(manifest: &Table) -> Vec<&str> {
+    dependencies(manifest)
         .filter(|(_, value)| {
             let of_workspace = value.get("workspace").and_then(Value::as_bool) == Some(true);
             let of_here = value.get("path").is_some() && value.get("version").is_none();
@@ -155,4 +168,20 @@ fn own_versions(manifest: &Table) -> Vec<&str> {
         })
         .map(|(name, _)| name.as_str())
         .collect()
+}
+
+/// Whether it says anything of the library of dates besides that it comes from the workspace, or names it in a feature.
+fn changes_dates(manifest: &Table) -> bool {
+    let says_more = dependencies(manifest)
+        .filter(|(name, _)| *name == DATES)
+        .filter_map(|(_, value)| value.as_table())
+        .any(|value| value.keys().any(|key| key != "workspace"));
+    let features = manifest.get("features").and_then(Value::as_table);
+    let mut given = features
+        .into_iter()
+        .flat_map(Table::values)
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter_map(Value::as_str);
+    says_more || given.any(|feature| feature.contains(DATES))
 }
