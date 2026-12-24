@@ -144,6 +144,19 @@ fn sto_1_4_the_folder_of_the_storage_is_on_disk_when_it_opens() {
     }
 }
 
+/// The time that PRF-1.6 gives is that of these calls, of which two are flushes. The bench `storage` measures it.
+#[test]
+fn prf_1_6_an_event_after_the_first_one_costs_five_calls_to_the_disk() {
+    for (calls, is_written) in [(5, true), (4, false)] {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        append(&directory, "m1", 0, &["a"]).unwrap();
+        disk.put(Fault::Cut(calls));
+        assert_eq!(append(&directory, "m1", 1, &["b"]).is_ok(), is_written);
+    }
+}
+
 /// Starting again deletes and goes on with what was half done, and it may be cut too.
 #[test]
 fn sto_1_4_a_second_cut_while_it_starts_again_loses_nothing() {
