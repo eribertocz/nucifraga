@@ -230,6 +230,7 @@ fn cin_1_4_each_fault_of_the_files_is_told_with_its_reason() {
         "it silences a check",
         "(ARC-2.3)",
         "is not a copy of xtask/src/architecture/pure.clippy.toml",
+        "reaches outside",
         "so nobody builds it",
         "a name of a file has only",
         "the format is that of the tool",
