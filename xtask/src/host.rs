@@ -66,24 +66,32 @@ pub(crate) fn check_host(
 ) -> Result<Vec<Finding>, Problem> {
     let mut findings = check_main_branch(&read::<Vec<Rule>>(&ask, "rules/branches/main")?);
     let mut protected = false;
-    for set in read::<Vec<Listed>>(&ask, "rulesets")? {
-        if set.target == "tag" && set.enforcement == "active" {
-            let set: Set = read(&ask, &format!("rulesets/{}", set.id))?;
-            let versions = set
-                .conditions
-                .ref_name
-                .include
-                .iter()
-                .any(|name| EVERY_VERSION.contains(&name.as_str()));
-            protected |= versions && set.rules.iter().any(|rule| rule.kind == "creation");
+    let mut seen = Vec::new();
+    for listed in read::<Vec<Listed>>(&ask, "rulesets")? {
+        if listed.target != "tag" {
+            continue;
         }
+        let set: Set = read(&ask, &format!("rulesets/{}", listed.id))?;
+        let names = &set.conditions.ref_name.include;
+        let versions = names
+            .iter()
+            .any(|name| EVERY_VERSION.contains(&name.as_str()));
+        let creation = set.rules.iter().any(|rule| rule.kind == "creation");
+        protected |= listed.enforcement == "active" && versions && creation;
+        let rules: Vec<&str> = set.rules.iter().map(|rule| rule.kind.as_str()).collect();
+        seen.push(format!(
+            "{} for {}: {}",
+            listed.enforcement,
+            told(names),
+            told(&rules)
+        ));
     }
     if !protected {
-        findings.push(Finding::new(
-            "FLU-3.1",
-            PLACE,
-            "anybody who writes may create a tag `v*`",
-        ));
+        let reason = format!(
+            "anybody who writes may create a tag `v*`; its rules of tags: {}",
+            told(&seen)
+        );
+        findings.push(Finding::new("FLU-3.1", PLACE, reason));
     }
     Ok(findings)
 }
@@ -93,6 +101,15 @@ fn read<T: DeserializeOwned>(
     address: &str,
 ) -> Result<T, Problem> {
     serde_json::from_str(&ask(address)?).map_err(|error| Problem::new(address, error))
+}
+
+/// What the host answered, so that whoever reads the finding sees what to change.
+fn told<T: AsRef<str>>(names: &[T]) -> String {
+    if names.is_empty() {
+        return "none".to_owned();
+    }
+    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    names.join(", ")
 }
 
 fn check_main_branch(rules: &[Rule]) -> Vec<Finding> {
@@ -114,24 +131,29 @@ fn check_main_branch(rules: &[Rule]) -> Vec<Finding> {
             findings.push(Finding::new(rule, PLACE, reason));
         }
     }
-    let changes = rules.iter().filter(|rule| rule.kind == "pull_request");
-    if changes.clone().count() > 0
-        && !changes
-            .into_iter()
-            .any(|rule| rule.parameters.allowed_merge_methods == ["squash"])
+    let methods: Vec<&[String]> = rules
+        .iter()
+        .filter(|rule| rule.kind == "pull_request")
+        .map(|rule| rule.parameters.allowed_merge_methods.as_slice())
+        .collect();
+    if let Some(first) = methods.first()
+        && !methods.iter().any(|allowed| *allowed == ["squash"])
     {
-        findings.push(Finding::new(
-            "FLU-3.1",
-            PLACE,
-            "a change can be merged without joining it into one commit",
-        ));
+        let reason = format!(
+            "a change can be merged without joining it into one commit; its rule admits: {}",
+            told(first)
+        );
+        findings.push(Finding::new("FLU-3.1", PLACE, reason));
     }
     let checks = rules
         .iter()
         .flat_map(|rule| &rule.parameters.required_status_checks);
     let required: BTreeSet<&str> = checks.map(|check| check.context.as_str()).collect();
     for name in REQUIRED.iter().filter(|name| !required.contains(**name)) {
-        let reason = format!("a change can be merged without the check `{name}`");
+        let reason = format!(
+            "a change can be merged without the check `{name}`; it asks for: {}",
+            told(&required.iter().copied().collect::<Vec<_>>())
+        );
         findings.push(Finding::new("FLU-3.1", PLACE, reason));
     }
     findings
@@ -190,7 +212,7 @@ mod tests {
                 SETS,
                 TAGS,
             ),
-            "one commit",
+            "one commit; its rule admits: squash, merge",
         );
         assert_refused(
             &check(&BRANCH.replace("\"ci\"", "\"other\""), SETS, TAGS),
@@ -208,7 +230,7 @@ mod tests {
         );
         assert_refused(
             &check(BRANCH, SETS, &TAGS.replace("creation", "update")),
-            "create a tag",
+            "active for refs/tags/v*: update",
         );
         assert_refused(
             &check(BRANCH, SETS, &TAGS.replace("v*", "trial*")),
