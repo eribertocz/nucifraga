@@ -58,9 +58,9 @@ impl Examination {
                 self.faults.push(faults::secret_as_a_value(at));
                 true
             }
-            (Admits::Each(kind), Written::Table(table)) => {
+            (Admits::Each(admitted), Written::Table(table)) => {
                 for (name, value) in table {
-                    self.value(kind.words, &inside(at, name), kind.admits, value);
+                    self.value(admitted.words, &inside(at, name), admitted.admits, value);
                 }
                 true
             }
@@ -89,7 +89,12 @@ impl Examination {
 
     /// What goes inside a table.
     fn parts(&mut self, at: &str, parts: &'static [Part], table: &Table) {
-        for Part { name, need, kind } in parts {
+        for Part {
+            name,
+            need,
+            admitted,
+        } in parts
+        {
             let at = inside(at, name);
             let is_missing = match need {
                 Need::Always => true,
@@ -97,8 +102,8 @@ impl Examination {
                 _ => false,
             };
             match table.get(*name) {
-                Some(value) => self.value(kind.words, &at, kind.admits, value),
-                None if is_missing => self.faults.push(faults::missing(&at, kind.words)),
+                Some(value) => self.value(admitted.words, &at, admitted.admits, value),
+                None if is_missing => self.faults.push(faults::missing(&at, admitted.words)),
                 None => {}
             }
         }

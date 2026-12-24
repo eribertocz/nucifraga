@@ -4,7 +4,7 @@ use super::files::Content;
 use super::forms::{Address, Form};
 use super::kinds::KINDS;
 use super::names;
-use super::parts::{ISSUER, Kind, MERGUS, MODEL, MODULE, MONEY, OUTSIDE_COPY, Part, ROLE};
+use super::parts::{Admitted, ISSUER, MERGUS, MODEL, MODULE, MONEY, OUTSIDE_COPY, Part, ROLE};
 use crate::version::Version;
 
 /// A key that has its own row in the table.
@@ -47,7 +47,7 @@ pub enum Admits {
     /// `{ file = "path" }`: what goes in the file is a secret (CFG-1.1).
     Secret(Content),
     /// For each name that somebody chooses, a value of this kind.
-    Each(&'static Kind),
+    Each(&'static Admitted),
     /// A table with these parts.
     Table(&'static [Part]),
     /// A table with exactly one of these parts.

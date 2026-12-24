@@ -26,7 +26,7 @@ use examination::Examination;
 pub use files::Content;
 pub use forms::{Address, Form};
 pub use keys::{Admits, KEYS, Key, Need};
-pub use parts::{Kind, Part};
+pub use parts::{Admitted, Part, SECRET_FILE};
 
 /// What was found in a file of configuration.
 pub struct Examined {

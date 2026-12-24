@@ -2,7 +2,7 @@
 
 use super::forms::Form;
 use super::keys::{Admits, Need};
-use super::parts::{Kind, Part};
+use super::parts::{Admitted, Part};
 
 /// Each kind with its seconds, its tokens and its calls: of those that have several, the greatest ones.
 pub(super) const KINDS: &[Part] = &[
@@ -38,6 +38,6 @@ const fn part(name: &'static str, words: &'static str, admits: Admits) -> Part {
     Part {
         name,
         need: Need::Never,
-        kind: Kind { words, admits },
+        admitted: Admitted { words, admits },
     }
 }

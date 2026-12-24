@@ -12,52 +12,56 @@ pub struct Part {
     /// What happens if it is not written.
     pub need: Need,
     /// What may be written.
-    pub kind: Kind,
+    pub admitted: Admitted,
 }
 
 /// What may be written in a part, with the words that say it: one never goes without the other (TXT-4.1).
 #[derive(Clone, Copy, Debug)]
-pub struct Kind {
+pub struct Admitted {
     /// The key of its text.
     pub words: &'static str,
     /// What it admits.
     pub admits: Admits,
 }
 
-const fn part(name: &'static str, need: Need, kind: Kind) -> Part {
-    Part { name, need, kind }
+const fn part(name: &'static str, need: Need, admitted: Admitted) -> Part {
+    Part {
+        name,
+        need,
+        admitted,
+    }
 }
 
-const fn kind(words: &'static str, admits: Admits) -> Kind {
-    Kind { words, admits }
+const fn admitted(words: &'static str, admits: Admits) -> Admitted {
+    Admitted { words, admits }
 }
 
-const fn value(words: &'static str, form: Form) -> Kind {
-    kind(words, Admits::Value(form))
+const fn value(words: &'static str, form: Form) -> Admitted {
+    admitted(words, Admits::Value(form))
 }
 
-const TEXT: Kind = value("inside.text", Form::Name);
-const TEXTS: Kind = value("inside.texts", Form::Names);
-const TRUTH: Kind = value("inside.truth", Form::Truth);
-const ADDRESS: Kind = value("inside.address", Form::Address(Address::Any));
-const ISSUER_ADDRESS: Kind = value("inside.issuer", Form::Address(Address::Issuer));
-const FOLDER: Kind = value("inside.folder", Form::Path);
-const FILE: Kind = value("inside.file", Form::Path);
-const SECRET: Kind = kind("inside.secret", Admits::Secret(Content::Secret));
-const CURRENCY: Kind = value("inside.currency", Form::Currency);
-const PRICE: Kind = value("inside.price", Form::Price);
-const AMOUNT: Kind = value("inside.amount", Form::Amount);
-const ACTING: Kind = value(
+const TEXT: Admitted = value("inside.text", Form::Name);
+const TEXTS: Admitted = value("inside.texts", Form::Names);
+const TRUTH: Admitted = value("inside.truth", Form::Truth);
+const ADDRESS: Admitted = value("inside.address", Form::Address(Address::Any));
+const ISSUER_ADDRESS: Admitted = value("inside.issuer", Form::Address(Address::Issuer));
+const FOLDER: Admitted = value("inside.folder", Form::Path);
+const FILE: Admitted = value("inside.file", Form::Path);
+const SECRET: Admitted = admitted("inside.secret", Admits::Secret(Content::Secret));
+const CURRENCY: Admitted = value("inside.currency", Form::Currency);
+const PRICE: Admitted = value("inside.price", Form::Price);
+const AMOUNT: Admitted = value("inside.amount", Form::Amount);
+const ACTING: Admitted = value(
     "inside.acting",
     Form::OneOf(&["auto", "exchange", "resource"]),
 );
-const FORMAT: Kind = value(
+const FORMAT: Admitted = value(
     "inside.format",
     Form::OneOf(&["chat-completions", "messages"]),
 );
 
 /// What `identity.role_mapping` gives to a group.
-pub(super) const ROLE: Kind = value(
+pub(super) const ROLE: Admitted = value(
     "inside.role",
     Form::OneOf(&[
         "reader",
@@ -71,7 +75,7 @@ pub(super) const ROLE: Kind = value(
 );
 
 /// What is inside a secret.
-pub(super) const SECRET_FILE: &[Part] = &[part("file", Need::Always, FILE)];
+pub const SECRET_FILE: &[Part] = &[part("file", Need::Always, FILE)];
 
 pub(super) const MODULE: &[Part] = &[part("address", Need::Always, ADDRESS)];
 pub(super) const MERGUS: &[Part] = &[
@@ -84,7 +88,7 @@ pub(super) const OUTSIDE_COPY: &[Part] = &[
     part(
         "s3",
         Need::Never,
-        kind("inside.object-store", Admits::Table(S3)),
+        admitted("inside.object-store", Admits::Table(S3)),
     ),
 ];
 const S3: &[Part] = &[
@@ -151,7 +155,7 @@ pub(super) const MODEL: &[Part] = &[
     part(
         "price",
         Need::Never,
-        kind("inside.prices", Admits::Table(PRICES)),
+        admitted("inside.prices", Admits::Table(PRICES)),
     ),
 ];
 

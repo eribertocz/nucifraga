@@ -98,7 +98,7 @@ fn cfg_1_2_no_issuer_and_no_model_repeats_its_name() {
     let file = format!("{REQUIRED}[[identity.issuers]]{issuers}");
     let disagree = |one: &str, other: &str| {
         [format!(
-            "{one} and {other} do not agree. Each one needs its own name."
+            "{one} and {other} do not agree. They are the same, and each one needs its own name."
         )]
     };
     assert_eq!(
@@ -132,7 +132,7 @@ fn cfg_1_2_a_model_of_outside_has_https() {
     assert_eq!(
         faults(&folder, &file),
         [
-            "models[1].address and models[1].outside do not agree. What goes outside needs an https address."
+            "models[1].address and models[1].outside do not agree. A model that is outside needs an https address."
         ]
     );
     let https = file.replace("http://127.0.0.1:8000", "https://a.b");

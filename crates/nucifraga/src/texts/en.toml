@@ -224,8 +224,8 @@ next = "Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT
 tls = "Give both the certificate and its key, or neither."
 http = "Without a certificate it listens only on this computer: use https and a certificate, or put 127.0.0.1 in server.listen_address."
 sessions = "The time without use cannot be longer than the longest one of a session."
-repeated = "Each one needs its own name."
-outside = "What goes outside needs an https address."
+repeated = "They are the same, and each one needs its own name."
+outside = "A model that is outside needs an https address."
 inside = "One cannot be inside the other: use folders apart."
 
 [check]
@@ -340,7 +340,7 @@ per_day = "A number from 0 to 10"
 [admitted.limits]
 missions_per_person = "A number from 1 to 20"
 missions_per_replica = "A number from 1 to 500"
-kinds = "Between a tenth and ten times the default value"
+kinds = "A time such as \"20m\", or a number of tokens or calls, between a tenth and ten times the default value"
 tokens_per_day = "A whole number, from 1000"
 money_per_month = "A table with currency and amount, the amount greater than 0"
 

@@ -224,8 +224,8 @@ next = "Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exF
 tls = "Indique el certificado y su clave, o ninguno de los dos."
 http = "Sin certificado solo escucha en este equipo: use https y un certificado, o ponga 127.0.0.1 en server.listen_address."
 sessions = "El tiempo sin uso no puede ser mayor que el máximo de una sesión."
-repeated = "Cada uno necesita su propio nombre."
-outside = "Lo que sale fuera necesita una dirección https."
+repeated = "Son iguales, y cada uno necesita su propio nombre."
+outside = "Un modelo de fuera necesita una dirección https."
 inside = "Uno no puede estar dentro del otro: use carpetas aparte."
 
 [check]
@@ -340,7 +340,7 @@ per_day = "Un número de 0 a 10"
 [admitted.limits]
 missions_per_person = "Un número de 1 a 20"
 missions_per_replica = "Un número de 1 a 500"
-kinds = "Entre la décima parte y diez veces el valor predeterminado"
+kinds = "Un tiempo como \"20m\", o un número de tokens o de llamadas, entre la décima parte y diez veces el valor predeterminado"
 tokens_per_day = "Un número entero, desde 1000"
 money_per_month = "Una tabla con currency y amount, con un amount mayor que 0"
 

@@ -1,10 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use nucifraga_contracts::Shape;
 
+use super::catalogs::catalog;
 use super::folder::{Folder, REQUIRED, complete, faults, with};
 use super::specification::{page, quoted, rows, section};
-use crate::configuration::{Admits, Form, KEYS, Key, Need};
+use crate::configuration::{Admits, Form, KEYS, Key, Need, SECRET_FILE};
 use crate::texts::{Catalog, Language};
 use crate::version::{THIS, Version};
 
@@ -406,28 +407,49 @@ fn cfg_1_2_an_object_store_says_what_it_lacks() {
     assert_eq!(said, missing);
 }
 
-/// Each closed list of words, wherever it goes, with the key of its text.
-type Lists = BTreeMap<&'static str, Vec<&'static str>>;
-
-fn lists(words: &'static str, admits: Admits, found: &mut Lists) {
-    match admits {
-        Admits::Value(Form::OneOf(list)) => {
-            found.insert(words, list.to_vec());
+/// What each key and each part admits, with the key of its text.
+fn admitted() -> Vec<(String, Admits)> {
+    let keys = KEYS.iter();
+    let mut all: Vec<(String, Admits)> = keys
+        .map(|key| (format!("admitted.{}", key.name), key.admits))
+        .collect();
+    let mut next = 0;
+    while let Some((_, admits)) = all.get(next).cloned() {
+        next = all.len().min(next.saturating_add(1));
+        match admits {
+            Admits::Each(one) => all.push((one.words.to_owned(), one.admits)),
+            Admits::Table(parts) | Admits::OneOf(parts) | Admits::Tables(parts) => {
+                let inside = parts.iter().map(|part| part.admitted);
+                all.extend(inside.map(|one| (one.words.to_owned(), one.admits)));
+            }
+            Admits::Secret(_) => {
+                let inside = SECRET_FILE.iter().map(|part| part.admitted);
+                all.extend(inside.map(|one| (one.words.to_owned(), one.admits)));
+            }
+            Admits::Value(_) | Admits::File(_) => {}
         }
-        Admits::Each(kind) => lists(kind.words, kind.admits, found),
-        Admits::Table(parts) | Admits::OneOf(parts) | Admits::Tables(parts) => parts
-            .iter()
-            .for_each(|part| lists(part.kind.words, part.kind.admits, found)),
-        Admits::Value(_) | Admits::File(_) | Admits::Secret(_) => {}
     }
+    all
+}
+
+/// Every text that says what is admitted exists, and every one that the catalog has is used.
+#[test]
+fn txt_4_1_everything_that_is_admitted_has_its_words() {
+    let used: BTreeSet<String> = admitted().into_iter().map(|(words, _)| words).collect();
+    let texts = catalog(Language::English).into_iter().map(|(key, _)| key);
+    let written = texts.filter(|key| key.starts_with("admitted.") || key.starts_with("inside."));
+    assert_eq!(used, written.collect());
 }
 
 #[test]
 fn cfg_3_1_the_closed_lists_are_those_of_the_specification() {
-    let mut found = Lists::new();
-    for key in KEYS {
-        lists(key.name, key.admits, &mut found);
-    }
+    let lists = admitted()
+        .into_iter()
+        .filter_map(|(words, admits)| match admits {
+            Admits::Value(Form::OneOf(list)) => Some((words, list.to_vec())),
+            _ => None,
+        });
+    let found: BTreeMap<String, Vec<&str>> = lists.collect();
     let catalog = Catalog::of(Language::English).unwrap();
     for words in ["inside.acting", "inside.role", "inside.format"] {
         let said = catalog.text(words).unwrap().replace(" or ", ", ");

@@ -40,12 +40,12 @@ fn cfg_1_2_the_kinds_and_their_amounts_are_those_of_the_budgets() {
         panic!("it is a table");
     };
     let of_code = kinds.iter().map(|kind| {
-        let Admits::Table(parts) = kind.kind.admits else {
+        let Admits::Table(parts) = kind.admitted.admits else {
             panic!("{}", kind.name);
         };
         let amounts = parts
             .iter()
-            .map(|part| match (part.name, part.kind.admits) {
+            .map(|part| match (part.name, part.admitted.admits) {
                 ("time", Admits::Value(Form::TimeNear(amount)))
                 | ("tokens" | "calls", Admits::Value(Form::Near(amount))) => amount,
                 _ => panic!("{}", part.name),
@@ -91,7 +91,7 @@ fn cfg_1_2_an_amount_goes_from_a_tenth_rounded_up_to_ten_times() {
         assert_eq!(
             said(wrong),
             [format!(
-                "The value of limits.kinds.answer.{name} is not valid. It admits this: Between a tenth and ten times the default value."
+                "The value of limits.kinds.answer.{name} is not valid. It admits this: A time such as \"20m\", or a number of tokens or calls, between a tenth and ten times the default value."
             )],
             "{wrong}"
         );
