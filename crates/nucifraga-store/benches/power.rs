@@ -33,15 +33,17 @@ fn main() -> Outcome<()> {
     power::full::only_the_last_acts(&work)?;
     println!("a full disk takes only the last acts");
     for forgets in Forgets::ALL {
-        let cuts = write(&work, forgets)?;
+        let (calls, cuts) = write(&work, forgets)?;
         let mut faults = Vec::new();
         for cut in &cuts {
             let found = Volume::attach(cut.image.clone(), &work)?;
             faults.extend(fault_of(cut, found.folder()));
             found.close()?;
         }
-        let (calls, count) = (cuts.len(), faults.len());
-        println!("a disk that forgets {forgets:?}: {calls} cuts, {count} faults");
+        let (different, count) = (cuts.len(), faults.len());
+        println!(
+            "a disk that forgets {forgets:?}: {calls} cuts, {different} different, {count} faults"
+        );
         for fault in &faults {
             println!("  {fault}");
         }
@@ -59,8 +61,8 @@ fn main() -> Outcome<()> {
     Ok(fs::remove_dir_all(&work)?)
 }
 
-/// Writes in a new volume, and gives a cut for each call to its disk.
-fn write(work: &Path, forgets: Forgets) -> Outcome<Vec<Cut>> {
+/// Writes in a new volume, whose disk is cut after each call.
+fn write(work: &Path, forgets: Forgets) -> Outcome<(usize, Vec<Cut>)> {
     let volume = Arc::new(Volume::create(work)?);
     let disk = CuttingDisk::new(Arc::clone(&volume), forgets);
     let directory = storage::open(volume.folder(), disk.clone(), storage::RESERVE)?;

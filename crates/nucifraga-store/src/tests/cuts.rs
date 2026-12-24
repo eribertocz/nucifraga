@@ -128,13 +128,20 @@ fn sto_1_4_what_was_confirmed_is_there_after_a_cut_in_any_call() {
     }
 }
 
+/// Also if the disk fails once: then it does not open.
 #[test]
 fn sto_1_4_the_folder_of_the_storage_is_on_disk_when_it_opens() {
-    let scratch = Scratch::new();
-    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-    drop(open_on(&scratch.path().join("storage"), disk.clone()).unwrap());
-    let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-    assert!(found.path().join("storage/format").exists());
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
+        let opened = open_on(&scratch.path().join("storage"), disk.clone()).is_ok();
+        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+        let is_there = found.path().join("storage/format").exists();
+        assert!(is_there || !opened, "{calls} calls");
+        if !disk.failed() {
+            return;
+        }
+    }
 }
 
 /// Starting again deletes and goes on with what was half done, and it may be cut too.

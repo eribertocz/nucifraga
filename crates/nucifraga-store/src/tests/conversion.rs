@@ -61,7 +61,8 @@ fn sto_4_5_an_event_of_an_earlier_version_is_converted_when_read_and_its_bytes_s
     assert_eq!(version.get(), 3);
     assert!(said.object().get("words") == Some(&Json::Text("a".to_owned())));
     assert_eq!(fs::read(&path).unwrap(), stored);
-    let of_another_kind = convert(&conversions(), StreamKind::Work, version, body.clone());
+    let (kind, version) = (StreamKind::Work, event.schema_version);
+    let of_another_kind = convert(&conversions(), kind, version, body.clone());
     assert!(of_another_kind == Ok((version, body)));
 }
 

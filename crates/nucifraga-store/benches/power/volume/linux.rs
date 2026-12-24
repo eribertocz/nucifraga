@@ -6,7 +6,8 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{MEBIBYTES, Outcome, run};
+use super::{MEBIBYTES, run};
+use crate::Outcome;
 
 pub(super) const EXTENSION: &str = "ext4";
 
@@ -37,6 +38,6 @@ pub(super) fn copy(image: &Path, _: &Attached, copy: &Path) -> io::Result<()> {
     fs::copy(image, copy).map(drop)
 }
 
-pub(super) fn detach(_: &Path, folder: &Path) -> Outcome<()> {
+pub(super) fn detach(_: &Path, folder: &Path, _: &Attached) -> Outcome<()> {
     run(Command::new("sudo").arg("umount").arg(folder)).map(drop)
 }

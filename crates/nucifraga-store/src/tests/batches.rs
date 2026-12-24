@@ -220,7 +220,7 @@ fn fmt_3_3_inside_a_batch_each_event_follows_the_one_before_it() {
         text.replace(r#""said":"a""#, r#""said":"x""#),
         text.replace(r#""n":2"#, r#""n":4"#),
         text.replace(r#""n":3"#, r#""n":4"#),
-        text.replace("mission", "watch"),
+        of_another_kind(&text),
         text.replace("},{", "}, {"),
     ] {
         assert_ne!(changed, text);
@@ -228,4 +228,10 @@ fn fmt_3_3_inside_a_batch_each_event_follows_the_one_before_it() {
         let damaged = StoreFailure::Damaged(crate::layout::path(&path));
         assert_eq!(read(&open(scratch.path()).unwrap(), "m1"), Err(damaged));
     }
+}
+
+/// Only the last event, which no other one follows.
+fn of_another_kind(batch: &str) -> String {
+    let (before, after) = batch.rsplit_once("mission").unwrap();
+    format!("{before}watch{after}")
 }

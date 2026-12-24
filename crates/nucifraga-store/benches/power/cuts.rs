@@ -1,5 +1,6 @@
 //! A disk whose power is cut after each call that changes it.
 
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -47,6 +48,7 @@ pub(crate) struct CuttingDisk {
 
 #[derive(Default)]
 struct Seen {
+    calls: usize,
     cuts: Vec<Cut>,
     admitted: [Held; 2],
 }
@@ -65,19 +67,30 @@ impl CuttingDisk {
         self.seen().admitted = admitted;
     }
 
-    pub(crate) fn take_cuts(&self) -> Vec<Cut> {
-        std::mem::take(&mut self.seen().cuts)
+    /// How many calls there were, and the cuts that are not the same as another one.
+    pub(crate) fn take_cuts(&self) -> (usize, Vec<Cut>) {
+        let seen = std::mem::take(&mut *self.seen());
+        (seen.calls, seen.cuts)
     }
 
+    /// Keeps what the disk has received, if it is not the same as in the last cut.
     pub(crate) fn cut(&self, call: &str) -> io::Result<()> {
         let mut seen = self.seen();
-        let number = seen.cuts.len().saturating_add(1);
-        let cut = Cut {
-            call: format!("{number}, {call}"),
-            image: self.volume.copy(number)?,
-            admitted: seen.admitted,
-        };
-        seen.cuts.push(cut);
+        seen.calls = seen.calls.saturating_add(1);
+        let (number, admitted) = (seen.calls, seen.admitted);
+        let image = self.volume.copy(number)?;
+        if let Some(last) = seen.cuts.last()
+            && last.admitted == admitted
+            && fs::read(&last.image)? == fs::read(&image)?
+        {
+            return fs::remove_file(image);
+        }
+        let call = format!("{number}, {call}");
+        seen.cuts.push(Cut {
+            call,
+            image,
+            admitted,
+        });
         Ok(())
     }
 

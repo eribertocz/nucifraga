@@ -61,7 +61,7 @@ impl Volume {
     }
 
     pub(crate) fn close(&self) -> Outcome<()> {
-        system::detach(&self.image, &self.folder)
+        system::detach(&self.image, &self.folder, &self.attached)
     }
 }
 
