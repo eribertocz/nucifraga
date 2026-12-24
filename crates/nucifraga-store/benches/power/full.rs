@@ -56,6 +56,13 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
     let deleted = directory.delete(&storage::stream(OTHER)?);
     deleted.map_err(|failure| format!("{failure:?}"))?;
     keep(Room::LastActs).map_err(|failure| format!("{failure:?}"))?;
+    if volume.folder().join("storage/reserve/space").exists() {
+        return Err("the last acts did not release the reserve".into());
+    }
+    // Now there is room, but it is not for this. That the same event is written as a last act shows why it was refused.
+    if storage::append(&directory, 0, after, Room::Common).is_ok() {
+        return Err("a released reserve took something small that is not of the last acts".into());
+    }
     storage::append(&directory, 0, after, Room::LastActs)?;
     // Until the last acts have no more room either.
     let mut streams = 1;
