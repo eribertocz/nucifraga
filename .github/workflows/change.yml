@@ -1,0 +1,40 @@
+# The rules of a change that are not in its code: branch, commits, files and reviews (CIN-1.4, FLU-1.3). It is apart
+# from `ci.yml` because it also looks again when the description of the change is edited, and that builds nothing else.
+name: Change
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, closed]
+
+permissions: {}
+
+# A new push or a new text cancels the earlier run; closing the change cancels the last one (FLU-1.7).
+concurrency:
+  group: change-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  change:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: tools-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo xtask check change
+        env:
+          CHANGE_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}

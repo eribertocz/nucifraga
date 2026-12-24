@@ -1,0 +1,44 @@
+# No library can leave us alone (TEC-4.5), and what the specification changed first has to reach the code (FLU-1.2): each
+# week, although nobody changes anything. What it finds opens an issue.
+name: Weekly
+
+on:
+  schedule:
+    # Monday, 03:40 UTC.
+    - cron: "40 3 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: weekly
+  cancel-in-progress: true
+
+jobs:
+  libraries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install --locked cargo-deny@0.22.3
+      - id: watch
+        run: cargo xtask watch > findings.txt 2>&1
+      # One issue is open at a time: while nobody closes it, the next week says it there.
+      - if: failure() && steps.watch.outcome == 'failure'
+        run: |
+          title="Weekly: a library to look at, or a difference between the specification and the code"
+          { echo "Found by the weekly run (TEC-4.5):"; echo; cat findings.txt; echo; echo "$RUN"; } > issue.md
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file issue.md
+          else
+            gh issue create --title "$title" --body-file issue.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

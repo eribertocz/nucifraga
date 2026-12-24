@@ -1,0 +1,34 @@
+# Read by `cargo deny`, which `cargo xtask check dependencies` runs.
+
+[graph]
+all-features = true
+
+[advisories]
+# A notice of security or of abandonment stops the change (TEC-4.5).
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+
+[licenses]
+# TEC-4.3. MPL-2.0 is admitted only in tools, and enters with the first tool that needs it.
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# Only what has its hash in Cargo.lock (TEC-4.2).
+unknown-registry = "deny"
+unknown-git = "deny"
