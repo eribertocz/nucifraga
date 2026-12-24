@@ -178,3 +178,29 @@ def continued(look):
         if a=='wrote': yield (('A sees a greater k, deletes it',(top,gone,'ok',False)) if look else ('A calls with an old token',(top,gone,'BAD',True)))
     return explore((1,0,'asleep',False),steps,lambda s:s[2]=='BAD')
 print('grant stream continued, no look      ',continued(False)); print('  looks for a greater <k>, IDN-3.7   ',continued(True))
+
+# feeds built again after a restore (STO-1.12): two open things in the storage and no feed; every start may be cut anywhere
+def rebuild(only_who_listed):
+    # feeds: ((announced, says rebuilt, taken over), ..., the last is that of the running start); pc: 'take','list','ready','dead'
+    def steps(s):
+        feeds,pc,starts=s; me=feeds[-1] if feeds else None
+        put=lambda ann,reb:feeds[:-1]+((ann,reb,0),)
+        if pc=='dead':
+            if starts<4: yield 'start',(feeds+((frozenset(),0,0),),'take',starts+1)
+            return
+        yield 'cut',(feeds,'dead',starts)
+        if pc=='take':
+            old=[i for i,f in enumerate(feeds[:-1]) if not f[2]]
+            if not old: yield 'nothing more to take',(feeds,'ready' if any(f[1] for f in feeds) else 'list',starts); return
+            i=old[0]; f=feeds[i]; rest=f[0]-me[0]
+            if rest: yield 'announces one of it',(put(me[0]|{min(rest)},me[1]),pc,starts)
+            elif not me[1] and (f[1] or not only_who_listed): yield 'repeats rebuilt',(put(me[0],1),pc,starts)
+            else: yield 'taken over',(feeds[:i]+((f[0],f[1],1),)+feeds[i+1:],pc,starts)
+        if pc=='list':
+            rest={1,2}-me[0]
+            if rest: yield 'lists one',(put(me[0]|{min(rest)},me[1]),pc,starts)
+            else: yield 'rebuilt',(put(me[0],1),'ready',starts)
+    return explore(((),'dead',0),steps,lambda s:s[1]=='ready' and s[0][-1][0]!={1,2})
+right,wrong=rebuild(True),rebuild(False)
+print('feeds built again, `rebuilt` first written only by who ended the list:',right); print('  written by whoever takes over:',wrong)
+assert right.startswith('ok') and wrong.startswith('VIOLATION')

@@ -117,7 +117,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-1.2** | Permissions of each person in that server | N, P | with REQ-1.1 | — | `mergus#906` |
 | **REQ-1.4** | Say which metrics a change of a table affects | P | — | — | `mergus#906` |
 | **REQ-1.6** | Administer from the door, not only by command | N, P | 0.20 | REQ-1.2, and FMT-6 published (Nucifraga 0.5) | `mergus#906` |
-| **REQ-1.7** | Try a set of changes without touching anything | N, P | 0.12 | REQ-1.8 on one computer, REQ-1.1 on a server | `mergus#906` |
+| **REQ-1.7** | Try a set of changes without touching anything | N, P | 0.12 | REQ-1.8 on one computer, REQ-1.1 and REQ-1.2 on a server | `mergus#906` |
 | **REQ-1.8** | Let another program in on one computer | N | 0.11 | — | `mergus#906` |
 | **REQ-1.9** | Prove to a guest who is asking | N, P | its 1.2 | — | `mergus#906` |
 | **REQ-1.10** | Correct what its texts say of this module | P | — | — | `mergus#906` |

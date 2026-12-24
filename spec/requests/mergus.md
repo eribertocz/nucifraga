@@ -53,7 +53,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 **Problem.** The door can carry any command (MG-REQ-1433.4), but nothing says that these are open nor with which permission.
 
-**Proposal.** Open `backup`, `backup verify`, `restore-table`, `forget` and `python install` and `remove`, with a fifth permission, `administer`, and the typed word of MG-REQ-1307. Asked by a program, `forget` and `restore-table` demand also the proof of FMT-6, because they cannot be undone. For secrets, an address that opens Mergus's own form: Nucifraga never carries the value. `restore`, `migrate` and `upgrade` are not asked: they belong to the installer.
+**Proposal.** Open `backup`, `backup verify`, `restore-table`, `forget` and `python install` and `remove`, with a permission of its own, `administer`, and the typed word of MG-REQ-1307. Asked by a program, `forget` and `restore-table` demand also the proof of FMT-6, because they cannot be undone. For secrets, an address that opens Mergus's own form: Nucifraga never carries the value. `restore`, `migrate` and `upgrade` are not asked: they belong to the installer.
 
 **Accepted when**
 - Without `administer`, 403.
@@ -64,7 +64,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 ### REQ-1.7 Try a set of changes without touching anything
 
-**Kind** N, P · **Needed for** 0.12 · **Touches** MG-REQ-1208, MG-REQ-1205, MG-REQ-0688, MG-REQ-0134 · **Used by** APR-3.5, EXP-4.5, EXP-4.7, BLD-1.2 · **After** REQ-1.8 on one computer, REQ-1.1 on a server
+**Kind** N, P · **Needed for** 0.12 · **Touches** MG-REQ-1208, MG-REQ-1205, MG-REQ-0688, MG-REQ-0134 · **Used by** APR-3.5, EXP-4.5, EXP-4.7, BLD-1.2 · **After** REQ-1.8 on one computer, REQ-1.1 and REQ-1.2 on a server
 
 **Problem.** The trial that is planned works on the current branch of a folder. Code that an assistant has just written is in no branch, and there is no way to hand it over.
 
@@ -86,7 +86,7 @@ What is said of Mergus was checked against its specification of 2026-12-23. How 
 
 **Problem.** Only the browser that opened Mergus enters. The address and its key are new each time it starts, so another program has nothing stable to use.
 
-**Proposal.** In `mergus ui`, an act "Connect a program" that gives a credential with a name, which survives restarts. The person chooses "only read", "read and try" (REQ-1.7) or "read and act", sees the list and withdraws any. The program finds the present address in a file that only that user can read. The checks of `Host` and `Origin` stay.
+**Proposal.** In `mergus ui`, an act "Connect a program" that gives a credential with a name, which survives restarts. The person chooses "only read" or "read and act", and "read and try" once REQ-1.7 exists, sees the list and withdraws any. The program finds the present address in a file that only that user can read. The checks of `Host` and `Origin` stay.
 
 **Accepted when**
 - Withdrawn, the next request gets 401.
