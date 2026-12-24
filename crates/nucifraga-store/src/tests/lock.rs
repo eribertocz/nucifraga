@@ -12,6 +12,14 @@ const HELD: &str = "NUCIFRAGA_TEST_HOLDS";
 const OPENED: &str = "it is open";
 
 #[test]
+fn sto_1_9_a_lock_that_cannot_be_opened_is_not_one_that_is_held() {
+    let scratch = Scratch::new();
+    std::fs::create_dir(scratch.path().join("lock")).unwrap();
+    let refused = open(scratch.path()).map(drop);
+    assert_eq!(refused, Err(OpenFailure::Unavailable));
+}
+
+#[test]
 fn sto_1_9_a_second_process_is_refused_until_the_first_one_is_killed() {
     if let Some(held) = std::env::var_os(HELD) {
         let _directory = open(Path::new(&held)).unwrap();

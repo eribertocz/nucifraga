@@ -1,6 +1,7 @@
 //! One replica in a directory: whoever has the lock of the system on the file `lock` (STO-1.9).
 
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions};
+use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::OpenFailure;
@@ -17,12 +18,12 @@ impl Lock {
     /// Another one has it, or the disk refuses the file.
     pub(crate) fn take(path: &Path) -> Result<Self, OpenFailure> {
         let mut options = OpenOptions::new();
-        let file = only_ours(options.write(true).create(true).truncate(false)).open(path);
-        let file = file.map_err(|_| OpenFailure::Unavailable)?;
-        match file.try_lock() {
-            Ok(()) => Ok(Self { _file: file }),
-            Err(TryLockError::WouldBlock) => Err(OpenFailure::Locked),
-            Err(TryLockError::Error(_)) => Err(OpenFailure::Unavailable),
+        let opened = only_ours(options.write(true).create(true).truncate(false)).open(path);
+        let locked = opened.and_then(|file| Ok(file.try_lock().map(|()| file)?));
+        match locked {
+            Ok(file) => Ok(Self { _file: file }),
+            Err(held) if held.kind() == ErrorKind::WouldBlock => Err(OpenFailure::Locked),
+            Err(refused) => Err(refused.into()),
         }
     }
 }

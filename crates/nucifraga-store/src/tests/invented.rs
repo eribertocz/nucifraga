@@ -58,6 +58,18 @@ impl Randomness for Chance {
     }
 }
 
+/// It gives bytes only so many times.
+pub(super) struct ChanceFor(pub(super) AtomicU64);
+
+impl Randomness for ChanceFor {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), NoRandomness> {
+        let left = self.0.load(Ordering::Relaxed);
+        self.0
+            .store(left.checked_sub(1).ok_or(NoRandomness)?, Ordering::Relaxed);
+        Chance.fill(bytes)
+    }
+}
+
 pub(super) const RESERVE: usize = 1000;
 
 pub(super) fn open(path: &Path) -> Result<Directory, OpenFailure> {
@@ -65,6 +77,14 @@ pub(super) fn open(path: &Path) -> Result<Directory, OpenFailure> {
 }
 
 pub(super) fn open_on(path: &Path, disk: impl Disk + 'static) -> Result<Directory, OpenFailure> {
+    open_with(path, disk, Chance)
+}
+
+pub(super) fn open_with(
+    path: &Path,
+    disk: impl Disk + 'static,
+    randomness: impl Randomness + 'static,
+) -> Result<Directory, OpenFailure> {
     let settings = Settings {
         path: path.to_owned(),
         replica: Identifier::ours("r1").unwrap(),
@@ -75,7 +95,7 @@ pub(super) fn open_on(path: &Path, disk: impl Disk + 'static) -> Result<Director
         clock: Box::new(FixedClock::at(
             UtcInstant::ours("2026-12-23T10:00:00.000Z").unwrap(),
         )),
-        randomness: Box::new(Chance),
+        randomness: Box::new(randomness),
     };
     Directory::open(settings, outside)
 }

@@ -5,7 +5,8 @@ use std::fs;
 use nucifraga_contracts::Hash;
 use nucifraga_ports::{Room, StoreFailure};
 
-use super::invented::{Scratch, append, open, read, stream, written};
+use super::forgetful::{Fault, ForgetfulDisk};
+use super::invented::{Scratch, append, open, open_on, read, said, stream, written};
 use crate::layout;
 
 fn damaged(path: &str) -> StoreFailure {
@@ -90,5 +91,28 @@ fn sto_4_12_a_hole_names_the_batch_that_should_be_there() {
         fs::remove_file(scratch.path().join(path(missing))).unwrap();
         let directory = open(scratch.path()).unwrap();
         assert_eq!(read(&directory, "m1"), Err(damaged(&path(missing))));
+    }
+}
+
+/// What is not read is not taken for the end of a stream nor for a blob that does not exist.
+#[test]
+fn eng_1_4_what_cannot_be_read_is_never_told_as_less() {
+    let scratch = Scratch::new();
+    let begun = open(scratch.path()).unwrap();
+    written(&begun, "m1", 0, &["a"]);
+    written(&begun, "m1", 1, &["b"]);
+    let name = begun.keep(&stream("m1"), Room::Common, b"a blob").unwrap();
+    drop(begun);
+    for looks in 0.. {
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let directory = open_on(scratch.path(), disk.clone()).unwrap();
+        disk.put(Fault::BlindOnce(looks));
+        let said = said(&directory, "m1");
+        assert!(said == Err(StoreFailure::Unavailable) || said.unwrap() == ["a", "b"]);
+        let blob = directory.blob(&stream("m1"), &name);
+        assert!(blob == Err(StoreFailure::Unavailable) || blob.unwrap().is_some());
+        if !disk.failed() {
+            return;
+        }
     }
 }

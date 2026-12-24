@@ -28,7 +28,7 @@ struct State {
 
 type Names = BTreeMap<PathBuf, Thing>;
 
-/// What goes wrong. Only the calls that change something are counted.
+/// What goes wrong. The calls that change something are counted, and `BlindOnce` counts the others.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Fault {
     None,
@@ -36,6 +36,8 @@ pub(super) enum Fault {
     Cut(usize),
     /// After so many calls one is refused, and the others are not.
     Once(usize, ErrorKind),
+    /// After so many looks at the disk one is refused, and the others are not.
+    BlindOnce(usize),
     /// No file has two names.
     NoLinks,
 }
@@ -156,10 +158,17 @@ impl ForgetfulDisk {
     }
 
     fn look(&self) -> io::Result<()> {
-        match self.state().fault {
-            Fault::Cut(0) => Err(io::Error::other("the power was cut")),
-            _ => Ok(()),
-        }
+        let mut state = self.state();
+        state.fault = match state.fault {
+            Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
+            Fault::BlindOnce(0) => {
+                state.fault = Fault::None;
+                return Err(io::Error::other("the disk is not read"));
+            }
+            Fault::BlindOnce(looks) => Fault::BlindOnce(looks.saturating_sub(1)),
+            fault => fault,
+        };
+        Ok(())
     }
 }
 

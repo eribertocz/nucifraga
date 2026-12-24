@@ -238,22 +238,23 @@ fn sto_1_4_what_a_killed_process_left_is_given_only_once_it_is_on_disk() {
 /// tried again with the space of the last acts, and never writes a thing twice.
 #[test]
 fn eng_1_4_a_call_that_fails_once_loses_nothing_and_confirms_nothing() {
-    for reason in [ErrorKind::Other, ErrorKind::StorageFull] {
-        for calls in 0.. {
-            if !fails_once(calls, reason) {
-                break;
-            }
-        }
+    let faults: [fn(usize) -> Fault; 3] = [
+        |calls| Fault::Once(calls, ErrorKind::Other),
+        |calls| Fault::Once(calls, ErrorKind::StorageFull),
+        Fault::BlindOnce,
+    ];
+    for fault in faults {
+        assert!((0..).any(|calls| !fails_once(fault(calls))));
     }
 }
 
 /// Whether there were so many calls.
-fn fails_once(calls: usize, reason: ErrorKind) -> bool {
+fn fails_once(fault: Fault) -> bool {
     let scratch = Scratch::new();
     drop(open(scratch.path()).unwrap());
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     let directory = open_on(scratch.path(), disk.clone()).unwrap();
-    disk.put(Fault::Once(calls, reason));
+    disk.put(fault);
     let mut held = Held::default();
     for act in ACTS {
         let next = held.after(act);
@@ -271,16 +272,12 @@ fn fails_once(calls: usize, reason: ErrorKind) -> bool {
         // A deletion that began has already taken the stream from everybody.
         assert!(
             [&held, &next].contains(&&found),
-            "{calls} calls, {act:?}: {found:?}"
+            "{fault:?}, {act:?}: {found:?}"
         );
         held = found;
     }
     let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-    check(
-        found.path(),
-        &[held.clone(), held],
-        &format!("{calls} calls, {reason:?}"),
-    );
+    check(found.path(), &[held.clone(), held], &format!("{fault:?}"));
     disk.failed()
 }
 

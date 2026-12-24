@@ -1,11 +1,13 @@
 //! How it begins (STO-1.4, STO-4.6, FMT-3.6, and "On its first start" of the plan).
 
 use std::fs;
+use std::io::ErrorKind;
+use std::sync::atomic::AtomicU64;
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{Scratch, open, open_on, paths, said, written};
-use crate::OpenFailure;
+use super::invented::{ChanceFor, Scratch, open, open_on, open_with, paths, said, written};
 use crate::layout;
+use crate::{Disk, OpenFailure, SystemDisk};
 
 const FIRST: [&str; 4] = ["format", "installation", "lock", "reserve"];
 
@@ -140,4 +142,61 @@ fn fmt_3_6_without_format_and_with_anything_else_it_is_damaged() {
     assert_eq!(open(scratch.path()).map(drop), Err(damaged));
     let letter = fs::read(scratch.path().join("a letter")).unwrap();
     assert_eq!(letter, b"of somebody");
+}
+
+/// What it could not read it does not take for something that is not there.
+#[test]
+fn eng_1_4_a_storage_that_is_not_read_does_not_open_and_does_not_begin_again() {
+    let scratch = Scratch::new();
+    written(&open(scratch.path()).unwrap(), "m1", 0, &["a"]);
+    for looks in 0.. {
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::BlindOnce(looks));
+        let opened = open_on(scratch.path(), disk.clone()).map(drop);
+        assert_eq!(said(&open(scratch.path()).unwrap(), "m1").unwrap(), ["a"]);
+        if !disk.failed() {
+            return;
+        }
+        assert_eq!(opened, Err(OpenFailure::Unavailable), "{looks} looks");
+    }
+}
+
+#[test]
+fn eng_1_4_the_disk_says_what_the_system_refuses() {
+    let scratch = Scratch::new();
+    let [there, missing] = ["there", "not/there"].map(|name| scratch.path().join(name));
+    fs::write(&there, "a").unwrap();
+    let disk = SystemDisk;
+    let refused = [
+        disk.create(&missing, b"a").map(drop),
+        disk.link(&there, &missing),
+        disk.remove(&missing),
+        disk.make_folder(&missing),
+        disk.remove_folder(&missing),
+        disk.flush_folder(&missing),
+        disk.names(&missing).map(drop),
+        disk.read(&missing).map(drop),
+        disk.length(&missing).map(drop),
+    ];
+    for answer in refused {
+        assert_eq!(answer.unwrap_err().kind(), ErrorKind::NotFound);
+    }
+    let taken = disk.create(&there, b"b").map(drop).unwrap_err();
+    assert_eq!(taken.kind(), ErrorKind::AlreadyExists);
+}
+
+#[test]
+fn eng_1_4_without_random_bytes_it_does_not_open_and_leaves_nothing_half_done() {
+    for times in 0.. {
+        let scratch = Scratch::new();
+        let randomness = ChanceFor(AtomicU64::new(times));
+        let opened = open_with(scratch.path(), SystemDisk, randomness).map(drop);
+        let left = paths(scratch.path());
+        assert!(!left.iter().any(|path| path.contains(".tmp-")), "{left:?}");
+        if opened.is_ok() {
+            assert_eq!(left, FIRST);
+            return;
+        }
+        assert_eq!(opened, Err(OpenFailure::Unavailable), "{times} times");
+        assert!(!left.contains(&"reserve".to_owned()));
+    }
 }
