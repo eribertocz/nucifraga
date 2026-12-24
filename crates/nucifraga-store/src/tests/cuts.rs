@@ -8,8 +8,13 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, append, events, known, open, open_on, paths, said, stream};
-use crate::Directory;
+use super::invented::{Scratch, append, events, known, open_on, paths, said, stream};
+use crate::{Directory, OpenFailure};
+
+/// Nobody cuts the power of this one, so it flushes nothing: a true flush is most of what these tests would take.
+fn open(storage: &Path) -> Result<Directory, OpenFailure> {
+    open_on(storage, ForgetfulDisk::over(storage, Fault::None))
+}
 
 const IDS: [&str; 2] = ["m1", "m2"];
 const BLOB: &[u8] = b"a long text";
