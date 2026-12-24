@@ -105,7 +105,7 @@ jobs:
       # One run says what fails in each of them, and not only in the first.
       fail-fast: false
       matrix:
-        system: [windows-2025]
+        system: [ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
     steps:
       # Windows gives the files with the same bytes as the others.
       - run: git config --global core.autocrlf false
@@ -118,34 +118,55 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: measure-tmp-${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       # The tests of the notices and the licenses run on every Linux.
       - if: runner.os == 'Linux'
         run: cargo install --locked cargo-deny@0.22.3
-      # Windows keeps its folder for what passes on a slow disk, where each flush of the storage takes long (CIN-1.6). This
-      # one is beside the repository. The other systems do not read `TMP`.
+      # Windows keeps its folder for what passes on a slow disk, where the storage takes long to flush (CIN-1.6). This one is
+      # on the disk of the repository. The other systems do not read `TMP`.
       - run: cargo xtask check lints tests libraries
         env:
           TMP: ${{ runner.temp }}
       # Here because each system promises for its own file system, and the machines of macOS are few (STO-1.4). The bench is
-      # in no other check: it mounts disks.
+      # in no other check: it mounts disks. Windows takes the longest, and does it at the same time in `power`.
+      - if: matrix.system != 'windows-2025'
+        run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
+      - if: matrix.system != 'windows-2025'
+        run: cargo bench --locked --package nucifraga-store --bench power
+
+  # What `platforms` leaves out in Windows, beside it (CIN-1.6).
+  power:
+    needs: linux
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: power-windows-2025-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
       - run: cargo bench --locked --package nucifraga-store --bench power
-        env:
-          TMP: ${{ runner.temp }}
 
   # The one that the host asks for before merging: it passes only if every other one passed, or had nothing to build.
   ci:
-    needs: [text, host, linux, platforms]
+    needs: [text, host, linux, platforms, power]
     if: always() && github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
       - run: |
-          case "$TEXT $HOST $BUILDS $LINUX $PLATFORMS" in
-            "success success true success success") ;;
-            "success success false skipped skipped") ;;
+          case "$TEXT $HOST $BUILDS $LINUX $PLATFORMS $POWER" in
+            "success success true success success success") ;;
+            "success success false skipped skipped skipped") ;;
             *) exit 1 ;;
           esac
         env:
@@ -154,3 +175,4 @@ jobs:
           BUILDS: ${{ needs.text.outputs.builds }}
           LINUX: ${{ needs.linux.result }}
           PLATFORMS: ${{ needs.platforms.result }}
+          POWER: ${{ needs.power.result }}
