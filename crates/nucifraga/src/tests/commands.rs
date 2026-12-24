@@ -1,0 +1,181 @@
+use std::ffi::OsString;
+
+use nucifraga_contracts::Shape;
+use nucifraga_contracts::types::report_1::Report;
+
+use super::folder::{Folder, REQUIRED, with};
+use super::specification::{page, quoted, section};
+use crate::Ended;
+use crate::texts::Language;
+
+fn run(arguments: &[&str]) -> Ended {
+    let arguments: Vec<OsString> = arguments.iter().map(OsString::from).collect();
+    crate::run(&arguments, Language::English).unwrap()
+}
+
+/// The same with `--json`, read as its contract says.
+fn report(arguments: &[&str]) -> Report {
+    let ended = run(&[arguments, &["--json"]].concat());
+    let report = Report::read(ended.said.as_bytes()).unwrap();
+    assert_eq!(report.exit_code.get(), i64::from(ended.exit));
+    report
+}
+
+const FORM: &str = "nucifraga check --config <file> [--json]";
+
+/// The versions of TXT-4.2, as the page writes them: names, then their version.
+fn later() -> Vec<(String, String)> {
+    let page = page("spec/reference/texts.md");
+    let rule = section(&page, "- **TXT-4.2.** ", "\n");
+    let (_, list) = rule.split_once("`NUC_DEL_COMMAND_LATER`: ").unwrap();
+    let list = list.replace(". And ", "; ");
+    let mut later = Vec::new();
+    for group in list.trim_end_matches('.').split("; ") {
+        let (names, version) = group.rsplit_once(", ").unwrap();
+        for name in quoted(names) {
+            later.push((name.to_owned(), version.to_owned()));
+        }
+    }
+    later
+}
+
+#[test]
+fn txt_4_2_each_command_of_later_is_refused_naming_its_version() {
+    let later = later();
+    assert_eq!(later.len(), 13);
+    for (command, version) in later {
+        let words: Vec<&str> = command.split(' ').collect();
+        let ended = run(&words);
+        assert_eq!(ended.exit, 2);
+        assert_eq!(
+            ended.said,
+            format!(
+                "NUC_DEL_COMMAND_LATER {command} is not in this version, 0.1.0. Nothing was done. It comes in version {version}.\n"
+            )
+        );
+        let report = report(&words);
+        let known = command.split(" --").next().unwrap();
+        assert_eq!(report.command.as_str(), known);
+        assert_eq!(report.findings.items()[0].about.as_str(), "");
+    }
+    let more = ["check", "--config", "a.toml", "--connections"];
+    assert!(run(&more).said.contains("It comes in version 0.2."));
+    assert!(
+        run(&["enroll", "--link", "--config", "a"])
+            .said
+            .contains("version 0.3.")
+    );
+}
+
+#[test]
+fn del_2_3_a_command_outside_the_list_is_refused() {
+    for (words, command, near) in [
+        (&["chek"][..], "chek", "Did you mean check? "),
+        (&["enrol"], "enrol", "Did you mean enroll? "),
+        (&["export", "all"], "export", ""),
+        (&["audit"], "audit", ""),
+        (&["--json"], "--json", ""),
+        (&[""], "", ""),
+    ] {
+        let ended = run(words);
+        assert_eq!(ended.exit, 2);
+        assert_eq!(
+            ended.said,
+            format!(
+                "NUC_DEL_COMMAND The command {command} does not exist. Nothing was done. {near}These are the commands: check.\n"
+            )
+        );
+        assert_eq!(report(&["chek"]).command.as_str(), "unknown");
+    }
+}
+
+#[test]
+fn del_2_3_a_command_that_is_badly_written_shows_its_form() {
+    for words in [
+        &["check"][..],
+        &["check", "--config"],
+        &["check", "a.toml"],
+        &["check", "--config=a.toml"],
+        &["check", "--config", "a", "--config", "b"],
+        &["check", "--config", "a", "b"],
+        &["check", "--config", "a", "--json", "--json"],
+        &["check", "--other", "--config", "a"],
+        &["check", "--config", "--other"],
+        &["check", "--config", "--json"],
+    ] {
+        let ended = run(words);
+        assert_eq!(ended.exit, 2, "{words:?}");
+        let said = "The command check is not written that way. Nothing was done.";
+        if words.contains(&"--json") {
+            assert!(ended.said.starts_with('{'));
+        } else {
+            let expected = format!("NUC_DEL_COMMAND {said} Write it like this: {FORM}.\n");
+            assert_eq!(ended.said, expected);
+        }
+    }
+}
+
+#[test]
+fn del_2_3_without_a_command_it_shows_the_commands() {
+    let ended = run(&[]);
+    assert_eq!(ended.exit, 2);
+    let said = "No command was given. Nothing was done. These are the commands: check.";
+    assert_eq!(ended.said, format!("NUC_DEL_COMMAND {said}\n"));
+}
+
+#[test]
+fn del_2_3_the_texts_are_in_the_language_of_the_configuration() {
+    let folder = Folder::new();
+    let said = |configuration: &str, system: Language| {
+        let file = folder.configured(configuration);
+        let arguments = ["check".into(), "--config".into(), file.into_os_string()];
+        crate::run(&arguments, system).unwrap().said
+    };
+    let spanish = "La configuración está bien. No se inició nada.\n";
+    let english = "The configuration is right. Nothing was started.\n";
+    let of = |language: &str| with("", &format!("language = \"{language}\""));
+    assert!(said(&of("es"), Language::English).ends_with(spanish));
+    assert!(said(&of("en"), Language::Spanish).ends_with(english));
+    assert!(said(REQUIRED, Language::Spanish).ends_with(spanish));
+    assert!(said(&of("fr"), Language::Spanish).contains("El valor de language no es válido."));
+    assert!(said("=", Language::Spanish).contains("en la línea 1."));
+}
+
+#[test]
+fn txt_1_5_what_is_very_long_or_has_signs_of_control_still_gives_a_valid_report() {
+    let folder = Folder::new();
+    let long = "a\u{1b}\u{7f}".repeat(3_334);
+    assert!(long.chars().count() > 10_000);
+    let command = report(&[&long]);
+    let path = report(&["check", "--config", &long]);
+    let named = with(
+        "",
+        &format!("{} = 1", toml::Value::String("a\u{1b}".repeat(5_000))),
+    );
+    let file = folder.configured(&named);
+    let key = report(&["check", "--config", file.to_str().unwrap()]);
+    for (report, about) in [(command, 0), (path, 100), (key, 100)] {
+        let finding = &report.findings.items()[0];
+        assert_eq!(finding.about.as_str().chars().count(), about);
+        assert!(
+            finding.message.as_str().contains("aU+001B") && finding.message.as_str().contains('…')
+        );
+        assert!(!finding.message.as_str().contains(char::is_control));
+    }
+}
+
+#[test]
+fn txt_1_1_the_report_of_check_has_its_notes_and_its_end() {
+    let folder = Folder::new();
+    let file = folder.configured(REQUIRED);
+    let report = report(&["check", "--config", file.to_str().unwrap()]);
+    assert_eq!(report.command.as_str(), "check");
+    assert_eq!(report.version.as_str(), env!("CARGO_PKG_VERSION"));
+    assert_eq!(report.exit_code.get(), 0);
+    assert!(report.findings.items().is_empty());
+    let last = report.notes.items().last().unwrap();
+    assert_eq!(
+        last.as_str(),
+        "The configuration is right. Nothing was started."
+    );
+}
