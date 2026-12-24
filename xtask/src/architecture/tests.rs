@@ -282,3 +282,20 @@ fn arc_2_1_an_order_with_another_shape_is_said_with_its_file() {
         "{problem}"
     );
 }
+
+#[test]
+fn arc_2_3_a_library_that_only_the_tests_use_may_be_named_by_two_crates() {
+    let tests = "[dev-dependencies]\nproptest = \"=1.12.0\"";
+    let crates = [("nucifraga-contracts", tests), ("nucifraga-store", tests)];
+    assert!(check(&crates, &[]).is_empty());
+
+    let delivered = "jiff = \"=1.1.1\"";
+    let of_tests = "[dev-dependencies]\njiff = \"=1.1.1\"";
+    assert!(
+        check(
+            &[("nucifraga-store", delivered), ("nucifraga", of_tests)],
+            &[]
+        )
+        .is_empty()
+    );
+}

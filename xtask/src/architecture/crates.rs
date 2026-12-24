@@ -1,4 +1,4 @@
-//! Who depends on whom (ARC-2.1) and who names each library (ARC-2.3).
+//! Who depends on whom (ARC-2.1) and who names each library that is delivered (ARC-2.3).
 
 use std::collections::BTreeMap;
 
@@ -27,7 +27,14 @@ pub(crate) struct Dependency {
     /// Where it comes from. A crate of this repository has none.
     pub(crate) source: Option<String>,
     pub(crate) req: String,
-    pub(crate) kind: Option<String>,
+    kind: Option<String>,
+}
+
+impl Dependency {
+    /// Whether nothing of it is delivered: only the tests of the crate use it.
+    pub(crate) fn is_only_for_tests(&self) -> bool {
+        self.kind.as_deref() == Some("dev")
+    }
 }
 
 /// What Cargo builds of a crate.
@@ -82,7 +89,7 @@ pub(crate) fn check_crates(order: &Order, members: &[Member], sources: &[Source]
         for dependency in member
             .dependencies
             .iter()
-            .filter(|one| one.source.is_some())
+            .filter(|one| one.source.is_some() && !one.is_only_for_tests())
         {
             let library = dependency.name.as_str();
             let shared = order.shared.iter().find(|one| one.library == library);

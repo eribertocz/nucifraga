@@ -62,7 +62,7 @@ fn check_member(member: &Member, list: &BTreeMap<String, Allowed>) -> Vec<Findin
         .filter(|one| one.source.is_some())
     {
         let name = &dependency.name;
-        let of_tests = dependency.kind.as_deref() == Some("dev");
+        let of_tests = dependency.is_only_for_tests();
         let (rule, reason) = match list.get(name) {
             None => (
                 RULE,
@@ -121,7 +121,7 @@ fn closed_list(technology: &str) -> BTreeMap<String, Allowed> {
     list
 }
 
-/// Those that depend on one person are used in one single crate, whatever the order of the crates admits (TEC-4.5).
+/// Those that depend on one person are used in one single crate, also if only its tests use them, whatever the order of the crates admits (TEC-4.5).
 pub(crate) fn check_single_crate(technology: &str, members: &[Member]) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cells in rows(section(technology, "- **TEC-4.5.**")).skip(1) {

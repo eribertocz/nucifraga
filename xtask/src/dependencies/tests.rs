@@ -451,3 +451,23 @@ fn eng_2_2_the_notices_are_those_of_what_is_delivered() {
         "{notices}"
     );
 }
+
+#[test]
+fn arc_2_3_a_library_of_tests_that_depends_on_one_person_stays_in_one_crate() {
+    let technology = this_repository()
+        .read("spec/engineering/technology.md")
+        .unwrap();
+    let uses = |library: &str| format!("[dev-dependencies]\n{library} = \"=1.0.0\"");
+    let two = |library: &str| {
+        members(&[
+            ("nucifraga-a", &uses(library)),
+            ("nucifraga-b", &uses(library)),
+        ])
+    };
+    let findings = check_single_crate(&technology, &two("jsonschema"));
+    assert_one(
+        &findings,
+        &["TEC-4.5", "jsonschema", "nucifraga-a, nucifraga-b"],
+    );
+    assert!(check_single_crate(&technology, &two("proptest")).is_empty());
+}
