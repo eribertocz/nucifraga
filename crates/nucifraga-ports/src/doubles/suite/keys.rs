@@ -117,7 +117,18 @@ pub(super) fn destroyed(store: &dyn Store) -> Result<(), Broken> {
         let name = store.keep(stream, who, "b")?;
         equal(&name.is_none(), &(answer == Answer::KeyDestroyed), promise)?;
     }
-    Ok(())
+    without_its_stream(&store)
+}
+
+/// A key does not go with the stream that it closed, so it is still there to be destroyed with that of the person.
+fn without_its_stream(store: &Tried<'_>) -> Result<(), Broken> {
+    let who = Who::Thing("d4", "thing");
+    store.append("deleted-before", 0, who, &["a"])?;
+    store.delete("deleted-before")?;
+    store.destroy("d4", None)?;
+    let answer = store.append("deleted-before", 0, who, &["b"])?;
+    let promise = "the key of a person takes those of their things, also without a stream";
+    equal(&answer, &Answer::KeyDestroyed, promise)
 }
 
 /// It takes its place all the same: whoever writes later comes late too.

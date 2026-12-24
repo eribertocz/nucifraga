@@ -51,8 +51,10 @@ pub(super) fn form(pattern: &str) -> Option<String> {
 
 /// The major number that a pattern of versions admits.
 pub(super) fn release(pattern: &str) -> Option<u64> {
-    let major = pattern.strip_prefix('^')?.strip_suffix(RELEASE)?;
-    major.parse().ok()
+    let written = pattern.strip_prefix('^')?.strip_suffix(RELEASE)?;
+    let major: u64 = written.parse().ok()?;
+    // `01` and `+1` are the same number, and other patterns.
+    (major.to_string() == written).then_some(major)
 }
 
 pub(super) fn shared(field: &str) -> Option<&'static str> {

@@ -166,6 +166,21 @@ fn con_1_4_what_admits_less_needs_a_major_version() {
             r#"{"oneOf": [{"items": {"enum": ["a", "b"]}}, {}]}"#,
             "/oneOf/0",
         ),
+        (
+            r#"{"oneOf": [{"type": "null"}, {"enum": ["b"]}]}"#,
+            r#"{"oneOf": [{"type": "null"}, {"enum": ["b", null]}]}"#,
+            "/oneOf/1/enum/null",
+        ),
+        (
+            r#"{"$defs": {"two": {"maximum": 1}}}"#,
+            r#"{"$defs": {"two": {"maximum": 2}}}"#,
+            "/$defs/two",
+        ),
+        (
+            r#"{"additionalProperties": false, "patternProperties": {"^t": {}}}"#,
+            r#"{"additionalProperties": false, "patternProperties": {"^t": {}}, "properties": {"two": {"type": "integer"}}}"#,
+            "/properties/two",
+        ),
         (r#"{"$schema": "a"}"#, r#"{"$schema": "b"}"#, "/$schema"),
     ] {
         let place = format!("`/properties/one{place}`");

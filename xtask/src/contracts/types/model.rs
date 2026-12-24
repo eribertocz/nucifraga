@@ -94,7 +94,7 @@ impl Model {
         };
         match (model.named(), model.versions()) {
             (None, None) => {}
-            (Some(name), Some(major)) if name == model.contract && major == model.major => {}
+            (Some(name), Some(Some(major))) if name == model.contract && major == model.major => {}
             _ => {
                 let reason = format!(
                     "its `contract` and its `contract_version` say {}, version {}, as its file (CON-1.1)",
@@ -118,17 +118,16 @@ impl Model {
         }
     }
 
-    /// The major number of the versions that its documents may say. One that says it in another way has none that exists.
-    fn versions(&self) -> Option<u64> {
+    /// The major number of the versions that its documents may say. Inside there is none if they say it in another way.
+    fn versions(&self) -> Option<Option<u64>> {
         let field = self.field("contract_version")?;
-        let major = match &field.form {
+        Some(match &field.form {
             Form::Text {
                 pattern: Some(pattern),
                 ..
             } if field.presence == Presence::Required => super::names::release(pattern),
             _ => None,
-        };
-        Some(major.unwrap_or(0))
+        })
     }
 
     fn field(&self, name: &str) -> Option<&Field> {

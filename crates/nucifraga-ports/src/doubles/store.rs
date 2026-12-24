@@ -22,7 +22,9 @@ pub struct MemoryStore<C> {
 #[derive(Default)]
 struct Everything {
     streams: BTreeMap<StreamName, Stream>,
-    /// The keys of things: one of these is never made again.
+    /// The keys of things that were made. A key stays when its stream is deleted.
+    made: BTreeSet<PersonalKey>,
+    /// The keys of things that were destroyed: one of these is never made again.
     destroyed: BTreeSet<PersonalKey>,
     space: Space,
 }
@@ -38,6 +40,11 @@ enum Space {
     #[default]
     Enough,
     OnlyForLastActs,
+}
+
+enum Key {
+    InUse,
+    Destroyed,
 }
 
 impl<C> MemoryStore<C> {
@@ -69,8 +76,16 @@ impl Everything {
         }
     }
 
-    fn is_over(&self, owner: &Owner) -> bool {
-        matches!(owner, Owner::Person(key) if self.destroyed.contains(key))
+    /// Takes the key of an owner, and makes it the first time.
+    fn take_key(&mut self, owner: &Owner) -> Key {
+        match owner {
+            Owner::Person(key) if self.destroyed.contains(key) => return Key::Destroyed,
+            Owner::Person(key) if key.thing.is_some() => {
+                self.made.insert(key.clone());
+            }
+            _ => {}
+        }
+        Key::InUse
     }
 }
 
@@ -87,7 +102,7 @@ impl<C: Clock> Store for MemoryStore<C> {
         is_admitted(batch)?;
         let mut kept = self.kept();
         kept.has_room(batch.room)?;
-        if kept.is_over(&batch.owner) {
+        if let Key::Destroyed = kept.take_key(&batch.owner) {
             return Ok(Appended::KeyDestroyed);
         }
         let stream = kept.streams.entry(batch.stream.clone()).or_default();
@@ -119,7 +134,7 @@ impl<C: Clock> Store for MemoryStore<C> {
     fn keep(&self, blob: Blob<'_>) -> Result<Kept, StoreFailure> {
         let mut kept = self.kept();
         kept.has_room(blob.room)?;
-        if kept.is_over(blob.owner) {
+        if let Key::Destroyed = kept.take_key(blob.owner) {
             return Ok(Kept::KeyDestroyed);
         }
         let name = name_of(blob);
@@ -143,23 +158,25 @@ impl<C: Clock> Store for MemoryStore<C> {
 
     fn destroy(&self, key: &PersonalKey) -> Result<(), StoreFailure> {
         let mut kept = self.kept();
-        let mut destroyed = BTreeSet::from([key.clone()]);
         for stream in kept.streams.values_mut() {
             for (owner, event) in &mut stream.events {
-                if let Some(own) = closed_by(owner, key) {
+                if is_closed_by(owner, key) {
                     event.body = Content::Destroyed;
-                    destroyed.insert(own.clone());
                 }
             }
             for (owner, content) in stream.blobs.values_mut() {
-                if let Some(own) = closed_by(owner, key) {
+                if is_closed_by(owner, key) {
                     *content = Content::Destroyed;
-                    destroyed.insert(own.clone());
                 }
             }
         }
-        destroyed.retain(|key| key.thing.is_some());
-        kept.destroyed.append(&mut destroyed);
+        if key.thing.is_some() {
+            kept.destroyed.insert(key.clone());
+        } else {
+            let made = kept.made.iter().filter(|made| made.person == key.person);
+            let mut made: BTreeSet<PersonalKey> = made.cloned().collect();
+            kept.destroyed.append(&mut made);
+        }
         Ok(())
     }
 }
@@ -191,13 +208,10 @@ fn name_of(blob: Blob<'_>) -> Hash {
     Hash::of_bytes(&[owner.as_bytes(), b"\n", blob.content].concat())
 }
 
-/// The key of this owner, if destroying the other one takes it: it is the same, or that of the person closes it.
-fn closed_by<'a>(owner: &'a Owner, key: &PersonalKey) -> Option<&'a PersonalKey> {
+/// By its own key, or by that of the person, which closes those of their things.
+fn is_closed_by(owner: &Owner, key: &PersonalKey) -> bool {
     match owner {
-        Owner::Nobody | Owner::Company => None,
-        Owner::Person(own) => {
-            let is_taken = own == key || (own.person == key.person && key.thing.is_none());
-            is_taken.then_some(own)
-        }
+        Owner::Nobody | Owner::Company => false,
+        Owner::Person(own) => own == key || (own.person == key.person && key.thing.is_none()),
     }
 }
