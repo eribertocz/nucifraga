@@ -13,7 +13,7 @@ shows them first. One that is needed and is not here, in a sketch or in a rule i
 - **TXT-1.2.** What is between braces is filled by the program and never translated, but {admitted} and {reason}, which have their own texts. A path in braces is one that the person wrote, or one inside the storage, relative to it; no other is shown (ERR-1.4). A value that was written in the configuration is never repeated, only its key (which is what is on the left of the `=`, whatever somebody wrote there), **with these exceptions**, which only who operates the computer sees, in a command or in the log: `server.address`, the address and port where it listens, and `storage.path`. An answer of HTTP never has them. {undo} and {keep} are the whole order of STO-4.10, with its `--config`, ready to be copied.
 - **TXT-1.3.** In Spanish the person is addressed as `usted`, as in `ornis`, and nobody is blamed. No technical word where there is a common one. No exclamation, no apology and no promise.
 - **TXT-1.4.** The key is stable; the text may improve. `tools/texts.py` fails if a language, a part or a word between braces is missing, or if a code of a version has no text.
-- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number, `U+001B`. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
+- **TXT-1.5.** **What fills the braces.** A value of more than 100 characters keeps the first 60 and the last 39 with `…` between them, and a control character is written as its number, `U+001B`. In a name of a file that is not text, each byte that is not is written as `%FF`. With every value at its longest, no text passes the 500 characters that a report admits. {commands}, {admitted} and the paths inside the storage are never cut. `about` is cut in the same way, except a path inside the storage. {date} is `2026-12-23 10:00 UTC`. {size} and {limit} have one decimal and KiB, MiB or GiB, with a comma in Spanish: `1,5 GiB`. {near} is the most alike by letters; when there is none alike, the sentence that has it is left out.
 
 ## TXT-2 Errors of 0.1
 
@@ -106,11 +106,14 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | not_done | They are not shown, so that the list is not too long. | No se muestran para no alargar la lista. |
 | | next | Use another backup. | Use otra copia de seguridad. |
 | `NUC_STO_DAMAGED`, while backing up | happened | What had to be copied is damaged: {path}. | Lo que había que copiar está dañado: {path}. |
-| | not_done | The backup was not made, and what had been written of it was deleted. The data was not touched. | No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron. |
+| | not_done | The backup was not made. The data was not touched. | No se hizo la copia. Los datos no se tocaron. |
 | | next | Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage. | Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage. |
 | `NUC_STO_DAMAGED`, backing up, essential | happened | A file without which no backup would serve is damaged: {path}. | Está dañado un archivo sin el que ninguna copia serviría: {path}. |
-| | not_done | The backup was not made, and what had been written of it was deleted. The data was not touched. | No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron. |
+| | not_done | The backup was not made. The data was not touched. | No se hizo la copia. Los datos no se tocaron. |
 | | next | Keep the earlier backups, and restore the last one that verifies. | Conserve las copias anteriores, y restaure la última que pase la verificación. |
+| `NUC_STO_DAMAGED`, more, backing up | happened | There are {count} more like these. | Hay {count} más como estos. |
+| | not_done | They are not shown, so that the list is not too long. | No se muestran para no alargar la lista. |
+| | next | Keep the earlier backups. First solve the ones shown, and try again. | Conserve las copias anteriores. Resuelva primero los que se muestran, e inténtelo de nuevo. |
 | `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Write in storage.key the path of the file with which the data was written. Without it, nobody can open them. | Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
@@ -150,9 +153,21 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_UNAVAILABLE`, full | happened | There is no space left on the disk of {path}. | No queda espacio en el disco de {path}. |
 | | not_done | What was not confirmed as saved was not saved. | Lo que no se confirmó como guardado no se guardó. |
 | | next | Free space there. Do not delete anything inside that folder. | Libere espacio en ese disco. No borre nada dentro de esa carpeta. |
+| `NUC_STO_UNAVAILABLE`, backing up | happened | What had to be copied cannot be read: {path}. | Lo que había que copiar no se puede leer: {path}. |
+| | not_done | The backup was not made. The data was not touched. | No se hizo la copia. Los datos no se tocaron. |
+| | next | Check that the disk is connected and that this account may read it, and try again. If it can no longer be read, --with-damage copies the rest and notes it. | Compruebe que el disco está conectado y que esta cuenta puede leerlo, e inténtelo de nuevo. Si ya no se puede leer, --with-damage copia lo demás y lo anota. |
+| `NUC_STO_UNAVAILABLE`, backing up, essential | happened | Something without which no backup would serve cannot be read: {path}. | No se puede leer algo sin lo que ninguna copia serviría: {path}. |
+| | not_done | The backup was not made. The data was not touched. | No se hizo la copia. Los datos no se tocaron. |
+| | next | Keep the earlier backups. Check that the disk is connected and that this account may read it, and try again. | Conserve las copias anteriores. Compruebe que el disco está conectado y que esta cuenta puede leerlo, e inténtelo de nuevo. |
 | `NUC_STO_UNAVAILABLE`, backup full | happened | There is no space for the backup in {path}. | No hay espacio para la copia de seguridad en {path}. |
-| | not_done | It was not made, and what had been written of it was deleted. | No se hizo, y se borró lo que se había escrito de ella. |
+| | not_done | The backup was not made. The data was not touched. | No se hizo la copia. Los datos no se tocaron. |
 | | next | Free space there or use another disk, and try again. | Libere espacio ahí o use otro disco, e inténtelo de nuevo. |
+| `NUC_STO_UNAVAILABLE`, restore cut | happened | The disk of {path} refused something, and the restore was left half done. | El disco de {path} rechazó algo, y la restauración quedó a medias. |
+| | not_done | It was not finished. What was being put in place is complete. | No se terminó. Lo que se estaba poniendo en su lugar está completo. |
+| | next | Check the disk, and that nothing inside that folder is open or mounted. Then start Nucifraga, which finishes it, or repeat the same order. Do not delete anything there. | Compruebe el disco, y que nada dentro de esa carpeta esté abierto o montado. Después inicie Nucifraga, que la termina, o repita la misma orden. No borre nada ahí. |
+| `NUC_STO_UNAVAILABLE`, restore cut, apart | happened | The disk of {path} refused something, and the restore was left half done there. | El disco de {path} rechazó algo, y la restauración quedó a medias ahí. |
+| | not_done | What is in that folder does not serve yet. The data in use was not touched. | Lo que hay en esa carpeta todavía no sirve. Los datos en uso no se tocaron. |
+| | next | Check the disk and repeat the same order, which finishes it, or give another folder. | Compruebe el disco y repita la misma orden, que la termina, o indique otra carpeta. |
 | `NUC_STO_UNAVAILABLE`, kind of disk | happened | The format of the disk of {path} does not serve for the data of Nucifraga. | El formato del disco de {path} no sirve para los datos de Nucifraga. |
 | | not_done | Nothing was started or touched. | No se inició ni se tocó nada. |
 | | next | Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT and FAT32, do not serve. | Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exFAT y FAT32, no sirven. |
@@ -194,6 +209,8 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `keys.change.done` | The data opens now with the new key. Before starting, write in the configuration, in storage.key, the path of the new file. | Los datos se abren ahora con la clave nueva. Antes de iniciar, escriba en la configuración, en storage.key, la ruta del archivo nuevo. |
 | `keys.change.keep` | Do not delete or replace the old file: the backups made with it need it. | No borre ni reemplace el archivo anterior: las copias de seguridad hechas con él lo necesitan. |
 | `backup.done` | The backup is complete: {path}, {size}. | La copia de seguridad está completa: {path}, {size}. |
+| `backup.left` | Part of what was written could not be deleted: {path}. Before deleting it by hand, check the destination with nucifraga verify-backup: it may hold a good backup. | No se pudo borrar parte de lo que se había escrito: {path}. Antes de borrarlo a mano, compruebe el destino con nucifraga verify-backup: puede tener una copia buena. |
+| `backup.not-copied` | This is not of Nucifraga and was not copied: {path}. | Esto no es de Nucifraga y no se copió: {path}. |
 | `backup.key` | It does not include storage.key. Keep that one apart. | No incluye storage.key. Guárdela aparte. |
 | `backup.with-damage` | It was copied as it is, also what is damaged. Damaged items: {count}. | Se copió como está, también lo dañado. Elementos dañados: {count}. |
 | `verify.ok` | The backup of {date} is complete and unaltered. | La copia de seguridad del {date} está completa y sin alteraciones. |
@@ -202,6 +219,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `notes.more` | There are {count} more like these. | Hay {count} más como estos. |
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
 | `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}. | Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}. |
+| `restore.kept-unknown` | What there was before is kept in {path}, but the disk does not let all of it be read. Check the disk first. To go back: {undo}. Only if what was restored is right: {keep}, which deletes what there was for ever. | Lo que había antes se conserva en {path}, pero el disco no deja leerlo todo. Compruebe primero el disco. Para volver atrás: {undo}. Solo si lo restaurado es correcto: {keep}, que borra para siempre lo que había. |
 | `restore.undone` | What there was before the restore is back. | Volvió lo que había antes de la restauración. |
 | `restore.undone-damaged` | This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed. | Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado. |
 | `restore.accepted` | The restored state stays, and the one before was deleted. | Queda lo restaurado, y se borró lo anterior. |
