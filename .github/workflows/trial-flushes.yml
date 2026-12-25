@@ -4,7 +4,7 @@ name: Trial of the flushes
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, closed]
 
 permissions: {}
 
@@ -17,7 +17,7 @@ env:
 
 jobs:
   flushes:
-    if: github.head_ref == 'issue-69-a-million-objects'
+    if: github.event.action != 'closed' && github.head_ref == 'issue-69-a-million-objects'
     runs-on: ${{ matrix.system }}
     timeout-minutes: 20
     permissions:
@@ -31,18 +31,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          Get-PhysicalDisk | Format-Table FriendlyName, MediaType, BusType, Size
-          Get-Volume | Format-Table DriveLetter, FileSystem, Size
-          Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, AntivirusEnabled
-      - if: runner.os == 'macOS'
-        continue-on-error: true
-        run: |
-          sysctl -n machdep.cpu.brand_string hw.ncpu
-          diskutil info /
       - run: cargo bench --locked --package nucifraga-store --bench flushes --no-run
-      - shell: bash
-        run: cargo bench --locked --package nucifraga-store --bench flushes -- 2000 "$RUNNER_TEMP/flushes"
+      - run: cargo bench --locked --package nucifraga-store --bench flushes -- 2000 invented
+      # Which disk it was. It goes last, so that the trial is done although one of these is not there.
+      - if: runner.os == 'Windows'
+        run: Get-PhysicalDisk
+      - if: runner.os == 'Windows'
+        run: Get-MpComputerStatus
+      - if: runner.os == 'macOS'
+        run: diskutil info /
