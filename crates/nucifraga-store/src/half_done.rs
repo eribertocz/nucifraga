@@ -283,6 +283,7 @@ pub(crate) fn discard_unfinished(files: &Files) -> io::Result<()> {
         return Ok(());
     }
     remove_whole(&*files.disk, &files.at(RESTORING))?;
+    // Each folder is flushed after each step (STO-4.10).
     files.disk.flush_folder(&files.storage)
 }
 

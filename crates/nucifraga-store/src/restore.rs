@@ -201,6 +201,7 @@ fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<(
     discard_unfinished(files)?;
     files.disk.make_folder(&files.at(RESTORING))?;
     let brought = copy(files, source, checked).and_then(|()| {
+        // Every folder is on disk before `complete` says so (STO-4.10).
         files.disk.flush_folder(&files.storage)?;
         let paths = checked.index.files.items().iter();
         let firsts = paths.map(|file| file.path.as_str().split('/').next().unwrap_or_default());
