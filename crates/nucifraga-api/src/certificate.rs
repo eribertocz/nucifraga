@@ -6,8 +6,9 @@ use std::sync::Arc;
 use rustls::crypto::aws_lc_rs::default_provider;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::server::ParsedCertificate;
 use rustls::version::{TLS12, TLS13};
-use rustls::{Error, ServerConfig};
+use rustls::{CertificateError, Error, ServerConfig};
 use tokio_rustls::TlsAcceptor;
 
 /// A certificate with its key, ready to be used.
@@ -35,7 +36,7 @@ impl Certificate {
             .collect::<Result<_, _>>()
             .map_err(|_| CertificateFault::Certificate)?;
         let key = PrivateKeyDer::from_pem_slice(key).map_err(|_| CertificateFault::Key)?;
-        if certificates.is_empty() {
+        if certificates.is_empty() || certificates.iter().any(is_broken) {
             return Err(CertificateFault::Certificate);
         }
         // The suites of the library are all modern: those of TLS 1.2 have forward secrecy and authenticated encryption.
@@ -50,6 +51,16 @@ impl Certificate {
         settings.alpn_protocols = vec![b"http/1.1".to_vec()];
         Ok(Self(TlsAcceptor::from(Arc::new(settings))))
     }
+}
+
+/// The library looks only at the first one, and whoever connects would refuse the others. One of an old form that the library
+/// does not use, as that of some authorities, is not broken.
+fn is_broken(certificate: &CertificateDer<'_>) -> bool {
+    let read = ParsedCertificate::try_from(certificate);
+    matches!(
+        read,
+        Err(Error::InvalidCertificate(CertificateError::BadEncoding))
+    )
 }
 
 /// It holds a key, so it is not printed (ENG-1.13).

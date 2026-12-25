@@ -3,6 +3,7 @@
 use std::io::{self, ErrorKind};
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use hyper::server::conn::http1;
@@ -17,12 +18,12 @@ use tokio::time::{sleep, timeout};
 
 use crate::Door;
 use crate::pace::{Pace, Paced};
-use crate::receive::{LONGEST_HEAD, MOST_HEADS, receive};
+use crate::receive::{LONGEST_HEAD, MOST_HEADS, Unanswered, and_close, receive};
 use crate::routes::routes;
 
 /// The most at once (THR-4.5), so that they never take the files that the storage needs. The others wait for a place in the
 /// queue of the system.
-const MOST_CONNECTIONS: usize = 500;
+pub const MOST_CONNECTIONS: usize = 500;
 
 /// To agree on the encryption.
 const LONGEST_AGREEMENT: Duration = Duration::from_secs(10);
@@ -46,35 +47,45 @@ pub enum Phase {
     Ending,
 }
 
-/// Serves whoever connects until it has to end. Then nobody else is let in, what was being answered ends, and what has not
-/// ended after `LONGEST_END` is cut.
-pub async fn serve(listener: TcpListener, door: Door, stop: watch::Receiver<Phase>) {
-    serve_at_most(MOST_CONNECTIONS, listener, door, stop).await;
+/// The door while it serves.
+pub(crate) struct Served {
+    pub(crate) door: Door,
+    /// Whether every place is taken. Then each answer is the last one of its connection, so that nobody keeps a place by
+    /// asking without end.
+    pub(crate) is_full: AtomicBool,
 }
 
-pub(crate) async fn serve_at_most(
-    most: usize,
-    listener: TcpListener,
-    door: Door,
-    mut stop: watch::Receiver<Phase>,
-) {
-    let door = Arc::new(door);
+impl Served {
+    pub(crate) fn new(door: Door) -> Self {
+        Self {
+            door,
+            is_full: false.into(),
+        }
+    }
+}
+
+/// Serves whoever connects until it has to end. Then nobody else is let in, what was being answered ends, and what has not
+/// ended after `LONGEST_END` is cut.
+pub async fn serve(listener: TcpListener, door: Door, mut stop: watch::Receiver<Phase>) {
+    let door = Arc::new(Served::new(door));
     let mut connections = JoinSet::new();
     let stopping = stop.clone();
     loop {
+        let is_full = connections.len() >= door.door.places;
+        door.is_full.store(is_full, Ordering::Relaxed);
         tokio::select! {
             biased;
             () = stopped(&mut stop) => break,
             // The places of those that ended are free again.
             Some(_) = connections.join_next() => {}
-            accepted = listener.accept(), if connections.len() < most => match accepted {
+            accepted = listener.accept(), if !is_full => match accepted {
                 Ok((stream, _)) => {
                     connections.spawn(connection(stream, Arc::clone(&door), stopping.clone()));
                 }
                 // Whoever was coming has gone.
                 Err(refused) if is_of_whoever_connects(&refused) => {}
                 Err(_) => {
-                    (door.crowded)();
+                    (door.door.crowded)();
                     sleep(PAUSE).await;
                 }
             },
@@ -97,11 +108,15 @@ async fn stopped(stop: &mut watch::Receiver<Phase>) {
 }
 
 /// One connection, from its beginning to its end.
-pub(crate) async fn connection<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<Phase>)
+pub(crate) async fn connection<S>(stream: S, door: Arc<Served>, mut stop: watch::Receiver<Phase>)
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
-    let certificate = door.certificate.as_ref().map(|one| one.borrow().clone());
+    let certificate = door
+        .door
+        .certificate
+        .as_ref()
+        .map(|one| one.borrow().clone());
     let Some(certificate) = certificate else {
         return requests(stream, door, stop).await;
     };
@@ -116,7 +131,7 @@ where
 }
 
 /// The requests of a connection, one after the other.
-async fn requests<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<Phase>)
+async fn requests<S>(stream: S, door: Arc<Served>, mut stop: watch::Receiver<Phase>)
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
@@ -128,7 +143,12 @@ where
     let routes = TowerToHyperService::new(routes(Arc::clone(&door)));
     let service = service_fn(async |request| {
         let _answers = pace.answers();
-        receive(&door, &routes, request).await
+        let answer = receive(&door.door, &routes, request).await?;
+        Ok::<_, Unanswered>(if door.is_full.load(Ordering::Relaxed) {
+            and_close(answer)
+        } else {
+            answer
+        })
     });
     let connection = http1::Builder::new()
         // The limits of time are those of `Pace`.
@@ -136,6 +156,8 @@ where
         .max_headers(MOST_HEADS)
         .max_header_size(LONGEST_HEAD)
         .max_buf_size(LARGEST_BUFFER)
+        // Whoever has nothing else to send may still wait for the answer.
+        .half_close(true)
         .serve_connection(TokioIo::new(stream), service);
     let mut connection = pin!(connection);
     tokio::select! {

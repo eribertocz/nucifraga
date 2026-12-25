@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::header::{ACCEPT_LANGUAGE, CONNECTION};
+use axum::http::header::{ACCEPT_LANGUAGE, CONNECTION, HOST};
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Request, Response, StatusCode, Uri};
+use axum::http::{HeaderName, HeaderValue, Request, Response, StatusCode, Version};
 use hyper::body::{Body as _, Incoming};
 use hyper::service::Service;
 use hyper_util::service::TowerToHyperService;
@@ -36,7 +36,7 @@ pub(crate) const LONGEST_HEAD: usize = LARGEST_HEADS + LONGEST_ADDRESS + 256;
 pub const LARGEST_BODY: u64 = 1 << 20;
 const LONGEST_BODY: Duration = Duration::from_secs(30);
 
-const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
+pub(crate) const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
 /// There is no answer, and the connection is closed: the body was cut, and nobody waits for one, or the program cannot answer.
 #[derive(Debug)]
@@ -60,7 +60,7 @@ pub(crate) async fn receive(
     routes: &TowerToHyperService<Router>,
     request: Request<Incoming>,
 ) -> Result<Response<Body>, Unanswered> {
-    if let Some(refused) = refused(request.uri(), request.headers()) {
+    if let Some(refused) = refused(&request) {
         return Ok(only(refused));
     }
     let (head, mut body) = request.into_parts();
@@ -105,7 +105,8 @@ async fn answered(
 }
 
 /// Why it is refused before there is a request (API-1.8).
-fn refused(address: &Uri, heads: &HeaderMap) -> Option<StatusCode> {
+fn refused(request: &Request<Incoming>) -> Option<StatusCode> {
+    let (address, heads) = (request.uri(), request.headers());
     // `: ` and the end of the line.
     let around = 4_usize;
     let sizes = heads.iter().map(|(name, value)| {
@@ -116,6 +117,8 @@ fn refused(address: &Uri, heads: &HeaderMap) -> Option<StatusCode> {
         Some(StatusCode::URI_TOO_LONG)
     } else if sizes.sum::<usize>() > LARGEST_HEADS {
         Some(StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE)
+    } else if request.version() == Version::HTTP_11 && heads.get_all(HOST).iter().count() != 1 {
+        Some(StatusCode::BAD_REQUEST)
     } else {
         None
     }
@@ -166,8 +169,8 @@ fn identifier(randomness: &dyn Randomness) -> Option<Identifier> {
     Identifier::as_it_came(digits).ok()
 }
 
-/// What is left of the request is not read, so another one cannot follow it.
-fn and_close(mut answer: Response<Body>) -> Response<Body> {
+/// No other request follows this one in its connection.
+pub(crate) fn and_close(mut answer: Response<Body>) -> Response<Body> {
     let close = HeaderValue::from_static("close");
     answer.headers_mut().insert(CONNECTION, close);
     answer

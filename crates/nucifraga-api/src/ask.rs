@@ -8,10 +8,14 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::crypto::aws_lc_rs::default_provider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, Error, SignatureScheme};
-use tokio::io::{self, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{
+    self, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader,
+};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
+
+use crate::receive::REQUEST_ID;
 
 /// It leaves time, of the 5 seconds that a check of health has, to begin and to end the program.
 const LONGEST: Duration = Duration::from_secs(4);
@@ -38,19 +42,36 @@ pub enum Asked {
 
 /// Asks for `/readyz`, in less than 5 seconds. `name` is that of the service, with its port if it has one.
 pub async fn ask(service: SocketAddr, name: &str, encryption: Encryption) -> Asked {
-    match timeout(LONGEST, state(service, name, encryption)).await {
-        Ok(Ok(state)) if state == READY => Asked::Ready,
-        Ok(Ok(state)) if state.starts_with(b"HTTP/1.1 ") => Asked::NotReady,
-        _ => Asked::Nothing,
+    let answered = timeout(LONGEST, head(service, name, encryption)).await;
+    match answered
+        .ok()
+        .and_then(Result::ok)
+        .as_deref()
+        .and_then(state)
+    {
+        Some("200") => Asked::Ready,
+        Some(_) => Asked::NotReady,
+        None => Asked::Nothing,
     }
 }
 
-const READY: [u8; 12] = *b"HTTP/1.1 200";
+/// The state of an answer of Nucifraga. Another program that has its port does not put the number of the request.
+fn state(head: &str) -> Option<&str> {
+    let mut lines = head.split("\r\n");
+    let state = lines.next()?.strip_prefix("HTTP/1.1 ")?.split(' ').next()?;
+    let mut names = lines.filter_map(|line| line.split(':').next());
+    names
+        .any(|name| name.eq_ignore_ascii_case(REQUEST_ID.as_str()))
+        .then_some(state)
+}
 
-async fn state(service: SocketAddr, name: &str, encryption: Encryption) -> io::Result<[u8; 12]> {
+/// What the heads of an answer may take: those of ours are far fewer.
+const LARGEST_ANSWER: u64 = 8 * 1024;
+
+async fn head(service: SocketAddr, name: &str, encryption: Encryption) -> io::Result<String> {
     let stream = TcpStream::connect(service).await?;
     if encryption == Encryption::None {
-        return first_line(stream, name).await;
+        return exchange(stream, name).await;
     }
     let settings = ClientConfig::builder_with_provider(Arc::new(default_provider()))
         .with_safe_default_protocol_versions()
@@ -62,23 +83,25 @@ async fn state(service: SocketAddr, name: &str, encryption: Encryption) -> io::R
     let host = ServerName::try_from(host.to_owned());
     let host = host.unwrap_or_else(|_| ServerName::from(service.ip()));
     let connector = TlsConnector::from(Arc::new(settings));
-    first_line(connector.connect(host, stream).await?, name).await
+    exchange(connector.connect(host, stream).await?, name).await
 }
 
-/// The beginning of the answer: nothing else of it is believed, nor read.
-async fn first_line(
-    mut stream: impl AsyncRead + AsyncWrite + Unpin,
-    name: &str,
-) -> io::Result<[u8; 12]> {
+/// Asks, and gives the heads of the answer.
+async fn exchange(stream: impl AsyncRead + AsyncWrite + Unpin, name: &str) -> io::Result<String> {
+    let mut stream = BufReader::new(stream).take(LARGEST_ANSWER);
     let request = format!("GET /readyz HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n");
-    stream.write_all(request.as_bytes()).await?;
-    stream.flush().await?;
-    let mut state = [0; 12];
-    stream.read_exact(&mut state).await?;
-    Ok(state)
+    stream.get_mut().write_all(request.as_bytes()).await?;
+    stream.get_mut().flush().await?;
+    let mut head = String::new();
+    while !head.ends_with("\r\n\r\n") {
+        if stream.read_line(&mut head).await? == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+    }
+    Ok(head)
 }
 
-/// Admits whatever certificate there is, because it sends nothing and believes only the state: it is the only exception to
+/// Admits whatever certificate there is, because it sends nothing and believes only the state and whose it is: it is the only exception to
 /// THR-4.2.
 #[derive(Debug)]
 struct AnyCertificate;

@@ -4,6 +4,8 @@
 
 mod crowd;
 mod log;
+mod places;
+mod queue;
 mod readiness;
 mod renewal;
 mod signals;
@@ -17,7 +19,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nucifraga_api::{Door, Phase, serve as serve_door};
+use nucifraga_api::{Door, MOST_CONNECTIONS, Phase, serve as serve_door};
 use nucifraga_contracts::{Code, Identifier};
 use nucifraga_ports::Randomness;
 use nucifraga_store::{OpenFailure, Opened, SystemRandomness, Taken};
@@ -34,6 +36,7 @@ use crate::configuration::{Examined, LISTEN_PORT, Listening, Storage, examine};
 use crate::storage;
 use crate::texts::{Language, Value};
 use crowd::Crowd;
+use queue::Queue;
 use readiness::StorageTrials;
 use renewal::Renewal;
 use signals::{Reload, Stop};
@@ -43,25 +46,32 @@ use wording::Wording;
 /// What an opening of the storage that a stop finds half done has to end. If it does not, the next start goes on from there.
 const LONGEST_OPENING: Duration = Duration::from_secs(5);
 
+/// What whoever reads the log has, when it ends, to read what is left of it.
+const LONGEST_LOG: Duration = Duration::from_secs(2);
+
 /// Serves until somebody stops it, and gives the code of exit. All that it says goes to the log.
 ///
 /// # Errors
 ///
 /// There is no log to say anything.
 pub fn serve(configuration: &Path, system: Language) -> Result<u8, Broken> {
-    let replica = begin_log(system)?;
+    let (replica, log) = begin_log(system)?;
+    let ended = work(configuration, system, replica);
+    let exit = ended.unwrap_or_else(|reason| {
+        tell_broken(&reason);
+        1
+    });
+    log.finish(LONGEST_LOG);
+    Ok(exit)
+}
+
+fn work(configuration: &Path, system: Language, replica: Identifier) -> Result<u8, Broken> {
     let runtime = Builder::new_multi_thread().enable_all().build();
-    let Ok(runtime) = runtime else {
-        tell_broken(&Broken::System);
-        return Ok(1);
-    };
+    let runtime = runtime.map_err(|_| Broken::System)?;
     let ended = runtime.block_on(run(configuration, system, replica));
     // A call to a disk that does not answer would be waited for without an end.
     runtime.shutdown_background();
-    Ok(ended.unwrap_or_else(|reason| {
-        tell_broken(&reason);
-        1
-    }))
+    ended
 }
 
 /// The answer to a `serve` that was badly written, which also goes to the log (OPS-1.3).
@@ -70,20 +80,23 @@ pub fn serve(configuration: &Path, system: Language) -> Result<u8, Broken> {
 ///
 /// Those of `serve`.
 pub fn refuse(answer: &Answer, system: Language) -> Result<u8, Broken> {
-    begin_log(system)?;
+    let (_, log) = begin_log(system)?;
     Voice::of(system)?.faults(answer.faults());
+    log.finish(LONGEST_LOG);
     Ok(answer.exit())
 }
 
 /// From now on what is said goes to the standard output, in the name of this replica, and also that something failed inside.
-fn begin_log(system: Language) -> Result<Identifier, Broken> {
+fn begin_log(system: Language) -> Result<(Identifier, Arc<Queue>), Broken> {
     let replica = replica(&SystemRandomness).ok_or(Broken::System)?;
     let clock = SystemClock::new().ok_or(Broken::System)?;
-    let voice = Voice::of(system)?;
-    log::begin(Box::new(clock), &replica)?;
+    let [voice, counts] = [Voice::of(system)?, Voice::of(system)?];
+    let log = log::begin(Box::new(clock), &replica, move |lost| {
+        counts.lost_lines(lost)
+    })?;
     // What the library says of a failure may hold what it was doing (ENG-1.13).
     std::panic::set_hook(Box::new(move |_| voice.faults(&broken().into())));
-    Ok(replica)
+    Ok((replica, log))
 }
 
 /// A new name each time that it starts.
@@ -132,6 +145,8 @@ struct Service {
 struct Prepared {
     renewal: Option<Renewal>,
     storage: Taken,
+    /// How many connections there are files for.
+    places: usize,
     listener: TcpListener,
 }
 
@@ -151,26 +166,22 @@ impl Service {
         let storage = examined.storage()?;
         let listening = examined.listening()?;
         let (path, address) = (storage.path.clone(), listening.address.clone());
-        let preparing = prepare(listening, storage, self.replica);
+        let preparing = prepare(listening, storage, self.replica.clone());
         let Some(prepared) = until(stop, preparing).await else {
             return Ok(());
         };
         let Prepared {
             renewal,
             storage,
+            places,
             listener,
         } = prepared?;
+        if places < MOST_CONNECTIONS {
+            self.voice.few_files(places);
+        }
+        let voice = Arc::clone(&self.voice);
         let trials = Arc::new(StorageTrials::new(Arc::clone(&self.voice), &path, &address));
-        let door = Door {
-            certificate: renewal.as_ref().map(Renewal::certificate),
-            readiness: Arc::clone(&trials) as Arc<_>,
-            texts: Arc::new(self.wording),
-            crowded: {
-                let crowd = Crowd::new(Arc::clone(&self.voice));
-                Box::new(move || crowd.refused())
-            },
-            randomness: Box::new(SystemRandomness),
-        };
+        let door = self.door(places, renewal.as_ref(), Arc::clone(&trials));
         let (end, ending) = watch::channel(Phase::Serving);
         let is_new = storage.is_new();
         let mut running = Running {
@@ -179,15 +190,14 @@ impl Service {
             door: tokio::spawn(serve_door(listener, door, ending)),
             opening: spawn_blocking(move || storage.open()),
         };
-        let voice = &self.voice;
         let serving = async {
-            running.open(voice, &path).await?;
+            running.open(&voice, &path).await?;
             if is_new {
                 voice.note("serve.first", &[]);
             }
             voice.ready(&address);
             tokio::select! {
-                never = renewal::renew(renewal, reload, voice) => match never {},
+                never = renewal::renew(renewal, reload, &voice) => match never {},
                 // It ends only when it is asked to.
                 _ = &mut running.door => Err(Faults::from(broken())),
             }
@@ -195,6 +205,18 @@ impl Service {
         let ended = until(stop, serving).await.unwrap_or(Ok(()));
         running.end().await;
         ended
+    }
+
+    fn door(self, places: usize, renewal: Option<&Renewal>, trials: Arc<StorageTrials>) -> Door {
+        let crowd = Crowd::new(self.voice);
+        Door {
+            certificate: renewal.map(Renewal::certificate),
+            places,
+            readiness: trials,
+            texts: Arc::new(self.wording),
+            crowded: Box::new(move || crowd.refused()),
+            randomness: Box::new(SystemRandomness),
+        }
     }
 }
 
@@ -236,6 +258,7 @@ async fn prepare(
         Ok::<_, Fault>((renewal, storage::take(storage, replica)?))
     });
     let (renewal, storage) = taking.await.map_err(|_| broken())??;
+    let places = places::places(place);
     let listener = TcpListener::bind(place).await.map_err(|_| {
         let [address, port] = [place.ip().to_string(), place.port().to_string()].map(Value::Whole);
         let values = vec![("address", address), ("port", port)];
@@ -244,6 +267,7 @@ async fn prepare(
     Ok(Prepared {
         renewal,
         storage,
+        places,
         listener,
     })
 }

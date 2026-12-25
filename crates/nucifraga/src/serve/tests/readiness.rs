@@ -126,13 +126,14 @@ async fn ops_1_2_a_disk_that_does_not_answer_is_not_ready_and_is_asked_once() {
         assert!(!ready);
         assert_eq!(since.elapsed().as_secs(), passed);
     }
+    // It ends well, but late: it has failed, also for whoever asks now.
     release.send(()).unwrap();
-    assert!(is_ready(&trials).await);
-    assert_eq!(asked.load(Ordering::Relaxed), 1);
-    // What a trial said when it ended is not worth more because nobody looked at it.
-    advance(FIVE).await;
-    drop(release);
     assert!(!is_ready(&trials).await);
+    assert_eq!(asked.load(Ordering::Relaxed), 1);
+    // The next one answers at once.
+    release.send(()).unwrap();
+    advance(FIVE).await;
+    assert!(is_ready(&trials).await);
     assert_eq!(asked.load(Ordering::Relaxed), 2);
 }
 

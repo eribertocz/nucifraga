@@ -43,7 +43,14 @@ async fn ops_1_2_nobody_or_somebody_else_is_no_answer() {
     drop(closed);
     let nobody = ask(address, "a", Encryption::None).await;
     assert_eq!(nobody, Asked::Nothing);
-    for said in ["", "SSH-2.0-a\r\n and more", "HTTP/1.1"] {
+    for said in [
+        "",
+        "SSH-2.0-a\r\n and more",
+        "HTTP/1.1",
+        "HTTP/1.1 200 OK\r\nX-Request-Id: a\r\n",
+        "HTTP/1.1 200 OK\r\n\r\n",
+        "HTTP/1.1 503 a\r\nother: x-request-id\r\n\r\nx-request-id: a",
+    ] {
         let (listener, address) = listener().await;
         tokio::spawn(async move {
             let (mut stream, _) = listener.accept().await.unwrap();
@@ -64,5 +71,24 @@ async fn ops_1_2_a_service_that_hangs_is_no_answer_in_its_five_seconds() {
         let since = Instant::now();
         assert_eq!(ask(address, "a", encryption).await, Asked::Nothing);
         assert!(since.elapsed().as_secs() < 5);
+    }
+}
+
+#[tokio::test]
+async fn ops_1_2_only_the_state_200_is_ready() {
+    for (state, expected) in [
+        ("200", Asked::Ready),
+        ("2000", Asked::NotReady),
+        ("20", Asked::NotReady),
+        ("204", Asked::NotReady),
+    ] {
+        let (listener, address) = listener().await;
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            assert!(stream.read(&mut [0; 60]).await.unwrap() > 0);
+            let said = format!("HTTP/1.1 {state} a\r\nX-Request-Id: a\r\n\r\n");
+            stream.write_all(said.as_bytes()).await.unwrap();
+        });
+        assert_eq!(ask(address, "a", Encryption::None).await, expected);
     }
 }

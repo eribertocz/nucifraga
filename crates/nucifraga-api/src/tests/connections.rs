@@ -11,7 +11,7 @@ use tokio::sync::{Semaphore, watch};
 use tokio::time::Instant;
 
 use super::invented::{Answer, Client, door, get};
-use crate::connections::{LONGEST_END, serve_at_most};
+use crate::connections::LONGEST_END;
 use crate::{Door, Phase, Readiness, serve};
 
 /// It answers when somebody gives it a permit.
@@ -61,6 +61,19 @@ async fn ops_1_2_a_connection_without_a_request_ends_at_once_when_it_stops() {
     assert_eq!(since.elapsed(), Duration::ZERO);
 }
 
+/// It has nothing else to send, and still waits.
+#[tokio::test(start_paused = true)]
+async fn api_1_8_whoever_closes_only_its_side_has_its_answer() {
+    let (door, gate) = slow();
+    let mut client = Client::of(door);
+    client.send(&get("/readyz")).await;
+    client.stream.shutdown().await.unwrap();
+    tokio::task::yield_now().await;
+    gate.add_permits(1);
+    assert_eq!(client.answer().await.state, 200);
+    assert!(client.is_closed().await);
+}
+
 /// A route that never ends does not prevent the service from ending.
 #[tokio::test(start_paused = true)]
 async fn ops_1_2_what_does_not_end_in_its_time_is_cut() {
@@ -92,31 +105,40 @@ async fn ops_1_2_once_it_stops_nobody_else_is_let_in() {
     assert!(TcpStream::connect(address).await.is_err());
 }
 
+/// The first one has its place and asks without end; the second one says nothing. Nobody else fits until the first is answered.
 #[tokio::test]
-async fn eng_1_6_beyond_the_most_at_once_the_others_wait_for_a_place() {
+async fn eng_1_6_with_every_place_taken_nobody_keeps_one_by_asking_without_end() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let (_stop, stopping) = watch::channel(Phase::Serving);
-    tokio::spawn(serve_at_most(2, listener, door(), stopping));
-    let ask = async |stream: &mut TcpStream| {
-        let request = get("/healthz");
-        stream.write_all(request.as_bytes()).await.unwrap();
+    let door = Door {
+        places: 2,
+        ..door()
     };
-    let mut streams = Vec::new();
-    for _ in 0..3 {
-        let mut stream = TcpStream::connect(address).await.unwrap();
-        ask(&mut stream).await;
-        streams.push(stream);
-    }
-    let mut third = streams.pop().unwrap();
+    tokio::spawn(serve(listener, door, stopping));
+    let request = get("/healthz");
+    let mut first = TcpStream::connect(address).await.unwrap();
     for _ in 0..10 {
-        for stream in &mut streams {
-            assert_eq!(Answer::read(stream).await.unwrap().state, 200);
-            ask(stream).await;
-        }
+        first.write_all(request.as_bytes()).await.unwrap();
+        let answer = Answer::read(&mut first).await.unwrap();
+        assert_eq!(answer.head("connection"), None);
     }
+    let mut second = TcpStream::connect(address).await.unwrap();
+    second.write_all(request.as_bytes()).await.unwrap();
+    // It took the last place, so it is answered and has to go.
+    let answer = Answer::read(&mut second).await.unwrap();
+    assert_eq!(answer.head("connection"), Some("close"));
+    let _silent = TcpStream::connect(address).await.unwrap();
+    let mut third = TcpStream::connect(address).await.unwrap();
+    third.write_all(request.as_bytes()).await.unwrap();
     let nothing = third.try_read(&mut [0]).unwrap_err();
     assert_eq!(nothing.kind(), ErrorKind::WouldBlock);
-    drop(streams.pop());
+    loop {
+        first.write_all(request.as_bytes()).await.unwrap();
+        let answer = Answer::read(&mut first).await.unwrap();
+        if answer.head("connection") == Some("close") {
+            break;
+        }
+    }
     assert_eq!(Answer::read(&mut third).await.unwrap().state, 200);
 }

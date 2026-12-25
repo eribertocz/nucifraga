@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use nucifraga_contracts::Code;
 
-use crate::Door;
+use crate::connections::Served;
 
 /// The code of an error. `receive` writes its answer, which is the same for every route.
 struct Refused(Code);
@@ -24,7 +24,7 @@ impl IntoResponse for Refused {
 
 /// With `any`, because another method is the same as an address that does not exist, and the library would say with `Allow`
 /// that it does.
-pub(crate) fn routes(door: Arc<Door>) -> Router {
+pub(crate) fn routes(door: Arc<Served>) -> Router {
     Router::new()
         .route("/healthz", any(healthz))
         .route("/readyz", any(readyz))
@@ -39,9 +39,9 @@ async fn healthz(method: Method) -> Result<StatusCode, Refused> {
 }
 
 /// Whether it can serve.
-async fn readyz(State(door): State<Arc<Door>>, method: Method) -> Result<StatusCode, Refused> {
+async fn readyz(State(door): State<Arc<Served>>, method: Method) -> Result<StatusCode, Refused> {
     only_get(&method)?;
-    Ok(if door.readiness.is_ready().await {
+    Ok(if door.door.readiness.is_ready().await {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE

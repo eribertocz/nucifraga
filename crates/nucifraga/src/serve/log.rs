@@ -1,6 +1,8 @@
 //! The lines of the log: each one is an object of JSON with the fields of OPS-2.3, and none else.
 
 use std::io::Write;
+use std::sync::Arc;
+use std::thread::Builder;
 
 use nucifraga_contracts::{Identifier, Json, Object};
 use nucifraga_ports::Clock;
@@ -11,6 +13,7 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::registry::{LookupSpan, Registry};
 
+use super::queue::Queue;
 use crate::broken::Broken;
 
 /// What an event or a span may bring. The others are always there, and are put here.
@@ -20,28 +23,41 @@ const FIELDS: [&str; 4] = ["code", "message", "request_id", "trace_id"];
 pub(super) struct Lines<W> {
     pub(super) clock: Box<dyn Clock>,
     pub(super) replica: String,
-    /// Receives each line whole, with its end.
+    /// Receives each line whole, with its end. Whoever says something waits for it.
     pub(super) write: W,
 }
 
-/// Sends the log of the whole process to the standard output.
+/// Sends the log of the whole process to the standard output, which a thread of its own writes. `tell` says how many lines were
+/// lost.
 ///
 /// # Errors
 ///
-/// Somebody receives it already.
-pub(super) fn begin(clock: Box<dyn Clock>, replica: &Identifier) -> Result<(), Broken> {
+/// Somebody receives it already, or the system gives no thread.
+pub(super) fn begin(
+    clock: Box<dyn Clock>,
+    replica: &Identifier,
+    tell: impl Fn(usize) + Send + 'static,
+) -> Result<Arc<Queue>, Broken> {
+    let queue = Arc::new(Queue::new());
+    let said = Arc::clone(&queue);
     let lines = Lines {
         clock,
         replica: replica.as_str().to_owned(),
-        // Whoever reads the log may go away, and the service goes on without it: there is nobody else to tell.
-        write: |line: &str| {
-            let mut screen = std::io::stdout().lock();
-            let written = screen.write_all(line.as_bytes());
-            written.and_then(|()| screen.flush()).unwrap_or_default();
-        },
+        write: move |line: &str| said.push(line),
     };
     let log = Registry::default().with(lines);
-    tracing::subscriber::set_global_default(log).map_err(|_| Broken::Log)
+    tracing::subscriber::set_global_default(log).map_err(|_| Broken::Log)?;
+    let written = Arc::clone(&queue);
+    let writer = Builder::new().spawn(move || written.write(write, tell));
+    writer.map_err(|_| Broken::System)?;
+    Ok(queue)
+}
+
+/// Whoever reads the log may go away, and the service goes on without it: there is nobody else to tell.
+fn write(line: &str) {
+    let mut screen = std::io::stdout().lock();
+    let written = screen.write_all(line.as_bytes());
+    written.and_then(|()| screen.flush()).unwrap_or_default();
 }
 
 impl<S, W> Layer<S> for Lines<W>

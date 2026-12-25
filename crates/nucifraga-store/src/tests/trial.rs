@@ -1,6 +1,9 @@
 //! What the service asks of the storage besides keeping: to take it before opening it, and whether it can be written now.
 
+use std::fs;
 use std::io::ErrorKind;
+#[cfg(unix)]
+use std::path::Path;
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{Chance, RESERVE, Scratch, clock, key, open, open_on, paths};
@@ -30,9 +33,9 @@ fn sto_1_9_a_storage_that_is_taken_is_of_nobody_else_before_it_is_open() {
     assert_eq!(take(&scratch).map(drop), Err(OpenFailure::Locked));
     // One that does not open is given back.
     let strange = scratch.path().join("of somebody");
-    std::fs::write(&strange, "").unwrap();
+    fs::write(&strange, "").unwrap();
     assert!(taken.open().is_err());
-    std::fs::remove_file(&strange).unwrap();
+    fs::remove_file(&strange).unwrap();
     let taken = take(&scratch).unwrap();
     assert!(taken.is_new());
     drop(taken.open().unwrap());
@@ -81,18 +84,48 @@ fn eng_1_15_a_trial_that_is_cut_at_any_call_says_that_it_cannot_be_written() {
     assert_eq!(paths(scratch.path()), before);
 }
 
+/// Somebody takes the lock away, or its folder, and another one may be there. It is not ready again, not even if everything
+/// comes back.
+#[cfg(unix)]
 #[test]
-fn sto_1_4_a_storage_that_is_gone_cannot_be_written() {
+fn sto_1_9_whoever_lost_its_lock_cannot_write_again() {
+    type Act = fn(&Path);
+    let acts: [Act; 4] = [
+        |storage| fs::remove_file(storage.join("lock")).unwrap(),
+        |storage| {
+            fs::remove_file(storage.join("lock")).unwrap();
+            fs::write(storage.join("lock"), "").unwrap();
+        },
+        |storage| fs::rename(storage, storage.with_file_name("elsewhere")).unwrap(),
+        |storage| {
+            fs::rename(storage, storage.with_file_name("elsewhere")).unwrap();
+            fs::create_dir(storage).unwrap();
+            fs::write(storage.join("lock"), "").unwrap();
+        },
+    ];
+    for act in acts {
+        let scratch = Scratch::new();
+        let storage = scratch.path().join("storage");
+        let first = open(&storage).unwrap();
+        assert_eq!(first.try_writing(), Ok(()));
+        act(&storage);
+        assert_eq!(first.try_writing(), Err(CannotWrite::Refused));
+        let second = open(&storage).unwrap();
+        assert_eq!(second.try_writing(), Ok(()));
+        assert_eq!(first.try_writing(), Err(CannotWrite::Refused));
+    }
+}
+
+/// So what the other systems have to look at does not happen.
+#[cfg(windows)]
+#[test]
+fn sto_1_9_windows_does_not_let_the_lock_go_nor_its_folder() {
     let scratch = Scratch::new();
     let storage = scratch.path().join("storage");
     let directory = open(&storage).unwrap();
-    std::fs::rename(&storage, scratch.path().join("elsewhere")).unwrap_or_default();
-    // Windows does not let a folder go while one of its files is open.
-    if !storage.exists() {
-        assert_eq!(directory.try_writing(), Err(CannotWrite::Refused));
-        // Nor one that somebody put in its place.
-        std::fs::create_dir(&storage).unwrap();
-        assert_eq!(directory.try_writing(), Err(CannotWrite::Refused));
-        assert_eq!(paths(&storage), [""; 0]);
-    }
+    let lock = storage.join("lock");
+    assert!(fs::remove_file(&lock).is_err());
+    assert!(fs::rename(&lock, storage.join("other")).is_err());
+    assert!(fs::rename(&storage, scratch.path().join("elsewhere")).is_err());
+    assert_eq!(directory.try_writing(), Ok(()));
 }

@@ -2,6 +2,7 @@
 //! key.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
@@ -27,7 +28,9 @@ pub struct Directory {
     pub(crate) key: InstallationKey,
     /// One thing is done at a time, so nobody sees a stream while it is deleted or while it is not yet on disk.
     pub(crate) state: Mutex<State>,
-    pub(crate) _lock: Lock,
+    pub(crate) lock: Lock,
+    /// Whether the lock was once not in its place. From then on another process may write here.
+    pub(crate) was_lost: AtomicBool,
 }
 
 pub(crate) struct State {
@@ -47,12 +50,20 @@ pub enum CannotWrite {
 
 impl Directory {
     /// Looks at whether the storage can be written now, with a file that it writes, flushes and deletes. It waits for
-    /// nobody who reads or writes, and does not use what is kept for the last acts.
+    /// nobody who reads or writes, and does not use what is kept for the last acts. If the lock was once not in its place, it
+    /// cannot until it is opened again (STO-1.9).
     ///
     /// # Errors
     ///
     /// It cannot.
     pub fn try_writing(&self) -> Result<(), CannotWrite> {
+        let in_its_place = self.lock.is_in_its_place(&self.files);
+        if in_its_place.is_ok_and(|is_there| !is_there) {
+            self.was_lost.store(true, Ordering::Relaxed);
+        }
+        if self.was_lost.load(Ordering::Relaxed) {
+            return Err(CannotWrite::Refused);
+        }
         self.files.try_writing().map_err(|failure| {
             if is_full(&failure) {
                 CannotWrite::Full

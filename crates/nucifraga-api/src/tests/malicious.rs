@@ -10,12 +10,12 @@ const CASES: u64 = 3_000;
 
 /// What the cases are made of, whole, cut and mixed.
 const PIECES: [&[u8]; 24] = [
-    b"GET /readyz HTTP/1.1\r\n",
-    b"POST / HTTP/1.1\r\n",
+    b"GET /readyz HTTP/1.1\r\nHost: a\r\n",
+    b"POST / HTTP/1.1\r\nHost: a\r\n",
     b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n",
     b"GET http://a@b:99999/ HTTP/1.0\r\n",
     b"CONNECT a:1 HTTP/1.1\r\n",
-    b"Host: localhost\r\n",
+    b"a: b\r\n",
     b"Content-Length: 5\r\n",
     b"Content-Length: 99999999999\r\n",
     b"Transfer-Encoding: chunked\r\n",

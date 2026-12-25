@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use nucifraga_api::MOST_CONNECTIONS;
 use nucifraga_contracts::{Code, Word};
 use nucifraga_ports::StoreFailure;
 
@@ -42,6 +43,22 @@ impl Voice {
     /// Says that the system lets nobody else in.
     pub(super) fn crowded(&self) {
         self.alarm("serve.crowded", &[]);
+    }
+
+    /// Says that there are files only for these places.
+    pub(super) fn few_files(&self, places: usize) {
+        let [count, most] = [places, MOST_CONNECTIONS].map(|one| Value::Whole(one.to_string()));
+        self.warning("serve.few-files", &[("count", count), ("most", most)]);
+    }
+
+    /// Says how many lines did not fit in the log.
+    pub(super) fn lost_lines(&self, count: usize) {
+        let count = Value::Whole(count.to_string());
+        self.warning("serve.lost-lines", &[("count", count)]);
+    }
+
+    fn warning(&self, key: &str, values: &[(&'static str, Value)]) {
+        self.say(key, values, |text| tracing::warn!(message = text));
     }
 
     /// Says a text that is a failure without a code.

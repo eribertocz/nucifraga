@@ -3,6 +3,7 @@
 mod crowd;
 mod heard;
 mod lines;
+mod queue;
 mod readiness;
 mod renewal;
 mod wording;

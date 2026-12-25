@@ -97,7 +97,7 @@ impl StorageTrials {
             if let Some(running) = &mut trials.running {
                 let ended = running.await;
                 trials.running = None;
-                trials.last = Some(ended.unwrap_or_else(|_| Ended::now(Err(CannotWrite::Refused))));
+                trials.last = Some(ended.unwrap_or_else(|_| Ended::refused()));
             }
             if let Some(last) = trials.last
                 && last.at.elapsed() < BETWEEN_TRIALS
@@ -105,7 +105,8 @@ impl StorageTrials {
                 return last.told;
             }
             let trial = Arc::clone(&trial);
-            trials.running = Some(spawn_blocking(move || Ended::now(trial())));
+            let since = Instant::now();
+            trials.running = Some(spawn_blocking(move || Ended::of(&trial, since)));
         }
     }
 
@@ -124,10 +125,25 @@ impl StorageTrials {
 }
 
 impl Ended {
-    fn now(told: Result<(), CannotWrite>) -> Self {
-        Self {
+    /// Tries what was asked for then, and one that lasts more than whoever asks waits has failed, also for whoever asks later: a slow disk would be ready
+    /// and not ready in turns.
+    fn of(trial: &Trial, since: Instant) -> Self {
+        let told = trial();
+        let ended = Self {
             at: Instant::now(),
             told,
+        };
+        if since.elapsed() < LONGEST_TRIAL {
+            ended
+        } else {
+            Self::refused()
+        }
+    }
+
+    fn refused() -> Self {
+        Self {
+            at: Instant::now(),
+            told: Err(CannotWrite::Refused),
         }
     }
 }

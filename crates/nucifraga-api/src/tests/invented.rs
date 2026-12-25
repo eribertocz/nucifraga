@@ -12,7 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
-use crate::connections::connection;
+use crate::connections::{MOST_CONNECTIONS, Served, connection};
 use crate::doubles::InventedCertificate;
 use crate::{Certificate, Door, Phase, Readiness, Texts, Told};
 
@@ -42,6 +42,7 @@ impl Texts for Echo {
 pub(super) fn door() -> Door {
     Door {
         certificate: None,
+        places: MOST_CONNECTIONS,
         readiness: Arc::new(Ready(true.into())),
         texts: Arc::new(Echo),
         crowded: Box::new(|| {}),
@@ -69,7 +70,7 @@ impl Client {
     pub(super) fn of(door: Door) -> Self {
         let (stream, other) = duplex(1024);
         let (stop, stopping) = watch::channel(Phase::Serving);
-        let served = tokio::spawn(connection(other, Arc::new(door), stopping));
+        let served = tokio::spawn(connection(other, Arc::new(Served::new(door)), stopping));
         Self {
             stream,
             served,

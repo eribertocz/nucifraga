@@ -233,9 +233,12 @@ fn thr_4_2_a_certificate_that_does_not_serve_says_which_of_the_two_files_is_wron
     assert_eq!(read(&one.certificate, &one.key), Ok(()));
     let chain = format!("{}{}", one.certificate, other.certificate);
     assert_eq!(read(&chain, &one.key), Ok(()));
+    // One of those that follow is no certificate.
+    let nothing = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    let after = format!("{chain}{nothing}");
     let broken = one.certificate.replacen("MI", "AA", 1);
     let cut = one.certificate.get(..100).unwrap();
-    for certificate in ["", "a", cut, &broken, &one.key] {
+    for certificate in ["", "a", cut, &broken, &after, &one.key] {
         let told = read(certificate, &one.key);
         assert_eq!(told, Err(CertificateFault::Certificate), "{certificate}");
     }

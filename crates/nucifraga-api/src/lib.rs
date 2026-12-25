@@ -25,7 +25,7 @@ use tokio::sync::watch;
 
 pub use ask::{Asked, Encryption, ask};
 pub use certificate::{Certificate, CertificateFault};
-pub use connections::{Phase, serve};
+pub use connections::{MOST_CONNECTIONS, Phase, serve};
 pub use receive::LARGEST_BODY;
 
 /// What the door needs of the others.
@@ -33,6 +33,8 @@ pub struct Door {
     /// With what it proves who it is, which may be changed for another one while it serves. Without it, nothing that it says
     /// is encrypted, so it listens only on the computer itself (DEL-4.3).
     pub certificate: Option<watch::Receiver<Certificate>>,
+    /// How many connections it lets in at once: `MOST_CONNECTIONS`, or fewer if there are not files for them.
+    pub places: usize,
     /// Whoever knows whether Nucifraga is ready.
     pub readiness: Arc<dyn Readiness>,
     /// Whoever has the texts.

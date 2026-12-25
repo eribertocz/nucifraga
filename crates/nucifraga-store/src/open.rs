@@ -188,7 +188,8 @@ impl Taken {
                 streams: Streams::default(),
                 keys: Keys::default(),
             }),
-            _lock: lock,
+            lock,
+            was_lost: false.into(),
         };
         directory.end_what_was_cut(&mut closed)?;
         // If it was the whole disk that refused, it is not of each thing.
