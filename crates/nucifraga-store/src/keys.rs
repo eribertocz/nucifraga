@@ -1,7 +1,7 @@
 //! How a key is stored: closed by another one, or destroyed (FMT-5.1, FMT-5.2, FMT-5.8).
 
 use nucifraga_contracts::{Identifier, UtcInstant};
-use nucifraga_ports::{Randomness, StoreFailure, StoredPath};
+use nucifraga_ports::{Randomness, StoreFailure};
 
 use crate::cipher::{InstallationKey, Key};
 use crate::files::Files;
@@ -144,7 +144,8 @@ pub(crate) fn owners(files: &Files) -> Result<Vec<Identifier>, StoreFailure> {
     Ok(owners.collect())
 }
 
-/// The keys of the first level that are damaged, or that this installation key does not open.
+/// The keys of the first level that are damaged, or that this installation key does not open; and those that the disk refuses,
+/// as such.
 ///
 /// # Errors
 ///
@@ -152,19 +153,19 @@ pub(crate) fn owners(files: &Files) -> Result<Vec<Identifier>, StoreFailure> {
 pub(crate) fn closed(
     files: &Files,
     key: &InstallationKey,
-) -> Result<Vec<StoredPath>, StoreFailure> {
+) -> Result<Vec<StoreFailure>, StoreFailure> {
     let mut closed = Vec::new();
     for owner in owners(files)? {
         for path in of_owner(files, &owner)? {
-            let is_closed = match read(files, &path) {
+            match read(files, &path) {
                 Ok(Some(StoredKey::Wrapped(wrapped))) if wrapped.by == Wrapper::Installation => {
-                    wrapped.open(&path, &key.0).is_none()
+                    if wrapped.open(&path, &key.0).is_none() {
+                        closed.push(damaged(path.as_str()));
+                    }
                 }
-                Ok(_) => false,
-                Err(_) => is_of_first_level(files, &path),
-            };
-            if is_closed {
-                closed.push(StoredPath::ours(path.as_str()).map_err(|_| damaged(path.as_str()))?);
+                Ok(_) => {}
+                Err(failure) if is_of_first_level(files, &path) => closed.push(failure),
+                Err(_) => {}
             }
         }
     }

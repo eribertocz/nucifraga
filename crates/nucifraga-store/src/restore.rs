@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use nucifraga_contracts::Hash;
-use nucifraga_ports::StoredPath;
+use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::change::is_ours;
 use crate::cipher::InstallationKey;
@@ -86,7 +86,7 @@ pub fn undo(
             // The one that was cut was this one.
             Some(ended) if ended.way == Way::Undo => Ok(Undone {
                 // It has ended. If the disk refuses the keys now, the next start says so.
-                closed: keys::closed(&files, key).unwrap_or_default(),
+                closed: paths(keys::closed(&files, key).unwrap_or_default()),
                 is_resumed,
             }),
             _ => Err(RestoreFailure::NothingKept),
@@ -256,11 +256,18 @@ fn opens(
 ) -> Result<(), RestoreFailure> {
     let checked = begin::check_essential_keys(source, key);
     let closed = checked.and_then(|()| Ok(keys::closed(source, key)?));
-    let is_named = |path| damaged.contains(path);
-    match closed {
-        Ok(closed) if closed.iter().all(is_named) => Ok(()),
+    // What is not one that it names. That the disk refuses one says nothing of the installation key.
+    let first = |closed: Vec<StoreFailure>| {
+        let is_named = |failure: &StoreFailure| matches!(failure, StoreFailure::Damaged(path) if damaged.contains(path));
+        closed.into_iter().find(|failure| !is_named(failure))
+    };
+    match closed.map(first) {
+        Ok(None) => Ok(()),
         // It is not solved as in a storage: another installation key is needed.
-        Ok(_) | Err(OpenFailure::OneKey(_)) => Err(OpenFailure::Key.into()),
+        Ok(Some(StoreFailure::Damaged(_))) | Err(OpenFailure::OneKey(_)) => {
+            Err(OpenFailure::Key.into())
+        }
+        Ok(Some(_)) => Err(VerifyFailure::Unavailable.into()),
         // Nobody may take it for something of the storage in use.
         Err(OpenFailure::Damaged(path)) => Err(VerifyFailure::Damaged(vec![path]).into()),
         Err(OpenFailure::Unavailable) => Err(VerifyFailure::Unavailable.into()),
@@ -273,7 +280,16 @@ fn serves(kept: &Files, key: &InstallationKey) -> Result<Vec<StoredPath>, OpenFa
     is_ours(kept)?;
     begin::check_installation(kept)?;
     begin::check_essential_keys(kept, key)?;
-    Ok(keys::closed(kept, key)?)
+    Ok(paths(keys::closed(kept, key)?))
+}
+
+/// Of what there was, that the disk refuses a key is only told, as if it did not open.
+fn paths(closed: Vec<StoreFailure>) -> Vec<StoredPath> {
+    let paths = closed.into_iter().filter_map(|failure| match failure {
+        StoreFailure::Damaged(path) | StoreFailure::Refused(path) => Some(path),
+        StoreFailure::TooLarge | StoreFailure::Unavailable => None,
+    });
+    paths.collect()
 }
 
 /// So nobody takes it for the path of the storage in use.
