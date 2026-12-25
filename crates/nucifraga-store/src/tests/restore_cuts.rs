@@ -395,7 +395,7 @@ fn sto_4_11_a_restore_apart_that_was_cut_begins_again_or_ends() {
         let folder = disk.names(&three.at("apart")).unwrap_or_default();
         let is_begun = folder
             .iter()
-            .any(|name| !["lock", "restoring"].contains(&name.as_str()));
+            .any(|name| name != "lock" && name != "restoring");
         let when = format!("{calls} calls");
         match three.restore_in(&disk, NEW, apart()) {
             Ok(_) => assert!(has_complete || !is_begun, "{when}"),

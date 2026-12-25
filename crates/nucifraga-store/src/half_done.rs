@@ -13,6 +13,7 @@ use crate::layout::{
     COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING, SOCKET, damaged,
 };
 use crate::refusal::is_strange;
+use crate::shown_path::NOT_TEXT;
 
 /// What a restore leaves in its place.
 const NEVER_MOVED: [&str; 7] = [
@@ -103,7 +104,7 @@ fn is_entry(name: &str) -> bool {
         || name == COMPLETE
         || name.is_empty()
         || name.starts_with(UNFINISHED)
-        || name.contains(|one: char| one == '/' || one.is_control()))
+        || name.contains(|one: char| one == '/' || one == NOT_TEXT || one.is_control()))
 }
 
 /// What there is in the first level, without what is of no state.
@@ -221,7 +222,7 @@ fn take_away(files: &Files, way: Way) -> io::Result<()> {
         }
         Way::Again | Way::Undo => {
             for name in &present {
-                remove_whole(files, name)?;
+                remove_whole(&*files.disk, &files.at(name))?;
             }
         }
         // There was nothing, and what somebody has put there since is not ours to delete.
@@ -247,7 +248,7 @@ pub(crate) fn discard_unfinished(files: &Files) -> io::Result<()> {
     }
     // That `complete` is gone is on disk before anything else goes: what is left would be taken for the whole.
     files.disk.flush_folder(&files.at(RESTORING))?;
-    remove_whole(files, RESTORING)?;
+    remove_whole(&*files.disk, &files.at(RESTORING))?;
     files.disk.flush_folder(&files.storage)
 }
 
@@ -277,7 +278,7 @@ pub(crate) fn discard(files: &Files, name: &str) -> Result<(), StoreFailure> {
         .map_err(crate::refusal::unavailable)?;
     let discarded = carry(files, (STORAGE, name), (STORAGE, &unfinished))
         .and_then(|()| files.disk.flush_folder(&files.storage))
-        .and_then(|()| remove_whole(files, &unfinished))
+        .and_then(|()| remove_whole(&*files.disk, &files.at(&unfinished)))
         .and_then(|()| files.disk.flush_folder(&files.storage));
     discarded.map_err(crate::refusal::refused(name))
 }

@@ -15,6 +15,7 @@ use nucifraga_ports::{
     Store, StoreFailure, StreamName,
 };
 
+use crate::shown_path::shown_name;
 use crate::{
     Directory, Disk, InstallationKey, OpenFailure, Opened, Outside, ReserveSize, Settings,
     SystemDisk, Thing,
@@ -269,6 +270,12 @@ fn text(event: &StoredEvent) -> String {
     }
 }
 
+/// What a folder holds, as it is shown.
+pub(super) fn names_on(disk: &dyn Disk, folder: &Path) -> Vec<String> {
+    let names = disk.names(folder).unwrap();
+    names.iter().map(|name| shown_name(name)).collect()
+}
+
 /// Every file inside a folder, by its path with `/`, in order.
 pub(super) fn paths(folder: &Path) -> Vec<String> {
     paths_on(&SystemDisk, folder)
@@ -279,6 +286,7 @@ pub(super) fn paths_on(disk: &dyn Disk, folder: &Path) -> Vec<String> {
     let mut found = Vec::new();
     for name in disk.names(folder).unwrap() {
         let path = folder.join(&name);
+        let name = shown_name(&name);
         if disk.look(&path).unwrap() == Thing::Folder {
             let inside = paths_on(disk, &path).into_iter();
             found.extend(inside.map(|path| format!("{name}/{path}")));

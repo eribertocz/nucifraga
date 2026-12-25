@@ -520,18 +520,6 @@ fn sto_4_13_a_damaged_stream_is_deleted_and_begins_again() {
     assert_eq!(answer, Appended::Written(EventNumber::new(1).unwrap()));
 }
 
-/// A name that is not text is not one of ours, and it does not hide that the folder is still there.
-#[cfg(target_os = "linux")]
-#[test]
-fn sto_4_13_a_name_that_is_not_text_is_told_when_its_stream_is_deleted() {
-    use std::os::unix::ffi::OsStrExt;
-    let scratch = storage();
-    let name = std::ffi::OsStr::from_bytes(b"a\xff");
-    fs::write(scratch.path().join(M1).join(name), "").unwrap();
-    let (directory, _) = open_closed(scratch.path(), SystemDisk);
-    assert_eq!(directory.delete(&stream("m1")), Err(damaged(M1)));
-}
-
 #[cfg(unix)]
 pub(super) fn link(target: &Path, place: &Path) {
     std::os::unix::fs::symlink(target, place).unwrap();

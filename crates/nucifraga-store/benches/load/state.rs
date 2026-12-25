@@ -1,6 +1,7 @@
 //! A state of any size, all of it invented, with the shares of OPS-3.2: most of its objects are streams that ended, one in
 //! five is a blob of evidence, and the rest are keys.
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -179,7 +180,7 @@ impl Disk for NeverFlushes {
         Ok(())
     }
 
-    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
         SystemDisk.names(path)
     }
 

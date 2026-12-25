@@ -5,6 +5,7 @@
 mod same;
 mod state;
 
+use std::ffi::OsString;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, ErrorKind};
@@ -370,10 +371,9 @@ impl Disk for ForgetfulDisk {
         Ok(())
     }
 
-    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
         let state = self.see(path)?;
-        let names = state.folder(path)?.keys().cloned();
-        Ok(names.filter_map(|name| name.into_string().ok()).collect())
+        Ok(state.folder(path)?.keys().cloned().collect())
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {

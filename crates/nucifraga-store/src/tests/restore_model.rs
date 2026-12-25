@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::invented::paths_on;
+use super::invented::{names_on, paths_on};
 use super::state::state_on;
 use crate::Disk;
 
@@ -117,7 +117,7 @@ pub(super) type State = BTreeMap<String, Vec<u8>>;
 pub(super) fn entries(disk: &dyn Disk, folder: &Path, states: &[State]) -> Option<Entries> {
     let there = state_on(disk, folder);
     let known = ["blobs", "format", "installation", "keys", "streams"];
-    let names = disk.names(folder).unwrap().into_iter();
+    let names = names_on(disk, folder).into_iter();
     let names = names.filter(|name| known.contains(&name.as_str()));
     let entry = |state: &State, name: &str| -> State {
         let is_inside = |path: &&String| path.split('/').next() == Some(name);

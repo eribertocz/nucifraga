@@ -1,5 +1,6 @@
 //! A backup while others write, begin and delete, at each moment of it (STO-4.15).
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -85,7 +86,7 @@ impl Disk for Meanwhile {
         self.disk().flush_folder(path)
     }
 
-    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
         self.disk().names(path)
     }
 

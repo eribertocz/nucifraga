@@ -6,7 +6,7 @@ use nucifraga_contracts::{Hash, UtcInstant};
 use nucifraga_ports::{Owner, Store, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{KEY, key, paths_on};
+use super::invented::{KEY, key, names_on, paths_on};
 use super::owned::{SAID, ana, contents, open_as, talk, written};
 use super::state::{
     COMPANY, NEXT_YEAR, OLD_COMPANY, PERSON, Place, TALK, everything_opens, outside, texts,
@@ -21,16 +21,21 @@ use crate::{
 const ANOTHER: u8 = 0x3c;
 
 impl Place {
-    fn restore(&self, kept: Kept) -> Result<Restored, RestoreFailure> {
+    pub(super) fn restore(&self, kept: Kept) -> Result<Restored, RestoreFailure> {
         let path = self.at("storage");
         self.restore_as(KEY, "backup", Into::Storage { path, kept })
     }
 
-    fn restore_apart(&self, folder: &str) -> Result<Restored, RestoreFailure> {
+    pub(super) fn restore_apart(&self, folder: &str) -> Result<Restored, RestoreFailure> {
         self.restore_as(KEY, "backup", Into::Apart(self.at(folder)))
     }
 
-    fn restore_as(&self, byte: u8, source: &str, place: Into) -> Result<Restored, RestoreFailure> {
+    pub(super) fn restore_as(
+        &self,
+        byte: u8,
+        source: &str,
+        place: Into,
+    ) -> Result<Restored, RestoreFailure> {
         let order = RestoreOrder {
             source: self.at(source),
             key: &key(byte),
@@ -39,21 +44,21 @@ impl Place {
         restore(&order, outside(self.disk.clone()))
     }
 
-    fn undo(&self) -> Result<Undone, RestoreFailure> {
+    pub(super) fn undo(&self) -> Result<Undone, RestoreFailure> {
         undo(self.at("storage"), &key(KEY), outside(self.disk.clone()))
     }
 
-    fn keep(&self) -> Result<Resumed, RestoreFailure> {
+    pub(super) fn keep(&self) -> Result<Resumed, RestoreFailure> {
         keep(self.at("storage"), outside(self.disk.clone()))
     }
 
     /// Writes one event more, so that what there is is not what was copied.
-    fn go_on(&self) {
+    pub(super) fn go_on(&self) {
         let store = self.open_at(NEXT_YEAR);
         written(&store, "c1", 4, &talk(), "later");
     }
 
-    fn storage(&self) -> Into {
+    pub(super) fn storage(&self) -> Into {
         Into::Storage {
             path: self.at("storage"),
             kept: Kept::Prevents,
@@ -62,7 +67,7 @@ impl Place {
 }
 
 /// A storage that went on after its backup.
-fn gone_on() -> Place {
+pub(super) fn gone_on() -> Place {
     let place = Place::new();
     assert!(place.back_up(Damage::Stops).is_ok());
     place.go_on();
@@ -845,7 +850,7 @@ fn sto_1_4_a_folder_that_was_never_whole_goes_at_the_next_start() {
             let opened = open_as(&place.at("storage"), disk.clone(), KEY, NEXT_YEAR).unwrap();
             let when = format!("{calls} calls, {left:?}");
             assert_eq!(opened.closed, [], "{when}");
-            let names = disk.names(&place.at("storage")).unwrap();
+            let names = names_on(&disk, &place.at("storage"));
             assert!(
                 !names.iter().any(|name| name.starts_with(".tmp-")),
                 "{when}"

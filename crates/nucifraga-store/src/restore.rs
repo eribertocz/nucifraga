@@ -128,8 +128,8 @@ fn locks(files: &Files) -> Result<[Lock; 2], OpenFailure> {
 /// The same, of a storage that is there. In a folder that never was one not even the files of the locks are made.
 fn locks_of_storage(files: &Files) -> Result<[Lock; 2], RestoreFailure> {
     let names = files.disk.names(&files.storage)?;
-    let is_one = |name: &String| [LOCK, REPLACED, RESTORING].contains(&name.as_str());
-    if !names.iter().any(is_one) {
+    let ours = [LOCK, REPLACED, RESTORING];
+    if !names.iter().any(|name| ours.iter().any(|one| name == one)) {
         return Err(RestoreFailure::NothingKept);
     }
     Ok(locks(files)?)
@@ -152,7 +152,7 @@ fn admits_apart(files: &Files) -> Result<(), RestoreFailure> {
         half_done::read(&files)?.is_some_and(|complete| complete.way == Way::Apart)
     } else {
         let known = [LOCK, COPYING, RESTORING, OF_THE_SYSTEM];
-        names.iter().all(|name| known.contains(&name.as_str()))
+        names.iter().all(|name| known.iter().any(|one| name == one))
     };
     admits.then_some(()).ok_or(RestoreFailure::NotEmpty)
 }

@@ -1,5 +1,6 @@
 //! The files of the storage, by their path inside it. Each one comes to be whole and for ever, or not at all (STO-1.4).
 
+use std::ffi::OsString;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,6 +9,7 @@ use nucifraga_ports::{NoRandomness, Randomness};
 
 use crate::Disk;
 use crate::disk::Thing;
+use crate::shown_path::shown_name;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
 pub(crate) const UNFINISHED: &str = ".tmp-";
@@ -81,12 +83,23 @@ impl Files {
         Ok(true)
     }
 
-    /// What a folder holds. One that does not exist holds nothing, also if somebody takes it away meanwhile.
+    /// What a folder holds, as it is shown. No name of the storage is like that of something that is not text.
     ///
     /// # Errors
     ///
     /// Those of `has_folder`.
     pub(crate) fn names(&self, folder: &str) -> io::Result<Vec<String>> {
+        let names = self.true_names(folder)?;
+        Ok(names.iter().map(|name| shown_name(name)).collect())
+    }
+
+    /// What a folder holds, with the names that lead to it. One that does not exist holds nothing, also if somebody takes it
+    /// away meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// Those of `has_folder`.
+    pub(crate) fn true_names(&self, folder: &str) -> io::Result<Vec<OsString>> {
         if self.has_folder(folder)? {
             match found(self.disk.names(&self.at(folder)))? {
                 Some(names) => Ok(names),

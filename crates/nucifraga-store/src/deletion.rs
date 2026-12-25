@@ -1,16 +1,19 @@
 //! How a stream is deleted, so that nobody ever sees half of it (FMT-3.4).
 
 use std::io;
+use std::path::Path;
 
 use nucifraga_ports::{StoreFailure, StreamName};
 
 use crate::Directory;
+use crate::Disk;
 use crate::directory::State;
 use crate::disk::Thing;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::layout::{self, GONE};
 use crate::refusal::{Refused, at, refused};
 use crate::room::Need;
+use crate::shown_path::shown_name;
 
 impl Directory {
     /// Deletes a stream whole, with its blobs, also if it is damaged. From when it begins, the stream does not exist for
@@ -95,15 +98,21 @@ pub(crate) fn remove(
     folder: &str,
     is_one: impl Fn(&str) -> bool,
 ) -> Result<(), Refused> {
-    let names = files.names(folder).map_err(at(folder))?;
+    let names = files.true_names(folder).map_err(at(folder))?;
     let mut kept = None;
-    for name in names.iter().filter(|name| is_one(name)) {
+    for name in names {
+        let shown = shown_name(&name);
+        if !is_one(&shown) {
+            continue;
+        }
         let path = if folder.is_empty() {
-            name.clone()
+            shown
         } else {
-            format!("{folder}/{name}")
+            format!("{folder}/{shown}")
         };
-        let removed = files.remove(&files.at(&path)).map_err(at(&path));
+        let removed = files
+            .remove(&files.at(folder).join(name))
+            .map_err(at(&path));
         kept = first_to_tell(kept, removed.err()).err();
     }
     kept.map_or(Ok(()), Err)
@@ -114,17 +123,16 @@ pub(crate) fn remove(
 /// # Errors
 ///
 /// The disk refuses it. Part of it may have gone.
-pub(crate) fn remove_whole(files: &Files, path: &str) -> io::Result<()> {
-    let place = files.at(path);
-    match found(files.disk.look(&place))? {
+pub(crate) fn remove_whole(disk: &dyn Disk, path: &Path) -> io::Result<()> {
+    match found(disk.look(path))? {
         None => Ok(()),
         Some(Thing::Folder) => {
-            for name in files.disk.names(&place)? {
-                remove_whole(files, &format!("{path}/{name}"))?;
+            for name in disk.names(path)? {
+                remove_whole(disk, &path.join(name))?;
             }
-            files.disk.remove_folder(&place)
+            disk.remove_folder(path)
         }
-        Some(Thing::File { .. } | Thing::Strange) => files.disk.remove(&place),
+        Some(Thing::File { .. } | Thing::Strange) => disk.remove(path),
     }
 }
 
@@ -134,10 +142,14 @@ pub(crate) fn remove_whole(files: &Files, path: &str) -> io::Result<()> {
 ///
 /// The disk refuses one.
 pub(crate) fn remove_unfinished(files: &Files) -> Result<(), Refused> {
-    let names = files.names(STORAGE).map_err(at(STORAGE))?;
+    let names = files.true_names(STORAGE).map_err(at(STORAGE))?;
     let mut kept = None;
-    for name in names.iter().filter(|name| name.starts_with(UNFINISHED)) {
-        let removed = remove_whole(files, name).map_err(at(name));
+    for name in names {
+        let shown = shown_name(&name);
+        if !shown.starts_with(UNFINISHED) {
+            continue;
+        }
+        let removed = remove_whole(&*files.disk, &files.storage.join(name)).map_err(at(&shown));
         kept = first_to_tell(kept, removed.err()).err();
     }
     kept.map_or(Ok(()), Err)

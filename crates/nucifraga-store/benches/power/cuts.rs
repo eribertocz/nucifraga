@@ -1,5 +1,6 @@
 //! A disk whose power is cut after each call that changes it.
 
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -187,7 +188,7 @@ impl Disk for CuttingDisk {
         self.after("flushing a folder")
     }
 
-    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
         SystemDisk.names(path)
     }
 

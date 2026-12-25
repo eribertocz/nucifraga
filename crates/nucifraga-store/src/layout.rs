@@ -3,6 +3,8 @@
 use nucifraga_contracts::{Hash, Identifier, Text, Word, form};
 use nucifraga_ports::{EventNumber, StoreFailure, StoredPath, StreamName};
 
+use crate::shown_path::shown_path;
+
 pub(crate) const FORMAT: &str = "format";
 pub(crate) const INSTALLATION: &str = "installation";
 pub(crate) const LOCK: &str = "lock";
@@ -133,8 +135,7 @@ pub(crate) fn damaged(path: &str) -> StoreFailure {
 
 /// A failure of what has this path.
 pub(crate) fn of_path(path: &str, failure: fn(StoredPath) -> StoreFailure) -> StoreFailure {
-    // No path of this layout is longer than what a report admits.
-    StoredPath::ours(path).map_or(StoreFailure::Unavailable, failure)
+    shown_path(path).map_or(StoreFailure::Unavailable, failure)
 }
 
 #[cfg(test)]

@@ -14,7 +14,7 @@ use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::layout::{FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION, OF_THE_SYSTEM};
 use crate::objects::{self, Held, Look, Object};
 use crate::refusal::is_strange;
-use crate::shown_path::shown_path;
+use crate::shown_path::{shown_name, shown_path};
 use crate::summed::line;
 use crate::{Disk, OpenFailure, SystemRandomness};
 
@@ -236,27 +236,29 @@ fn strange(files: &Files, index: &Backup) -> Result<Vec<String>, VerifyFailure> 
         place.is_ok() || [INDEX, HASH_OF_INDEX].contains(&path)
     };
     let mut strange = Vec::new();
-    let mut folders = vec![String::new()];
-    while let Some(folder) = folders.pop() {
-        let names = files.disk.names(&files.at(&folder));
-        let names = names.map_err(|_| VerifyFailure::Unavailable)?;
-        for name in names {
+    // Each one as it is shown and where it is.
+    let mut folders = vec![(String::new(), files.storage.clone())];
+    while let Some((folder, place)) = folders.pop() {
+        let names = files.disk.names(&place);
+        for name in names.map_err(|_| VerifyFailure::Unavailable)? {
+            let shown = shown_name(&name);
             let is_ignored =
-                name.starts_with(UNFINISHED) || (folder == STORAGE && name == OF_THE_SYSTEM);
+                shown.starts_with(UNFINISHED) || (folder == STORAGE && shown == OF_THE_SYSTEM);
             if is_ignored {
                 continue;
             }
             let path = if folder == STORAGE {
-                name
+                shown
             } else {
-                format!("{folder}/{name}")
+                format!("{folder}/{shown}")
             };
             if is_known(&path) {
                 continue;
             }
-            let thing = files.disk.look(&files.at(&path));
+            let place = place.join(name);
+            let thing = files.disk.look(&place);
             match thing.map_err(|_| VerifyFailure::Unavailable)? {
-                Thing::Folder => folders.push(path),
+                Thing::Folder => folders.push((path, place)),
                 Thing::File { .. } | Thing::Strange => strange.push(path),
             }
         }

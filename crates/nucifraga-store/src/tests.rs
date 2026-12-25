@@ -15,6 +15,7 @@ mod key_files;
 mod keys;
 mod lock;
 mod network;
+mod not_text;
 mod open;
 mod owned;
 mod passing;
