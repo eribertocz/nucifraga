@@ -29,6 +29,7 @@ pub(super) fn repository(context: &Context) -> Result<Answer, Problem> {
         &pages::defined_rules(&pages),
     ));
     findings.extend(pages::check_catalogs(&pages));
+    findings.extend(pages::check_texts(repository)?);
     findings.extend(code::check_manifests(&pages));
     findings.extend(workflows::check_workflows(&pages));
     findings.extend(workflows::check_robot(&pages));
@@ -83,7 +84,7 @@ fn libraries_named(repository: &Repository, members: &[Member]) -> Result<Vec<Fi
 }
 
 /// What the specification and the code both say: the crates with their layer, the libraries with their
-/// version, and the schemas with their types.
+/// version, the schemas with their types, and the texts.
 fn compared(
     repository: &Repository,
     members: &[Member],
@@ -114,6 +115,7 @@ fn compared(
         files,
     ));
     differences.extend(compare_types(repository, files)?);
+    differences.extend(pages::compare_texts(repository, files)?);
     Ok(differences)
 }
 

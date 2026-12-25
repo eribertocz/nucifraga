@@ -7,6 +7,7 @@ mod links;
 mod names;
 mod required;
 mod secrets;
+mod texts;
 
 pub(crate) use catalogs::check_catalogs;
 pub(crate) use citations::{check_citations, cited, defined_rules};
@@ -15,6 +16,7 @@ pub(crate) use links::check_links;
 pub(crate) use names::check_names;
 pub(crate) use required::check_required;
 pub(crate) use secrets::{check_secrets, check_secrets_of_history};
+pub(crate) use texts::{check_texts, compare_texts};
 
 #[cfg(test)]
 mod tests;

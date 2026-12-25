@@ -6,7 +6,7 @@ use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::repository::Repository;
 use crate::tests::invented::{Invented, this_repository};
-use crate::tests::whole::{MANIFEST, ORDER, OVERVIEW, TECHNOLOGY, whole};
+use crate::tests::whole::{ENGLISH, MANIFEST, ORDER, OVERVIEW, SPANISH, TECHNOLOGY, TEXTS, whole};
 
 pub(crate) fn context(repository: Repository, place: Place) -> Context {
     Context {
@@ -613,6 +613,64 @@ fn flu_1_2_a_crate_changes_first_in_the_specification() {
     assert_goes_first((OVERVIEW.0, &table), (ORDER.0, &code), "nucifraga-engine");
 }
 
+const CHECK_OK: &str = "| `check.ok` | Four. | Cuatro. |";
+
+/// The texts of the specification with one more, `check.new`.
+fn with_a_new_text() -> String {
+    let more = format!("{CHECK_OK}\n| `check.new` | Six. | Seis. |");
+    changed(TEXTS.1, CHECK_OK, &more)
+}
+
+#[test]
+fn flu_3_3_a_text_changes_first_in_the_specification() {
+    let other = changed(TEXTS.1, CHECK_OK, "| `check.ok` | Six. | Cuatro. |");
+    let touched = format!("# One.\n{}", ENGLISH.1);
+    for (table, name) in [(with_a_new_text(), "`check.new`"), (other, "`check.ok`")] {
+        assert_goes_first((TEXTS.0, &table), (ENGLISH.0, &touched), name);
+    }
+}
+
+#[test]
+fn flu_3_3_the_change_that_brings_a_text_passes() {
+    let brought = judged(
+        Some("issue-3-a"),
+        &[(TEXTS.0, &with_a_new_text())],
+        &[
+            (
+                ENGLISH.0,
+                &changed(ENGLISH.1, "ok =", "new = \"Six.\"\nok ="),
+            ),
+            (
+                SPANISH.0,
+                &changed(SPANISH.1, "ok =", "new = \"Seis.\"\nok ="),
+            ),
+        ],
+    );
+    assert_eq!(brought, (true, Vec::new()));
+}
+
+/// Nobody has to bring it: it is not in the specification, or a language lacks it, whoever makes the change.
+#[test]
+fn txt_1_4_a_text_that_only_the_catalog_has_fails_always() {
+    let more =
+        |(path, text): (&'static str, &str)| (path, changed(text, "ok =", "new = \"6\"\nok ="));
+    let (english, spanish) = (more(ENGLISH), more(SPANISH));
+    let both = [(english.0, english.1.as_str()), (spanish.0, &spanish.1)];
+    let single = [(TEXTS.0, &*with_a_new_text()), both[0]];
+    for (in_main, words) in [(&both, "is not in spec/"), (&single, "is not in crates/")] {
+        for branch in [None, Some("spec/a"), Some("issue-3-a")] {
+            let (passes, told) = judged(branch, in_main, &[]);
+            assert!(
+                !passes
+                    && told
+                        .iter()
+                        .any(|one| one.contains("`check.new`") && one.contains(words)),
+                "{branch:?}: {told:#?}"
+            );
+        }
+    }
+}
+
 /// What the table says, brought by the code, leaves nothing to tell.
 #[test]
 fn flu_1_2_the_change_that_brings_it_passes() {
@@ -647,4 +705,6 @@ fn flu_1_2_a_difference_is_looked_at_each_week() {
         failed == 1 && told.contains("zeroize: it asks for 1.9.2"),
         "{told}"
     );
+    let (failed, told) = differences(&[(TEXTS.0, &with_a_new_text())]);
+    assert!(failed == 1 && told.contains("`check.new`"), "{told}");
 }
