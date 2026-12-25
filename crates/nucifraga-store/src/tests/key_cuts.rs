@@ -396,6 +396,7 @@ fn sto_4_13_after_one_failure_in_any_call_with_keys_the_next_operation_works() {
             assert_ne!(ask(&store, asked, &name), Told::Nothing, "{when}");
             assert!(said(&store, "c1").is_ok(), "{when}");
             if !has_failed {
+                assert!(calls > 20, "{asked:?}, {calls} calls");
                 break;
             }
         }

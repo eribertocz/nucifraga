@@ -68,6 +68,7 @@ fn sto_4_13_after_one_failure_in_any_call_the_next_operation_works() {
             disk.put(Fault::None);
             assert_eq!(operation(&directory), Ok(true), "{when}, again");
             if !has_failed {
+                assert!(calls > 20, "{name}, {calls} calls");
                 break;
             }
         }
@@ -97,6 +98,7 @@ fn sto_4_13_after_one_failure_in_any_call_of_the_start_everything_works() {
             assert!(is_right, "{name}, {calls} calls");
         }
         if !has_failed {
+            assert!(calls > 100, "{calls} calls");
             return;
         }
     }

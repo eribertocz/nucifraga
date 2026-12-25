@@ -26,6 +26,8 @@ pub(super) struct State {
     /// What each folder had when it was flushed.
     pub(super) flushed: BTreeMap<PathBuf, Names>,
     pub(super) files: Vec<File>,
+    /// Where somebody looked for the lock, which is in the true disk.
+    pub(super) lock: Option<PathBuf>,
     /// Of which path and of which file is each one that was created and not flushed, by the path of its `Created`.
     pub(super) created: BTreeMap<PathBuf, (PathBuf, usize)>,
     /// Those that were flushed, which are used again: making one is two calls to the true disk.
@@ -58,6 +60,7 @@ impl State {
             seen: BTreeMap::new(),
             flushed: BTreeMap::new(),
             files: Vec::new(),
+            lock: None,
             created: BTreeMap::new(),
             spare: Vec::new(),
         }
@@ -179,7 +182,7 @@ impl State {
     }
 
     /// Puts what is left of a folder in another disk. A name that is there now and was not when it was flushed, or the
-    /// contrary, may be left or not. The lock never is, so the next start has to make it.
+    /// contrary, may be left or not.
     pub(super) fn leave(&self, folder: &Path, left: Left, cut: &mut Self) {
         let nothing = Names::new();
         let [now, flushed] = [&self.seen, &self.flushed].map(|all| all.get(folder));

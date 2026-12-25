@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use nucifraga_contracts::Hash;
-use nucifraga_ports::{Owner, Store};
+use nucifraga_ports::{NoRandomness, Owner, Randomness, Store};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{Chance, KEY, Scratch, key, paths, paths_on};
@@ -301,6 +301,7 @@ fn eng_1_4_a_change_whose_disk_fails_once_is_ended_by_the_same_one() {
         everything_opens_on(&disk, scratch.path(), NEW, &when);
         nothing_opens_on(&disk, scratch.path(), KEY, &when);
         if !has_failed {
+            assert!(calls > 50, "{calls} calls");
             return;
         }
     }
@@ -748,6 +749,32 @@ fn sto_4_6_a_later_version_that_writes_before_the_lock_stops_the_change() {
     assert_eq!(change(scratch.path(), disk.clone(), NEW), newer);
     let changing = scratch.path().join("storage/changing");
     assert!(disk.look(&changing).is_err());
+}
+
+/// Each time that the change asks for random bytes, somebody else tries to start.
+struct Somebody(PathBuf);
+
+impl Randomness for Somebody {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), NoRandomness> {
+        let opened = open_as(&self.0, quick(&self.0), KEY, NEXT_YEAR).map(drop);
+        assert_eq!(opened, Err(OpenFailure::Locked));
+        Chance.fill(bytes)
+    }
+}
+
+#[test]
+fn sto_1_9_nobody_starts_while_the_key_changes() {
+    let scratch = before();
+    let change = KeyChange {
+        storage: scratch.path().join("storage"),
+        from: &key(KEY),
+        to: &key(NEW),
+        file: &scratch.path().join("new.key"),
+        damage: Damage::Stops,
+    };
+    let somebody = Box::new(Somebody(change.storage.clone()));
+    let disk = Box::new(quick(scratch.path()));
+    assert_eq!(change_key(&change, disk, somebody), Ok(()));
 }
 
 /// What a killed process left, which may be another name of a key of before.

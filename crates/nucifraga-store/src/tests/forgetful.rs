@@ -135,9 +135,14 @@ impl ForgetfulDisk {
         matches!(self.state().fault, Fault::Cut(0) | Fault::None)
     }
 
-    /// The disk that there is after a cut now. Whoever opens it closes this one before, because the lock is a true one.
+    /// The disk that there is after a cut now, without the lock, so the next start has to make it. Whoever opens it closes
+    /// this one before, because the lock is a true one.
     pub(super) fn after_a_cut(&self, left: Left) -> Self {
         let state = self.state();
+        if let Some(lock) = &state.lock {
+            // The start may have been cut before making it.
+            fs::remove_file(lock).unwrap_or_default();
+        }
         let mut cut = State::new(&state.root, Fault::None);
         state.leave(&state.root, left, &mut cut);
         Self(Arc::new(Mutex::new(cut)))
@@ -344,7 +349,7 @@ impl Disk for ForgetfulDisk {
         Ok(read)
     }
 
-    /// Links are only in the true disk, and nothing else is asked of it.
+    /// Links are only in the true disk.
     fn target(&self, path: &Path) -> io::Result<Option<PathBuf>> {
         match self.see(path)?.find(path) {
             Ok(_) => Ok(None),
@@ -366,11 +371,11 @@ impl Disk for ForgetfulDisk {
             if state.fault == Fault::NewerAtLock {
                 state.write(&path.with_file_name("format"), b"nucifraga 2\n");
             }
-            // Whoever does not find it makes it, and not through this disk, because it is a lock of the system.
-            if state.is_free(path).is_ok() {
+            state.lock = Some(path.to_owned());
+            // It is not made through this disk, because it is a lock of the system.
+            if state.is_free(path).is_ok() && SystemDisk.look(path).is_ok() {
                 let lock = state.add(Vec::new(), true);
                 state.give(path, lock);
-                return Err(ErrorKind::NotFound.into());
             }
         }
         Ok(match state.find(path)? {

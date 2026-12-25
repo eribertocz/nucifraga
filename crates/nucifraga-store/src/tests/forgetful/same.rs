@@ -144,34 +144,79 @@ fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
     assert!(replaced >= 20, "{replaced}");
 }
 
-/// On this rests every test of cuts.
-#[test]
-fn sto_1_4_a_cut_takes_from_the_disk_of_the_tests_what_was_not_flushed() {
-    let scratch = Scratch::new();
+/// A call that changes the names of the folder `a`.
+type Change = fn(&ForgetfulDisk, &Path) -> io::Result<()>;
+
+const CHANGES: [(&str, Change); 6] = [
+    ("a new file", |disk, a| {
+        disk.flush(disk.create(&a.join("new"), b"1234")?)
+    }),
+    ("a link", |disk, a| {
+        disk.link(&a.join("old"), &a.join("new"))
+    }),
+    ("a rename", |disk, a| {
+        disk.replace(&a.join("old"), &a.join("new"))
+    }),
+    ("a removal", |disk, a| disk.remove(&a.join("old"))),
+    ("a new folder", |disk, a| disk.make_folder(&a.join("new"))),
+    ("a folder that goes", |disk, a| {
+        disk.remove_folder(&a.join("empty"))
+    }),
+];
+
+/// The folders `a`, with a file and a folder, and `b`, all of it on disk.
+fn two_folders(scratch: &Scratch) -> (ForgetfulDisk, [PathBuf; 2]) {
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-    let [flushed, not_flushed] = ["a", "b"].map(|name| at(&scratch, name));
-    let [whole, half, gone] = [
-        flushed.join("whole"),
-        flushed.join("half"),
-        not_flushed.join("gone"),
-    ];
-    for folder in [&flushed, &not_flushed] {
+    let [a, b] = ["a", "b"].map(|name| at(scratch, name));
+    for folder in [&a, &b, &a.join("empty")] {
         disk.make_folder(folder).unwrap();
     }
-    disk.flush_folder(scratch.path()).unwrap();
-    for file in [&whole, &gone] {
-        disk.flush(disk.create(file, b"1234").unwrap()).unwrap();
+    disk.write(&a.join("old"), "old");
+    for folder in [scratch.path(), &a, &b] {
+        disk.flush_folder(folder).unwrap();
     }
-    drop(disk.create(&half, b"1234").unwrap());
-    disk.flush_folder(&flushed).unwrap();
-    // It is no longer seen, and nobody flushed that it went.
-    disk.remove(&whole).unwrap();
-    let read = |left| {
-        let found = disk.after_a_cut(left);
-        [&whole, &half, &gone].map(|file| found.read(file).ok())
-    };
-    let [all, part] = [b"1234".to_vec(), b"12".to_vec()].map(Some);
-    assert_eq!(read(Left::Nothing), [all.clone(), part.clone(), None]);
-    assert_eq!(read(Left::Names), [None, part, all.clone()]);
-    assert_eq!(read(Left::Everything), [None, all.clone(), all]);
+    (disk, [a, b])
+}
+
+fn holds(disk: &ForgetfulDisk, a: &Path) -> [Holds; 3] {
+    ["old", "new", "empty"].map(|name| {
+        let path = a.join(name);
+        Some((length(disk, &path).ok()?, disk.read(&path).ok()))
+    })
+}
+
+/// On this and on the next one rests every test of cuts.
+#[test]
+fn sto_1_4_in_the_disk_of_the_tests_a_name_changes_only_when_its_folder_is_flushed() {
+    for (what, change) in CHANGES {
+        let scratch = Scratch::new();
+        let (disk, [a, b]) = two_folders(&scratch);
+        let before = holds(&disk, &a);
+        change(&disk, &a).unwrap();
+        let after = holds(&disk, &a);
+        assert_ne!(before, after, "{what}");
+        let left = |left| holds(&disk.after_a_cut(left), &a);
+        assert_eq!(left(Left::Nothing), before, "{what}");
+        assert_eq!(left(Left::Names), after, "{what}");
+        disk.flush_folder(&b).unwrap();
+        disk.flush_folder(scratch.path()).unwrap();
+        assert_eq!(left(Left::Nothing), before, "{what}, and other folders");
+        disk.flush_folder(&a).unwrap();
+        assert_eq!(left(Left::Nothing), after, "{what}, flushed");
+    }
+}
+
+#[test]
+fn sto_1_4_in_the_disk_of_the_tests_a_content_is_whole_only_when_it_is_flushed() {
+    let scratch = Scratch::new();
+    let (disk, [a, _]) = two_folders(&scratch);
+    let new = a.join("new");
+    let file = disk.create(&new, b"1234").unwrap();
+    disk.flush_folder(&a).unwrap();
+    let read = |left| disk.after_a_cut(left).read(&new).unwrap();
+    assert_eq!(read(Left::Nothing), b"12");
+    assert_eq!(read(Left::Names), b"12");
+    assert_eq!(read(Left::Everything), b"1234");
+    disk.flush(file).unwrap();
+    assert_eq!(read(Left::Nothing), b"1234");
 }
