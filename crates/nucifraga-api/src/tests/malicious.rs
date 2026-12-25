@@ -51,6 +51,10 @@ impl Numbers {
 
     fn bytes(&mut self) -> Vec<u8> {
         let mut bytes = Vec::new();
+        // Half of them begin well, to go further.
+        if self.next(2) == 0 {
+            bytes.extend(PIECES[self.next(2)]);
+        }
         for _ in 0..self.next(8) {
             let piece = PIECES[self.next(PIECES.len())];
             let end = match self.next(4) {
