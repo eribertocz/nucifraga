@@ -422,7 +422,8 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
     );
 }
 
-/// What each machine runs, in whichever of its jobs: dividing one leaves nothing out.
+/// What each machine runs, in whichever of its jobs: dividing one leaves nothing out and repeats nothing. The two that take
+/// more than their time have `power` in a job apart.
 #[test]
 fn cin_1_6_every_machine_runs_each_of_its_checks() {
     const DENY: &str = "cargo install --locked cargo-deny@0.22.3";
@@ -433,7 +434,8 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
         "cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings",
     ];
     let ci = read(&this_repository().read(PATH).unwrap()).unwrap();
-    let mut runs = BTreeMap::<&str, BTreeSet<&str>>::new();
+    let mut runs = BTreeMap::<&str, Vec<&str>>::new();
+    let mut apart = BTreeSet::new();
     for name in ["linux", "platforms", "power"] {
         let job = ci.get("jobs").unwrap().get(name).unwrap();
         let systems = match job.get("runs-on").and_then(Node::text).unwrap() {
@@ -453,19 +455,28 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
                 let holds = match step.get("if").and_then(Node::text) {
                     None => true,
                     Some("runner.os == 'Linux'") => system.starts_with("ubuntu"),
-                    Some("matrix.system != 'windows-2025'") => *system != "windows-2025",
+                    Some(
+                        "matrix.system != 'windows-2025' && matrix.system != 'macos-15-intel'",
+                    ) => !["windows-2025", "macos-15-intel"].contains(system),
                     Some(other) => panic!("a condition that this test does not know: {other}"),
                 };
                 if holds {
-                    runs.entry(system).or_default().insert(command);
+                    runs.entry(system).or_default().push(command);
+                    if name == "power" {
+                        apart.insert(*system);
+                    }
                 }
             }
         }
     }
     let with_power = |others: &[&'static str]| {
-        let all = others.iter().chain(&POWER);
-        all.copied().collect::<BTreeSet<_>>()
+        let mut all: Vec<_> = others.iter().chain(&POWER).copied().collect();
+        all.sort_unstable();
+        all
     };
+    runs.values_mut()
+        .for_each(|commands| commands.sort_unstable());
+    assert_eq!(apart, BTreeSet::from(["macos-15-intel", "windows-2025"]));
     assert_eq!(
         runs,
         BTreeMap::from([
