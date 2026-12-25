@@ -39,6 +39,8 @@ pub(super) enum Fault {
     NoLinks,
     /// Nobody may read, write nor flush what has this name.
     Denied(&'static str),
+    /// Nobody may list this folder nor reach what is inside.
+    Closed(&'static str),
     /// The part of the disk that has what has this name fails.
     Unreadable(&'static str),
     /// It is read, and nobody writes in it.
@@ -406,6 +408,8 @@ impl Disk for ForgetfulDisk {
         // Without permission for a thing, what it is can still be seen.
         let mut state = match fault {
             Fault::Denied(_) | Fault::Unreadable(_) => self.state(),
+            // That it is there, whoever reaches the one above sees it.
+            Fault::Closed(name) if path.ends_with(name) => self.state(),
             _ => self.see(path)?,
         };
         if state.fault == Fault::ChangingAtCopying && path.ends_with("copying") {

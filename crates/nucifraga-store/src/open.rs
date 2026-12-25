@@ -15,7 +15,7 @@ use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::half_done;
 use crate::keyring::Keys;
-use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED, RESTORING};
+use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED};
 use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{Refused, at, refused, unavailable};
@@ -183,8 +183,8 @@ impl Taken {
         tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
         let replaced = remove(&files, REPLACED, |name| name.starts_with(UNFINISHED));
         tell(replaced.map_err(|refused| refused.told()), &mut closed)?;
-        let restoring = half_done::discard_unfinished(&files);
-        tell(restoring.map_err(refused(RESTORING)), &mut closed)?;
+        // If it does not go for certain, a `complete` that came back would delete what is written from now on.
+        half_done::discard_unfinished(&files)?;
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));

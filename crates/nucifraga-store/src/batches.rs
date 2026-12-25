@@ -33,24 +33,33 @@ impl Look<'_> {
         }
         loop {
             // Twice, because it may come to be there while the folder is looked at.
-            if self.next(&mut walk, see)? {
+            if self.next(&mut walk, see)? != Seen::Nothing {
                 continue;
             }
             let listed = match self.names(&folder)? {
                 Listed::Names(names) => names,
-                // It was a folder a moment ago.
+                // It was a folder a moment ago. What was refused last is already told, and with it that nobody knows what
+                // comes after it: only what the disk gives makes this go on.
                 Listed::Strange(_) | Listed::Refused => {
+                    if walk.is_refused {
+                        return Ok(());
+                    }
                     // The next one may be given, although nobody says whether it is there.
                     let expected = walk.expected();
-                    if let Some(from) = expected
-                        && self.batch(&mut walk, from, see)?
-                    {
-                        continue;
+                    let seen = match expected {
+                        Some(from) => self.batch(&mut walk, from, see)?,
+                        None => Seen::Nothing,
+                    };
+                    match seen {
+                        Seen::Something => continue,
+                        Seen::Refused => return Ok(()),
+                        Seen::Nothing => {
+                            return see(walk.object(walk.path(expected), Held::Refused));
+                        }
                     }
-                    return see(walk.object(walk.path(expected), Held::Refused));
                 }
             };
-            if self.next(&mut walk, see)? {
+            if self.next(&mut walk, see)? != Seen::Nothing {
                 continue;
             }
             let listed = listed.iter();
@@ -89,20 +98,20 @@ impl Look<'_> {
         &mut self,
         walk: &mut Walk<'_>,
         see: &mut impl FnMut(Object) -> Result<(), E>,
-    ) -> Result<bool, E> {
+    ) -> Result<Seen, E> {
         match walk.next() {
             Some(from) => self.batch(walk, from, see),
-            None => Ok(false),
+            None => Ok(Seen::Nothing),
         }
     }
 
-    /// Whether there is something there.
+    /// What there is there.
     fn batch<E: From<StoreFailure>>(
         &mut self,
         walk: &mut Walk<'_>,
         from: EventNumber,
         see: &mut impl FnMut(Object) -> Result<(), E>,
-    ) -> Result<bool, E> {
+    ) -> Result<Seen, E> {
         let (stream, path) = (walk.stream, walk.path(from));
         let read = self.read(&layout::stream(stream), &layout::batch(from))?;
         let is_late = walk.is_late(from);
@@ -112,7 +121,7 @@ impl Look<'_> {
                 if walk.next() != Some(from) {
                     walk.seen.insert(from);
                 }
-                return Ok(false);
+                return Ok(Seen::Nothing);
             }
             Held::Whole(object) => match batch_of(stream, from, &object, walk.end.as_ref()) {
                 Some((events, new)) if !is_late => {
@@ -125,10 +134,25 @@ impl Look<'_> {
             },
             held => held,
         };
+        walk.is_refused = held == Held::Refused;
         see(walk.object(path, held))?;
         walk.pass(from, end);
-        Ok(true)
+        Ok(if walk.is_refused {
+            Seen::Refused
+        } else {
+            Seen::Something
+        })
     }
+}
+
+/// What there was in the place of a batch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Seen {
+    Nothing,
+    /// The disk does not say it.
+    Refused,
+    /// A batch, or something that is wrong.
+    Something,
 }
 
 /// Where whoever follows a stream is.
@@ -139,6 +163,8 @@ struct Walk<'a> {
     /// The greatest batch that was seen, or was missed.
     last: Option<EventNumber>,
     seen: BTreeSet<EventNumber>,
+    /// Whether the disk refused the last one that was looked at.
+    is_refused: bool,
 }
 
 impl<'a> Walk<'a> {
@@ -148,6 +174,7 @@ impl<'a> Walk<'a> {
             end: End::of_nothing(stream).ok(),
             last: None,
             seen: BTreeSet::new(),
+            is_refused: false,
         }
     }
 

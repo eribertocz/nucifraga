@@ -101,6 +101,8 @@ pub enum RestoreFailure {
     NotEmpty,
     /// There is no room.
     Full,
+    /// The disk failed, and it was left half done: the same order or the next start ends it.
+    Cut,
 }
 
 impl From<VerifyFailure> for RestoreFailure {

@@ -784,14 +784,15 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
             break;
         }
         place.disk.put(Fault::None);
-        let is_told = restored == Err(OpenFailure::RestoreHalfDone.into());
+        let is_told = restored == Err(RestoreFailure::Cut);
         let is_complete = place.has("storage/restoring/complete");
         let started = place.again();
         drop(started.open_at(NEXT_YEAR));
         let after_start = started.state("storage");
         // At the end there is only something to read.
         assert!(restored.is_err() || place.state("storage") == good);
-        assert!(!is_told || place.has("storage/restoring"), "{calls} calls");
+        // Here nothing is deleted either, so what is told is what there is.
+        assert_eq!(is_told, is_complete, "{calls} calls");
         half_done += usize::from(is_told);
         if is_complete || place.has("storage/replaced") {
             assert!(after_start == good, "{calls} calls");
@@ -833,6 +834,123 @@ fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
             break;
         }
     }
+}
+
+/// Whatever fails while `complete` is there, the next start ends it, and with some orders that deletes the state of now.
+#[test]
+fn sto_4_11_what_fails_with_a_restore_half_done_is_told_as_such() {
+    use std::io::ErrorKind;
+    let first = gone_on();
+    let second = first.again();
+    assert!(second.restore(Kept::Prevents).is_ok());
+    second.go_on();
+    let orders: [(&Place, &str, Order); 5] = [
+        (&first, "storage", |place| {
+            place.restore(Kept::Prevents).map(drop)
+        }),
+        (&second, "storage", |place| {
+            place.restore(Kept::Stays).map(drop)
+        }),
+        (&second, "storage", |place| place.undo().map(drop)),
+        (&second, "storage", |place| place.keep().map(drop)),
+        (&first, "apart", |place| {
+            place.restore_apart("apart").map(drop)
+        }),
+    ];
+    for (number, (whole, folder, order)) in orders.into_iter().enumerate() {
+        let mut told = 0;
+        for reason in [ErrorKind::Other, ErrorKind::StorageFull] {
+            for calls in 0.. {
+                let place = whole.again();
+                place.disk.put(Fault::Once(calls, reason));
+                let done = order(&place);
+                let has_failed = place.disk.failed();
+                place.disk.put(Fault::None);
+                if !has_failed {
+                    assert!(done.is_ok());
+                    break;
+                }
+                let is_cut = ["restoring/complete", "replaced/complete"];
+                let is_cut = is_cut
+                    .iter()
+                    .any(|name| place.has(&format!("{folder}/{name}")));
+                let when = format!("order {number}, {calls} calls: {done:?}");
+                assert!(!is_cut || done == Err(RestoreFailure::Cut), "{when}");
+                if done == Err(RestoreFailure::Cut) {
+                    told += 1;
+                    assert!(
+                        place.has(&format!("{folder}/restoring")) || is_cut,
+                        "{when}"
+                    );
+                    let again = order(&place);
+                    let is_over = [RestoreFailure::NothingKept, RestoreFailure::NotEmpty];
+                    assert!(
+                        again.is_ok() || again.is_err_and(|failure| is_over.contains(&failure)),
+                        "{when}"
+                    );
+                }
+            }
+        }
+        // To accept what was restored does not leave anything half done.
+        assert_eq!(told > 5, number != 3, "order {number}: {told}");
+    }
+}
+
+/// Nothing was begun, so it is not half done.
+#[test]
+fn sto_4_10_an_undoing_without_room_says_that_there_is_none() {
+    let place = gone_on();
+    assert!(place.restore(Kept::Prevents).is_ok());
+    let before = place.state("storage");
+    place.disk.leave_space(3);
+    assert_eq!(place.undo(), Err(RestoreFailure::Full));
+    assert!(place.state("storage") == before);
+}
+
+/// A copy apart where somebody puts something meanwhile: it is not ours to delete.
+#[test]
+fn sto_4_11_what_somebody_puts_where_a_restore_apart_was_cut_is_not_deleted() {
+    let place = gone_on();
+    for calls in 0.. {
+        place.disk.put(Fault::Cut(calls));
+        assert!(place.restore_apart("apart").is_err());
+        place.disk.put(Fault::None);
+        if place.has("apart/restoring/complete") {
+            break;
+        }
+    }
+    place.write("apart/of-somebody", "mine");
+    assert!(place.restore_apart("apart").is_ok());
+    assert_eq!(place.read("apart/of-somebody"), b"mine");
+}
+
+/// The folder may stop being empty until it has its lock.
+#[test]
+fn sto_4_11_a_folder_is_looked_at_again_once_it_is_locked() {
+    let place = gone_on();
+    place.disk.put(Fault::ChangingAtCopying);
+    assert_eq!(place.restore_apart("apart"), Err(RestoreFailure::NotEmpty));
+    place.disk.put(Fault::None);
+    assert!(!place.has("apart/restoring") && !place.has("apart/format"));
+}
+
+/// A `complete` that came back would delete what is written after the start.
+#[test]
+fn sto_4_11_it_does_not_start_while_what_was_unfinished_does_not_go() {
+    let place = gone_on();
+    place.write("storage/restoring/format", "half");
+    for refused in ["storage/restoring", "restoring/format"] {
+        place.disk.put(Fault::Denied(refused));
+        let opened = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
+        assert_eq!(
+            opened.map(drop).err(),
+            Some(OpenFailure::Unavailable),
+            "{refused}"
+        );
+    }
+    place.disk.put(Fault::None);
+    drop(place.open_at(NEXT_YEAR));
+    assert!(!place.has("storage/restoring"));
 }
 
 type Order = fn(&Place) -> Result<(), RestoreFailure>;

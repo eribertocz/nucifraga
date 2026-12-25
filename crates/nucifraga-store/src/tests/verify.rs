@@ -288,3 +288,90 @@ fn sto_4_12_what_was_already_damaged_is_no_fault_and_what_changed_since_is() {
         .unwrap();
     assert_eq!(named(&place), [next]);
 }
+
+/// `backup` never makes one, but somebody may.
+#[test]
+fn sto_4_12_a_backup_whose_essential_keys_were_damaged_does_not_serve() {
+    use super::invented::KEY;
+    use super::state::{COMPANY, outside};
+    use crate::{Kept, Place as Into, RestoreFailure, RestoreOrder, restore};
+    // An index cannot name the other two.
+    for name in ["keys/_/names", COMPANY] {
+        // It may also look whole.
+        for content in [Some("half"), None] {
+            let place = Place::new();
+            assert!(place.back_up(Damage::Stops).is_ok());
+            if let Some(content) = content {
+                place.write(&format!("backup/{name}"), content);
+            }
+            changed(&place, "backup", |index| {
+                index.damaged = DistinctList::new(vec![Text::ours(name).unwrap()]).unwrap();
+                let mut files = index.files.items().to_vec();
+                let file = files.iter_mut().find(|file| file.path.as_str() == name);
+                if let (Some(file), Some(content)) = (file, content) {
+                    file.sha256 = Hash::of_bytes(content.as_bytes());
+                    file.size = nucifraga_contracts::Whole::new(content.len() as i64).unwrap();
+                }
+                index.files = List::new(files).unwrap();
+            });
+            assert_eq!(named(&place), [name], "{content:?}");
+            let order = RestoreOrder {
+                source: place.at("backup"),
+                key: &super::invented::key(KEY),
+                place: Into::Storage {
+                    path: place.at("storage"),
+                    kept: Kept::Prevents,
+                },
+            };
+            let refused = RestoreFailure::Backup(VerifyFailure::Damaged(vec![path(name)]));
+            let restored = restore(&order, outside(place.disk.clone()));
+            assert_eq!(restored, Err(refused), "{name}");
+        }
+    }
+}
+
+/// It is not that the disk does not answer.
+#[test]
+fn sto_4_2_a_file_in_the_place_of_a_folder_is_named() {
+    for folder in [
+        "streams",
+        "streams/conversation",
+        "keys/ana",
+        "blobs/conversation",
+    ] {
+        let place = Place::new();
+        assert!(place.back_up(Damage::Stops).is_ok());
+        let there = place.at(&format!("backup/{folder}"));
+        place.disk.move_to(&there, &place.at("elsewhere")).unwrap();
+        place.disk.write(&there, "a file");
+        let named = named(&place);
+        assert!(
+            named.iter().any(|path| path == folder),
+            "{folder}: {named:?}"
+        );
+    }
+}
+
+/// A false one may be of any size, and the index already says that it is wrong.
+#[test]
+fn sto_4_2_what_is_longer_than_the_index_says_is_not_read() {
+    let place = Place::new();
+    assert!(place.back_up(Damage::Stops).is_ok());
+    let whole = place.state("backup");
+    let blob = whole
+        .keys()
+        .find(|path| path.starts_with("blobs/"))
+        .unwrap();
+    for name in [
+        blob.as_str(),
+        "keys/ana/c1",
+        "backup.sha256",
+        "blobs/conversation/c1/more",
+    ] {
+        let place = place.again();
+        place.write(&format!("backup/{name}"), vec![0; 10_000_000]);
+        let before = place.disk.bytes_read();
+        assert!(named(&place).iter().any(|path| path == name), "{name}");
+        assert!(place.disk.bytes_read() - before < 1_000_000, "{name}");
+    }
+}

@@ -234,6 +234,9 @@ impl State {
 
     pub(super) fn is_let(&self, path: &Path) -> io::Result<()> {
         match self.fault {
+            Fault::Closed(name) if path.ancestors().any(|one| one.ends_with(name)) => {
+                Err(ErrorKind::PermissionDenied.into())
+            }
             Fault::Denied(name) if path.ends_with(name) => Err(ErrorKind::PermissionDenied.into()),
             Fault::Unreadable(name) if path.ends_with(name) => {
                 Err(io::Error::other("this part of the disk fails"))

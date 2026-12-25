@@ -11,16 +11,14 @@ use crate::cipher::InstallationKey;
 use crate::copy::Copy;
 use crate::deletion::remove_unfinished;
 use crate::files::{Files, STORAGE, found};
-use crate::half_done::{
-    self, Complete, Way, bring_back, discard, discard_unfinished, has, is_kept,
-};
+use crate::half_done::{self, Complete, Way, discard, discard_unfinished, has, is_kept};
 use crate::kept_room::kept_room;
 use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
 };
 use crate::lock::Lock;
 use crate::orders::{Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
-use crate::verify::{self, Checked};
+use crate::verify::{self, Checked, VerifyFailure};
 use crate::{OpenFailure, Outside, begin, keys};
 
 /// Puts a backup in its place. If it was cut, the same order ends it, and so does the next start.
@@ -46,13 +44,13 @@ pub fn restore(order: &RestoreOrder<'_>, outside: Outside) -> Result<Restored, R
     if is_apart {
         admits_apart(&files)?;
     }
-    let ended = half_done::end(&files)?;
+    let ended = or_cut(&files, half_done::end(&files))?;
     let hash = Hash::of_bytes(&checked.bytes[0]);
     let is_done = |ended: &Complete| ended.backup.as_ref() == Some(&hash);
     if !ended.as_ref().is_some_and(is_done) {
         let way = way(&files, &order.place)?;
         bring(&files, &source, &checked, way)?;
-        half_done::end(&files)?;
+        or_cut(&files, half_done::end(&files))?;
     }
     Ok(Restored {
         at: checked.index.at,
@@ -79,7 +77,7 @@ pub fn undo(
 ) -> Result<Undone, RestoreFailure> {
     let files = files(storage, outside);
     let _locks = locks_of_storage(&files)?;
-    let ended = half_done::end(&files)?;
+    let ended = or_cut(&files, half_done::end(&files))?;
     let is_resumed = resumed(ended.as_ref());
     if !is_kept(&files)? {
         return match ended {
@@ -95,7 +93,8 @@ pub fn undo(
     let replaced = files.elsewhere(files.at(REPLACED), FORMAT);
     let closed = serves(&replaced, key).or_else(|failure| Err(in_replaced(failure)?))?;
     discard_unfinished(&files)?;
-    bring_back(&files)?;
+    or_cut(&files, half_done::say_that_it_comes_back(&files))?;
+    or_cut(&files, half_done::end(&files))?;
     Ok(Undone { closed, is_resumed })
 }
 
@@ -107,12 +106,31 @@ pub fn undo(
 pub fn keep(storage: PathBuf, outside: Outside) -> Result<Resumed, RestoreFailure> {
     let files = files(storage, outside);
     let _locks = locks_of_storage(&files)?;
-    let ended = half_done::end(&files)?;
+    let ended = or_cut(&files, half_done::end(&files))?;
     if !is_kept(&files)? {
         return Err(RestoreFailure::NothingKept);
     }
     discard(&files, REPLACED)?;
     Ok(resumed(ended.as_ref()))
+}
+
+/// What a step of a restore answered. If the disk failed and `complete` is there, the next start ends what the step was doing,
+/// and that is what is told: whoever was told only that it failed would believe that there is what there was.
+fn or_cut<T>(
+    files: &Files,
+    answer: Result<T, impl Into<RestoreFailure>>,
+) -> Result<T, RestoreFailure> {
+    answer.map_err(|failure| {
+        let failure = failure.into();
+        let is_of_the_disk =
+            [RestoreFailure::Full, OpenFailure::Unavailable.into()].contains(&failure);
+        // If not even that can be looked at, nobody knows it.
+        if is_of_the_disk && half_done::is_cut(files).unwrap_or(true) {
+            RestoreFailure::Cut
+        } else {
+            failure
+        }
+    })
 }
 
 fn files(storage: PathBuf, outside: Outside) -> Files {
@@ -198,14 +216,14 @@ fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<(
 
 /// Deletes what was being brought, and gives what is told. The reason goes first. If what is left does not say that it is
 /// complete, nobody reads it, and the next order or the next start deletes it. If it said so, they may end the restore, and this
-/// is what is told: whoever was told only the reason would believe that there is what there was.
+/// is what is told.
 fn abandoned(files: &Files, reason: RestoreFailure) -> RestoreFailure {
     let complete = files.at(RESTORING).join(COMPLETE);
     // Also if it seems to have gone: until that is on disk, a cut of the power may bring it back.
     let was_complete = half_done::is_cut(files).is_ok_and(|is_cut| is_cut);
     let discarded = found(files.disk.remove(&complete)).and_then(|_| discard_unfinished(files));
     if discarded.is_err() && was_complete {
-        return OpenFailure::RestoreHalfDone.into();
+        return RestoreFailure::Cut;
     }
     reason
 }
@@ -216,7 +234,7 @@ fn copy(files: &Files, source: &Files, checked: &Checked) -> Result<(), RestoreF
     for file in checked.index.files.items() {
         let path = file.path.as_str();
         let (folder, name) = path.rsplit_once('/').unwrap_or((STORAGE, path));
-        let content = verify::read(source, folder, name)?;
+        let content = verify::read(source, folder, name, verify::length(file))?;
         if Hash::of_bytes(&content) != file.sha256 {
             return Err(verify::damaged([path.to_owned()]).into());
         }
@@ -229,16 +247,22 @@ fn copy(files: &Files, source: &Files, checked: &Checked) -> Result<(), RestoreF
 }
 
 /// Whether the installation key opens those of a backup, but the ones that were damaged.
-fn opens(source: &Files, key: &InstallationKey, damaged: &[StoredPath]) -> Result<(), OpenFailure> {
-    let closed = match begin::check_essential_keys(source, key) {
+fn opens(
+    source: &Files,
+    key: &InstallationKey,
+    damaged: &[StoredPath],
+) -> Result<(), RestoreFailure> {
+    let checked = begin::check_essential_keys(source, key);
+    let closed = checked.and_then(|()| Ok(keys::closed(source, key)?));
+    let is_named = |path| damaged.contains(path);
+    match closed {
+        Ok(closed) if closed.iter().all(is_named) => Ok(()),
         // It is not solved as in a storage: another installation key is needed.
-        Err(OpenFailure::OneKey(_)) => return Err(OpenFailure::Key),
-        checked => checked.and_then(|()| Ok(keys::closed(source, key)?))?,
-    };
-    if closed.iter().all(|path| damaged.contains(path)) {
-        Ok(())
-    } else {
-        Err(OpenFailure::Key)
+        Ok(_) | Err(OpenFailure::OneKey(_)) => Err(OpenFailure::Key.into()),
+        // Nobody may take it for something of the storage in use.
+        Err(OpenFailure::Damaged(path)) => Err(VerifyFailure::Damaged(vec![path]).into()),
+        Err(OpenFailure::Unavailable) => Err(VerifyFailure::Unavailable.into()),
+        Err(failure) => Err(failure.into()),
     }
 }
 

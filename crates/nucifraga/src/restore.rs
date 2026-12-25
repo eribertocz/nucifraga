@@ -140,6 +140,7 @@ fn refused(configuration: &Path, storage: &Path, failure: RestoreFailure) -> Fau
         RestoreFailure::NothingKept => of_storage(Code::StoNothingKept, "", Vec::new()),
         RestoreFailure::NotEmpty => of_argument(Code::StoNotEmpty, "folder", storage),
         RestoreFailure::Full => unavailable("full", storage),
+        RestoreFailure::Cut => unavailable("restore-cut", storage),
     };
     fault.into()
 }
@@ -152,6 +153,7 @@ pub(crate) fn refused_apart(
 ) -> Faults {
     match failure {
         RestoreFailure::Full => of_argument(Code::StoUnavailable, "full", directory).into(),
+        RestoreFailure::Cut => of_argument(Code::StoUnavailable, "restore-cut", directory).into(),
         RestoreFailure::Storage(OpenFailure::Unavailable) => {
             of_argument(Code::StoUnavailable, "access", directory).into()
         }

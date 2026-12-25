@@ -9,6 +9,7 @@ use super::forgetful::Fault;
 use super::invented::{KEY, Scratch, paths, paths_on};
 use super::owned::{SAID, ana, open_on, written};
 use super::state::{COMPANY, NEXT_YEAR, OLD_COMPANY, PERSON, Place, TALK, everything_opens, texts};
+use super::while_used::Meanwhile;
 use crate::layout::path;
 use crate::summed::summed;
 use crate::{BackupFailure, Damage, Disk, OpenFailure, SystemDisk, Unfit, VerifyFailure};
@@ -559,4 +560,75 @@ fn sto_4_12_a_key_that_only_a_blob_names_is_missed() {
     let made = place.back_up_on(place.disk.clone(), KEY, "other", Damage::Stops);
     let missing = vec![Unfit::Damaged(path(OLD_COMPANY))];
     assert_eq!(made, Err(BackupFailure::Unfit(missing)));
+}
+
+/// As a folder without permission: it is not listed, and nothing inside is reached. The look at it ends, whatever is told.
+#[test]
+fn sto_4_12_what_is_inside_a_closed_folder_is_refused_only_once() {
+    for (folder, told) in [
+        (
+            "streams/conversation/c1",
+            "streams/conversation/c1/000000000001",
+        ),
+        ("blobs/conversation/c1", "blobs/conversation/c1"),
+    ] {
+        let place = Place::new();
+        let before = place.state("storage");
+        let closed = ["storage/", folder].concat();
+        place.disk.put(Fault::Closed(closed.leak()));
+        let refused = BackupFailure::Unfit(vec![Unfit::Refused(path(told))]);
+        assert_eq!(place.back_up(Damage::Stops), Err(refused));
+        assert!(!place.has("backup"));
+        assert_eq!(place.back_up(Damage::Stays).unwrap().damaged, 1, "{folder}");
+        assert_eq!(texts(&place.verify("backup").unwrap().damaged), [told]);
+        let copy = place.state("backup");
+        for (path, content) in before.iter().filter(|(path, _)| !path.starts_with(folder)) {
+            assert_eq!(copy.get(path), Some(content), "{path}");
+        }
+    }
+}
+
+/// A folder is closed at any moment, also when it is asked whether its stream is being deleted. It is never the destination that
+/// fails.
+#[test]
+fn sto_4_12_what_the_storage_refuses_is_never_told_as_of_the_destination() {
+    let whole = Place::new();
+    for calls in 0.. {
+        let place = whole.again();
+        let faulty = place.disk.clone();
+        let closed = Fault::Closed("storage/streams/conversation/words");
+        let act = Box::new(move || faulty.put(closed));
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        let made = place.back_up_on(disk.clone(), KEY, "backup", Damage::Stops);
+        if !disk.has_acted() {
+            assert!(made.is_ok());
+            break;
+        }
+        assert!(
+            match &made {
+                Ok(_) => true,
+                Err(BackupFailure::Unfit(unfit)) =>
+                    matches!(&unfit[..], [Unfit::Refused(path)] if path.as_str().starts_with("streams/conversation/words")),
+                Err(_) => false,
+            },
+            "{calls} calls: {made:?}"
+        );
+    }
+}
+
+/// Nobody destroys these, and without them nothing opens.
+#[test]
+fn sto_4_12_a_destroyed_key_that_everything_needs_is_damaged() {
+    let destroyed = crate::keys::destroyed(&super::invented::instant(NEXT_YEAR));
+    for name in ["keys/_/names", COMPANY] {
+        let place = Place::new();
+        place.write(&format!("storage/{name}"), &destroyed);
+        let refused = place.back_up(Damage::Stays);
+        let essential = Unfit::Essential(path(name));
+        assert_eq!(
+            refused,
+            Err(BackupFailure::Unfit(vec![essential])),
+            "{name}"
+        );
+    }
 }

@@ -81,6 +81,9 @@ pub(crate) struct Look<'a> {
     pub(crate) there: BTreeSet<KeyPath>,
     /// Those that are named and are not, with the streams that name them.
     pub(crate) missing: BTreeMap<KeyPath, BTreeSet<StreamName>>,
+    /// How many bytes each file may have, by its path. One that is longer is not read, and one that is not here is not
+    /// expected. Without them, all are read.
+    most: Option<BTreeMap<String, usize>>,
 }
 
 impl<'a> Look<'a> {
@@ -90,7 +93,14 @@ impl<'a> Look<'a> {
             key,
             there: BTreeSet::new(),
             missing: BTreeMap::new(),
+            most: None,
         }
+    }
+
+    /// The same, where each file has a length that is known.
+    pub(crate) fn within(self, most: BTreeMap<String, usize>) -> Self {
+        let most = Some(most);
+        Self { most, ..self }
     }
 
     /// The files of the first level that a backup has.
@@ -155,7 +165,15 @@ impl<'a> Look<'a> {
     ///
     /// The storage is gone.
     pub(crate) fn read(&self, folder: &str, name: &str) -> Result<Held, StoreFailure> {
-        match self.files.read(folder, name, usize::MAX) {
+        let path = || match folder {
+            STORAGE => name.to_owned(),
+            folder => format!("{folder}/{name}"),
+        };
+        let most = self.most.as_ref();
+        let most = most.map_or(usize::MAX, |most| {
+            most.get(&path()).copied().unwrap_or_default()
+        });
+        match self.files.read(folder, name, most) {
             Ok(Some(content)) => Ok(Held::Whole(content)),
             Ok(None) => Ok(Held::Missing),
             Err(failure) if is_strange(&failure) => Ok(Held::Strange),

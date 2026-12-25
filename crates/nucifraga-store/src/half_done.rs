@@ -252,19 +252,18 @@ pub(crate) fn discard_unfinished(files: &Files) -> io::Result<()> {
     files.disk.flush_folder(&files.storage)
 }
 
-/// Says in `replaced` that it comes back, and brings it.
+/// Says in `replaced` that it comes back. From then on, `end` brings it.
 ///
 /// # Errors
 ///
-/// Those of `end`.
-pub(crate) fn bring_back(files: &Files) -> Result<(), OpenFailure> {
+/// The disk refuses it.
+pub(crate) fn say_that_it_comes_back(files: &Files) -> io::Result<()> {
     let complete = Complete {
         way: Way::Undo,
         backup: None,
         entries: entries(files, REPLACED)?,
     };
-    files.replace(REPLACED, COMPLETE, complete.written().as_bytes())?;
-    end(files).map(drop)
+    files.replace(REPLACED, COMPLETE, complete.written().as_bytes())
 }
 
 /// Deletes a folder of the first level so that there is never half of one with its name.

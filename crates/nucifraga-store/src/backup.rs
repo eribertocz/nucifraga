@@ -18,7 +18,7 @@ use crate::index::{Contents, ItsPath};
 use crate::layout::{self, CHANGING, COPYING, FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION};
 use crate::lock::Lock;
 use crate::objects::{self, Held, Look, Object, Weight};
-use crate::refusal::{is_full, is_strange, unavailable};
+use crate::refusal::{is_full, is_strange, refused, unavailable};
 use crate::summed::line;
 use crate::{Damage, OpenFailure, Outside, half_done};
 
@@ -229,7 +229,7 @@ impl Backing {
         look.first_level(&mut |object| self.see(object))?;
         let mut left_out = BTreeSet::new();
         for stream in &streams {
-            if self.is_over(files, stream)? {
+            if self.is_known_over(files, stream)? {
                 self.copy.take_out(&layout::stream(stream))?;
                 self.copy.take_out(&layout::blobs(stream))?;
                 left_out.insert(stream.clone());
@@ -329,6 +329,21 @@ impl Backing {
         let sizes = written.map(|file| file.size.get().unsigned_abs());
         let size = sizes.chain(of_index).fold(0, u64::saturating_add);
         Ok(Made { size, damaged })
+    }
+
+    /// The same as `is_over`. If the storage does not say it, that is told, unless the same is already told of something in it:
+    /// then it stays as it is.
+    fn is_known_over(&self, files: &Files, stream: &StreamName) -> Result<bool, BackupFailure> {
+        self.is_over(files, stream).or_else(|failure| {
+            let is_told = |problem: &Problem| {
+                problem.of.contains(stream) && matches!(problem.unfit, Unfit::Refused(_))
+            };
+            if self.problems.iter().any(is_told) {
+                files.is_there().map_err(unavailable)?;
+                return Ok(false);
+            }
+            Err(refused(&layout::stream(stream))(failure).into())
+        })
     }
 
     /// Whether a stream was deleted, or is being deleted: with its mark or without its folder. One that has no events yet has

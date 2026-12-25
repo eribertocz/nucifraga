@@ -142,8 +142,8 @@ next = "Use otra copia de seguridad."
 
 [nuc_sto_damaged.more-backing-up]
 happened = "Hay {count} más como estos."
-not_done = "No se muestran, para que la lista no sea demasiado larga."
-next = "Resuelva primero los que se muestran."
+not_done = "No se muestran para no alargar la lista."
+next = "Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage."
 
 [nuc_sto_damaged.while-backing-up]
 happened = "Lo que había que copiar está dañado: {path}."
@@ -187,8 +187,8 @@ next = "Inicie Nucifraga, que la termina, o repita la restauración con la misma
 
 [nuc_sto_locked.restore-apart]
 happened = "Una restauración en {path} quedó a medias."
-not_done = "No se tocó nada."
-next = "Repita la misma orden, o dé otra carpeta."
+not_done = "Lo que hay en esa carpeta todavía no sirve. Los datos en uso no se tocaron."
+next = "Repita la misma orden con la misma copia, que la termina, o indique otra carpeta."
 
 [nuc_sto_nothing_kept]
 happened = "No se conserva nada de antes de una restauración."
@@ -221,9 +221,9 @@ not_done = "Lo que no se confirmó como guardado no se guardó."
 next = "Compruebe que el disco está conectado y que la cuenta de Nucifraga puede escribir ahí."
 
 [nuc_sto_unavailable.backing-up]
-happened = "Esto no se puede leer: {path}."
-not_done = "La copia no se hizo. Los datos no se tocaron."
-next = "Revise el disco y sus permisos, e inténtelo otra vez."
+happened = "Lo que había que copiar no se puede leer: {path}."
+not_done = "No se hizo la copia. Los datos no se tocaron."
+next = "Compruebe que el disco está conectado y que esta cuenta puede leerlo, e inténtelo de nuevo. Si un archivo ya no se puede leer, --with-damage copia lo demás y lo anota."
 
 [nuc_sto_unavailable.full]
 happened = "No queda espacio en el disco de {path}."
@@ -232,8 +232,13 @@ next = "Libere espacio en ese disco. No borre nada dentro de esa carpeta."
 
 [nuc_sto_unavailable.backup-full]
 happened = "No hay espacio para la copia de seguridad en {path}."
-not_done = "No se hizo la copia."
+not_done = "No se hizo la copia. Los datos no se tocaron."
 next = "Libere espacio ahí o use otro disco, e inténtelo de nuevo."
+
+[nuc_sto_unavailable.restore-cut]
+happened = "El disco de {path} falló, y lo que se pidió quedó a medias."
+not_done = "No se terminó. El estado que tiene que quedar está entero."
+next = "No cambie nada en esa carpeta. Revise el disco y repita la misma orden, que lo termina."
 
 [nuc_sto_unavailable.kind-of-disk]
 happened = "El formato del disco de {path} no sirve para los datos de Nucifraga."
@@ -287,7 +292,7 @@ keep = "No borre ni reemplace el archivo anterior: las copias de seguridad hecha
 done = "La copia de seguridad está completa: {path}, {size}."
 key = "No incluye storage.key. Guárdela aparte."
 with-damage = "Se copió como está, también lo dañado. Elementos dañados: {count}."
-left = "Lo que hay en {path} no es una copia, y no se pudo borrar. Puede borrarlo."
+left = "No se pudo borrar parte de lo que se había escrito: {path}. No es una copia de seguridad. Bórrelo a mano."
 
 [verify]
 ok = "La copia de seguridad del {date} está completa y sin alteraciones."
@@ -297,7 +302,7 @@ damaged = "Esto ya estaba dañado cuando se hizo la copia: {path}."
 damaged = "Esto ya estaba dañado en la copia: {path}. Queda cerrado."
 done = "Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí."
 kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
-kept-unknown = "Lo que había antes se guarda en {path}, y el disco no dice cuánto ocupa. Si la restauración no es la buena, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
+kept-unknown = "Lo que había antes se conserva en {path}, pero el disco no dice cuánto ocupa. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
 undone = "Volvió lo que había antes de la restauración."
 undone-damaged = "Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado."
 accepted = "Queda lo restaurado, y se borró lo anterior."

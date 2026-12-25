@@ -12,11 +12,14 @@ use crate::begin::{self, InstallationId};
 use crate::disk::Thing;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::layout::{FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION, OF_THE_SYSTEM};
-use crate::objects::{self, Held, Look, Object};
+use crate::objects::{self, Held, Look, Object, Weight};
 use crate::refusal::is_strange;
 use crate::shown_path::{shown_name, shown_path};
 use crate::summed::line;
 use crate::{Disk, OpenFailure, SystemRandomness};
+
+/// `backup.sha256` has 64 digits and a line feed.
+const BYTES_OF_HASH: usize = 65;
 
 /// A backup that serves.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -41,8 +44,12 @@ pub enum VerifyFailure {
 }
 
 impl From<StoreFailure> for VerifyFailure {
-    fn from(_: StoreFailure) -> Self {
-        Self::Unavailable
+    fn from(failure: StoreFailure) -> Self {
+        match failure {
+            // As something else in the place of a folder.
+            StoreFailure::Damaged(path) => Self::Damaged(vec![path]),
+            _ => Self::Unavailable,
+        }
     }
 }
 
@@ -101,8 +108,8 @@ pub(crate) fn check(files: &Files) -> Result<Checked, VerifyFailure> {
         return Err(VerifyFailure::Newer);
     }
     let bytes = [
-        read(files, STORAGE, INDEX)?,
-        read(files, STORAGE, HASH_OF_INDEX)?,
+        read(files, STORAGE, INDEX, usize::MAX)?,
+        read(files, STORAGE, HASH_OF_INDEX, BYTES_OF_HASH)?,
     ];
     let [of_index, hash] = &bytes;
     if line(of_index).as_bytes() != hash {
@@ -110,8 +117,13 @@ pub(crate) fn check(files: &Files) -> Result<Checked, VerifyFailure> {
         return Err(damaged([INDEX, HASH_OF_INDEX].map(str::to_owned)));
     }
     let index = index(of_index)?;
-    let mut wrong = Comparison::of(&index).whole(files)?;
-    wrong.extend(strange(files, &index)?);
+    let strange = strange(files, &index)?;
+    let mut wrong = match Comparison::of(&index).whole(files) {
+        // A file in the place of a folder is among the strange ones, by its own path.
+        Err(VerifyFailure::Damaged(_)) if !strange.is_empty() => BTreeSet::new(),
+        wrong => wrong?,
+    };
+    wrong.extend(strange);
     if wrong.is_empty() {
         Ok(Checked { index, bytes })
     } else {
@@ -119,13 +131,18 @@ pub(crate) fn check(files: &Files) -> Result<Checked, VerifyFailure> {
     }
 }
 
-/// What a file of a backup holds, by its folder and its name.
-pub(crate) fn read(files: &Files, folder: &str, name: &str) -> Result<Vec<u8>, VerifyFailure> {
+/// What a file of a backup holds, by its folder and its name. One that has more than `most` bytes is wrong, and is not read.
+pub(crate) fn read(
+    files: &Files,
+    folder: &str,
+    name: &str,
+    most: usize,
+) -> Result<Vec<u8>, VerifyFailure> {
     let path = || match folder {
         STORAGE => name.to_owned(),
         folder => format!("{folder}/{name}"),
     };
-    match files.read(folder, name, usize::MAX) {
+    match files.read(folder, name, most) {
         Ok(Some(content)) => Ok(content),
         Ok(None) => Err(damaged([path()])),
         Err(failure) if is_strange(&failure) => Err(damaged([path()])),
@@ -158,6 +175,11 @@ pub(crate) fn damaged(paths: impl IntoIterator<Item = String>) -> VerifyFailure 
     VerifyFailure::Damaged(paths.filter_map(|path| shown_path(&path)).collect())
 }
 
+/// How many bytes the index says that a file has.
+pub(crate) fn length(file: &BackupFile) -> usize {
+    usize::try_from(file.size.get()).unwrap_or_default()
+}
+
 /// What the index says, against what there is.
 struct Comparison<'a> {
     files: BTreeMap<&'a str, &'a BackupFile>,
@@ -187,7 +209,10 @@ impl<'a> Comparison<'a> {
     /// The paths of all that is wrong.
     fn whole(mut self, files: &Files) -> Result<BTreeSet<String>, VerifyFailure> {
         let streams = objects::streams(files)?;
-        let mut look = Look::new(files, None);
+        // What is longer than the index says is wrong without reading it.
+        let lengths = self.files.iter();
+        let lengths = lengths.map(|(path, file)| ((*path).to_owned(), length(file)));
+        let mut look = Look::new(files, None).within(lengths.collect());
         look.first_level(&mut |object| self.see(object))?;
         for stream in &streams {
             look.stream(stream, &mut |object| self.see(object))?;
@@ -201,7 +226,9 @@ impl<'a> Comparison<'a> {
     }
 
     fn see(&mut self, object: Object) -> Result<(), VerifyFailure> {
-        let Object { path, held, .. } = object;
+        let Object {
+            path, held, weight, ..
+        } = object;
         let listed = self.files.remove(path.as_str());
         let (is_whole, content) = match &held {
             Held::Whole(content) => (true, Some(content)),
@@ -220,8 +247,12 @@ impl<'a> Comparison<'a> {
                 .and_then(|content| begin::identifier(content))
                 .as_ref()
                 != Some(self.installation);
-        let was_damaged = self.was_damaged.contains(path.as_str());
-        if !is_as_listed || is_other || !(is_whole || was_damaged) {
+        // Without what everything needs no copy serves, whatever it says of itself.
+        let is_right = match (weight, self.was_damaged.contains(path.as_str())) {
+            (Weight::Everything, was_damaged) => is_whole && !was_damaged,
+            (Weight::Itself, was_damaged) => is_whole || was_damaged,
+        };
+        if !is_as_listed || is_other || !is_right {
             self.wrong.insert(path);
         }
         Ok(())
