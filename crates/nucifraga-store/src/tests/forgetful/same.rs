@@ -41,6 +41,7 @@ fn at(scratch: &Scratch, place: &str) -> PathBuf {
 }
 
 const KINDS: usize = 14;
+const LAST_CREATE: usize = 2;
 const LINK: usize = 4;
 const REPLACE: usize = 5;
 const REMOVE_FOLDER: usize = 9;
@@ -66,7 +67,7 @@ fn call(disk: &dyn Disk, (kind, number): (usize, u64), [from, to]: [&Path; 2]) -
 }
 
 /// Whether the storage never asks it, and each system does it in its own way: to go through a file as if it were a folder,
-/// to give another name to a folder, or to a file the one that it already has.
+/// to make a file where there is a folder, to give another name to a folder, or to a file the one that it already has.
 fn is_never_asked(disk: &dyn Disk, kind: usize, [from, to]: [&Path; 2]) -> bool {
     let is_file = |path: &Path| matches!(disk.look(path), Ok(Thing::File { .. }));
     let is_through_a_file = |path: &Path| path.ancestors().skip(1).any(is_file);
@@ -78,7 +79,8 @@ fn is_never_asked(disk: &dyn Disk, kind: usize, [from, to]: [&Path; 2]) -> bool 
     let gives_a_name = [LINK, REPLACE].contains(&kind);
     let is_strange =
         || is_through_a_file(from) || matches!(disk.look(from), Ok(Thing::Folder)) || is_the_same();
-    is_through_a_file(to) || (gives_a_name && is_strange())
+    let is_over_a_folder = kind <= LAST_CREATE && matches!(disk.look(to), Ok(Thing::Folder));
+    is_through_a_file(to) || is_over_a_folder || (gives_a_name && is_strange())
 }
 
 /// Nothing, a folder, or a file with its length and what it holds.
@@ -94,6 +96,8 @@ fn whole(disk: &dyn Disk, scratch: &Scratch) -> Vec<Holds> {
 #[test]
 fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
     let mut done = [0; KINDS];
+    // All of them, because each system may have several.
+    let mut different = Vec::new();
     let mut replaced = 0;
     for run in 0..RUNS {
         let [true_one, other] = [Scratch::new(), Scratch::new()];
@@ -130,17 +134,24 @@ fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
             let expected = call(&SystemDisk, (kind, number), [&from, &to]);
             let [from, to] = places.map(|place| at(&other, place));
             let answer = call(&disk, (kind, number), [&from, &to]);
-            assert_eq!(answer, expected, "{number}: {kind} of {places:?}");
+            if answer != expected {
+                different.push((kind, places, answer, expected.clone()));
+            }
             done[kind] += usize::from(expected.is_ok());
             replaced += usize::from(expected.is_ok() && kind == REPLACE && was_there);
         }
-        assert_eq!(whole(&disk, &other), whole(&SystemDisk, &true_one), "{run}");
+        assert_eq!(
+            whole(&disk, &other),
+            whole(&SystemDisk, &true_one),
+            "{run}: {different:?}"
+        );
         // What is taken from memory to the true disk is the same too.
         assert_eq!(
             whole(&SystemDisk, &disk.copied()),
             whole(&SystemDisk, &true_one)
         );
     }
+    assert_eq!(different, []);
     assert!(done.iter().all(|times| *times >= 20), "{done:?}");
     assert!(replaced >= 20, "{replaced}");
 }

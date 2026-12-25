@@ -752,11 +752,15 @@ fn sto_4_6_a_later_version_that_writes_before_the_lock_stops_the_change() {
 }
 
 /// Each time that the change asks for random bytes, somebody else tries to start.
-struct Somebody(PathBuf);
+struct Somebody {
+    storage: PathBuf,
+    /// Made before the change: on Windows nobody reads a file that is locked.
+    disk: ForgetfulDisk,
+}
 
 impl Randomness for Somebody {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), NoRandomness> {
-        let opened = open_as(&self.0, quick(&self.0), KEY, NEXT_YEAR).map(drop);
+        let opened = open_as(&self.storage, self.disk.clone(), KEY, NEXT_YEAR).map(drop);
         assert_eq!(opened, Err(OpenFailure::Locked));
         Chance.fill(bytes)
     }
@@ -772,9 +776,13 @@ fn sto_1_9_nobody_starts_while_the_key_changes() {
         file: &scratch.path().join("new.key"),
         damage: Damage::Stops,
     };
-    let somebody = Box::new(Somebody(change.storage.clone()));
-    let disk = Box::new(quick(scratch.path()));
-    assert_eq!(change_key(&change, disk, somebody), Ok(()));
+    let disk = quick(scratch.path());
+    let somebody = Somebody {
+        storage: change.storage.clone(),
+        disk: disk.clone(),
+    };
+    let changed = change_key(&change, Box::new(disk), Box::new(somebody));
+    assert_eq!(changed, Ok(()));
 }
 
 /// What a killed process left, which may be another name of a key of before.
