@@ -105,7 +105,7 @@ fn ops_2_3_what_is_refused_is_counted_and_the_next_one_has_its_own_line() {
 fn ops_2_3_a_count_that_is_refused_is_not_forgotten() {
     let queue = Arc::new(Queue::new());
     let (written, reads) = sync_channel(100);
-    let refused = Mutex::new(vec![false, true, false, true]);
+    let refused = Mutex::new(vec![true, false, true, true]);
     let writes = Arc::clone(&queue);
     std::thread::spawn(move || {
         writes.write(
@@ -119,11 +119,11 @@ fn ops_2_3_a_count_that_is_refused_is_not_forgotten() {
             |lost| format!("lost {lost}"),
         )
     });
-    // The first one is refused, the second one is written, its count is refused, and the third one brings it again.
-    for line in ["one", "two", "three"] {
+    // Two are refused, the third one is written, the count of both is refused, and the fourth one brings it again.
+    for line in ["one", "two", "three", "four"] {
         queue.push(line);
         queue.finish(LONG);
     }
     let said: Vec<String> = reads.try_iter().collect();
-    assert_eq!(said, ["two", "three", "lost 1"]);
+    assert_eq!(said, ["three", "four", "lost 2"]);
 }
