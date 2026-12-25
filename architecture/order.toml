@@ -140,6 +140,7 @@ maximum = 12000
 files = [
     "crates/nucifraga-store/src/backup.rs",
     "crates/nucifraga-store/src/batch.rs",
+    "crates/nucifraga-store/src/batches.rs",
     "crates/nucifraga-store/src/begin.rs",
     "crates/nucifraga-store/src/change.rs",
     "crates/nucifraga-store/src/cipher.rs",
@@ -150,6 +151,7 @@ files = [
     "crates/nucifraga-store/src/disk.rs",
     "crates/nucifraga-store/src/files.rs",
     "crates/nucifraga-store/src/half_done.rs",
+    "crates/nucifraga-store/src/kept_keys.rs",
     "crates/nucifraga-store/src/key_files.rs",
     "crates/nucifraga-store/src/keyring.rs",
     "crates/nucifraga-store/src/keys.rs",

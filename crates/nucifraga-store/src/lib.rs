@@ -3,6 +3,7 @@
 
 mod backup;
 mod batch;
+mod batches;
 mod begin;
 mod change;
 mod cipher;
@@ -14,6 +15,7 @@ mod directory;
 mod disk;
 mod files;
 mod half_done;
+mod kept_keys;
 mod key_files;
 mod keyring;
 mod keys;
