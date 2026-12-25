@@ -481,13 +481,7 @@ fn sto_4_12_everything_opens_again_with_the_good_key_put_back() {
     assert!(place.back_up(Damage::Stays).is_ok());
     place.write(&format!("storage/{TALK}"), whole);
     everything_opens(&place.open_at(NEXT_YEAR), "the good key");
-    assert!(
-        place.verify("storage")
-            == Err(VerifyFailure::Damaged {
-                first: vec![path("backup.json")],
-                more: 0
-            })
-    );
+    assert!(place.verify("storage") == Err(VerifyFailure::Damaged(vec![path("backup.json")])));
 }
 
 /// Whoever reads the stream refuses it by the list of its folder, and a backup follows the numbers: both name the same one.

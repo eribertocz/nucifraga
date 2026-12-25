@@ -5,9 +5,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::PathBuf;
 
-use nucifraga_contracts::form;
-use nucifraga_contracts::types::backup_1::{Backup, BackupFile};
-use nucifraga_contracts::{DistinctList, List, Refusal, Shape, Text, UtcInstant};
+use nucifraga_contracts::{Shape, UtcInstant};
 use nucifraga_ports::{StoreFailure, StoredPath, StreamName};
 
 use crate::begin::{self, InstallationId};
@@ -15,6 +13,7 @@ use crate::change::is_ours;
 use crate::cipher::InstallationKey;
 use crate::copy::Copy;
 use crate::files::{Files, STORAGE, found};
+use crate::index::{Contents, ItsPath};
 use crate::layout::{self, CHANGING, COPYING, FORMAT, GONE, HASH_OF_INDEX, INDEX, INSTALLATION};
 use crate::lock::Lock;
 use crate::objects::{self, Held, Look, Object, Weight};
@@ -185,9 +184,6 @@ struct Problem {
     listed: Option<ItsPath>,
 }
 
-/// As the index names what was damaged.
-type ItsPath = Text<form::ObjectPath, 0, 300>;
-
 /// A backup while it is made.
 struct Backing {
     damage: Damage,
@@ -296,7 +292,16 @@ impl Backing {
             return Err(BackupFailure::Unfit(unfit.into_iter().collect()));
         }
         self.copy.flush()?;
-        let index = self.index(at, left_out);
+        let damaged = self.problems.iter();
+        let damaged = damaged.filter_map(|problem| problem.listed.clone());
+        let index = Contents {
+            at,
+            written: self.copy.written(),
+            installation: self.installation.as_ref(),
+            damaged: damaged.collect(),
+            left_out,
+        };
+        let index = index.document();
         let index = index.map_err(|_| StoreFailure::Unavailable)?;
         let damaged = index.damaged.items().len();
         let index = index.to_json().canonical();
@@ -310,29 +315,6 @@ impl Backing {
         let sizes = written.map(|file| file.size.get().unsigned_abs());
         let size = sizes.chain(of_index).fold(0, u64::saturating_add);
         Ok(Made { size, damaged })
-    }
-
-    fn index(&self, at: &UtcInstant, left_out: &BTreeSet<StreamName>) -> Result<Backup, Refusal> {
-        let files = self.copy.written().iter().map(|(path, written)| {
-            Ok(BackupFile {
-                path: Text::as_it_came(path.clone())?,
-                sha256: written.hash.clone(),
-                size: written.size,
-            })
-        });
-        let left_out = left_out.iter().map(layout::stream).map(Text::as_it_came);
-        let damaged = self.problems.iter();
-        let damaged = damaged.filter_map(|problem| problem.listed.clone());
-        Ok(Backup {
-            at: at.clone(),
-            contract_version: Text::ours("1.0.0")?,
-            damaged: DistinctList::new(BTreeSet::from_iter(damaged).into_iter().collect())?,
-            files: List::new(files.collect::<Result<_, _>>()?)?,
-            installation: self.installation.clone().ok_or(Refusal::NotJson)?,
-            left_out: DistinctList::new(left_out.collect::<Result<_, _>>()?)?,
-            made_by: Text::ours(env!("CARGO_PKG_VERSION"))?,
-            seal: None,
-        })
     }
 
     /// Whether a stream was deleted, or is being deleted: with its mark or without its folder. One that has no events yet has

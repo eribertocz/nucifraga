@@ -11,8 +11,8 @@ use crate::commands::VERIFY_BACKUP;
 use crate::storage::{damaged, not_expected, of_argument};
 use crate::texts::Value;
 
-/// How many notes there may be before the sentences of the end, without the one that counts the others (STO-4.2).
-const MOST_NOTES: usize = 990;
+/// How many things are told one by one, in the errors or in the notes. One more says how many are left (STO-4.2).
+const MOST_TOLD: usize = 990;
 
 /// Checks the backup of a folder.
 pub fn verify_backup(source: &Path) -> Answer {
@@ -34,13 +34,12 @@ pub(crate) fn does_not_serve(source: &Path, failure: VerifyFailure) -> Faults {
         VerifyFailure::NoFolder => not_expected(source, "source").into(),
         VerifyFailure::Newer => Fault::new(Code::DelStateNewer, "", "", Vec::new()).into(),
         VerifyFailure::Unavailable => of_argument(Code::StoUnavailable, "access", source).into(),
-        VerifyFailure::Damaged { first, more } => {
+        VerifyFailure::Damaged(paths) => {
             let mut faults = Faults::default();
-            for path in &first {
+            for path in paths.iter().take(MOST_TOLD) {
                 faults.push(damaged("in-a-backup", path));
             }
-            if more > 0 {
-                let count = vec![("count", Value::Whole(more.to_string()))];
+            if let Some(count) = left(&paths) {
                 faults.push(Fault::new(Code::StoDamaged, "more", "", count));
             }
             faults
@@ -48,17 +47,17 @@ pub(crate) fn does_not_serve(source: &Path, failure: VerifyFailure) -> Faults {
     }
 }
 
+/// How many paths there are beyond those that are told, if there are more.
+fn left(paths: &[StoredPath]) -> Option<Vec<(&'static str, Value)>> {
+    let left = paths.len().saturating_sub(MOST_TOLD);
+    (left > 0).then(|| vec![("count", Value::Whole(left.to_string()))])
+}
+
 /// One note with this text for each thing that was damaged.
 pub(crate) fn already_damaged(key: &'static str, paths: &[StoredPath]) -> Vec<Note> {
     let whole = |path: &StoredPath| vec![("path", Value::Whole(path.as_str().to_owned()))];
-    let first = paths.iter().take(MOST_NOTES);
+    let first = paths.iter().take(MOST_TOLD);
     let mut notes: Vec<Note> = first.map(|path| Note::new(key, whole(path))).collect();
-    match paths.len().saturating_sub(MOST_NOTES) {
-        0 => {}
-        more => {
-            let count = Value::Whole(more.to_string());
-            notes.push(Note::new("notes.more", vec![("count", count)]));
-        }
-    }
+    notes.extend(left(paths).map(|count| Note::new("notes.more", count)));
     notes
 }

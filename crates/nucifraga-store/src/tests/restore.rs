@@ -201,7 +201,7 @@ fn sto_4_10_a_backup_that_does_not_serve_changes_nothing() {
         let refused = place.restore(Kept::Stays);
         assert!(matches!(
             refused,
-            Err(RestoreFailure::Backup(VerifyFailure::Damaged { .. }))
+            Err(RestoreFailure::Backup(VerifyFailure::Damaged(_)))
         ));
         place.harm(&format!("backup/{name}"));
         is_the_same();
@@ -677,6 +677,54 @@ fn sto_4_10_a_restore_that_fails_before_it_is_complete_leaves_nothing_of_it() {
     }
 }
 
+/// From some moment the disk does not let anything be written nor deleted, not even what was being brought.
+#[test]
+fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_goes_on_is_told() {
+    let whole = gone_on();
+    let [mut unfinished, mut half_done] = [0, 0];
+    for calls in 0.. {
+        let place = whole.again();
+        let [before, good] = ["storage", "backup"].map(|folder| place.state(folder));
+        let faulty = place.disk.clone();
+        let act = Box::new(move || faulty.put(Fault::ReadOnly));
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        let order = RestoreOrder {
+            source: place.at("backup"),
+            key: &key(KEY),
+            place: place.storage(),
+        };
+        let restored = restore(&order, outside(disk.clone()));
+        if !disk.has_acted() {
+            break;
+        }
+        place.disk.put(Fault::None);
+        let is_told = restored == Err(OpenFailure::RestoreHalfDone.into());
+        let is_complete = place.has("storage/restoring/complete");
+        let started = place.again();
+        drop(started.open_at(NEXT_YEAR));
+        let after_start = started.state("storage");
+        // At the end there is only something to read.
+        assert!(restored.is_err() || place.state("storage") == good);
+        assert!(!is_told || is_complete, "{calls} calls");
+        half_done += usize::from(is_told);
+        if is_complete || place.has("storage/replaced") {
+            assert!(after_start == good, "{calls} calls");
+        } else {
+            unfinished += usize::from(place.has("storage/restoring"));
+            assert!(after_start == before, "{calls} calls");
+        }
+        assert!(!started.has("storage/restoring"), "{calls} calls");
+        let again = place.restore(Kept::Stays);
+        assert!(again.is_ok(), "{calls} calls: {again:?}");
+        assert!(place.state("storage") == good, "{calls} calls");
+        assert!(!place.has("storage/restoring"), "{calls} calls");
+    }
+    assert!(
+        unfinished > 10 && half_done > 0,
+        "{unfinished}, {half_done}"
+    );
+}
+
 /// What it does not give is never taken for something else.
 #[test]
 fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
@@ -697,6 +745,48 @@ fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
         if !has_failed {
             assert!(restored.is_ok() && looks > 50);
             break;
+        }
+    }
+}
+
+type Order = fn(&Place) -> Result<(), RestoreFailure>;
+
+/// The same, of the other orders: each one is refused or does what it says, and the next one ends it.
+#[test]
+fn sto_4_11_a_disk_that_fails_once_while_it_is_read_mixes_nothing_in_the_other_orders() {
+    let whole = gone_on();
+    let before = whole.state("storage");
+    assert!(whole.restore(Kept::Prevents).is_ok());
+    let good = whole.state("backup");
+    let orders: [Order; 3] = [
+        |place| place.undo().map(drop),
+        |place| place.keep().map(drop),
+        |place| place.restore_apart("apart").map(drop),
+    ];
+    for (number, order) in orders.into_iter().enumerate() {
+        let folder = ["storage", "storage", "apart"][number];
+        let expected = [&before, &good, &good][number];
+        for looks in 0.. {
+            let when = format!("order {number}, {looks} looks");
+            let place = whole.again();
+            place.disk.put(Fault::BlindOnce(looks));
+            let done = order(&place);
+            let has_failed = place.disk.failed();
+            place.disk.put(Fault::None);
+            if done.is_err() {
+                let again = order(&place);
+                // What it did before it failed may be all that was asked.
+                let is_over = [RestoreFailure::NothingKept, RestoreFailure::NotEmpty];
+                assert!(
+                    again.is_ok() || again.is_err_and(|failure| is_over.contains(&failure)),
+                    "{when}"
+                );
+            }
+            assert!(place.state(folder) == *expected, "{when}");
+            if !has_failed {
+                assert!(done.is_ok() && looks > 5, "{when}");
+                break;
+            }
         }
     }
 }
@@ -728,10 +818,7 @@ fn sto_4_10_a_backup_that_changes_while_it_is_restored_never_comes_in() {
                 now == before && !place.has("storage/restoring"),
                 "{calls} calls"
             );
-            let expected = VerifyFailure::Damaged {
-                first: vec![path(TALK)],
-                more: 0,
-            };
+            let expected = VerifyFailure::Damaged(vec![path(TALK)]);
             assert_eq!(restored, Err(RestoreFailure::Backup(expected)));
             refused += 1;
         }

@@ -14,14 +14,9 @@ use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::layout::{FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION, OF_THE_SYSTEM};
 use crate::objects::{self, Held, Look, Object};
 use crate::refusal::is_strange;
+use crate::shown_path::shown_path;
 use crate::summed::line;
 use crate::{Disk, OpenFailure, SystemRandomness};
-
-/// How many damaged things are told by their name (STO-4.2).
-const TOLD: usize = 990;
-
-/// The longest path that a report admits.
-const LONGEST_PATH: usize = 300;
 
 /// A backup that serves.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -42,12 +37,7 @@ pub enum VerifyFailure {
     /// The disk does not give something of it, which may pass.
     Unavailable,
     /// These are missing, are not what they were, or were not there.
-    Damaged {
-        /// The first ones.
-        first: Vec<StoredPath>,
-        /// How many more there are.
-        more: usize,
-    },
+    Damaged(Vec<StoredPath>),
 }
 
 impl From<StoreFailure> for VerifyFailure {
@@ -162,23 +152,10 @@ fn index(bytes: &[u8]) -> Result<Backup, VerifyFailure> {
     Ok(index)
 }
 
-/// Tells the first ones by their name.
+/// That these are wrong.
 pub(crate) fn damaged(paths: impl IntoIterator<Item = String>) -> VerifyFailure {
-    let mut paths = paths.into_iter();
-    let first = paths.by_ref().take(TOLD).filter_map(|path| told(&path));
-    let first = first.collect();
-    let more = paths.count();
-    VerifyFailure::Damaged { first, more }
-}
-
-/// A path that a report admits. One that somebody else put there may have any name.
-fn told(path: &str) -> Option<StoredPath> {
-    let shown = |one: char| match one {
-        one if one.is_control() => format!("U+{:04X}", u32::from(one)),
-        one => one.to_string(),
-    };
-    let shown: String = path.chars().map(shown).collect::<String>();
-    StoredPath::as_it_came(shown.chars().take(LONGEST_PATH).collect()).ok()
+    let paths = paths.into_iter();
+    VerifyFailure::Damaged(paths.filter_map(|path| shown_path(&path)).collect())
 }
 
 /// What the index says, against what there is.

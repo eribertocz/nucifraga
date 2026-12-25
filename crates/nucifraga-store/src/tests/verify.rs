@@ -1,7 +1,5 @@
 //! What a backup that was altered is told to be (STO-4.2). Nothing is ever written there.
 
-use std::collections::BTreeSet;
-
 use nucifraga_contracts::types::backup_1::Backup;
 use nucifraga_contracts::{DistinctList, Hash, List, Shape, Text};
 
@@ -22,8 +20,8 @@ fn backed_up() -> Place {
 /// The paths that are told.
 fn named(place: &Place) -> Vec<String> {
     match place.verify("backup") {
-        Err(VerifyFailure::Damaged { first, more: 0 }) => {
-            texts(&first).into_iter().map(str::to_owned).collect()
+        Err(VerifyFailure::Damaged(paths)) => {
+            texts(&paths).into_iter().map(str::to_owned).collect()
         }
         other => panic!("{other:?}"),
     }
@@ -243,10 +241,7 @@ fn sto_4_2_what_is_no_folder_or_no_backup_or_is_not_given_is_told_as_it_is() {
     let place = backed_up();
     assert_eq!(place.verify("nothing"), Err(VerifyFailure::NoFolder));
     assert_eq!(place.verify("backup/format"), Err(VerifyFailure::NoFolder));
-    let nothing = VerifyFailure::Damaged {
-        first: vec![path("backup.json")],
-        more: 0,
-    };
+    let nothing = VerifyFailure::Damaged(vec![path("backup.json")]);
     assert_eq!(place.verify("apart"), Err(nothing));
     for name in ["names", "backup.json", "keys/ana", "streams/conversation"] {
         place.disk.put(Fault::Denied(name));
@@ -258,20 +253,14 @@ fn sto_4_2_what_is_no_folder_or_no_backup_or_is_not_given_is_told_as_it_is() {
     }
 }
 
-/// What is told is not longer than a report.
+/// A name that somebody else gave may be longer than what a report admits.
 #[test]
-fn sto_4_2_of_many_the_first_990_are_named_and_the_others_counted() {
+fn sto_4_2_a_very_long_path_is_told_by_its_beginning() {
     let place = backed_up();
     place.disk.put(Fault::None);
-    for number in 0..1_005 {
-        place.write(&format!("backup/x{number:04}"), "");
-    }
-    let Err(VerifyFailure::Damaged { first, more }) = place.verify("backup") else {
-        panic!("it is damaged")
-    };
-    assert_eq!((first.len(), more), (990, 15));
-    assert_eq!(BTreeSet::from_iter(&first).len(), 990);
-    assert!(first[0] == path("x0000") && first[989] == path("x0989"));
+    let long = ["a".repeat(200), "b".repeat(200)].join("/");
+    place.write(&format!("backup/{long}"), "");
+    assert_eq!(named(&place), [long.chars().take(300).collect::<String>()]);
 }
 
 /// What was damaged may be so, and not in another way.

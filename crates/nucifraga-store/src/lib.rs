@@ -15,7 +15,9 @@ mod directory;
 mod disk;
 mod files;
 mod half_done;
+mod index;
 mod kept_keys;
+mod kept_room;
 mod key_files;
 mod keyring;
 mod keys;
@@ -24,10 +26,12 @@ mod lock;
 mod network;
 mod objects;
 mod open;
+mod orders;
 mod reading;
 mod refusal;
 mod restore;
 mod room;
+mod shown_path;
 mod store;
 mod streams;
 mod summed;
@@ -43,9 +47,8 @@ pub use files::random_name;
 pub use key_files::new_key_files;
 pub use network::is_of_the_network;
 pub use open::{OpenFailure, Opened, Outside, Settings, Taken};
-pub use restore::{
-    Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone, keep, restore, undo,
-};
+pub use orders::{Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
+pub use restore::{keep, restore, undo};
 pub use room::ReserveSize;
 pub use verify::{Verified, VerifyFailure, verify};
 
