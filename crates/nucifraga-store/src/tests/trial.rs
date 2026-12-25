@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{Chance, RESERVE, Scratch, clock, key, open, open_on, paths};
+use super::invented::{Chance, RESERVE, Scratch, clock, key, open, open_on, paths, paths_on};
 use crate::{CannotWrite, OpenFailure, Outside, Settings, SystemDisk, Taken};
 use nucifraga_contracts::Identifier;
 
@@ -56,12 +56,12 @@ fn thr_4_8_a_full_disk_cannot_be_written_and_says_so() {
     let scratch = Scratch::new();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     let directory = open_on(scratch.path(), disk.clone()).unwrap();
-    let before = paths(scratch.path());
+    let before = paths_on(&disk, scratch.path());
     disk.leave_space(0);
     for full in [ErrorKind::StorageFull, ErrorKind::QuotaExceeded] {
         disk.say_when_full(full);
         assert_eq!(directory.try_writing(), Err(CannotWrite::Full));
-        assert_eq!(paths(scratch.path()), before);
+        assert_eq!(paths_on(&disk, scratch.path()), before);
     }
     disk.leave_space(100);
     assert_eq!(directory.try_writing(), Ok(()));
@@ -73,15 +73,16 @@ fn eng_1_15_a_trial_that_is_cut_at_any_call_says_that_it_cannot_be_written() {
     let scratch = Scratch::new();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     let directory = open_on(scratch.path(), disk.clone()).unwrap();
-    let before = paths(scratch.path());
+    let before = paths_on(&disk, scratch.path());
     for call in 0..3 {
         disk.put(Fault::Once(call, ErrorKind::PermissionDenied));
         assert_eq!(directory.try_writing(), Err(CannotWrite::Refused), "{call}");
     }
     assert_eq!(directory.try_writing(), Ok(()));
     drop(directory);
-    drop(open(scratch.path()).unwrap());
-    assert_eq!(paths(scratch.path()), before);
+    assert_ne!(paths_on(&disk, scratch.path()), before);
+    drop(open_on(scratch.path(), disk.clone()).unwrap());
+    assert_eq!(paths_on(&disk, scratch.path()), before);
 }
 
 /// Somebody takes the lock away, or its folder, and another one may be there. It is not ready again, not even if everything
