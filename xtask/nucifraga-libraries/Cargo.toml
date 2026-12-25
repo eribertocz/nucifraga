@@ -26,6 +26,7 @@ tokio = { workspace = true, features = ["full"] }
 tokio-rustls = { workspace = true, features = ["aws-lc-rs", "tls12"] }
 toml.workspace = true
 tracing.workspace = true
+tracing-subscriber.workspace = true
 unicode-security.workspace = true
 uuid.workspace = true
 zeroize.workspace = true

@@ -205,12 +205,12 @@ fn arc_2_1_a_crate_has_its_only_place_with_all_its_code() {
 
 #[test]
 fn arc_2_3_a_library_is_named_only_by_the_crate_of_its_row() {
-    let library = "jiff = \"=1.1.1\"";
+    let library = "bigdecimal = \"=0.4.11\"";
     let two = members(&[("nucifraga-store", library), ("nucifraga", library)]);
-    let of_store = order_with("jiff", "nucifraga-store");
+    let of_store = order_with("bigdecimal", "nucifraga-store");
     assert_one(
         &check_libraries(&of_store, &two, &[]),
-        &["ARC-2.3", "nucifraga: ", "`jiff`"],
+        &["ARC-2.3", "nucifraga: ", "`bigdecimal`"],
     );
     let one = members(&[("nucifraga-store", library)]);
     assert!(check_libraries(&of_store, &one, &[]).is_empty());
@@ -250,8 +250,8 @@ fn arc_2_3_a_shared_library_is_named_only_by_those_of_its_list() {
 
 #[test]
 fn arc_2_3_a_library_is_not_given_to_the_other_crates() {
-    let ports = members(&[("nucifraga-ports", "jiff = \"=1.1.1\"")]);
-    let order = order_with("jiff", "nucifraga-ports");
+    let ports = members(&[("nucifraga-ports", "bigdecimal = \"=0.4.11\"")]);
+    let order = order_with("bigdecimal", "nucifraga-ports");
     let check = |code: &str| {
         check_libraries(
             &order,
@@ -260,14 +260,14 @@ fn arc_2_3_a_library_is_not_given_to_the_other_crates() {
         )
     };
     for code in [
-        "pub use jiff;",
-        "pub use jiff::civil::Date;",
-        "pub use {crate::a, jiff as time};",
-        "pub extern crate jiff;",
+        "pub use bigdecimal;",
+        "pub use bigdecimal::civil::Date;",
+        "pub use {crate::a, bigdecimal as time};",
+        "pub extern crate bigdecimal;",
     ] {
         assert_one(
             &check(code),
-            &["ARC-2.3", "nucifraga-ports/src/lib.rs:1", "`jiff`"],
+            &["ARC-2.3", "nucifraga-ports/src/lib.rs:1", "`bigdecimal`"],
         );
     }
     assert!(check("use jiff::civil::Date;\npub use crate::day::Day;").is_empty());
