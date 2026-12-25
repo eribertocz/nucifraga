@@ -8,6 +8,7 @@ pub mod configuration;
 pub mod keys;
 mod named;
 pub mod nearest;
+mod storage;
 pub mod texts;
 pub mod version;
 
