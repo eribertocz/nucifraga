@@ -1,0 +1,57 @@
+//! The closed list of routes (API-1.2). A route says a state or a code, and never writes what a person reads.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::State;
+use axum::http::{Method, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::any;
+use nucifraga_contracts::Code;
+
+use crate::Door;
+
+/// The code of an error. `receive` writes its answer, which is the same for every route.
+struct Refused(Code);
+
+impl IntoResponse for Refused {
+    fn into_response(self) -> Response {
+        let mut answer = Response::default();
+        answer.extensions_mut().insert(self.0);
+        answer
+    }
+}
+
+/// With `any`, because another method is the same as an address that does not exist, and the library would say with `Allow`
+/// that it does.
+pub(crate) fn routes(door: Arc<Door>) -> Router {
+    Router::new()
+        .route("/healthz", any(healthz))
+        .route("/readyz", any(readyz))
+        .fallback(async || Refused(Code::ApiRoute))
+        .with_state(door)
+}
+
+/// It answers, so it is alive.
+async fn healthz(method: Method) -> Result<StatusCode, Refused> {
+    only(Method::GET, &method)?;
+    Ok(StatusCode::OK)
+}
+
+/// Whether it can serve.
+async fn readyz(State(door): State<Arc<Door>>, method: Method) -> Result<StatusCode, Refused> {
+    only(Method::GET, &method)?;
+    Ok(if door.readiness.is_ready().await {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    })
+}
+
+fn only(admitted: Method, method: &Method) -> Result<(), Refused> {
+    if *method == admitted {
+        Ok(())
+    } else {
+        Err(Refused(Code::ApiRoute))
+    }
+}
