@@ -1,7 +1,6 @@
 //! What is written and destroyed with keys, cut in any call (ENG-1.15, FMT-5.8): what was confirmed still opens, and what was
 //! destroyed never opens again.
 
-use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -9,7 +8,7 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, Content, Kept, Known, Owner, Store, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, paths};
+use super::invented::{Scratch, paths, paths_on};
 use super::owned::{
     BLOB, SAID, TODAY, ana, append, blob, conversation, keep, kept, open_as, open_on, said, talk,
     written,
@@ -144,16 +143,16 @@ fn write(storage: &Path, disk: &ForgetfulDisk) -> [Held; 2] {
 }
 
 /// Each file of a key is whole or destroyed, and none that was destroyed is there under another name.
-fn check_keys(storage: &Path, held: &Held, when: &str) {
+fn check_keys(storage: &Path, disk: &ForgetfulDisk, held: &Held, when: &str) {
     let folder = storage.join("keys/ana");
-    if !folder.exists() {
+    if disk.look(&folder).is_err() {
         return;
     }
     let is_destroyed = |name: &str| {
-        let object = fs::read(folder.join(name)).unwrap();
+        let object = disk.read(&folder.join(name)).unwrap();
         content(&object).is_some_and(|content| content.starts_with(b"destroyed "))
     };
-    for name in paths(&folder) {
+    for name in paths_on(disk, &folder) {
         let path = KeyPath::as_it_came(format!("keys/ana/{name}"));
         assert!(path.is_ok(), "{when}: {name}");
         let has_to_be = (name == "c1" && held.is_talk_over)
@@ -162,12 +161,12 @@ fn check_keys(storage: &Path, held: &Held, when: &str) {
     }
 }
 
-fn check(storage: &Path, admitted: &[Held; 2], when: &str) {
-    let store = open_on(storage, ForgetfulDisk::over(storage, Fault::None));
+fn check(storage: &Path, disk: &ForgetfulDisk, admitted: &[Held; 2], when: &str) {
+    let store = open_on(storage, disk.clone());
     let found = Held::look(&store);
     let is_admitted = admitted.iter().any(|held| held.said == found);
     assert!(is_admitted, "{when}: {found:?}, and not {admitted:?}");
-    check_keys(storage, &admitted[0], when);
+    check_keys(storage, disk, &admitted[0], when);
 }
 
 #[test]
@@ -177,9 +176,9 @@ fn eng_1_15_what_was_confirmed_opens_and_what_was_destroyed_does_not_after_a_cut
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
         let admitted = write(scratch.path(), &disk);
         for left in Left::ALL {
-            let found = disk.after_a_cut(scratch.path(), left);
+            let found = disk.after_a_cut(left);
             let when = format!("{calls} calls, {left:?}");
-            check(found.path(), &admitted, &when);
+            check(scratch.path(), &found, &admitted, &when);
         }
         if !disk.failed() {
             return;
@@ -205,12 +204,9 @@ fn eng_1_15_the_same_after_a_killed_process_and_a_cut_while_the_next_one_starts(
             // Each sixth call: the starts are long, and each cut of the first one meets all of them in turn.
             disk.put(Fault::Cut(again * 6 + calls % 6));
             is_open |= open_as(scratch.path(), disk.clone(), super::invented::KEY, TODAY).is_ok();
-            let found = disk.after_a_cut(scratch.path(), Left::Some(1));
-            check(
-                found.path(),
-                &admitted,
-                &format!("{calls} calls and {again}"),
-            );
+            let found = disk.after_a_cut(Left::Some(1));
+            let when = format!("{calls} calls and {again}");
+            check(scratch.path(), &found, &admitted, &when);
             if is_open {
                 break;
             }
@@ -286,8 +282,8 @@ fn live(store: &Directory) -> Result<(), StoreFailure> {
     store.destroy(&ana(Some("c1")))
 }
 
-fn look(storage: &Path, (told, name): (&Told, &Hash), when: &str) {
-    let store = open_on(storage, ForgetfulDisk::over(storage, Fault::None));
+fn look(storage: &Path, disk: &ForgetfulDisk, (told, name): (&Told, &Hash), when: &str) {
+    let store = open_on(storage, disk.clone());
     let found = said(&store, "c1").unwrap();
     let read = |name| blob(&store, "c1", name).unwrap();
     let is_true = match told {
@@ -327,8 +323,9 @@ enum Failure {
 fn try_one(calls: usize, asked: Asked, before: Before, failure: Failure) -> bool {
     let scratch = Scratch::new();
     let storage = scratch.path();
+    let disk = ForgetfulDisk::over(storage, Fault::None);
     let name = {
-        let store = open_on(storage, ForgetfulDisk::over(storage, Fault::None));
+        let store = open_on(storage, disk.clone());
         if let Before::Conversation = before {
             written(&store, "c1", 0, &talk(), "a");
             kept(&store, "c1", &talk())
@@ -336,7 +333,6 @@ fn try_one(calls: usize, asked: Asked, before: Before, failure: Failure) -> bool
             Hash::of_bytes(b"none")
         }
     };
-    let disk = ForgetfulDisk::over(storage, Fault::None);
     let mut store = open_on(storage, disk.clone());
     disk.put(match failure {
         Failure::Once => Fault::Once(calls, ErrorKind::Other),
@@ -351,10 +347,11 @@ fn try_one(calls: usize, asked: Asked, before: Before, failure: Failure) -> bool
         store = open_on(storage, disk.clone());
     }
     let told = ask(&store, asked, &name);
+    drop(store);
     for left in [Left::Nothing, Left::Some(1)] {
-        let found = disk.after_a_cut(storage, left);
+        let found = disk.after_a_cut(left);
         let when = format!("{calls} calls, {asked:?}, {before:?}, {failure:?}, {left:?}");
-        look(found.path(), (&told, &name), &when);
+        look(storage, &found, (&told, &name), &when);
     }
     true
 }
@@ -385,14 +382,11 @@ fn sto_4_13_after_one_failure_in_any_call_with_keys_the_next_operation_works() {
     for asked in ASKED {
         for calls in 0.. {
             let scratch = Scratch::new();
-            let store = open_on(
-                scratch.path(),
-                ForgetfulDisk::over(scratch.path(), Fault::None),
-            );
+            let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+            let store = open_on(scratch.path(), disk.clone());
             written(&store, "c1", 0, &talk(), "a");
             let name = kept(&store, "c1", &talk());
             drop(store);
-            let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
             let store = open_on(scratch.path(), disk.clone());
             disk.put(Fault::AnyOnce(calls));
             ask(&store, asked, &name);
@@ -402,6 +396,7 @@ fn sto_4_13_after_one_failure_in_any_call_with_keys_the_next_operation_works() {
             assert_ne!(ask(&store, asked, &name), Told::Nothing, "{when}");
             assert!(said(&store, "c1").is_ok(), "{when}");
             if !has_failed {
+                assert!(calls > 20, "{asked:?}, {calls} calls");
                 break;
             }
         }
@@ -414,10 +409,10 @@ fn sto_1_10_destroying_a_key_has_the_room_of_the_reserve_in_every_call() {
     for thing in [Some("c1"), None] {
         for calls in 0.. {
             let scratch = Scratch::new();
-            let store = open_on(scratch.path(), SystemDisk);
+            let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+            let store = open_on(scratch.path(), disk.clone());
             written(&store, "c1", 0, &talk(), "a");
             drop(store);
-            let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
             let store = open_on(scratch.path(), disk.clone());
             disk.put(Fault::Once(calls, ErrorKind::StorageFull));
             assert_eq!(store.destroy(&ana(thing)), Ok(()), "{calls} calls");
@@ -498,16 +493,16 @@ fn fmt_5_8_a_key_is_not_destroyed_while_somebody_writes_with_it() {
 #[test]
 fn fmt_5_8_another_name_of_a_destroyed_key_is_no_longer_on_disk_or_it_is_told() {
     let scratch = Scratch::new();
-    let store = open_on(scratch.path(), SystemDisk);
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let store = open_on(scratch.path(), disk.clone());
     written(&store, "c1", 0, &talk(), "a");
     let copy = scratch.path().join("keys/ana/.tmp-1");
-    fs::copy(scratch.path().join("keys/ana/c1"), &copy).unwrap();
+    let kept = disk.read(&scratch.path().join("keys/ana/c1")).unwrap();
+    disk.write(&copy, &kept);
     drop(store);
     for thing in [Some("c1"), None] {
         // It appears once the storage is open.
-        let kept = fs::read(&copy).unwrap();
-        fs::remove_file(&copy).unwrap();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        disk.remove(&copy).unwrap();
         let store = open_on(scratch.path(), disk.clone());
         disk.flush(disk.create(&copy, &kept).unwrap()).unwrap();
         disk.flush_folder(copy.parent().unwrap()).unwrap();
@@ -516,8 +511,7 @@ fn fmt_5_8_another_name_of_a_destroyed_key_is_no_longer_on_disk_or_it_is_told() 
         assert_eq!(store.destroy(&ana(thing)), Err(refused));
         disk.put(Fault::None);
         store.destroy(&ana(thing)).unwrap();
-        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-        assert!(!found.path().join("keys/ana/.tmp-1").exists());
-        fs::write(&copy, kept).unwrap();
+        assert!(disk.after_a_cut(Left::Nothing).look(&copy).is_err());
+        disk.write(&copy, &kept);
     }
 }
