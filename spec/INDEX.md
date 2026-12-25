@@ -5,7 +5,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | Rule | Begins | File |
 |---|---|---|
 | ACC-1 | **Rules** | [`connections/accipiter.md`](connections/accipiter.md) |
-| ACC-1.1 | Every business figure comes from Accipiter, by typed question | [`connections/accipiter.md`](connections/accipiter.md) |
+| ACC-1.1 | Every business figure comes from Accipiter, by typed question, never SQL | [`connections/accipiter.md`](connections/accipiter.md) |
 | ACC-1.2 | The HTTP API is used, not the agents' door, because an investigation needs complete… | [`connections/accipiter.md`](connections/accipiter.md) |
 | ACC-1.3 | A mission opens one session that fixes model, publication, reference time and zone, so… | [`connections/accipiter.md`](connections/accipiter.md) |
 | ACC-1.4 | The receipt is verified with the published keys before using the result | [`connections/accipiter.md`](connections/accipiter.md) |
@@ -15,7 +15,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | ACC-1.8 | Until the catalog door exists, Nucifraga offers no free question | [`connections/accipiter.md`](connections/accipiter.md) |
 | ACC-1.9 | Accipiter has no screens | [`connections/accipiter.md`](connections/accipiter.md) |
 | ACC-1.10 | In the wide-table form, the label and description of each column come signed in the… | [`connections/accipiter.md`](connections/accipiter.md) |
-| ACC-1.11 | Subtotals are asked in standard SQL | [`connections/accipiter.md`](connections/accipiter.md) |
+| ACC-1.11 | Several levels are one question | [`connections/accipiter.md`](connections/accipiter.md) |
 | ADM-1 | **What is governed** | [`behavior/administration.md`](behavior/administration.md) |
 | ADM-1.1 | On one screen | [`behavior/administration.md`](behavior/administration.md) |
 | ADM-1.2 | Each change of policy shows its effect before being applied ("4 people will not be… | [`behavior/administration.md`](behavior/administration.md) |
@@ -1034,7 +1034,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | REQ-2.3 | Say if higher is better | [`requests.md`](requests.md) |
 | REQ-2.4 | Parameters, to answer "what if" | [`requests.md`](requests.md) |
 | REQ-2.6 | An explanation of a figure for the person who asked | [`requests.md`](requests.md) |
-| REQ-2.7 | Subtotals in one question | [`requests.md`](requests.md) |
+| REQ-2.7 | Subtotals also without writing SQL | [`requests.md`](requests.md) |
 | REQ-2.9 | Say if a metric can be added | [`requests.md`](requests.md) |
 | REQ-2.10 | The tree of a metric | [`requests.md`](requests.md) |
 | REQ-2.11 | Goals | [`requests.md`](requests.md) |

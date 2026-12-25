@@ -70,7 +70,7 @@ State the order in which it is built, what each version gives and what it waits 
 | Ceyx | 0.17 | 2027-03-04 | 0.14 | 0.14 waits |
 | Ceyx | 0.20 | 2027-03-19 | 0.18 on its screens | Only in our panel |
 | Ceyx | 0.21 | 2027-03-24 | 0.20 | What it does not open is finished by the person |
-| Menura | 1.8 | 2027-03-31 | Whether a metric adds (`additivity`), subtotals in standard SQL (ACC-1.11) and whether higher is better (`desired_direction`), from 0.6; all three specified on 2026-12-23 | It asks again for each total, and does not say better or worse |
+| Menura | 1.8 | 2027-03-31 | Whether a metric adds (`additivity`), subtotals (`grouping_sets`) and whether higher is better (`desired_direction`), from 0.6; all three specified on 2026-12-23 | It asks again for each total, and does not say better or worse |
 | Menura | 1.9 to 1.11 | 2027-04-30 on | Quality of 0.9 and 0.17 | It works without it |
 | Ornis | C6 1.2 | Specified on 2026-12-23; its checker comes with its 0.4 (2027-01-04). Until then the release sheet declares 1.1 | 0.3 | Installed by hand |
 | Ornis | One not numbered, with Nucifraga inside | None yet | Being installed by `ornis`, from 0.3; an outside model on a server with containers, 0.7: `ornis` first has to prove a way out only to that address (NET-5.8) | Installed by hand; on such a server, a model inside |
