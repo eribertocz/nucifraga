@@ -6,6 +6,7 @@
 
 /// What is written is in the folder of the other bench.
 mod load {
+    pub(crate) mod measure;
     pub(crate) mod state;
 }
 
@@ -41,6 +42,8 @@ fn main() -> Outcome<()> {
 }
 
 fn make(folder: &Path) -> Outcome<()> {
+    // Once, for the estimate of OPS-3.2 on each system. The next commit takes it away.
+    load::measure::measure(&temporary("measured"), 10_000)?;
     let storage = temporary("made");
     let kept = state::write(&storage, OBJECTS)?;
     println!("{} objects, {} bytes", kept.objects, kept.bytes);
