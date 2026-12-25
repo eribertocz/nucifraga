@@ -3,6 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use nucifraga_api::doubles::InventedCertificate;
+
 use super::specification::{page, section};
 use crate::check::check;
 use crate::texts::{Catalog, Language};
@@ -12,24 +14,21 @@ static NEXT: AtomicU32 = AtomicU32::new(0);
 /// What only these tests write in the files of the secrets.
 pub(super) const INVENTED: &str = "invented-for-a-test";
 
-pub(super) struct Folder(PathBuf);
+pub(crate) struct Folder(PathBuf);
 
 impl Folder {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!("nucifraga-{}-{number}", std::process::id());
         let folder = Self(std::env::temp_dir().join(name));
         std::fs::create_dir(&folder.0).unwrap();
         let key = "0f".repeat(32);
-        let pem = |kind: &str| {
-            let line = |word: &str| format!("-----{word} {kind}-----\n");
-            format!("{}AAAA\n{}", line("BEGIN"), line("END"))
-        };
+        let invented = InventedCertificate::new(1);
         folder.write("storage.key", &format!("{key}\n"));
         folder.write("audit.key", &key);
-        folder.write("tls.crt", &pem("CERTIFICATE"));
-        folder.write("ca.pem", &pem("CERTIFICATE").repeat(2));
-        folder.write("tls.key", &pem("PRIVATE KEY"));
+        folder.write("tls.crt", &invented.certificate);
+        folder.write("ca.pem", &invented.certificate.repeat(2));
+        folder.write("tls.key", &invented.key);
         for secret in [
             "oidc", "change", "prepare", "mandate", "machine", "mergus", "model",
         ] {
@@ -43,12 +42,12 @@ impl Folder {
         folder
     }
 
-    pub(super) fn path(&self, name: &str) -> PathBuf {
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 
     /// Only for its owner, as `ornis` leaves the secrets.
-    pub(super) fn write(&self, name: &str, content: &str) {
+    pub(crate) fn write(&self, name: &str, content: &str) {
         let path = self.path(name);
         std::fs::write(&path, content).unwrap();
         #[cfg(unix)]
@@ -60,7 +59,7 @@ impl Folder {
     }
 
     /// A configuration with its places in this folder.
-    pub(super) fn configured(&self, configuration: &str) -> PathBuf {
+    pub(crate) fn configured(&self, configuration: &str) -> PathBuf {
         let here = self.0.to_str().unwrap().replace('\\', "/");
         let places = [
             ("/etc/nucifraga", here.clone()),
@@ -115,7 +114,7 @@ pub(super) fn faults(folder: &Folder, configuration: &str) -> Vec<String> {
 }
 
 /// The file of CFG-3.
-pub(super) fn complete() -> String {
+pub(crate) fn complete() -> String {
     let page = page("spec/reference/configuration.md");
     section(&page, "```toml\n", "```").to_owned()
 }
@@ -135,7 +134,7 @@ pub(super) fn with_object_store() -> String {
 }
 
 /// Only what CFG-2 requires.
-pub(super) const REQUIRED: &str = r#"
+pub(crate) const REQUIRED: &str = r#"
 [server]
 address = "https://nucifraga.example.com"
 [storage]

@@ -8,8 +8,8 @@ use nucifraga_contracts::Hash;
 use toml::{Table, Value as Written};
 use zeroize::Zeroizing;
 
+use super::agreement::right;
 use super::files;
-use super::forms::{Address, Form};
 use super::keys::{KEYS, Need};
 use super::names::{ADDRESS, LISTEN_ADDRESS, LISTEN_PORT, TLS_CERTIFICATE, TLS_KEY};
 use crate::named::find;
@@ -27,17 +27,16 @@ pub(crate) struct Listening {
 impl Listening {
     /// Nothing, if one of its keys is missing or does not have its form.
     pub(super) fn of(table: &Table) -> Option<Self> {
-        let address = find(table, ADDRESS).filter(|one| Form::Address(Address::Own).admits(one));
         let ip = match find(table, LISTEN_ADDRESS) {
-            Some(written) => written.as_str()?,
+            Some(_) => right(table, LISTEN_ADDRESS)?.as_str()?,
             None => default(LISTEN_ADDRESS)?,
         };
         let port = match find(table, LISTEN_PORT) {
-            Some(written) => written.as_integer()?.try_into().ok()?,
+            Some(_) => right(table, LISTEN_PORT)?.as_integer()?.try_into().ok()?,
             None => default(LISTEN_PORT)?.parse().ok()?,
         };
         Some(Self {
-            address: address?.as_str()?.to_owned(),
+            address: right(table, ADDRESS)?.as_str()?.to_owned(),
             place: SocketAddr::new(ip.parse().ok()?, port),
             files: CertificateFiles::of(table),
         })

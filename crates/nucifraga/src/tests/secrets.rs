@@ -1,3 +1,4 @@
+use nucifraga_api::doubles::InventedCertificate;
 use nucifraga_contracts::Shape;
 use nucifraga_contracts::types::report_1::Report;
 use toml::Value;
@@ -147,6 +148,7 @@ fn cfg_1_1_the_file_of_each_secret_has_its_form() {
     let complete = complete();
     let key = "0f".repeat(32);
     let certificate = std::fs::read_to_string(folder.path("tls.crt")).unwrap();
+    let broken = certificate.replacen("MI", "AA", 1);
     let cut = certificate.split("-----END").next().unwrap().to_owned();
     for (file, key, wrong) in [
         ("storage.key", "storage.key", ""),
@@ -157,6 +159,12 @@ fn cfg_1_1_the_file_of_each_secret_has_its_form() {
         ("audit.key", "audit.signing_key", &format!("{key}0")),
         ("tls.crt", "server.tls_certificate", &cut),
         ("tls.key", "server.tls_key", &certificate),
+        ("tls.crt", "server.tls_certificate", &broken),
+        (
+            "tls.key",
+            "server.tls_key",
+            &InventedCertificate::new(2).key,
+        ),
         ("ca.pem", "server.tls_trust_bundle", "text"),
         ("oidc.secret", "identity.issuers[1].client_secret", " \n"),
         (

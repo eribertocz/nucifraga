@@ -1,17 +1,6 @@
 //! Who asks the process to stop, or to read its certificate again. What arrives while nobody waits is kept.
 
-use std::io;
-
-pub(super) use system::{Reload, Stop};
-
-/// Begins to listen. Before this, the system ends the process by itself.
-///
-/// # Errors
-///
-/// The system does not let it.
-pub(super) fn listen() -> io::Result<(Stop, Reload)> {
-    Ok((Stop::new()?, Reload::new()?))
-}
+pub(super) use system::{Reload, Stop, listen};
 
 #[cfg(unix)]
 mod system {
@@ -25,14 +14,20 @@ mod system {
         keyboard: Signal,
     }
 
-    impl Stop {
-        pub(super) fn new() -> io::Result<Self> {
-            Ok(Self {
-                asked: signal(SignalKind::terminate())?,
-                keyboard: signal(SignalKind::interrupt())?,
-            })
-        }
+    /// Begins to listen. Before this, the system ends the process by itself.
+    ///
+    /// # Errors
+    ///
+    /// The system does not let it.
+    pub(crate) fn listen() -> io::Result<(Stop, Reload)> {
+        let stop = Stop {
+            asked: signal(SignalKind::terminate())?,
+            keyboard: signal(SignalKind::interrupt())?,
+        };
+        Ok((stop, Reload(signal(SignalKind::hangup())?)))
+    }
 
+    impl Stop {
         pub(crate) async fn wait(&mut self) {
             tokio::select! {
                 _ = self.asked.recv() => {}
@@ -45,10 +40,6 @@ mod system {
     pub(crate) struct Reload(Signal);
 
     impl Reload {
-        pub(super) fn new() -> io::Result<Self> {
-            signal(SignalKind::hangup()).map(Self)
-        }
-
         pub(crate) async fn wait(&mut self) {
             self.0.recv().await;
         }
@@ -71,16 +62,22 @@ mod system {
         shutdown: CtrlShutdown,
     }
 
-    impl Stop {
-        pub(super) fn new() -> io::Result<Self> {
-            Ok(Self {
-                keyboard: ctrl_c()?,
-                asked: ctrl_break()?,
-                closed: ctrl_close()?,
-                shutdown: ctrl_shutdown()?,
-            })
-        }
+    /// Begins to listen. Before this, the system ends the process by itself.
+    ///
+    /// # Errors
+    ///
+    /// The system does not let it.
+    pub(crate) fn listen() -> io::Result<(Stop, Reload)> {
+        let stop = Stop {
+            keyboard: ctrl_c()?,
+            asked: ctrl_break()?,
+            closed: ctrl_close()?,
+            shutdown: ctrl_shutdown()?,
+        };
+        Ok((stop, Reload))
+    }
 
+    impl Stop {
         pub(crate) async fn wait(&mut self) {
             tokio::select! {
                 _ = self.keyboard.recv() => {}
@@ -95,11 +92,6 @@ mod system {
     pub(crate) struct Reload;
 
     impl Reload {
-        #[expect(clippy::unnecessary_wraps, reason = "the other systems may refuse it")]
-        pub(super) fn new() -> io::Result<Self> {
-            Ok(Self)
-        }
-
         pub(crate) async fn wait(&mut self) {
             std::future::pending().await
         }

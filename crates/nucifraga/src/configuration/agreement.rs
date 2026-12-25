@@ -96,14 +96,19 @@ fn repeated(table: &Table, list: &str, part: &str, found: &mut Faults) {
     }
 }
 
-/// The text of a key, if it has its form.
-fn text<'a>(table: &'a Table, name: &str) -> Option<&'a str> {
+/// The value of a key, if it has its form.
+pub(super) fn right<'a>(table: &'a Table, name: &str) -> Option<&'a Written> {
     let key = KEYS.iter().find(|key| key.name == name)?;
     let value = find(table, name)?;
     match key.admits {
-        Admits::Value(form) if form.admits(value) => value.as_str(),
+        Admits::Value(form) if form.admits(value) => Some(value),
         _ => None,
     }
+}
+
+/// The text of a key, if it has its form.
+fn text<'a>(table: &'a Table, name: &str) -> Option<&'a str> {
+    right(table, name)?.as_str()
 }
 
 /// The things of a list, each one with its name.
