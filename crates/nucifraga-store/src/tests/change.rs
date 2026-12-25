@@ -161,8 +161,10 @@ fn content_on(disk: &dyn Disk, folder: &Path) -> BTreeMap<String, Vec<u8>> {
 
 /// The start does not go on with a change that is half done, whichever the key is.
 fn is_told_half_done(disk: &ForgetfulDisk, folder: &Path, when: &str) {
+    // Before opening, because a start that took it away would be wrong.
+    let is_half_done = disk.look(&folder.join("storage/changing")).is_ok();
     let opened = [KEY, NEW].map(|byte| opens_on(disk, folder, byte));
-    if disk.look(&folder.join("storage/changing")).is_ok() {
+    if is_half_done {
         let half_done = Err(OpenFailure::KeyHalfChanged);
         assert_eq!(opened, [half_done.clone(), half_done], "{when}");
     } else {

@@ -1,17 +1,18 @@
-//! The disk of the tests does what the true one does (TST-1.1): the same calls, made at random, over both.
+//! The disk of the tests answers as the true one (TST-1.1): the same calls, made at random, over both. And a cut takes from
+//! it what the system did not promise (STO-1.4), which is not compared.
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use super::{Fault, ForgetfulDisk, chance};
+use super::{Fault, ForgetfulDisk, Left, chance};
 use crate::tests::invented::Scratch;
 use crate::{Disk, SystemDisk, Thing};
 
 /// Where things are made, one inside another. The first one is always there.
-const PLACES: [&str; 10] = [
-    "", "a", "b", "c", "a/a", "a/b", "b/a", "b/b", "a/a/a", "a/a/b",
+const PLACES: [&str; 12] = [
+    "", "a", "b", "c", "d", "e", "f", "a/a", "a/b", "b/a", "b/b", "a/a/a",
 ];
-const RUNS: u64 = 50;
+const RUNS: u64 = 60;
 const CALLS: u64 = 100;
 
 /// What a call answers. Each system says in its own way why it refuses, but for what the storage asks: that nothing has this
@@ -39,6 +40,8 @@ fn at(scratch: &Scratch, place: &str) -> PathBuf {
 }
 
 const KINDS: usize = 14;
+const LINK: usize = 4;
+const REPLACE: usize = 5;
 const REMOVE_FOLDER: usize = 9;
 
 /// Makes a call of one kind over what is in `from` and in `to`. What it writes, nobody else does.
@@ -49,8 +52,8 @@ fn call(disk: &dyn Disk, (kind, number): (usize, u64), [from, to]: [&Path; 2]) -
         0 | 1 => told(create().and_then(|file| disk.flush(file))),
         2 => told(create().map(drop)),
         3 => told(disk.flush_file(to)),
-        4 => told(disk.link(from, to)),
-        5 => told(disk.replace(from, to)),
+        LINK => told(disk.link(from, to)),
+        REPLACE => told(disk.replace(from, to)),
         6 => told(disk.remove(to)),
         7 | 8 => told(disk.make_folder(to)),
         REMOVE_FOLDER => told(disk.remove_folder(to)),
@@ -63,17 +66,18 @@ fn call(disk: &dyn Disk, (kind, number): (usize, u64), [from, to]: [&Path; 2]) -
 
 /// Whether the storage never asks it, and each system does it in its own way: to go through a file as if it were a folder,
 /// to give another name to a folder, or to a file the one that it already has.
-fn is_never_asked(disk: &dyn Disk, [from, to]: [&Path; 2]) -> bool {
+fn is_never_asked(disk: &dyn Disk, kind: usize, [from, to]: [&Path; 2]) -> bool {
     let is_file = |path: &Path| matches!(disk.look(path), Ok(Thing::File { .. }));
     let is_through_a_file = |path: &Path| path.ancestors().skip(1).any(is_file);
     // Each file has its own content.
-    let is_the_same = disk
-        .read(from)
-        .is_ok_and(|one| Some(one) == disk.read(to).ok());
-    is_through_a_file(from)
-        || is_through_a_file(to)
-        || matches!(disk.look(from), Ok(Thing::Folder))
-        || is_the_same
+    let is_the_same = || {
+        let one = disk.read(from);
+        one.is_ok_and(|one| Some(one) == disk.read(to).ok())
+    };
+    let gives_a_name = [LINK, REPLACE].contains(&kind);
+    let is_strange =
+        || is_through_a_file(from) || matches!(disk.look(from), Ok(Thing::Folder)) || is_the_same();
+    is_through_a_file(to) || (gives_a_name && is_strange())
 }
 
 /// Nothing, a folder, or a file with its length and what it holds.
@@ -88,28 +92,46 @@ fn whole(disk: &dyn Disk, scratch: &Scratch) -> Vec<Holds> {
 
 #[test]
 fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
-    let mut refused = 0;
+    let mut done = [0; KINDS];
+    let mut replaced = 0;
     for run in 0..RUNS {
         let [true_one, other] = [Scratch::new(), Scratch::new()];
         let disk = ForgetfulDisk::over(other.path(), Fault::None);
         for number in run * CALLS..(run + 1) * CALLS {
             let any = |choice: u64, of: usize| {
-                let chance = chance(number * 3 + choice, Path::new(""));
+                let chance = chance(number * 5 + choice, Path::new(""));
                 usize::try_from(chance % of as u64).unwrap()
             };
-            let places = [0, 1].map(|choice| PLACES[any(choice, PLACES.len())]);
+            let kind = any(0, KINDS);
+            // Half of the times, one where there is something: a file, if it gets another name.
+            let there = |is_one: fn(&Thing) -> bool| {
+                let is_there = |place: &&str| {
+                    let found = SystemDisk.look(&at(&true_one, place));
+                    found.is_ok_and(|thing| is_one(&thing))
+                };
+                PLACES.into_iter().filter(is_there).collect()
+            };
+            let choose = |choice: u64, there: Vec<&'static str>| match any(choice, 2) {
+                1 if !there.is_empty() => there[any(choice + 1, there.len())],
+                _ => PLACES[any(choice + 1, PLACES.len())],
+            };
+            let places = [
+                choose(1, there(|thing| *thing != Thing::Folder)),
+                choose(3, there(|_| true)),
+            ];
             let [from, to] = places.map(|place| at(&true_one, place));
-            let kind = any(2, KINDS);
             // Nobody takes away the folder where everything is.
             let is_whole = kind == REMOVE_FOLDER && places[1].is_empty();
-            if is_whole || is_never_asked(&SystemDisk, [&from, &to]) {
+            if is_whole || is_never_asked(&SystemDisk, kind, [&from, &to]) {
                 continue;
             }
+            let was_there = SystemDisk.look(&to).is_ok();
             let expected = call(&SystemDisk, (kind, number), [&from, &to]);
             let [from, to] = places.map(|place| at(&other, place));
             let answer = call(&disk, (kind, number), [&from, &to]);
             assert_eq!(answer, expected, "{number}: {kind} of {places:?}");
-            refused += usize::from(expected.is_err());
+            done[kind] += usize::from(expected.is_ok());
+            replaced += usize::from(expected.is_ok() && kind == REPLACE && was_there);
         }
         assert_eq!(whole(&disk, &other), whole(&SystemDisk, &true_one), "{run}");
         // What is taken from memory to the true disk is the same too.
@@ -118,6 +140,38 @@ fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
             whole(&SystemDisk, &true_one)
         );
     }
-    let calls = usize::try_from(RUNS * CALLS).unwrap();
-    assert!((calls / 5..calls * 4 / 5).contains(&refused), "{refused}");
+    assert!(done.iter().all(|times| *times >= 20), "{done:?}");
+    assert!(replaced >= 20, "{replaced}");
+}
+
+/// On this rests every test of cuts.
+#[test]
+fn sto_1_4_a_cut_takes_from_the_disk_of_the_tests_what_was_not_flushed() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let [flushed, not_flushed] = ["a", "b"].map(|name| at(&scratch, name));
+    let [whole, half, gone] = [
+        flushed.join("whole"),
+        flushed.join("half"),
+        not_flushed.join("gone"),
+    ];
+    for folder in [&flushed, &not_flushed] {
+        disk.make_folder(folder).unwrap();
+    }
+    disk.flush_folder(scratch.path()).unwrap();
+    for file in [&whole, &gone] {
+        disk.flush(disk.create(file, b"1234").unwrap()).unwrap();
+    }
+    drop(disk.create(&half, b"1234").unwrap());
+    disk.flush_folder(&flushed).unwrap();
+    // It is no longer seen, and nobody flushed that it went.
+    disk.remove(&whole).unwrap();
+    let read = |left| {
+        let found = disk.after_a_cut(left);
+        [&whole, &half, &gone].map(|file| found.read(file).ok())
+    };
+    let [all, part] = [b"1234".to_vec(), b"12".to_vec()].map(Some);
+    assert_eq!(read(Left::Nothing), [all.clone(), part.clone(), None]);
+    assert_eq!(read(Left::Names), [None, part, all.clone()]);
+    assert_eq!(read(Left::Everything), [None, all.clone(), all]);
 }

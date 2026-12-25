@@ -249,9 +249,7 @@ fn sto_4_6_a_later_version_that_writes_before_the_lock_is_noticed_after_it() {
     let refused = open_on(scratch.path(), disk.clone()).map(drop);
     assert_eq!(refused, Err(OpenFailure::Newer));
     disk.put(Fault::None);
-    assert_eq!(paths_on(&disk, scratch.path()), ["format"]);
-    // The lock is of the true system.
-    assert_eq!(paths(scratch.path()), ["lock"]);
+    assert_eq!(paths_on(&disk, scratch.path()), ["format", "lock"]);
 }
 
 #[test]

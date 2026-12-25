@@ -7,6 +7,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use super::{Fault, Left};
+use crate::Created;
 
 pub(super) struct State {
     pub(super) fault: Fault,
@@ -27,6 +28,8 @@ pub(super) struct State {
     pub(super) files: Vec<File>,
     /// Of which path and of which file is each one that was created and not flushed, by the path of its `Created`.
     pub(super) created: BTreeMap<PathBuf, (PathBuf, usize)>,
+    /// Those that were flushed, which are used again: making one is two calls to the true disk.
+    pub(super) spare: Vec<Created>,
 }
 
 pub(super) type Names = BTreeMap<OsString, Thing>;
@@ -56,15 +59,19 @@ impl State {
             flushed: BTreeMap::new(),
             files: Vec::new(),
             created: BTreeMap::new(),
+            spare: Vec::new(),
         }
     }
 
+    /// Without the links, which `target` looks for in the true disk.
     pub(super) fn learn(&mut self, folder: &Path) {
         let mut names = Names::new();
         for entry in fs::read_dir(folder).unwrap() {
             let entry = entry.unwrap();
             let path = entry.path();
-            let thing = if path.is_dir() {
+            let thing = if path.is_symlink() {
+                continue;
+            } else if path.is_dir() {
                 self.learn(&path);
                 Thing::Folder
             } else {
@@ -172,13 +179,14 @@ impl State {
     }
 
     /// Puts what is left of a folder in another disk. A name that is there now and was not when it was flushed, or the
-    /// contrary, may be left or not.
+    /// contrary, may be left or not. The lock never is, so the next start has to make it.
     pub(super) fn leave(&self, folder: &Path, left: Left, cut: &mut Self) {
         let nothing = Names::new();
         let [now, flushed] = [&self.seen, &self.flushed].map(|all| all.get(folder));
         let [now, flushed] = [now, flushed].map(|names| names.unwrap_or(&nothing));
         let mut names = Names::new();
-        for name in now.keys().chain(flushed.keys()).collect::<BTreeSet<_>>() {
+        let all: BTreeSet<_> = now.keys().chain(flushed.keys()).collect();
+        for name in all.into_iter().filter(|name| *name != "lock") {
             let path = folder.join(name);
             let from = if left.takes_name(&path) { now } else { flushed };
             let thing = match from.get(name) {

@@ -1,6 +1,6 @@
 //! A disk that keeps after a cut only what the system promised: the content of a file that was flushed, and the names of a
 //! folder that was flushed. The rest may be there or not, so a cut leaves several disks. It is all in memory: a true disk
-//! would be most of what the tests take. `same` proves that it does what the true one does.
+//! would be most of what the tests take. `same` compares its answers with those of the true one.
 
 mod same;
 mod state;
@@ -18,10 +18,6 @@ use crate::{Created, Disk, SystemDisk, Thing as Looked};
 /// Who keeps one of its copies sees what the storage does with the others.
 #[derive(Clone)]
 pub(super) struct ForgetfulDisk(Arc<Mutex<State>>);
-
-/// Only the true disk gives a `Created`, which has an open file: here it only says which one it is. Making it is two calls
-/// to the true disk, so all the tests use the same ones again.
-static SPARE: Mutex<Vec<Created>> = Mutex::new(Vec::new());
 
 /// What goes wrong. The calls that change something are counted, and `BlindOnce` counts the others.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -139,7 +135,7 @@ impl ForgetfulDisk {
         matches!(self.state().fault, Fault::Cut(0) | Fault::None)
     }
 
-    /// The disk that there is after a cut now. Whoever opens it closes this one before, because the lock is the true one.
+    /// The disk that there is after a cut now. Whoever opens it closes this one before, because the lock is a true one.
     pub(super) fn after_a_cut(&self, left: Left) -> Self {
         let state = self.state();
         let mut cut = State::new(&state.root, Fault::None);
@@ -219,11 +215,8 @@ impl ForgetfulDisk {
     }
 }
 
-/// One that nobody uses.
+/// Only the true disk gives one, which has an open file: here it only says which one it is.
 fn created() -> io::Result<Created> {
-    if let Some(spare) = SPARE.lock().unwrap().pop() {
-        return Ok(spare);
-    }
     let name = format!("nucifraga-created-{}-{}", std::process::id(), next());
     let created = SystemDisk.create(&std::env::temp_dir().join(name), b"")?;
     SystemDisk.remove(created.path())?;
@@ -244,7 +237,7 @@ impl Disk for ForgetfulDisk {
         if written.len() < content.len() {
             return Err(state.full.into());
         }
-        let created = created()?;
+        let created = state.spare.pop().map_or_else(created, Ok)?;
         let this = created.path().to_owned();
         state.created.insert(this, (path.to_owned(), number));
         Ok(created)
@@ -252,7 +245,7 @@ impl Disk for ForgetfulDisk {
 
     fn flush(&self, file: Created) -> io::Result<()> {
         let (path, number) = self.state().created[file.path()].clone();
-        SPARE.lock().unwrap().push(file);
+        self.state().spare.push(file);
         let mut state = self.change(&path)?;
         if let Fault::FullAtFlush(space) = state.fault
             && state.used() > space
@@ -351,11 +344,14 @@ impl Disk for ForgetfulDisk {
         Ok(read)
     }
 
-    /// Links are only in the true disk.
+    /// Links are only in the true disk, and nothing else is asked of it.
     fn target(&self, path: &Path) -> io::Result<Option<PathBuf>> {
         match self.see(path)?.find(path) {
             Ok(_) => Ok(None),
-            Err(_) => SystemDisk.target(path),
+            Err(missing) => match SystemDisk.target(path) {
+                Ok(Some(target)) => Ok(Some(target)),
+                _ => Err(missing),
+            },
         }
     }
 
@@ -370,10 +366,11 @@ impl Disk for ForgetfulDisk {
             if state.fault == Fault::NewerAtLock {
                 state.write(&path.with_file_name("format"), b"nucifraga 2\n");
             }
-            // Whoever takes it makes it in the true disk, because it is a lock of the system.
-            if state.is_free(path).is_ok() && SystemDisk.look(path).is_ok() {
+            // Whoever does not find it makes it, and not through this disk, because it is a lock of the system.
+            if state.is_free(path).is_ok() {
                 let lock = state.add(Vec::new(), true);
                 state.give(path, lock);
+                return Err(ErrorKind::NotFound.into());
             }
         }
         Ok(match state.find(path)? {

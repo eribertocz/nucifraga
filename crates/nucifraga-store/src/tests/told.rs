@@ -9,7 +9,7 @@ use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{Scratch, Stored, append, open_on, paths_on, said, stream};
-use crate::Directory;
+use crate::{Directory, Disk};
 
 const BLOB: &[u8] = b"a blob";
 
@@ -132,6 +132,32 @@ fn try_one(calls: usize, asked: Asked, is_killed: bool) -> bool {
         look(storage, &found, &told, &when);
     }
     true
+}
+
+/// Somebody took away the stream with the folders that led to it, and it only seems to have gone.
+#[test]
+fn sto_1_4_a_stream_that_is_told_as_missing_does_not_come_back() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let open = || open_on(scratch.path(), disk.clone()).unwrap();
+    append(&open(), "m1", 0, &["a"]).unwrap();
+    // One that remembers nothing of it.
+    let directory = open();
+    let mut folder = scratch.path().join("streams/mission/m1");
+    disk.remove(&folder.join("000000000001")).unwrap();
+    while folder != scratch.path() {
+        disk.remove_folder(&folder).unwrap();
+        folder.pop();
+    }
+    let told = ask(&directory, Asked::Read);
+    assert!(matches!(&told, Told::Says(texts) if texts.is_empty()));
+    drop(directory);
+    look(
+        scratch.path(),
+        &disk.after_a_cut(Left::Nothing),
+        &told,
+        "gone",
+    );
 }
 
 #[test]
