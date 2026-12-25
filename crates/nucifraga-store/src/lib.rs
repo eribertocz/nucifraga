@@ -27,6 +27,7 @@ mod network;
 mod objects;
 mod of_nobody;
 mod open;
+mod open_failure;
 mod orders;
 mod reading;
 mod refusal;
@@ -47,7 +48,8 @@ pub use disk::{Created, Disk, SystemDisk, Thing};
 pub use files::random_name;
 pub use key_files::new_key_files;
 pub use network::is_of_the_network;
-pub use open::{OpenFailure, Opened, Outside, Settings, Taken};
+pub use open::{Opened, Outside, Settings, Taken};
+pub use open_failure::OpenFailure;
 pub use orders::{
     BackupFailure, BackupOrder, Before, Kept, Made, Place, RestoreFailure, RestoreOrder, Restored,
     Resumed, Undone, Unfit, Verified, VerifyFailure,

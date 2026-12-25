@@ -1,12 +1,11 @@
 //! How the storage is opened (STO-1.4, STO-4.13).
 
-use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use nucifraga_contracts::types::shared::StreamKind;
-use nucifraga_contracts::{Code, Identifier, Word};
-use nucifraga_ports::{Clock, Randomness, StoreFailure, StoredPath, StreamName};
+use nucifraga_contracts::{Identifier, Word};
+use nucifraga_ports::{Clock, Randomness, StoreFailure, StreamName};
 
 use crate::begin::{self, Format};
 use crate::cipher::InstallationKey;
@@ -18,10 +17,10 @@ use crate::keyring::Keys;
 use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED, RESTORING};
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{Refused, at, refused, unavailable};
+use crate::refusal::{Refused, at, refused};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::streams::{Pending, Streams};
-use crate::{Directory, Disk};
+use crate::{Directory, Disk, OpenFailure};
 
 /// Which directory, and as whom it is written.
 pub struct Settings {
@@ -43,61 +42,6 @@ pub struct Outside {
     pub clock: Box<dyn Clock>,
     /// For the identifier of the installation and the names of what is not whole yet.
     pub randomness: Box<dyn Randomness>,
-}
-
-/// Why the storage does not open.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum OpenFailure {
-    /// Another process has it.
-    Locked,
-    /// A later version wrote it, and nothing of it was touched.
-    Newer,
-    /// This is damaged, or should be there and is not.
-    Damaged(StoredPath),
-    /// The installation key is not the one with which this was written.
-    Key,
-    /// It opens the others, and not this one, which is needed for everything new.
-    OneKey(StoredPath),
-    /// A change of the installation key was left half done, and the same change ends it (FMT-5.4).
-    KeyHalfChanged,
-    /// A restore was left half done, and the next start or the same order ends it (STO-4.11).
-    RestoreHalfDone,
-    /// The disk does not leave for certain that what a restore was bringing is no longer whole (STO-4.11).
-    Restoring,
-    /// The file system of the folder does not give two names to a file (STO-1.4).
-    KindOfDisk,
-    /// The folder cannot be made, read or written.
-    Unavailable,
-}
-
-impl OpenFailure {
-    /// The code with which it is told.
-    pub fn code(&self) -> Code {
-        match self {
-            Self::Locked | Self::RestoreHalfDone => Code::StoLocked,
-            Self::Newer => Code::DelStateNewer,
-            Self::Damaged(_) => Code::StoDamaged,
-            Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
-            Self::Restoring | Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
-        }
-    }
-}
-
-impl From<StoreFailure> for OpenFailure {
-    fn from(failure: StoreFailure) -> Self {
-        match failure {
-            StoreFailure::Damaged(path) => Self::Damaged(path),
-            StoreFailure::Unavailable | StoreFailure::Refused(_) | StoreFailure::TooLarge => {
-                Self::Unavailable
-            }
-        }
-    }
-}
-
-impl From<io::Error> for OpenFailure {
-    fn from(failure: io::Error) -> Self {
-        unavailable(failure).into()
-    }
 }
 
 /// A storage that is open.
@@ -181,14 +125,7 @@ impl Taken {
             begin::check_keys(&files, &key)?;
         }
         let mut closed = Vec::new();
-        let unfinished = remove_unfinished(&files);
-        tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
-        let replaced = remove(&files, REPLACED, |name| name.starts_with(UNFINISHED));
-        tell(replaced.map_err(|refused| refused.told()), &mut closed)?;
-        // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
-        half_done::settle_unfinished(&files).map_err(|_| OpenFailure::Restoring)?;
-        let restoring = half_done::discard_unfinished(&files);
-        tell(restoring.map_err(refused(RESTORING)), &mut closed)?;
+        end_the_first_level(&files, &mut closed)?;
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
@@ -273,6 +210,19 @@ impl Directory {
         let tidied = state.reserve.write(&self.files, &now, Need::Upkeep, tidy);
         tidied.map_err(|refused| refused.told())
     }
+}
+
+/// Deletes what an earlier process left half done in the first level. What does not go is told.
+fn end_the_first_level(files: &Files, closed: &mut Vec<StoreFailure>) -> Result<(), OpenFailure> {
+    let unfinished = remove_unfinished(files);
+    tell(unfinished.map_err(|refused| refused.told()), closed)?;
+    let replaced = remove(files, REPLACED, |name| name.starts_with(UNFINISHED));
+    tell(replaced.map_err(|refused| refused.told()), closed)?;
+    // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
+    half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)?;
+    let restoring = half_done::discard_unfinished(files);
+    tell(restoring.map_err(refused(RESTORING)), closed)?;
+    Ok(())
 }
 
 /// Why what is written there has not its name.
