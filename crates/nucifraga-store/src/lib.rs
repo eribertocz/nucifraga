@@ -1,6 +1,7 @@
 //! What Nucifraga keeps, in a directory of the computer: streams of events and blobs, closed with the key of their owner.
 //! What it confirms is on disk, what was cut halfway is never taken as good, and what a key closed is read only with it.
 
+mod at_once;
 mod backup;
 mod batch;
 mod batches;

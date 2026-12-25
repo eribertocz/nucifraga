@@ -2,10 +2,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind};
+use std::mem;
 
 use nucifraga_contracts::{Hash, Whole};
 
+use crate::at_once::at_once;
+use crate::disk::Created;
 use crate::files::{Files, STORAGE, found};
+
+/// How many files are written before they are flushed: fewer than what any system lets a process have open.
+pub(crate) const IN_A_ROUND: usize = 64;
 
 /// What was written of a file.
 pub(crate) struct Written {
@@ -18,6 +24,8 @@ pub(crate) struct Copy {
     pub(crate) files: Files,
     written: BTreeMap<String, Written>,
     folders: BTreeSet<String>,
+    /// Those that nobody has flushed yet.
+    waiting: Vec<Created>,
     /// The files that go after all the others.
     last: Vec<&'static str>,
 }
@@ -29,6 +37,7 @@ impl Copy {
             files,
             written: BTreeMap::new(),
             folders: BTreeSet::new(),
+            waiting: Vec::new(),
             last: Vec::new(),
         }
     }
@@ -38,11 +47,11 @@ impl Copy {
         &self.written
     }
 
-    /// Writes a file and flushes it. Its folder is flushed at the end.
+    /// Writes a file, which is flushed with others before the end. Its folder is flushed at the end.
     ///
     /// # Errors
     ///
-    /// The disk refuses it.
+    /// The disk refuses it, or one that was waiting.
     pub(crate) fn put(&mut self, path: String, content: &[u8]) -> io::Result<()> {
         if let Some((folder, _)) = path.rsplit_once('/') {
             self.make(folder)?;
@@ -59,7 +68,16 @@ impl Copy {
             hash: Hash::of_bytes(content),
         };
         self.written.insert(path, written);
-        self.files.disk.flush(created?)
+        self.waiting.push(created?);
+        if self.waiting.len() < IN_A_ROUND {
+            return Ok(());
+        }
+        self.flush_waiting()
+    }
+
+    fn flush_waiting(&mut self) -> io::Result<()> {
+        let waiting = mem::take(&mut self.waiting);
+        at_once(waiting, |file| self.files.disk.flush(file))
     }
 
     fn make(&mut self, folder: &str) -> io::Result<()> {
@@ -96,6 +114,8 @@ impl Copy {
     ///
     /// The disk refuses it.
     pub(crate) fn take_out(&mut self, folder: &str) -> io::Result<()> {
+        // Some systems do not take away what is open.
+        self.flush_waiting()?;
         let inside = format!("{folder}/");
         let paths = self.written.range(inside.clone()..);
         let paths = paths.map(|(path, _)| path);
@@ -113,15 +133,17 @@ impl Copy {
         Ok(())
     }
 
-    /// Leaves on disk the names of all its files.
+    /// Leaves on disk all its files, and then their names.
     ///
     /// # Errors
     ///
     /// The disk refuses it.
-    pub(crate) fn flush(&self) -> io::Result<()> {
-        for folder in &self.folders {
-            self.files.disk.flush_folder(&self.files.at(folder))?;
-        }
+    pub(crate) fn flush(&mut self) -> io::Result<()> {
+        self.flush_waiting()?;
+        let folders = self.folders.iter().collect();
+        at_once(folders, |folder: &String| {
+            self.files.disk.flush_folder(&self.files.at(folder))
+        })?;
         self.files.disk.flush_folder(&self.files.at(STORAGE))
     }
 
@@ -131,8 +153,10 @@ impl Copy {
             files,
             written,
             folders,
+            waiting,
             last,
         } = self;
+        drop(waiting);
         let mut left: Vec<String> = written.into_keys().collect();
         left.extend(last.into_iter().map(str::to_owned));
         left.retain(|path| {
