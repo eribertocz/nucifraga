@@ -57,8 +57,10 @@ fn decode(text: &str) -> Vec<u8> {
             bits |= value(*digit) << place;
         }
         let [_, three @ ..] = bits.to_be_bytes();
-        bytes.extend(three.iter().take(four.len().saturating_sub(1)));
+        bytes.extend(three);
     }
+    // The last digits may be of fewer than three bytes. Asking it for every four of them costs more than all the rest.
+    bytes.truncate(text.len().saturating_mul(3) / 4);
     bytes
 }
 
