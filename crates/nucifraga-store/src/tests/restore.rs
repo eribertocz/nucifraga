@@ -585,6 +585,34 @@ fn sto_4_10_a_restore_that_ended_is_never_told_as_failed_for_what_is_kept() {
     }
 }
 
+/// The disk of the backup stops giving its keys at any moment: it is never the storage in use that fails.
+#[test]
+fn sto_4_10_what_the_backup_does_not_give_is_never_told_as_of_the_storage() {
+    let whole = gone_on();
+    let mut refused = 0;
+    for calls in 0.. {
+        let place = whole.again();
+        let faulty = place.disk.clone();
+        let act = Box::new(move || faulty.put(Fault::Closed("backup/keys")));
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        let order = RestoreOrder {
+            source: place.at("backup"),
+            key: &key(KEY),
+            place: place.storage(),
+        };
+        let restored = restore(&order, outside(disk.clone()));
+        if restored.is_err() {
+            refused += 1;
+            let of_the_backup = RestoreFailure::Backup(VerifyFailure::Unavailable);
+            assert_eq!(restored, Err(of_the_backup), "{calls} calls");
+        }
+        if !disk.has_acted() {
+            break;
+        }
+    }
+    assert!(refused > 20, "{refused}");
+}
+
 /// It would be taken for the right key only after everything was changed.
 #[test]
 fn sto_4_10_a_key_that_does_not_open_and_that_the_backup_does_not_name_prevents_it() {
