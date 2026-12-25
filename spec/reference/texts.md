@@ -162,6 +162,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_UNAVAILABLE`, backup full | happened | There is no space for the backup in {path}. | No hay espacio para la copia de seguridad en {path}. |
 | | not_done | The backup was not made. The data was not touched. | No se hizo la copia. Los datos no se tocaron. |
 | | next | Free space there or use another disk, and try again. | Libere espacio ahí o use otro disco, e inténtelo de nuevo. |
+| `NUC_STO_UNAVAILABLE`, restore cut | happened | The disk of {path} failed, and what was asked was left half done. | El disco de {path} falló, y lo que se pidió quedó a medias. |
+| | not_done | It was not finished. The state that has to stay is whole. | No se terminó. El estado que tiene que quedar está entero. |
+| | next | Do not change anything in that folder. Check the disk and repeat the same order, which finishes it. | No cambie nada en esa carpeta. Revise el disco y repita la misma orden, que lo termina. |
 | `NUC_STO_UNAVAILABLE`, kind of disk | happened | The format of the disk of {path} does not serve for the data of Nucifraga. | El formato del disco de {path} no sirve para los datos de Nucifraga. |
 | | not_done | Nothing was started or touched. | No se inició ni se tocó nada. |
 | | next | Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT and FAT32, do not serve. | Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exFAT y FAT32, no sirven. |
