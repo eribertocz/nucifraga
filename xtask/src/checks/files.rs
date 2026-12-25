@@ -29,7 +29,6 @@ pub(super) fn repository(context: &Context) -> Result<Answer, Problem> {
         &pages::defined_rules(&pages),
     ));
     findings.extend(pages::check_catalogs(&pages));
-    findings.extend(pages::check_texts(repository)?);
     findings.extend(code::check_manifests(&pages));
     findings.extend(workflows::check_workflows(&pages));
     findings.extend(workflows::check_robot(&pages));

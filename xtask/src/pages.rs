@@ -16,7 +16,7 @@ pub(crate) use links::check_links;
 pub(crate) use names::check_names;
 pub(crate) use required::check_required;
 pub(crate) use secrets::{check_secrets, check_secrets_of_history};
-pub(crate) use texts::{check_texts, compare_texts};
+pub(crate) use texts::compare_texts;
 
 #[cfg(test)]
 mod tests;

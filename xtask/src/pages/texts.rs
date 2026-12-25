@@ -21,20 +21,8 @@ const TABLES: [(&str, &str); 4] = [
     ("Argument of a command", "argument."),
 ];
 
-/// The texts that only the program has. The specification says each one first, so they are never waited for.
-pub(crate) fn check_texts(repository: &Repository) -> Result<Vec<Finding>, Problem> {
-    let mut findings = Vec::new();
-    for (path, said, written) in both_sides(repository)? {
-        let only_here = written.keys().filter(|key| !said.contains_key(*key));
-        findings.extend(
-            only_here.map(|key| Finding::new(RULE, path, format!("`{key}` is not in {PAGE}"))),
-        );
-    }
-    Ok(findings)
-}
-
-/// The texts that the specification has and the program does not, or has in another way. They change there first, so
-/// they stop only a change that touches the catalogs (FLU-3.3). `files` are those of the change.
+/// The texts that only one side has, or that each has in its own way. They change first in the specification, also to
+/// be taken away, so they stop only a change that touches the catalogs (FLU-3.3). `files` are those of the change.
 pub(crate) fn compare_texts(
     repository: &Repository,
     files: &[String],
@@ -42,15 +30,19 @@ pub(crate) fn compare_texts(
     let touched = files.iter().any(|file| CATALOGS.contains(&file.as_str()));
     let mut differences = Vec::new();
     for (path, said, written) in both_sides(repository)? {
-        for (key, text) in &said {
-            let reason = match written.get(key) {
-                Some(here) if here == text => continue,
-                Some(_) => format!("`{key}` is not what {PAGE} says"),
-                None => format!("it does not have `{key}`, and {PAGE} does"),
-            };
-            let finding = Finding::new(RULE, path, reason);
-            differences.push(Difference { finding, touched });
-        }
+        let of_specification = said
+            .iter()
+            .filter_map(|(key, text)| match written.get(key) {
+                Some(here) if here == text => None,
+                Some(_) => Some(format!("`{key}` is not what {PAGE} says")),
+                None => Some(format!("it does not have `{key}`, and {PAGE} does")),
+            });
+        let only_here = written.keys().filter(|key| !said.contains_key(*key));
+        let only_here = only_here.map(|key| format!("it has `{key}`, and {PAGE} does not"));
+        differences.extend(of_specification.chain(only_here).map(|reason| Difference {
+            finding: Finding::new(RULE, path, reason),
+            touched,
+        }));
     }
     Ok(differences)
 }

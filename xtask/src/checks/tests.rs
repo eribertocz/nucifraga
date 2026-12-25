@@ -649,22 +649,43 @@ fn flu_3_3_the_change_that_brings_a_text_passes() {
     assert_eq!(brought, (true, Vec::new()));
 }
 
-/// Nobody has to bring it: it is not in the specification, or a language lacks it, whoever makes the change.
+/// A catalog with one more text, `check.new`.
+fn with_one_more((path, text): (&'static str, &str)) -> (&'static str, String) {
+    (path, changed(text, "ok =", "new = \"6\"\nok ="))
+}
+
+/// The specification takes it away first, and the catalogs later. Nobody adds one that it does not have.
 #[test]
-fn txt_1_4_a_text_that_only_the_catalog_has_fails_always() {
-    let more =
-        |(path, text): (&'static str, &str)| (path, changed(text, "ok =", "new = \"6\"\nok ="));
-    let (english, spanish) = (more(ENGLISH), more(SPANISH));
+fn flu_3_3_a_text_is_taken_away_first_in_the_specification() {
+    let (english, spanish) = (with_one_more(ENGLISH), with_one_more(SPANISH));
     let both = [(english.0, english.1.as_str()), (spanish.0, &spanish.1)];
-    let single = [(TEXTS.0, &*with_a_new_text()), both[0]];
-    for (in_main, words) in [(&both, "is not in spec/"), (&single, "is not in crates/")] {
+    let is_told = |(passes, told): (bool, Vec<String>), expected: bool| {
+        let named = told
+            .iter()
+            .filter(|one| one.contains("`check.new`, and spec/") && one.contains("(TXT-1.4)"));
+        assert!(passes == expected && named.count() == 2, "{told:#?}");
+    };
+    for branch in [None, Some("spec/a"), Some("issue-3-a")] {
+        is_told(judged(branch, &both, &[]), true);
+    }
+    is_told(judged(Some("issue-3-a"), &[], &both), false);
+    let taken_away = judged(Some("issue-3-a"), &both, &[ENGLISH, SPANISH]);
+    assert_eq!(taken_away, (true, Vec::new()));
+}
+
+/// Nobody has to bring it from the specification, so it never waits, whoever makes the change.
+#[test]
+fn txt_1_4_a_text_that_a_language_lacks_fails_always() {
+    let english = with_one_more(ENGLISH);
+    for table in [TEXTS.1.to_owned(), with_a_new_text()] {
+        let in_main = [(TEXTS.0, table.as_str()), (english.0, &english.1)];
         for branch in [None, Some("spec/a"), Some("issue-3-a")] {
-            let (passes, told) = judged(branch, in_main, &[]);
+            let (passes, told) = judged(branch, &in_main, &[]);
             assert!(
                 !passes
                     && told
                         .iter()
-                        .any(|one| one.contains("`check.new`") && one.contains(words)),
+                        .any(|one| one.contains("`check.new` is not in crates/")),
                 "{branch:?}: {told:#?}"
             );
         }

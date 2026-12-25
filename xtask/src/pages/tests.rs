@@ -1,6 +1,6 @@
 use super::{
     check_catalogs, check_citations, check_language, check_links, check_names, check_required,
-    check_secrets, check_secrets_of_history, check_texts, compare_texts, defined_rules,
+    check_secrets, check_secrets_of_history, compare_texts, defined_rules,
 };
 use crate::repository::Page;
 use crate::tests::invented::{Invented, assert_one, page, told};
@@ -141,20 +141,19 @@ fn cin_1_4_a_text_that_is_not_in_both_catalogs_is_refused() {
     assert_one(&check_catalogs(&[broken]), &["crates/a/en.json"]);
 }
 
-/// What is told of the texts, and of those that only the catalogs have, with one thing changed in a file.
-fn texts((path, content): (&str, &str), from: &str, to: &str) -> (Vec<String>, Vec<String>) {
+/// What is told of the texts with one thing changed in a file.
+fn texts((path, content): (&str, &str), from: &str, to: &str) -> Vec<String> {
     assert!(content.contains(from), "{from}");
     let invented = Invented::new(&[TEXTS, ENGLISH, SPANISH]);
     invented.write(&[(path, &content.replacen(from, to, 1))]);
     let differences = compare_texts(&invented.repository, &[]).unwrap();
     let differences: Vec<_> = differences.into_iter().map(|one| one.finding).collect();
-    let only_here = check_texts(&invented.repository).unwrap();
-    (told(&differences), told(&only_here))
+    told(&differences)
 }
 
 #[test]
 fn txt_1_4_the_texts_of_every_table_are_compared() {
-    assert_eq!(texts(TEXTS, "One.", "One."), (vec![], vec![]));
+    assert_eq!(texts(TEXTS, "One.", "One."), [""; 0]);
     for (said, key) in [
         ("Uno.", "nuc_a.one-thing-new.happened"),
         ("Dos.", "nuc_a.one-thing-new.next"),
@@ -163,7 +162,7 @@ fn txt_1_4_the_texts_of_every_table_are_compared() {
         ("\"ruta\"", "admitted.server.port"),
         ("Cinco", "argument.new-key-file"),
     ] {
-        let (differences, only_here) = texts(TEXTS, said, "Other");
+        let differences = texts(TEXTS, said, "Other");
         assert!(
             differences.len() == 1
                 && differences[0].starts_with(SPANISH.0)
@@ -171,20 +170,17 @@ fn txt_1_4_the_texts_of_every_table_are_compared() {
                 && differences[0].contains("(TXT-1.4)"),
             "{differences:?}"
         );
-        assert!(only_here.is_empty(), "{only_here:?}");
     }
 }
 
 #[test]
 fn txt_1_4_a_text_with_another_key_is_missing_there_and_is_too_many_here() {
-    let (differences, only_here) = texts(ENGLISH, "ok =", "other =");
+    let differences = texts(ENGLISH, "ok =", "other =");
     assert!(
-        differences.len() == 1 && differences[0].contains("`check.ok`"),
+        differences.len() == 2
+            && differences[0].contains("it does not have `check.ok`")
+            && differences[1].contains("it has `check.other`"),
         "{differences:?}"
-    );
-    assert!(
-        only_here.len() == 1 && only_here[0].contains("`check.other` is not in spec/"),
-        "{only_here:?}"
     );
 }
 
@@ -200,13 +196,9 @@ fn txt_1_4_a_table_that_cannot_be_read_is_never_passed_over() {
     ] {
         let invented = Invented::new(&[ENGLISH, SPANISH]);
         invented.write(&[(TEXTS.0, &TEXTS.1.replacen(from, to, 1))]);
-        for problem in [
-            compare_texts(&invented.repository, &[]).err(),
-            check_texts(&invented.repository).err(),
-        ] {
-            let problem = problem.unwrap().to_string();
-            assert!(problem.contains(words), "{words}: {problem}");
-        }
+        let problem = compare_texts(&invented.repository, &[]).err();
+        let problem = problem.unwrap().to_string();
+        assert!(problem.contains(words), "{words}: {problem}");
     }
 }
 
