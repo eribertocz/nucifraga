@@ -14,7 +14,7 @@ const DIGITS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 fn slowly(text: &str) -> Option<Vec<u8>> {
     let values: Option<Vec<usize>> = text.chars().map(|one| DIGITS.find(one)).collect();
     let bits: String = values?.iter().map(|one| format!("{one:06b}")).collect();
-    let (whole, left_over) = bits.split_at(bits.len() / 8 * 8);
+    let (whole, left_over) = bits.split_at(bits.len().saturating_sub(bits.len() % 8));
     let is_exact = !text.is_empty() && left_over.len() < 6 && !left_over.contains('1');
     let bytes = whole.as_bytes().chunks(8);
     let byte = |bits| u8::from_str_radix(std::str::from_utf8(bits).unwrap(), 2).unwrap();
