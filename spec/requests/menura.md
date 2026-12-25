@@ -76,6 +76,8 @@ What is said of Menura was checked against its specification of 2026-12-23. How 
 - The subtotal of an average is not an average of averages.
 - 65 sets give a typed error.
 
+**Answered.** Menura keeps `grouping_sets` in the wide-table form until Apache Ossie defines grouping sets in its Layer 3 (ACC-1.11).
+
 **Without it.** One question for each level.
 
 ### REQ-2.9 Say if a metric can be added

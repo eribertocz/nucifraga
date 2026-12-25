@@ -278,10 +278,12 @@ fn sto_4_13_a_deletion_with_something_strange_has_its_room_too() {
             Err(damaged(blobs)),
             "{calls} calls"
         );
-        let left = super::invented::paths(scratch.path());
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        let left = super::invented::paths_on(&disk, scratch.path());
         let left = left.iter().filter(|path| path.contains("m1/"));
         assert_eq!(left.count(), 1, "{calls} calls");
-        if !disk.failed() {
+        if !has_failed {
             return;
         }
     }
@@ -364,7 +366,7 @@ fn fmt_3_4_a_deletion_that_the_disk_refuses_is_ended_by_the_next_operation() {
         assert_eq!(operation(&directory), Err(refused(SECOND)));
         disk.put(Fault::None);
         assert_eq!(operation(&directory), Ok(()));
-        assert!(!scratch.path().join(SECOND).exists());
+        assert!(disk.look(&scratch.path().join(SECOND)).is_err());
     }
 }
 
@@ -383,7 +385,7 @@ fn sto_4_13_a_stream_that_the_start_left_pending_is_used_when_it_passes() {
     );
     disk.put(Fault::None);
     written(&directory, "m1", 3, &["d"]);
-    assert!(!scratch.path().join(&unfinished).exists());
+    assert!(disk.look(&scratch.path().join(&unfinished)).is_err());
 }
 
 /// Otherwise its blobs would go and its events would stay.
@@ -395,7 +397,8 @@ fn fmt_3_4_nothing_is_deleted_if_gone_cannot_be_written() {
     disk.put(Fault::Denied("gone"));
     assert!(directory.delete(&stream("m1")).is_err());
     drop(directory);
-    let (directory, _) = open_closed(scratch.path(), SystemDisk);
+    disk.put(Fault::None);
+    let (directory, _) = open_closed(scratch.path(), disk);
     assert_eq!(said(&directory, "m1").unwrap(), ["a", "b", "c"]);
     let blob = directory.blob(&stream("m1"), &Hash::of_bytes(b"a blob"));
     assert!(blob.unwrap().is_some());

@@ -242,6 +242,7 @@ key-readable = "Others on this computer can read the file of {key}. Leave it onl
 [serve]
 ready = "Nucifraga {version} is ready at {address}."
 first = "This is a new installation."
+crowded = "The system lets nobody else connect: it may have no more files to open. Nucifraga keeps trying."
 stopped = "Nucifraga stopped in order."
 
 [serve.reload]
