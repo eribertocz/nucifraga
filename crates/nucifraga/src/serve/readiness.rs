@@ -129,8 +129,8 @@ impl StorageTrials {
 }
 
 impl Ended {
-    /// Tries what was asked for then, and one that lasts more than whoever asks waits has failed, also for whoever asks later: a slow disk would be ready
-    /// and not ready in turns.
+    /// Tries what was asked for then, and one that lasts more than whoever asks waits has failed, also for whoever asks
+    /// later: a slow disk would be ready and not ready in turns.
     fn of(trial: &Trial, since: Instant) -> Self {
         let told = trial();
         let ended = Self {

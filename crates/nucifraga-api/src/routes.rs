@@ -24,12 +24,12 @@ impl IntoResponse for Refused {
 
 /// With `any`, because another method is the same as an address that does not exist, and the library would say with `Allow`
 /// that it does.
-pub(crate) fn routes(door: Arc<Served>) -> Router {
+pub(crate) fn routes(served: Arc<Served>) -> Router {
     Router::new()
         .route("/healthz", any(healthz))
         .route("/readyz", any(readyz))
         .fallback(async || Refused(Code::ApiRoute))
-        .with_state(door)
+        .with_state(served)
 }
 
 /// It answers, so it is alive.
@@ -39,9 +39,9 @@ async fn healthz(method: Method) -> Result<StatusCode, Refused> {
 }
 
 /// Whether it can serve.
-async fn readyz(State(door): State<Arc<Served>>, method: Method) -> Result<StatusCode, Refused> {
+async fn readyz(State(served): State<Arc<Served>>, method: Method) -> Result<StatusCode, Refused> {
     only_get(&method)?;
-    Ok(if door.door.readiness.is_ready().await {
+    Ok(if served.door.readiness.is_ready().await {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE

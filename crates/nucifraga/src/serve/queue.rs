@@ -54,8 +54,8 @@ impl Queue {
         }
     }
 
-    /// Leaves a line to be written. If there is no room for it, the one before it is lost and counted, because what is said last
-    /// is worth the most: how it ended.
+    /// Leaves a line to be written. If there is no room for it, the one before it is lost and counted, because what is said
+    /// last is worth the most: how it ended.
     pub(super) fn push(&self, line: &str) {
         let mut state = self.state();
         if state.lines.len() >= MOST {

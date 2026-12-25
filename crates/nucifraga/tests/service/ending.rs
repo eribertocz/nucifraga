@@ -25,9 +25,11 @@ fn ops_1_2_it_stops_with_0_and_answers_the_request_that_was_open() {
     // Nobody else is let in, and this one is still answered.
     wait_until("it lets nobody in", || service.connect().is_err());
     open.write_all(b"ab").unwrap();
+    // It reads until the connection is closed. The answer may not say that it will be: who lets others in and who answers do not
+    // know of the stop at the same instant.
     let answer = Answer::read(open, service.folder);
     assert_eq!(answer.state, "404");
-    assert_eq!(answer.head("connection"), Some("close"));
+    assert_eq!(answer.error().code.as_str(), "NUC_API_ROUTE");
     let (exit, lines) = service.end();
     assert_eq!(exit, Some(0));
     assert!(since.elapsed() < LONGEST);

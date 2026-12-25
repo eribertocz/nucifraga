@@ -103,8 +103,8 @@ async fn exchange(stream: impl AsyncRead + AsyncWrite + Unpin, name: &str) -> io
     Ok(head)
 }
 
-/// Admits whatever certificate there is, because it sends nothing and believes only the state and whose it is: it is the only exception to
-/// THR-4.2.
+/// Admits whatever certificate there is, because it sends nothing and believes only the state and whose it is: it is the only
+/// exception to THR-4.2.
 #[derive(Debug)]
 struct AnyCertificate;
 

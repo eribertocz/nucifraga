@@ -10,21 +10,30 @@ use nucifraga_contracts::Code;
 
 use crate::answer::{Answer, Fault, Faults, Note};
 use crate::commands::PROBE;
-use crate::configuration::{ADDRESS, Listening, find_service, unreadable};
+use crate::configuration::{ADDRESS, Found, Listening, find_service, unreadable};
 use crate::texts::{Language, Value};
 
 /// For all that it does, reading its configuration included. It leaves time, of its 5 seconds, to begin and to end the program.
-const LONGEST: Duration = Duration::from_secs(4);
+pub(crate) const LONGEST: Duration = Duration::from_secs(4);
 
 /// What it says, and the language of the configuration.
 pub fn probe(configuration: &Path) -> (Answer, Option<Language>) {
+    probe_in(LONGEST, configuration, find_service)
+}
+
+/// The same in another time, and with who reads the file.
+pub(crate) fn probe_in(
+    longest: Duration,
+    configuration: &Path,
+    find: fn(&Path) -> Found,
+) -> (Answer, Option<Language>) {
     let since = Instant::now();
     let file = configuration.to_owned();
-    let found = within(LONGEST, move || find_service(&file));
+    let found = within(longest, move || find(&file));
     // A disk that does not answer has not given it.
     let (listening, language) =
         found.unwrap_or_else(|| (Err(unreadable(configuration).into()), None));
-    let left = LONGEST.saturating_sub(since.elapsed());
+    let left = longest.saturating_sub(since.elapsed());
     let (faults, notes) = match listening.and_then(|one| answers(&one, left)) {
         Ok(()) => (Faults::default(), vec![Note::new("probe.ok", Vec::new())]),
         Err(faults) => (faults, Vec::new()),
@@ -33,7 +42,7 @@ pub fn probe(configuration: &Path) -> (Answer, Option<Language>) {
 }
 
 /// Does something in a thread of its own, and gives nothing if it takes longer. The thread ends with the process.
-pub(crate) fn within<T: Send + 'static>(
+fn within<T: Send + 'static>(
     longest: Duration,
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Option<T> {

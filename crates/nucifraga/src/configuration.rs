@@ -44,6 +44,9 @@ pub struct Examined {
     table: Table,
 }
 
+/// Where the service listens, or what has to be corrected, and the language that the file asks for.
+pub(crate) type Found = (Result<Listening, Faults>, Option<Language>);
+
 /// The storage of a configuration, for whoever has to write in it.
 pub struct Storage {
     /// Where it is.
@@ -84,13 +87,14 @@ impl Examined {
     }
 }
 
-/// Reads only where the service of a configuration listens, and its language. It looks at no other file, so a storage that does not
-/// answer is not waited for; nor at the other keys, so a service that runs is found although somebody has just written badly one.
+/// Reads only where the service of a configuration listens, and its language. It looks at no other file, so a storage that
+/// does not answer is not waited for; nor at the other keys, so a service that runs is found although somebody has just
+/// written badly one.
 ///
 /// # Errors
 ///
 /// What has to be corrected of those keys.
-pub(crate) fn find_service(file: &Path) -> (Result<Listening, Faults>, Option<Language>) {
+pub(crate) fn find_service(file: &Path) -> Found {
     let table = match read(file) {
         Ok(table) => table,
         Err(fault) => return (Err(fault.into()), None),

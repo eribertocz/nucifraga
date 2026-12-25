@@ -67,12 +67,12 @@ impl Served {
 /// Serves whoever connects until it has to end. Then nobody else is let in, what was being answered ends, and what has not
 /// ended after `LONGEST_END` is cut.
 pub async fn serve(listener: TcpListener, door: Door, mut stop: watch::Receiver<Phase>) {
-    let door = Arc::new(Served::new(door));
+    let served = Arc::new(Served::new(door));
     let mut connections = JoinSet::new();
     let stopping = stop.clone();
     loop {
-        let is_full = connections.len() >= door.door.places;
-        door.is_full.store(is_full, Ordering::Relaxed);
+        let is_full = connections.len() >= served.door.places;
+        served.is_full.store(is_full, Ordering::Relaxed);
         tokio::select! {
             biased;
             () = stopped(&mut stop) => break,
@@ -80,12 +80,12 @@ pub async fn serve(listener: TcpListener, door: Door, mut stop: watch::Receiver<
             Some(_) = connections.join_next() => {}
             accepted = listener.accept(), if !is_full => match accepted {
                 Ok((stream, _)) => {
-                    connections.spawn(connection(stream, Arc::clone(&door), stopping.clone()));
+                    connections.spawn(connection(stream, Arc::clone(&served), stopping.clone()));
                 }
                 // Whoever was coming has gone.
                 Err(refused) if is_of_whoever_connects(&refused) => {}
                 Err(_) => {
-                    (door.door.crowded)();
+                    (served.door.crowded)();
                     sleep(PAUSE).await;
                 }
             },
@@ -108,17 +108,17 @@ async fn stopped(stop: &mut watch::Receiver<Phase>) {
 }
 
 /// One connection, from its beginning to its end.
-pub(crate) async fn connection<S>(stream: S, door: Arc<Served>, mut stop: watch::Receiver<Phase>)
+pub(crate) async fn connection<S>(stream: S, served: Arc<Served>, mut stop: watch::Receiver<Phase>)
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
-    let certificate = door
+    let certificate = served
         .door
         .certificate
         .as_ref()
         .map(|one| one.borrow().clone());
     let Some(certificate) = certificate else {
-        return requests(stream, door, stop).await;
+        return requests(stream, served, stop).await;
     };
     let agreed = tokio::select! {
         () = stopped(&mut stop) => return,
@@ -126,12 +126,12 @@ where
     };
     // To whoever does not agree, the library has already said why.
     if let Ok(Ok(stream)) = agreed {
-        requests(stream, door, stop).await;
+        requests(stream, served, stop).await;
     }
 }
 
 /// The requests of a connection, one after the other.
-async fn requests<S>(stream: S, door: Arc<Served>, mut stop: watch::Receiver<Phase>)
+async fn requests<S>(stream: S, served: Arc<Served>, mut stop: watch::Receiver<Phase>)
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
@@ -140,11 +140,11 @@ where
         stream,
         pace: Arc::clone(&pace),
     };
-    let routes = TowerToHyperService::new(routes(Arc::clone(&door)));
+    let routes = TowerToHyperService::new(routes(Arc::clone(&served)));
     let service = service_fn(async |request| {
         let _answers = pace.answers();
-        let answer = receive(&door.door, &routes, request).await?;
-        Ok::<_, Unanswered>(if door.is_full.load(Ordering::Relaxed) {
+        let answer = receive(&served.door, &routes, request).await?;
+        Ok::<_, Unanswered>(if served.is_full.load(Ordering::Relaxed) {
             and_close(answer)
         } else {
             answer

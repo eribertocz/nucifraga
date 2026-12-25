@@ -14,8 +14,10 @@ pub(super) trait Asks: Send {
 
 /// Begins to listen. What came before ended the process, as the system does.
 ///
-/// The library listens to the system first and only then has who receives each signal, and its threads may tell the first one to
-/// nobody between both. So here there is no thread: this runtime never runs, and what arrives waits for the one of the service.
+/// The library listens to the system first and only then has who receives each signal, and its threads may tell the first one
+/// to nobody between both. So here there is no thread: this runtime never runs, and what arrives waits for the one of the
+/// service. A few instructions are left inside the library, between its handler and what this has to do, in which a signal is
+/// told to nobody.
 ///
 /// # Errors
 ///
