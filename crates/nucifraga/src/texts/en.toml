@@ -165,6 +165,11 @@ happened = "Another change of key was left half done, with another new file."
 not_done = "Nothing was touched."
 next = "Finish that one first, with the file that was used then."
 
+[nuc_sto_key.one-key]
+happened = "The rest opens with storage.key, but not this key, which is needed for everything new: {path}."
+not_done = "Nothing was touched."
+next = "With Nucifraga stopped, put back the file of that key from a backup made with this same storage.key."
+
 [nuc_sto_damaged.key]
 happened = "A key is damaged: {path}."
 not_done = "No key was changed."
@@ -277,6 +282,7 @@ damaged = "This was already damaged in the backup: {path}. It stays closed."
 done = "The backup of {date} was restored. What was done after that date is not here."
 kept = "What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}."
 undone = "What there was before the restore is back."
+"undone.damaged" = "This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed."
 accepted = "The restored state stays, and the one before was deleted."
 apart = "It was restored apart, in {path}. The data in use was not touched."
 resumed = "A restore that had been cut was finished first."

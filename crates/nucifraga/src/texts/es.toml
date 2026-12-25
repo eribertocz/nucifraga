@@ -165,6 +165,11 @@ happened = "Otro cambio de clave quedó a medias, con otro archivo nuevo."
 not_done = "No se tocó nada."
 next = "Termine primero ese, con el archivo que se usó entonces."
 
+[nuc_sto_key.one-key]
+happened = "Lo demás se abre con storage.key, pero no esta clave, que hace falta para todo lo nuevo: {path}."
+not_done = "No se tocó nada."
+next = "Con Nucifraga detenido, vuelva a poner el archivo de esa clave desde una copia de seguridad hecha con esta misma storage.key."
+
 [nuc_sto_damaged.key]
 happened = "Una clave está dañada: {path}."
 not_done = "No se cambió ninguna clave."
@@ -277,6 +282,7 @@ damaged = "Esto ya estaba dañado en la copia: {path}. Queda cerrado."
 done = "Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí."
 kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
 undone = "Volvió lo que había antes de la restauración."
+"undone.damaged" = "Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado."
 accepted = "Queda lo restaurado, y se borró lo anterior."
 apart = "Se restauró aparte, en {path}. Los datos en uso no se tocaron."
 resumed = "Primero se terminó una restauración que había quedado a medias."

@@ -29,7 +29,7 @@ fn change(folder: &Folder, configuration: &str, file: &str) -> Ended {
 }
 
 /// The storage of the configurations of the tests, opened with the key of a file.
-fn open(folder: &Folder, key: &str) -> Result<Directory, OpenFailure> {
+pub(super) fn open(folder: &Folder, key: &str) -> Result<Directory, OpenFailure> {
     let file = std::fs::read(folder.path(key)).unwrap();
     let settings = Settings {
         path: folder.path("data"),
@@ -52,7 +52,7 @@ fn open(folder: &Folder, key: &str) -> Result<Directory, OpenFailure> {
 }
 
 /// A folder with a storage that opens with `storage.key`, and another key in `new.key`.
-fn storage() -> Folder {
+pub(super) fn storage() -> Folder {
     let folder = Folder::new();
     folder.write("new.key", &"a1".repeat(32));
     drop(open(&folder, "storage.key").unwrap());

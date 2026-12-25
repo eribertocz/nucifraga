@@ -3,6 +3,7 @@
 //! its first step.
 
 mod crowd;
+mod kept;
 mod log;
 mod places;
 mod queue;
@@ -15,7 +16,7 @@ mod wording;
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,6 +36,7 @@ use crate::configuration::{Examined, LISTEN_PORT, Listening, Storage, examine};
 use crate::storage;
 use crate::texts::{Language, Value};
 use crowd::Crowd;
+use kept::{Reminder, Size};
 use queue::Queue;
 use readiness::StorageTrials;
 use renewal::Renewal;
@@ -114,8 +116,9 @@ async fn run(
     replica: Identifier,
     (mut stop, mut reload): (impl Asks, impl Asks),
 ) -> Result<u8, Broken> {
-    let file = file.to_owned();
-    let Some(examined) = until(&mut stop, spawn_blocking(move || examine(&file))).await else {
+    let (file, examining) = (file.to_owned(), file.to_owned());
+    let examining = spawn_blocking(move || examine(&examining));
+    let Some(examined) = until(&mut stop, examining).await else {
         Voice::of(system)?.note("serve.stopped", &[]);
         return Ok(0);
     };
@@ -127,16 +130,18 @@ async fn run(
         voice: Arc::clone(&voice),
         replica,
     };
-    Ok(match service.run(examined, &mut stop, &mut reload).await {
-        Ok(()) => {
-            voice.note("serve.stopped", &[]);
-            0
-        }
-        Err(faults) => {
-            voice.faults(&faults);
-            faults.exit()
-        }
-    })
+    Ok(
+        match service.run(file, examined, &mut stop, &mut reload).await {
+            Ok(()) => {
+                voice.note("serve.stopped", &[]);
+                0
+            }
+            Err(faults) => {
+                voice.faults(&faults);
+                faults.exit()
+            }
+        },
+    )
 }
 
 /// What is needed from the first moment.
@@ -169,6 +174,7 @@ impl Service {
     /// Why it could not start, or go on. What had begun is ended.
     async fn run(
         self,
+        configuration: PathBuf,
         examined: Examined,
         stop: &mut impl Asks,
         reload: &mut impl Asks,
@@ -188,14 +194,19 @@ impl Service {
         let trials = Arc::new(StorageTrials::new(Arc::clone(&voice), &path, &address));
         let is_new = prepared.storage.is_new();
         let (mut running, renewal) = self.start(prepared, trials);
+        let reminder = Reminder {
+            configuration,
+            storage: path.clone(),
+        };
         let serving = async {
-            running.open(&voice, &path).await?;
+            let kept = running.open(&voice, &path).await?;
             if is_new {
                 voice.note("serve.first", &[]);
             }
             voice.ready(&address);
             tokio::select! {
                 never = renewal::renew(renewal, reload, &voice) => match never {},
+                never = reminder.remind(kept, &voice) => match never {},
                 // It ends only when it is asked to.
                 _ = &mut running.door => Err(Faults::from(Fault::inside())),
             }
@@ -234,18 +245,20 @@ impl Service {
 }
 
 impl Running {
-    /// Waits until the storage is open. From then on it is ready while the storage can be written.
+    /// Waits until the storage is open. From then on it is ready while the storage can be written. It gives how much is still kept
+    /// from before a restore.
     ///
     /// # Errors
     ///
     /// It does not open.
-    async fn open(&mut self, voice: &Voice, path: &Path) -> Result<(), Fault> {
+    async fn open(&mut self, voice: &Voice, path: &Path) -> Result<Size, Fault> {
         let opened = (&mut self.opening).await.map_err(|_| Fault::inside())?;
         let opened = opened.map_err(|failure| storage::not_open(path, failure))?;
         voice.closed(&opened.closed, path);
-        let directory = opened.directory;
-        self.trials.open(Arc::new(move || directory.try_writing()));
-        Ok(())
+        let directory = Arc::new(opened.directory);
+        let tried = Arc::clone(&directory);
+        self.trials.open(Arc::new(move || tried.try_writing()));
+        Ok(Arc::new(move || directory.kept()))
     }
 
     /// Nobody is told that it is ready from here on. The requests that are open are answered, and the storage is let go.

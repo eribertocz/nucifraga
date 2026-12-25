@@ -12,6 +12,7 @@ mod kinds;
 mod listening;
 mod names;
 mod parts;
+mod places;
 
 use std::path::{Path, PathBuf};
 
@@ -47,6 +48,15 @@ pub struct Examined {
 /// Where the service listens, or what has to be corrected, and the language that the file asks for.
 pub(crate) type Found = (Result<Listening, Faults>, Option<Language>);
 
+/// Where a configuration says that things are kept: none of these is inside another (STO-4.14).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Places {
+    /// The storage, and the copy outside if it is in a folder.
+    pub(crate) folders: Vec<PathBuf>,
+    /// The files of the keys that an administrator keeps (FMT-5.7).
+    pub(crate) keys: Vec<PathBuf>,
+}
+
 /// The storage of a configuration, for whoever has to write in it.
 pub struct Storage {
     /// Where it is.
@@ -74,8 +84,34 @@ impl Examined {
     ///
     /// What has to be corrected.
     pub fn storage(&self) -> Result<Storage, Faults> {
-        if self.faults.count() > 0 {
-            return Err(self.faults.clone());
+        self.storage_unless(&self.faults)
+    }
+
+    /// The storage to restore, which does not ask for the key that signs the record (FMT-5.7).
+    ///
+    /// # Errors
+    ///
+    /// What has to be corrected of the rest.
+    pub(crate) fn storage_to_restore(&self) -> Result<Storage, Faults> {
+        self.storage_unless(&faults::without_file_of(&self.faults, names::SIGNING_KEY))
+    }
+
+    /// Where the configuration says that things are kept.
+    pub(crate) fn places(&self) -> Places {
+        let named = places::named(&self.table);
+        let of = |is_key: bool| {
+            let some = named.iter().filter(move |place| place.is_key() == is_key);
+            some.map(|place| place.path.clone()).collect()
+        };
+        Places {
+            folders: of(false),
+            keys: of(true),
+        }
+    }
+
+    fn storage_unless(&self, faults: &Faults) -> Result<Storage, Faults> {
+        if faults.count() > 0 {
+            return Err(faults.clone());
         }
         let file = find(&self.table, &format!("{STORAGE_KEY}.file")).and_then(toml::Value::as_str);
         let key = file.and_then(|file| installation_key(Path::new(file)));
@@ -137,6 +173,7 @@ pub(crate) fn examine_on(file: &Path, is_of_the_network: impl Fn(&Path) -> bool)
     if storage_path(&table).is_some_and(|path| is_of_the_network(&path)) {
         faults.push(faults::network_disk(STORAGE_PATH));
     }
+    places::check(&table, &mut faults);
     if faults.count() == 0 {
         let read = CertificateFiles::of(&table).map(|files| files.read()?.certificate());
         if let Some(Err(name)) = read {

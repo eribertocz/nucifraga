@@ -121,6 +121,16 @@ impl Faults {
         }
     }
 
+    /// The same without these.
+    #[must_use]
+    pub(crate) fn without(&self, ignored: &[Fault]) -> Self {
+        let mut faults = self.clone();
+        faults.first.retain(|fault| !ignored.contains(fault));
+        let removed = self.first.len().saturating_sub(faults.first.len());
+        faults.count = faults.count.saturating_sub(removed);
+        faults
+    }
+
     /// How many were found.
     pub fn count(&self) -> usize {
         self.count

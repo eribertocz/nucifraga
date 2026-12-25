@@ -4,7 +4,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use nucifraga_contracts::Code;
-use nucifraga_store::Damage;
+use nucifraga_store::{Damage, Kept};
 
 use crate::answer::{Answer, Fault};
 use crate::nearest::nearest;
@@ -45,6 +45,50 @@ pub enum Command {
         /// What `--with-damage` says.
         damage: Damage,
     },
+    /// `backup`.
+    Backup {
+        /// The file that comes after `--config`.
+        configuration: PathBuf,
+        /// Where it is made.
+        destination: PathBuf,
+        /// What `--with-damage` says.
+        damage: Damage,
+    },
+    /// `verify-backup`.
+    VerifyBackup {
+        /// The folder of the backup.
+        source: PathBuf,
+    },
+    /// `restore`.
+    Restore {
+        /// The file that comes after `--config`.
+        configuration: PathBuf,
+        /// What of it.
+        order: Order,
+    },
+}
+
+/// What is asked of `restore`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Order {
+    /// That a backup takes the place of the storage.
+    From {
+        /// The folder of the backup.
+        source: PathBuf,
+        /// What `--again` says.
+        kept: Kept,
+    },
+    /// That it goes to another directory.
+    Apart {
+        /// The folder of the backup.
+        source: PathBuf,
+        /// What comes after `--to`.
+        directory: PathBuf,
+    },
+    /// `--undo`.
+    Undo,
+    /// `--keep`.
+    Keep,
 }
 
 /// What a report says of a command that is not in the list (OPS-1.3).
@@ -56,9 +100,12 @@ pub(crate) const PROBE: &str = "probe";
 pub(crate) const VERSION: &str = "version";
 pub(crate) const KEYS_NEW: &str = "keys new";
 pub(crate) const KEYS_CHANGE: &str = "keys change";
+pub(crate) const BACKUP: &str = "backup";
+pub(crate) const VERIFY_BACKUP: &str = "verify-backup";
+pub(crate) const RESTORE: &str = "restore";
 
 /// Those of this version, with what goes after each one.
-const KNOWN: [(&str, &str); 6] = [
+const KNOWN: [(&str, &str); 9] = [
     (SERVE, WITH_A_FILE),
     (CHECK, WITH_A_FILE),
     (PROBE, WITH_A_FILE),
@@ -68,13 +115,29 @@ const KNOWN: [(&str, &str); 6] = [
         KEYS_CHANGE,
         "<new key file> [--with-damage] --config <file> [--json]",
     ),
+    (
+        BACKUP,
+        "<destination> [--with-damage] --config <file> [--json]",
+    ),
+    (VERIFY_BACKUP, "<source> [--json]"),
+    (
+        RESTORE,
+        "(<source> [--to <directory> | --again] | --undo | --keep) --config <file> [--json]",
+    ),
 ];
 
 const WITH_A_FILE: &str = "--config <file> [--json]";
 
-const CONFIGURATION: &str = "--config";
+pub(crate) const CONFIGURATION: &str = "--config";
 const REPORT: &str = "--json";
 const WITH_DAMAGE: &str = "--with-damage";
+const TO: &str = "--to";
+const AGAIN: &str = "--again";
+pub(crate) const UNDO: &str = "--undo";
+pub(crate) const KEEP: &str = "--keep";
+
+/// Those of which `restore` admits one.
+const OF_RESTORE: [&str; 3] = [AGAIN, UNDO, KEEP];
 
 /// An option of `check` that comes later, too.
 const CONNECTIONS: (&str, Version) = ("--connections", Version(0, 2));
@@ -139,6 +202,8 @@ struct Written {
     configuration: Option<PathBuf>,
     place: Option<PathBuf>,
     damage: Option<Damage>,
+    to: Option<PathBuf>,
+    of_restore: Option<&'static str>,
     is_report: bool,
 }
 
@@ -154,6 +219,13 @@ impl Written {
             } else if argument == CONFIGURATION && written.configuration.is_none() {
                 let file = arguments.next().filter(|file| !is_option(file))?;
                 written.configuration = Some(file.into());
+            } else if argument == TO && written.to.is_none() {
+                let directory = arguments.next().filter(|file| !is_option(file))?;
+                written.to = Some(directory.into());
+            } else if let Some(option) = OF_RESTORE.iter().find(|one| argument == **one)
+                && written.of_restore.is_none()
+            {
+                written.of_restore = Some(option);
             } else if !is_option(argument) && written.place.is_none() {
                 written.place = Some(argument.into());
             } else {
@@ -165,6 +237,12 @@ impl Written {
 
     /// Nothing, if this command needs something that is not there, or does not admit something that is.
     fn command(self, name: &str) -> Option<Command> {
+        if name == RESTORE {
+            return self.restore();
+        }
+        if self.to.is_some() || self.of_restore.is_some() {
+            return None;
+        }
         match (name, self.place, self.configuration, self.damage) {
             (SERVE, None, Some(configuration), None) => Some(Command::Serve { configuration }),
             (CHECK, None, Some(configuration), None) => Some(Command::Check { configuration }),
@@ -176,8 +254,36 @@ impl Written {
                 file,
                 damage: damage.unwrap_or(Damage::Stops),
             }),
+            (BACKUP, Some(destination), Some(configuration), damage) => Some(Command::Backup {
+                configuration,
+                destination,
+                damage: damage.unwrap_or(Damage::Stops),
+            }),
+            (VERIFY_BACKUP, Some(source), None, None) => Some(Command::VerifyBackup { source }),
             _ => None,
         }
+    }
+
+    fn restore(self) -> Option<Command> {
+        let configuration = self.configuration?;
+        let order = match (self.place, self.to, self.of_restore, self.damage) {
+            (Some(source), None, None, None) => Order::From {
+                source,
+                kept: Kept::Prevents,
+            },
+            (Some(source), None, Some(AGAIN), None) => Order::From {
+                source,
+                kept: Kept::Stays,
+            },
+            (Some(source), Some(directory), None, None) => Order::Apart { source, directory },
+            (None, None, Some(UNDO), None) => Order::Undo,
+            (None, None, Some(KEEP), None) => Order::Keep,
+            _ => return None,
+        };
+        Some(Command::Restore {
+            configuration,
+            order,
+        })
     }
 }
 

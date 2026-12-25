@@ -1,18 +1,22 @@
 //! The program of Nucifraga: its commands, the texts that a person reads and the file of configuration.
 
 pub mod answer;
+pub mod backup;
 pub mod broken;
 pub mod check;
 mod clock;
 pub mod commands;
 pub mod configuration;
+mod inside;
 pub mod keys;
 mod named;
 pub mod nearest;
 pub mod probe;
+pub mod restore;
 pub mod serve;
 mod storage;
 pub mod texts;
+pub mod verify;
 pub mod version;
 
 use std::ffi::OsString;
@@ -61,6 +65,16 @@ pub fn run(arguments: &[OsString], system: Language) -> Result<Ended, Broken> {
             file,
             damage,
         }) => keys::change(&configuration, &file, damage),
+        Ok(Command::Backup {
+            configuration,
+            destination,
+            damage,
+        }) => backup::backup(&configuration, &destination, damage),
+        Ok(Command::VerifyBackup { source }) => (verify::verify_backup(&source), None),
+        Ok(Command::Restore {
+            configuration,
+            order,
+        }) => restore::restored(&configuration, &order),
         Err(answer) => (answer, None),
     };
     let catalog = Catalog::of(language.unwrap_or(system))?;

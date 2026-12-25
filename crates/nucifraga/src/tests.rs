@@ -1,10 +1,12 @@
 mod agreement;
 mod answers;
+mod backups;
 mod catalogs;
 mod commands;
 mod filling;
 pub(crate) mod folder;
 mod forms;
+mod inside;
 mod installation_key;
 mod keys;
 mod kinds;

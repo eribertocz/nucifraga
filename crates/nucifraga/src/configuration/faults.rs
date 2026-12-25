@@ -4,7 +4,7 @@ use std::path::Path;
 
 use nucifraga_contracts::Code;
 
-use crate::answer::Fault;
+use crate::answer::{Fault, Faults};
 use crate::texts::Value;
 use crate::version::Version;
 
@@ -56,6 +56,12 @@ pub(super) fn secret_as_a_value(at: &str) -> Fault {
 
 pub(crate) fn secret_file(at: &str) -> Fault {
     fault("secret-file", at, vec![("key", written(at))])
+}
+
+/// The faults without those that say that a file of this key is missing or is not one.
+pub(super) fn without_file_of(faults: &Faults, at: &str) -> Faults {
+    let ignored = [secret_file(at), missing(at, &format!("admitted.{at}"))];
+    faults.without(&ignored)
 }
 
 pub(super) fn network_disk(at: &str) -> Fault {
