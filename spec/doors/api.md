@@ -15,7 +15,7 @@ State the only door to the engine. The screens use it as any other client.
 - **API-1.5.** Progress is a stream of numbered events (`text/event-stream`, the number in `id`), with a sign of life every 15 seconds. `after` or `Last-Event-ID` continues where it was. Where streams are cut, the same address with `Prefer: wait=30` answers a list.
 - **API-1.6.** Lists have a declared order, 50 items by default and 200 at most, and an opaque `next` mark that lasts 24 hours.
 - **API-1.7.** Compatibility: within `/v1` things are only added. What will be withdrawn is announced one minor version before and at least 6 months.
-- **API-1.8.** Every answer carries `X-Request-Id`; a `traceparent` that arrives is continued (CNX-1.6). Errors follow ERR-1.8 and ERR-1.9. Except what is refused before there is a request (a broken first line, or heads or an address over their limit): 400, 414 or 431, without a body, and the connection is closed. A known address with another method is `NUC_API_ROUTE`, 404.
+- **API-1.8.** Every answer carries `X-Request-Id`; a `traceparent` that arrives is continued (CNX-1.6). Errors follow ERR-1.8 and ERR-1.9. Except what is refused before there is a request (a broken first line, or heads or an address over their limit): 400, 414 or 431, without a body, and the connection is closed. The same if the body does not arrive in its time, 408, or if its form of HTTP is broken, 400; if it is cut, there is nobody to answer. Every answer has `Date`, and `HEAD` is answered as `GET`, without the body. A known address with another method is `NUC_API_ROUTE`, 404.
 
 ## API-2 Routes
 
