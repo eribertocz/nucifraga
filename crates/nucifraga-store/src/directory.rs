@@ -15,7 +15,7 @@ use crate::keyring::Keys;
 use crate::layout;
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{at, refused, unavailable};
+use crate::refusal::{at, is_full, refused, unavailable};
 use crate::room::{Need, Reserve};
 use crate::streams::{LastBatch, Pending, Streams};
 
@@ -36,7 +36,32 @@ pub(crate) struct State {
     pub(crate) keys: Keys,
 }
 
+/// Why the storage cannot be written now.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CannotWrite {
+    /// There is no space left.
+    Full,
+    /// It is no longer there, or the disk refuses it.
+    Refused,
+}
+
 impl Directory {
+    /// Looks at whether the storage can be written now, with a file that it writes, flushes and deletes. It waits for
+    /// nobody who reads or writes, and does not use what is kept for the last acts.
+    ///
+    /// # Errors
+    ///
+    /// It cannot.
+    pub fn try_writing(&self) -> Result<(), CannotWrite> {
+        self.files.try_writing().map_err(|failure| {
+            if is_full(&failure) {
+                CannotWrite::Full
+            } else {
+                CannotWrite::Refused
+            }
+        })
+    }
+
     /// The events that follow what is known, as they are stored: at least one if there are more, and none at the end of
     /// the stream.
     ///

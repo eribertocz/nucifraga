@@ -97,6 +97,7 @@ fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         OpenFailure::Damaged(path) => damaged("item", &path),
         OpenFailure::Key => of_key(""),
         OpenFailure::KeyHalfChanged => of_key("half-changed"),
+        OpenFailure::KindOfDisk => unavailable("kind-of-disk", storage),
         OpenFailure::Unavailable => unavailable("access", storage),
     }
 }

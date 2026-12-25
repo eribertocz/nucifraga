@@ -27,6 +27,11 @@ impl Refused {
         is_full(&self.failure)
     }
 
+    /// Whether the file system does not have what was asked of it.
+    pub(crate) fn is_unsupported(&self) -> bool {
+        self.failure.kind() == ErrorKind::Unsupported
+    }
+
     /// Something else in the place of a file is damage. What the disk refuses for any other reason is not, because it may
     /// pass. That there is no room is of nobody, and that something is not found is of the whole storage, which is no longer
     /// there: whoever looks for one thing is not refused because it does not exist.

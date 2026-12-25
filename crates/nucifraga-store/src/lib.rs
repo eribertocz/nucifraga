@@ -16,6 +16,7 @@ mod keyring;
 mod keys;
 mod layout;
 mod lock;
+mod network;
 mod open;
 mod reading;
 mod refusal;
@@ -27,10 +28,11 @@ mod summed;
 pub use change::{ChangeFailure, Damage, KeyChange, change_key};
 pub use cipher::{InstallationKey, SystemRandomness};
 pub use conversion::{Conversion, convert};
-pub use directory::Directory;
+pub use directory::{CannotWrite, Directory};
 pub use disk::{Created, Disk, SystemDisk, Thing};
 pub use key_files::new_key_files;
-pub use open::{OpenFailure, Opened, Outside, Settings};
+pub use network::is_of_the_network;
+pub use open::{OpenFailure, Opened, Outside, Settings, Taken};
 pub use room::ReserveSize;
 
 #[cfg(test)]

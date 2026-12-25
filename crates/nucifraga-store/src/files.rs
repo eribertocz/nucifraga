@@ -15,6 +15,9 @@ pub(crate) const UNFINISHED: &str = ".tmp-";
 /// The folder of the storage itself, as a path inside it.
 pub(crate) const STORAGE: &str = "";
 
+/// What a trial writes: something, because an empty file is made also where there is no space.
+const TRIAL: &[u8] = b"nucifraga\n";
+
 /// What became of a file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Placed {
@@ -231,17 +234,32 @@ impl Files {
     ///
     /// # Errors
     ///
-    /// It does not, or it refuses to write.
+    /// It refuses to write; with `Unsupported`, it writes and does not give it.
     pub(crate) fn try_links(&self) -> io::Result<()> {
         let [one, other] = [self.unfinished_name()?, self.unfinished_name()?];
         let [one, other] = [self.at(&one), self.at(&other)];
         let created = self.disk.create(&one, b"");
         let linked = created
             .and_then(|file| self.disk.flush(file))
-            .and_then(|()| self.disk.link(&one, &other));
+            .and_then(|()| self.disk.link(&one, &other).map_err(without_links));
         let removed = [&one, &other].map(|path| found(self.disk.remove(path)));
         linked?;
         removed.into_iter().try_for_each(|one| one.map(drop))
+    }
+
+    /// Writes, flushes and deletes a file, to know whether the storage can be written now.
+    ///
+    /// # Errors
+    ///
+    /// It cannot, or it is no longer there.
+    pub(crate) fn try_writing(&self) -> io::Result<()> {
+        self.is_there()?;
+        let path = self.at(&self.unfinished_name()?);
+        let created = self.disk.create(&path, TRIAL);
+        let flushed = created.and_then(|file| self.disk.flush(file));
+        let removed = found(self.disk.remove(&path));
+        flushed?;
+        removed.map(drop)
     }
 
     fn unfinished_name(&self) -> io::Result<String> {
@@ -250,6 +268,19 @@ impl Files {
         filled.map_err(|_| io::Error::other("the system gives no random bytes"))?;
         let digits: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
         Ok(format!("{UNFINISHED}{digits}"))
+    }
+}
+
+/// Of whoever has just written in a folder, a refusal to link there is of its file system. Linux and Windows say it in other
+/// ways than `Unsupported`.
+fn without_links(refused: io::Error) -> io::Error {
+    /// `ERROR_INVALID_FUNCTION`.
+    const NOT_A_FUNCTION: i32 = 1;
+    let is_windows = cfg!(windows) && refused.raw_os_error() == Some(NOT_A_FUNCTION);
+    if is_windows || refused.kind() == ErrorKind::PermissionDenied {
+        ErrorKind::Unsupported.into()
+    } else {
+        refused
     }
 }
 

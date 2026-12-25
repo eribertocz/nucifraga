@@ -56,7 +56,9 @@ pub enum OpenFailure {
     Key,
     /// A change of the installation key was left half done, and the same change ends it (FMT-5.4).
     KeyHalfChanged,
-    /// The folder cannot be made, read or written, or its file system does not give two names to a file.
+    /// The file system of the folder does not give two names to a file (STO-1.4).
+    KindOfDisk,
+    /// The folder cannot be made, read or written.
     Unavailable,
 }
 
@@ -68,7 +70,7 @@ impl OpenFailure {
             Self::Newer => Code::DelStateNewer,
             Self::Damaged(_) => Code::StoDamaged,
             Self::Key | Self::KeyHalfChanged => Code::StoKey,
-            Self::Unavailable => Code::StoUnavailable,
+            Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
         }
     }
 }
@@ -99,13 +101,24 @@ pub struct Opened {
     pub closed: Vec<StoreFailure>,
 }
 
-impl Directory {
-    /// Opens the storage, and begins it if there is none. What an earlier process left half done is ended or deleted.
+/// A storage that belongs to this process, still without opening: what there is in it has not been looked at.
+pub struct Taken {
+    files: Files,
+    lock: Lock,
+    format: Format,
+    clock: Box<dyn Clock>,
+    replica: Identifier,
+    key: InstallationKey,
+    reserve: ReserveSize,
+}
+
+impl Taken {
+    /// Makes the folder if there is none, and takes its lock (STO-1.9).
     ///
     /// # Errors
     ///
-    /// Those of `OpenFailure`.
-    pub fn open(settings: Settings, outside: Outside) -> Result<Opened, OpenFailure> {
+    /// Another process has it, a later version wrote it, or the disk refuses it.
+    pub fn take(settings: Settings, outside: Outside) -> Result<Self, OpenFailure> {
         let files = Files {
             storage: settings.path,
             disk: outside.disk,
@@ -116,29 +129,66 @@ impl Directory {
         begin::format(&files)?;
         let lock = Lock::take(&files)?;
         let format = begin::format(&files)?;
+        Ok(Self {
+            files,
+            lock,
+            format,
+            clock: outside.clock,
+            replica: settings.replica,
+            key: settings.key,
+            reserve: settings.reserve,
+        })
+    }
+
+    /// Whether nothing was ever kept in it.
+    pub fn is_new(&self) -> bool {
+        self.format == Format::Missing
+    }
+
+    /// Opens it, and begins it if it is new. What an earlier process left half done is ended or deleted.
+    ///
+    /// # Errors
+    ///
+    /// Those of `OpenFailure`.
+    pub fn open(self) -> Result<Opened, OpenFailure> {
+        let Self {
+            files,
+            lock,
+            format,
+            clock,
+            replica,
+            key,
+            reserve,
+        } = self;
         if format == Format::Ours {
             begin::check_installation(&files)?;
-            begin::check_keys(&files, &settings.key)?;
+            begin::check_keys(&files, &key)?;
         }
         let mut closed = Vec::new();
         let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
         tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
-        let now = outside.clock.now();
-        let mut reserve = Reserve::new(settings.reserve);
+        let now = clock.now();
+        let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
         let tried = reserve.write(&files, &now, Need::Upkeep, try_links);
-        tried.map_err(|_| OpenFailure::Unavailable)?;
+        tried.map_err(|refused| {
+            if refused.is_unsupported() {
+                OpenFailure::KindOfDisk
+            } else {
+                OpenFailure::Unavailable
+            }
+        })?;
         if format == Format::Missing {
-            begin::begin(&files, &settings.key, &now)?;
+            begin::begin(&files, &key, &now)?;
         }
         for refused in reserve.complete(&files, &now) {
             tell(Err(refused), &mut closed)?;
         }
-        let directory = Self {
+        let directory = Directory {
             files,
-            clock: outside.clock,
-            replica: settings.replica,
-            key: settings.key,
+            clock,
+            replica,
+            key,
             state: Mutex::new(State {
                 reserve,
                 streams: Streams::default(),
@@ -150,6 +200,17 @@ impl Directory {
         // If it was the whole disk that refused, it is not of each thing.
         directory.files.is_there()?;
         Ok(Opened { directory, closed })
+    }
+}
+
+impl Directory {
+    /// Takes a storage and opens it.
+    ///
+    /// # Errors
+    ///
+    /// Those of `OpenFailure`.
+    pub fn open(settings: Settings, outside: Outside) -> Result<Opened, OpenFailure> {
+        Taken::take(settings, outside)?.open()
     }
 
     /// Looks at each folder of keys and of blobs and at each stream, and ends what was half done in it.
