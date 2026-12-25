@@ -162,6 +162,7 @@ async fn ops_1_2_a_storage_that_is_closed_during_a_trial_is_not_ready() {
 #[tokio::test(start_paused = true)]
 async fn ops_1_2_a_trial_that_fails_inside_is_not_ready() {
     let (trials, _) = open();
-    trials.open(Arc::new(|| panic!("invented for a test")));
+    // As a failure of the program does, without writing the number of its thread.
+    trials.open(Arc::new(|| std::panic::resume_unwind(Box::new(()))));
     assert!(!is_ready(&trials).await);
 }
