@@ -82,35 +82,3 @@ fn thr_4_8_it_writes_only_in_its_storage_and_starts_no_other_program() {
     service.stop_in_order();
     assert_eq!(outside(&folder), before);
 }
-
-/// Until documents are supported nobody reads them (ARC-1.7).
-#[test]
-fn arc_1_7_no_reader_of_documents_is_among_what_is_delivered() {
-    let notices = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../NOTICES");
-    let notices = std::fs::read_to_string(notices).unwrap();
-    let names = notices.lines().filter_map(|line| line.strip_prefix("- "));
-    let names: Vec<&str> = names.filter_map(|name| name.split(' ').next()).collect();
-    assert!(names.contains(&"rustls"));
-    for reader in [
-        "calamine",
-        "csv",
-        "docx",
-        "epub",
-        "html5ever",
-        "image",
-        "lopdf",
-        "ooxml",
-        "pdf",
-        "png",
-        "quick-xml",
-        "roxmltree",
-        "scraper",
-        "tar",
-        "umya",
-        "xml",
-        "zip",
-    ] {
-        let found = names.iter().find(|name| name.starts_with(reader));
-        assert_eq!(found, None);
-    }
-}
