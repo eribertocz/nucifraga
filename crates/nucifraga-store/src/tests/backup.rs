@@ -500,9 +500,13 @@ fn sto_4_12_a_batch_that_no_other_one_leads_to_is_damage_for_whoever_reads_and_w
         super::invented::written(&store, "m1", 0, &["a", "b", "c"]);
         super::invented::written(&store, "m1", 3, &["d", "e", "f"]);
         super::invented::written(&store, "m1", 6, &["g"]);
+        for number in 0..5 {
+            super::invented::written(&store, "m2", number, &["of another"]);
+        }
         drop(store);
         let at = |number: i32| format!("storage/streams/mission/m1/{number:012}");
-        let other = place.read(&at(7));
+        // By itself it is right, with the number of its name.
+        let other = place.read(&at(extra).replace("m1", "m2"));
         place.write(&at(extra), other);
         if let Some(deleted) = deleted {
             place.disk.remove(&place.at(&at(deleted))).unwrap();

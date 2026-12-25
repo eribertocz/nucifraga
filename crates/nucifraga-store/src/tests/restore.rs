@@ -131,6 +131,21 @@ fn sto_4_10_with_again_what_was_kept_first_stays() {
     assert_eq!(place.undo(), Err(RestoreFailure::NothingKept));
 }
 
+/// It says nothing of what there was before, so the present state is not deleted.
+#[test]
+fn sto_4_10_an_empty_folder_keeps_nothing() {
+    let place = gone_on();
+    let before = place.state("storage");
+    place
+        .disk
+        .make_folder(&place.at("storage/replaced"))
+        .unwrap();
+    assert_eq!(place.keep(), Err(RestoreFailure::NothingKept));
+    assert_eq!(place.undo(), Err(RestoreFailure::NothingKept));
+    drop(place.restore(Kept::Stays).unwrap());
+    assert!(place.state("storage/replaced") == before);
+}
+
 /// In another computer: there was nothing, so nothing is kept, and the same order may be repeated.
 #[test]
 fn sto_4_10_over_nothing_nothing_is_kept() {
