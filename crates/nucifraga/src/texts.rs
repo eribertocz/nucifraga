@@ -75,14 +75,7 @@ impl Catalog {
     ///
     /// There is none.
     pub fn text(&self, key: &str) -> Result<&str, Broken> {
-        // The key of a text may begin with that of another one, which holds no more keys: there it is written between quotes.
-        let under_another = || {
-            let (above, last) = key.rsplit_once('.')?;
-            let (group, other) = above.rsplit_once('.')?;
-            find(&self.texts, group)?.get(format!("{other}.{last}"))
-        };
-        let text = find(&self.texts, key).or_else(under_another);
-        let text = text.and_then(toml::Value::as_str);
+        let text = find(&self.texts, key).and_then(toml::Value::as_str);
         text.ok_or_else(|| Broken::NoText(key.to_owned()))
     }
 

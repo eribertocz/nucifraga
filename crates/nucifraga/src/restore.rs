@@ -56,7 +56,7 @@ fn carry_out(
         }
         Order::Undo => {
             let undone = undo(storage.path.clone(), &storage.key, outside()?).map_err(refused)?;
-            let mut notes = already_damaged("restore.undone.damaged", &undone.closed);
+            let mut notes = already_damaged("restore.undone-damaged", &undone.closed);
             notes.push(Note::new("restore.undone", Vec::new()));
             notes.extend(ended_first(undone.is_resumed));
             Ok(notes)
