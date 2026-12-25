@@ -1,38 +1,23 @@
 //! A disk that keeps after a cut only what the system promised: the content of a file that was flushed, and the names of a
-//! folder that was flushed. The rest may be there or not, so a cut leaves several disks.
+//! folder that was flushed. The rest may be there or not, so a cut leaves several disks. It is all in memory: a true disk
+//! would be most of what the tests take. `same` compares its answers with those of the true one.
 
-use std::collections::{BTreeMap, BTreeSet};
+mod same;
+mod state;
+
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use super::invented::Scratch;
+use self::state::{Names, State, Thing};
+use super::invented::{Scratch, next};
 use crate::{Created, Disk, SystemDisk, Thing as Looked};
 
 /// Who keeps one of its copies sees what the storage does with the others.
 #[derive(Clone)]
 pub(super) struct ForgetfulDisk(Arc<Mutex<State>>);
-
-struct State {
-    fault: Fault,
-    /// How many bytes its files may have together.
-    space: usize,
-    /// How many files and folders it may have.
-    places: usize,
-    /// What a full disk says.
-    full: ErrorKind,
-    /// How many bytes were read.
-    read: usize,
-    /// What the system shows, by its path.
-    seen: Names,
-    /// The names that each folder had when it was flushed.
-    flushed: BTreeMap<PathBuf, Names>,
-    files: Vec<File>,
-}
-
-type Names = BTreeMap<PathBuf, Thing>;
 
 /// What goes wrong. The calls that change something are counted, and `BlindOnce` counts the others.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -62,18 +47,6 @@ pub(super) enum Fault {
     TakenAtLink(&'static str),
     /// Somebody else makes `audit.key` when a folder that was already there is made.
     KeyAtFolder,
-}
-
-#[derive(Clone, Copy)]
-enum Thing {
-    Folder,
-    /// By its place in the list of files: two names may be of the same one.
-    File(usize),
-}
-
-struct File {
-    content: Vec<u8>,
-    flushed: bool,
 }
 
 /// What a cut leaves of what was not flushed.
@@ -124,18 +97,9 @@ fn chance(choice: u64, path: &Path) -> u64 {
 }
 
 impl ForgetfulDisk {
-    /// A disk with what a folder holds, all of it flushed.
+    /// A disk with what a true folder holds, all of it flushed. Nothing of what happens to it is seen in the true one.
     pub(super) fn over(storage: &Path, fault: Fault) -> Self {
-        let mut state = State {
-            fault,
-            space: usize::MAX,
-            places: usize::MAX,
-            full: ErrorKind::StorageFull,
-            read: 0,
-            seen: Names::new(),
-            flushed: BTreeMap::new(),
-            files: Vec::new(),
-        };
+        let mut state = State::new(storage, fault);
         state.learn(storage);
         Self(Arc::new(Mutex::new(state)))
     }
@@ -147,13 +111,13 @@ impl ForgetfulDisk {
     /// From now on it has only this space left.
     pub(super) fn leave_space(&self, bytes: usize) {
         let mut state = self.state();
-        state.space = state.used().saturating_add(bytes);
+        state.space = Some(state.used().saturating_add(bytes));
     }
 
     /// From now on it has room only for so many files and folders more.
     pub(super) fn leave_places(&self, places: usize) {
         let mut state = self.state();
-        state.places = state.places_used().saturating_add(places);
+        state.places = Some(state.places_used().saturating_add(places));
     }
 
     /// From now on, this is what it says when it is full.
@@ -171,11 +135,40 @@ impl ForgetfulDisk {
         matches!(self.state().fault, Fault::Cut(0) | Fault::None)
     }
 
-    /// What there is in the folder of the storage after a cut now.
-    pub(super) fn after_a_cut(&self, storage: &Path, left: Left) -> Scratch {
+    /// The disk that there is after a cut now, without the lock, so the next start has to make it. Whoever opens it closes
+    /// this one before, because the lock is a true one.
+    pub(super) fn after_a_cut(&self, left: Left) -> Self {
+        let state = self.state();
+        // Where the tests have a storage. That of another turn may be there.
+        for lock in ["lock", "storage/lock"] {
+            fs::remove_file(state.root.join(lock)).unwrap_or_default();
+        }
+        let mut cut = State::new(&state.root, Fault::None);
+        state.leave(&state.root, left, &mut cut);
+        Self(Arc::new(Mutex::new(cut)))
+    }
+
+    /// A true folder with what this one shows.
+    pub(super) fn copied(&self) -> Scratch {
         let scratch = Scratch::new();
-        self.state().leave(storage, scratch.path(), left);
+        let state = self.state();
+        for (folder, names) in &state.seen {
+            let copy = scratch
+                .path()
+                .join(folder.strip_prefix(&state.root).unwrap());
+            fs::create_dir_all(&copy).unwrap();
+            for (name, thing) in names {
+                if let Thing::File(file) = thing {
+                    fs::write(copy.join(name), &state.files[*file].content).unwrap();
+                }
+            }
+        }
         scratch
+    }
+
+    /// Somebody else writes a file, and it is on disk.
+    pub(super) fn write(&self, path: &Path, content: impl AsRef<[u8]>) {
+        self.state().write(path, content.as_ref());
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -227,152 +220,50 @@ impl ForgetfulDisk {
     }
 }
 
-impl State {
-    fn learn(&mut self, folder: &Path) {
-        for entry in fs::read_dir(folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                self.learn(&path);
-                self.seen.insert(path, Thing::Folder);
-            } else {
-                let content = fs::read(&path).unwrap();
-                self.add(&path, content, true);
-            }
-        }
-        self.flush(folder);
-    }
-
-    fn add(&mut self, path: &Path, content: Vec<u8>, flushed: bool) {
-        let file = Thing::File(self.files.len());
-        self.files.push(File { content, flushed });
-        self.seen.insert(path.to_owned(), file);
-    }
-
-    fn flush(&mut self, folder: &Path) {
-        let names = inside(&self.seen, folder);
-        let names = names.map(|(path, thing)| (path.clone(), *thing)).collect();
-        self.flushed.insert(folder.to_owned(), names);
-    }
-
-    fn is_let(&self, path: &Path) -> io::Result<()> {
-        match self.fault {
-            Fault::Denied(name) if path.ends_with(name) => Err(ErrorKind::PermissionDenied.into()),
-            Fault::Unreadable(name) if path.ends_with(name) => {
-                Err(io::Error::other("this part of the disk fails"))
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// The names of all that takes a place, and the files, each one once.
-    fn places_used(&self) -> usize {
-        let folders = self.seen.values().filter(|thing| thing.file().is_none());
-        folders.count().saturating_add(self.files_used().len())
-    }
-
-    /// What a file takes comes back only when the disk no longer has its name.
-    fn files_used(&self) -> BTreeSet<usize> {
-        let flushed = self.flushed.values().flat_map(Names::values);
-        let things = self.seen.values().chain(flushed);
-        things.filter_map(Thing::file).collect()
-    }
-
-    fn has_place(&self) -> io::Result<()> {
-        if self.places_used() < self.places {
-            Ok(())
-        } else {
-            Err(self.full.into())
-        }
-    }
-
-    fn used(&self) -> usize {
-        let files = self.files_used().into_iter();
-        files.map(|file| self.files[file].content.len()).sum()
-    }
-
-    /// Copies what is left of a folder. A name that is there now and was not when it was flushed, or the contrary, may be
-    /// left or not.
-    fn leave(&self, folder: &Path, copy: &Path, left: Left) {
-        let nothing = Names::new();
-        let flushed = self.flushed.get(folder).unwrap_or(&nothing);
-        let now = inside(&self.seen, folder).map(|(path, _)| path);
-        let paths: BTreeSet<&PathBuf> = now.chain(flushed.keys()).collect();
-        for path in paths {
-            let names = if left.takes_name(path) {
-                &self.seen
-            } else {
-                flushed
-            };
-            let copy = copy.join(path.file_name().unwrap());
-            match names.get(path) {
-                None => {}
-                Some(Thing::Folder) => {
-                    fs::create_dir(&copy).unwrap();
-                    self.leave(path, &copy, left);
-                }
-                Some(Thing::File(file)) => {
-                    let File { content, flushed } = &self.files[*file];
-                    let is_whole = *flushed || left.takes_content(path);
-                    let length = if is_whole {
-                        content.len()
-                    } else {
-                        content.len() / 2
-                    };
-                    fs::write(copy, &content[..length]).unwrap();
-                }
-            }
-        }
-    }
-}
-
-impl Thing {
-    fn file(&self) -> Option<usize> {
-        match self {
-            Self::Folder => None,
-            Self::File(file) => Some(*file),
-        }
-    }
-}
-
-fn inside<'a>(
-    names: &'a Names,
-    folder: &'a Path,
-) -> impl Iterator<Item = (&'a PathBuf, &'a Thing)> {
-    names
-        .iter()
-        .filter(move |(path, _)| path.parent() == Some(folder))
+/// Only the true disk gives one, which has an open file: here it only says which one it is.
+fn created() -> io::Result<Created> {
+    let name = format!("nucifraga-created-{}-{}", std::process::id(), next());
+    let created = SystemDisk.create(&std::env::temp_dir().join(name), b"")?;
+    SystemDisk.remove(created.path())?;
+    Ok(created)
 }
 
 impl Disk for ForgetfulDisk {
     fn create(&self, path: &Path, content: &[u8]) -> io::Result<Created> {
         let mut state = self.change(path)?;
+        state.is_free(path)?;
         state.has_place()?;
-        let free = state.space.saturating_sub(state.used());
-        let written = &content[..content.len().min(free)];
-        let created = SystemDisk.create(path, written)?;
-        state.add(path, written.to_vec(), false);
+        let free = state.space.map(|space| space.saturating_sub(state.used()));
+        let length = free.map_or(content.len(), |free| free.min(content.len()));
+        let written = &content[..length];
+        let number = state.files.len();
+        let file = state.add(written.to_vec(), false);
+        state.give(path, file);
         if written.len() < content.len() {
             return Err(state.full.into());
         }
+        let created = state.spare.pop().map_or_else(created, Ok)?;
+        let this = created.path().to_owned();
+        state.created.insert(this, (path.to_owned(), number));
         Ok(created)
     }
 
     fn flush(&self, file: Created) -> io::Result<()> {
-        let mut state = self.change(file.path())?;
+        let (path, number) = self.state().created[file.path()].clone();
+        self.state().spare.push(file);
+        let mut state = self.change(&path)?;
         if let Fault::FullAtFlush(space) = state.fault
             && state.used() > space
         {
             return Err(state.full.into());
         }
-        if let Some(Thing::File(file)) = state.seen.get(file.path()).copied() {
-            state.files[file].flushed = true;
-        }
+        state.files[number].flushed = true;
         Ok(())
     }
 
     fn flush_file(&self, path: &Path) -> io::Result<()> {
         let mut state = self.change(path)?;
-        if let Some(Thing::File(file)) = state.seen.get(path).copied() {
+        if let Thing::File(file) = state.find(path)? {
             state.files[file].flushed = true;
         }
         Ok(())
@@ -380,9 +271,12 @@ impl Disk for ForgetfulDisk {
 
     fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
         let mut state = self.change(to)?;
-        SystemDisk.replace(from, to)?;
-        let file = state.seen.remove(from).unwrap();
-        state.seen.insert(to.to_owned(), file);
+        let file = Thing::File(state.file(from)?);
+        if state.is_free(to).is_err() {
+            state.file(to)?;
+        }
+        state.take(from);
+        state.give(to, file);
         Ok(())
     }
 
@@ -394,29 +288,30 @@ impl Disk for ForgetfulDisk {
         if let Fault::TakenAtLink(name) = state.fault
             && to.ends_with(name)
         {
-            fs::write(to, "of somebody")?;
+            state.write(to, b"of somebody");
         }
-        SystemDisk.link(from, to)?;
-        let file = state.seen[from];
-        state.seen.insert(to.to_owned(), file);
+        let file = Thing::File(state.file(from)?);
+        state.is_free(to)?;
+        state.give(to, file);
         Ok(())
     }
 
     fn remove(&self, path: &Path) -> io::Result<()> {
         let mut state = self.change(path)?;
-        SystemDisk.remove(path)?;
-        state.seen.remove(path);
+        state.file(path)?;
+        state.take(path);
         Ok(())
     }
 
     fn make_folder(&self, path: &Path) -> io::Result<()> {
         let mut state = self.change(path)?;
         if state.fault == Fault::KeyAtFolder {
-            fs::write(path.join("audit.key"), "of somebody")?;
+            state.write(&path.join("audit.key"), b"of somebody");
         }
+        state.is_free(path)?;
         state.has_place()?;
-        SystemDisk.make_folder(path)?;
-        state.seen.insert(path.to_owned(), Thing::Folder);
+        state.give(path, Thing::Folder);
+        state.seen.insert(path.to_owned(), Names::new());
         // What an earlier folder with this name held is not of this one.
         state.flushed.remove(path);
         Ok(())
@@ -424,42 +319,71 @@ impl Disk for ForgetfulDisk {
 
     fn remove_folder(&self, path: &Path) -> io::Result<()> {
         let mut state = self.change(path)?;
-        SystemDisk.remove_folder(path)?;
+        if !state.folder(path)?.is_empty() {
+            return Err(ErrorKind::DirectoryNotEmpty.into());
+        }
+        state.take(path);
         state.seen.remove(path);
         Ok(())
     }
 
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
-        self.change(path)?.flush(path);
+        let mut state = self.change(path)?;
+        state.find(path)?;
+        if let Some(names) = state.seen.get(path).cloned() {
+            state.flushed.insert(path.to_owned(), names);
+        }
         Ok(())
     }
 
     fn names(&self, path: &Path) -> io::Result<Vec<String>> {
-        drop(self.see(path)?);
-        SystemDisk.names(path)
+        let state = self.see(path)?;
+        let names = state.folder(path)?.keys().cloned();
+        Ok(names.filter_map(|name| name.into_string().ok()).collect())
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let mut state = self.see(path)?;
-        let read = SystemDisk.read(path)?;
+        let read = state.files[state.file(path)?].content.clone();
         state.read = state.read.saturating_add(read.len());
         Ok(read)
     }
 
+    /// Links are only in the true disk.
     fn target(&self, path: &Path) -> io::Result<Option<PathBuf>> {
-        drop(self.see(path)?);
-        SystemDisk.target(path)
+        match self.see(path)?.find(path) {
+            Ok(_) => Ok(None),
+            Err(missing) => match SystemDisk.target(path) {
+                Ok(Some(target)) => Ok(Some(target)),
+                _ => Err(missing),
+            },
+        }
     }
 
     fn look(&self, path: &Path) -> io::Result<Looked> {
+        let fault = self.state().fault;
         // Without permission for a thing, what it is can still be seen.
-        if let Fault::Denied(_) | Fault::Unreadable(_) = self.state().fault {
-            return SystemDisk.look(path);
+        let mut state = match fault {
+            Fault::Denied(_) | Fault::Unreadable(_) => self.state(),
+            _ => self.see(path)?,
+        };
+        if path.ends_with("lock") {
+            if state.fault == Fault::NewerAtLock {
+                state.write(&path.with_file_name("format"), b"nucifraga 2\n");
+            }
+            // It is not made through this disk, because it is a lock of the system.
+            if state.is_free(path).is_ok() && SystemDisk.look(path).is_ok() {
+                let lock = state.add(Vec::new(), true);
+                state.give(path, lock);
+            }
         }
-        let fault = self.see(path)?.fault;
-        if fault == Fault::NewerAtLock && path.ends_with("lock") {
-            fs::write(path.with_file_name("format"), "nucifraga 2\n")?;
-        }
-        SystemDisk.look(path)
+        Ok(match state.find(path)? {
+            Thing::Folder => Looked::Folder,
+            Thing::File(file) => {
+                let length = state.files[file].content.len() as u64;
+                let allocated = length;
+                Looked::File { length, allocated }
+            }
+        })
     }
 }
