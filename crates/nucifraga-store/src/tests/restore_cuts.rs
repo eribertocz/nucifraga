@@ -470,3 +470,30 @@ fn sto_4_10_what_is_deleted_after_a_failure_is_never_taken_for_a_whole_one() {
         }
     }
 }
+
+/// The folder of what there was is on disk before anything goes there: a move that was done to one that a cut takes would lose
+/// it. Each choice leaves some names and not others.
+#[test]
+fn sto_4_11_what_there_was_is_never_in_a_folder_that_a_cut_takes() {
+    let three = Three::new([false; 3]);
+    let first = (0..).find(|calls| {
+        let disk = three.disk();
+        disk.put(Fault::Cut(*calls));
+        assert!(three.restore(&disk, NEW, Kept::Prevents).is_err());
+        disk.put(Fault::None);
+        disk.look(&three.at("storage/replaced")).is_ok()
+    });
+    for calls in first.unwrap().. {
+        let disk = three.disk();
+        disk.put(Fault::Cut(calls));
+        let is_done = three.restore(&disk, NEW, Kept::Prevents).is_ok();
+        disk.put(Fault::None);
+        for choice in 0..32 {
+            let left = Left::Some(choice);
+            three.whole(&disk.after_a_cut(left), &format!("{calls} calls, {left:?}"));
+        }
+        if is_done {
+            break;
+        }
+    }
+}

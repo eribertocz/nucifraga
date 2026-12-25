@@ -261,3 +261,29 @@ fn sto_4_1_a_backup_that_fails_deletes_nothing_of_another_one() {
     }
     assert!(failed > 5, "{failed}");
 }
+
+/// Nor a file that somebody else puts there with one of its names.
+#[test]
+fn sto_4_12_a_backup_that_fails_does_not_delete_a_file_of_somebody_else() {
+    let whole_place = before();
+    let mut failed = 0;
+    for calls in 0.. {
+        let place = whole_place.again();
+        let (disk, there) = (place.disk.clone(), place.at("backup/format"));
+        let act = Box::new(move || {
+            if disk.look(there.parent().unwrap()).is_ok() && disk.look(&there).is_err() {
+                disk.write(&there, "mine");
+            }
+        });
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        let made = place.back_up_on(disk.clone(), super::invented::KEY, "backup", Damage::Stops);
+        if made.is_err() {
+            failed += 1;
+            assert_eq!(place.read("backup/format"), b"mine", "{calls} calls");
+        }
+        if !disk.has_acted() {
+            break;
+        }
+    }
+    assert!(failed > 20, "{failed}");
+}

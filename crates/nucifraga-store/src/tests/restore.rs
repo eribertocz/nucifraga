@@ -928,10 +928,40 @@ fn sto_4_11_what_somebody_puts_where_a_restore_apart_was_cut_is_not_deleted() {
 #[test]
 fn sto_4_11_a_folder_is_looked_at_again_once_it_is_locked() {
     let place = gone_on();
-    place.disk.put(Fault::ChangingAtCopying);
+    // What comes in would not take its place, so nobody would look at it later.
+    place.disk.put(Fault::MadeAtCopying("socket"));
     assert_eq!(place.restore_apart("apart"), Err(RestoreFailure::NotEmpty));
     place.disk.put(Fault::None);
     assert!(!place.has("apart/restoring") && !place.has("apart/format"));
+}
+
+/// `complete` could not name them, or would be taken for the one of a restore.
+#[test]
+fn sto_4_11_what_could_not_be_named_is_of_no_state_and_stays() {
+    let names = ["complete", "a\nb", "a\u{7}"];
+    let place = gone_on();
+    for name in names {
+        place.write(&format!("storage/{name}"), "mine");
+    }
+    let good = place.state("backup");
+    let there = |when: &str| {
+        for name in names {
+            let read = place.disk.read(&place.at("storage").join(name));
+            assert_eq!(read.ok().as_deref(), Some(&b"mine"[..]), "{when}, {name:?}");
+        }
+    };
+    assert!(place.restore(Kept::Prevents).is_ok());
+    drop(place.open_at(NEXT_YEAR));
+    there("after a restore");
+    assert!(place.restore(Kept::Stays).is_ok());
+    assert!(
+        good.iter()
+            .all(|(path, content)| place.read(&format!("storage/{path}")) == *content)
+    );
+    there("after another one");
+    assert!(place.undo().is_ok());
+    drop(place.open_at(NEXT_YEAR));
+    there("undone");
 }
 
 /// A `complete` that came back would delete what is written after the start.

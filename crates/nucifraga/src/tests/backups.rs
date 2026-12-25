@@ -597,7 +597,7 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
     };
     let alone = said(why(storage, place, unfit()));
     assert_eq!(alone.exit, 4);
-    let start = "NUC_STO_UNAVAILABLE This cannot be read: blobs/mission.";
+    let start = "NUC_STO_UNAVAILABLE What had to be copied cannot be read: blobs/mission.";
     assert!(alone.said.starts_with(start), "{}", alone.said);
     let left = said(why(storage, place, BackupFailure::Left(Box::new(unfit()))));
     assert_eq!(left.exit, 4);
@@ -607,6 +607,13 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
         "{}",
         left.said
     );
+    let cut = said((
+        refused_apart(Path::new("a.toml"), place, RestoreFailure::Cut),
+        Vec::new(),
+    ));
+    let start =
+        "NUC_STO_UNAVAILABLE The disk of /copy failed, and what was asked was left half done.";
+    assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
     let half_done = RestoreFailure::Storage(OpenFailure::RestoreHalfDone);
     let apart = said((
         refused_apart(Path::new("a.toml"), place, half_done),

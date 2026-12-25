@@ -49,8 +49,8 @@ pub(super) enum Fault {
     FullAtFlush(usize),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
-    /// A change of key is left half done when the lock of whoever copies is looked at.
-    ChangingAtCopying,
+    /// Somebody else makes a file with this name when the lock of whoever copies is looked at.
+    MadeAtCopying(&'static str),
     /// Somebody else takes this name just before it is given to a file.
     TakenAtLink(&'static str),
     /// Somebody else makes `audit.key` when a folder that was already there is made.
@@ -412,8 +412,10 @@ impl Disk for ForgetfulDisk {
             Fault::Closed(name) if path.ends_with(name) => self.state(),
             _ => self.see(path)?,
         };
-        if state.fault == Fault::ChangingAtCopying && path.ends_with("copying") {
-            state.write(&path.with_file_name("changing"), b"half");
+        if let Fault::MadeAtCopying(name) = state.fault
+            && path.ends_with("copying")
+        {
+            state.write(&path.with_file_name(name), b"of somebody");
         }
         if path.ends_with("lock") {
             if state.fault == Fault::NewerAtLock {

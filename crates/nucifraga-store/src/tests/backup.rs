@@ -542,7 +542,7 @@ fn sto_4_12_a_damaged_stream_whose_folder_is_not_given_keeps_the_place_of_the_ne
 #[test]
 fn sto_4_1_the_storage_is_looked_at_again_once_it_is_locked() {
     let place = Place::new();
-    place.disk.put(Fault::ChangingAtCopying);
+    place.disk.put(Fault::MadeAtCopying("changing"));
     let half_done = BackupFailure::Storage(OpenFailure::KeyHalfChanged);
     assert_eq!(place.back_up(Damage::Stops), Err(half_done));
     assert!(!place.has("backup"));

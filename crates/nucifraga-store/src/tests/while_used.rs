@@ -5,12 +5,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use nucifraga_ports::{Content, Owner, Store};
+use nucifraga_ports::{Content, Owner, Store, StoreFailure};
 
 use super::forgetful::ForgetfulDisk;
 use super::invented::KEY;
 use super::owned::{SAID, ana, contents, conversation, kept, open_as, talk, written};
 use super::state::{NEXT_YEAR, Place, state_on};
+use crate::objects::{Held, Look, Object};
+use crate::verify::of_backup;
 use crate::{BackupFailure, Created, Damage, Directory, Disk, OpenFailure, Thing};
 
 pub(super) type Act = Box<dyn FnOnce() + Send>;
@@ -371,6 +373,71 @@ fn sto_4_1_a_later_version_that_begins_while_it_is_copied_is_told_as_such() {
             // Only between two looks at it is it something that is not known.
             assert!(newer > calls / 2, "{newer} of {calls}");
             break;
+        }
+    }
+}
+
+/// Two batches come to be there between the look for the next one and the list of the folder: there is no hole.
+#[test]
+fn sto_4_1_the_next_batch_is_looked_for_again_before_it_is_a_hole() {
+    let whole = before();
+    for calls in 0.. {
+        let place = whole.again();
+        let store = place.open_at(NEXT_YEAR);
+        let act = Box::new(move || {
+            for after in [1, 2] {
+                written(&store, "c1", after, &talk(), SAID);
+            }
+        });
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        // Only once: a backup looks again at a stream where something is wrong.
+        let files = of_backup(&place.at("storage"), Arc::new(disk.clone()));
+        let mut looked: Vec<Held> = Vec::new();
+        let mut see = |object: Object| {
+            looked.push(object.held);
+            Ok::<_, StoreFailure>(())
+        };
+        let files = files.elsewhere(place.at("storage"), "format");
+        Look::new(&files, None)
+            .stream(&conversation("c1"), &mut see)
+            .unwrap();
+        let are_whole = looked.iter().all(|held| matches!(held, Held::Whole(_)));
+        assert!(
+            are_whole && !looked.is_empty(),
+            "{calls} calls: {}",
+            looked.len()
+        );
+        if !disk.has_acted() {
+            break;
+        }
+    }
+}
+
+/// The same of a whole backup. And a key that is no longer there when it is read cannot be told from one that was deleted.
+#[test]
+fn sto_4_12_what_comes_or_goes_between_two_looks_is_no_damage() {
+    let whole = before();
+    let acts: [fn(&Directory, &ForgetfulDisk, &Path); 2] = [
+        |store, _, _| {
+            for after in [1, 2] {
+                written(store, "c1", after, &talk(), SAID);
+            }
+        },
+        |_, disk, storage| disk.remove(&storage.join("keys/ana/c1")).unwrap(),
+    ];
+    for (number, act) in acts.into_iter().enumerate() {
+        for calls in 0.. {
+            let place = whole.again();
+            let store = place.open_at(NEXT_YEAR);
+            let (disk, storage) = (place.disk.clone(), place.at("storage"));
+            let act = Box::new(move || act(&store, &disk, &storage));
+            let disk = Meanwhile::new(place.disk.clone(), calls, act);
+            let made = place.back_up_on(disk.clone(), KEY, "backup", Damage::Stops);
+            let made = made.map(|made| made.damaged);
+            assert_eq!(made, Ok(0), "{number}, {calls} calls");
+            if !disk.has_acted() {
+                break;
+            }
         }
     }
 }
