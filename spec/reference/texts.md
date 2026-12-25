@@ -182,6 +182,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `serve.crowded` | The system lets nobody else connect: it may have no more files to open. Nucifraga keeps trying. | El sistema no deja conectar a nadie más: puede que no le queden archivos que abrir. Nucifraga lo sigue intentando. |
 | `serve.few-files` | The system lets Nucifraga open few files: it will attend {count} connections at once, and not {most}. | El sistema deja que Nucifraga abra pocos archivos: atenderá {count} conexiones a la vez, y no {most}. |
 | `serve.lost-lines` | Lines of the log that were lost because nobody was reading it: {count}. | Líneas del registro que se perdieron porque nadie lo leía: {count}. |
+| `serve.lost-lock` | The folder of the storage was changed or moved while Nucifraga was using it. See that it is the right one, and start Nucifraga again. | La carpeta del almacenamiento se cambió o se movió mientras Nucifraga la usaba. Compruebe que es la correcta y vuelva a iniciar Nucifraga. |
 | `serve.stopped` | Nucifraga stopped in order. | Nucifraga se detuvo en orden. |
 | `probe.ok` | It answers. | Responde. |
 | `keys.new.done` | Two keys were made: {path}. | Se crearon dos claves: {path}. |
