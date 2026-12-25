@@ -78,9 +78,8 @@ pub(crate) async fn serve_at_most(
         }
     }
     drop(listener);
-    let ended = async { while connections.join_next().await.is_some() {} };
-    // Whoever is late is cut, which is what leaving here does.
-    timeout(LONGEST_END, ended).await.unwrap_or_default();
+    // Each one knows that it has to end, and when it has to be cut.
+    while connections.join_next().await.is_some() {}
 }
 
 /// Waits until it has to end. It has to end also if nobody is left to say it.
