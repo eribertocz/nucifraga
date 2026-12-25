@@ -38,11 +38,12 @@ const FULL: [(Fill, ErrorKind); 3] = [
 ];
 
 struct Tried {
-    _scratch: Scratch,
     disk: ForgetfulDisk,
     clock: SharedClock,
     directory: Directory,
     reserve: std::path::PathBuf,
+    /// The last one to go: Windows does not delete the folder of a storage that is open.
+    _scratch: Scratch,
 }
 
 /// A storage with an event in `m1`.

@@ -4,8 +4,10 @@ use std::path::Path;
 
 use super::invented::Scratch;
 use crate::is_of_the_network;
+#[cfg(target_os = "linux")]
 use crate::network::mounted;
 
+#[cfg(target_os = "linux")]
 const MOUNTED: &str = "\
 22 1 254:0 / / rw,relatime shared:1 - ext4 /dev/vda rw
 23 22 0:21 / /proc rw - proc proc rw
@@ -19,6 +21,7 @@ const MOUNTED: &str = "\
 a line that is not understood
 ";
 
+#[cfg(target_os = "linux")]
 #[test]
 fn sto_1_4_the_nearest_thing_that_is_mounted_says_whether_a_folder_is_of_the_network() {
     for (folder, expected) in [

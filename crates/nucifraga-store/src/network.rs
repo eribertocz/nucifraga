@@ -11,7 +11,7 @@ pub fn is_of_the_network(folder: &Path) -> bool {
 }
 
 /// What Linux writes in `mountinfo`: a line for each thing that is mounted, in their order.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 pub(crate) mod mounted {
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
