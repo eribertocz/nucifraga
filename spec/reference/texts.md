@@ -203,7 +203,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
 | `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}. | Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}. |
 | `restore.undone` | What there was before the restore is back. | Volvió lo que había antes de la restauración. |
-| `restore.undone.damaged` | This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed. | Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado. |
+| `restore.undone-damaged` | This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed. | Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado. |
 | `restore.accepted` | The restored state stays, and the one before was deleted. | Queda lo restaurado, y se borró lo anterior. |
 | `restore.apart` | It was restored apart, in {path}. The data in use was not touched. | Se restauró aparte, en {path}. Los datos en uso no se tocaron. |
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
