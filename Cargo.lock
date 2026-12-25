@@ -898,6 +898,8 @@ name = "nucifraga"
 version = "0.1.0"
 dependencies = [
  "nucifraga-contracts",
+ "nucifraga-ports",
+ "nucifraga-store",
  "toml",
  "zeroize",
 ]
@@ -952,9 +954,11 @@ dependencies = [
 name = "nucifraga-store"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "nucifraga-contracts",
  "nucifraga-ports",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]

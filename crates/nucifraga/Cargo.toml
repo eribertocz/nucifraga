@@ -10,8 +10,13 @@ publish.workspace = true
 
 [dependencies]
 nucifraga-contracts = { path = "../nucifraga-contracts" }
+nucifraga-ports = { path = "../nucifraga-ports" }
+nucifraga-store = { path = "../nucifraga-store" }
 toml.workspace = true
 zeroize.workspace = true
+
+[dev-dependencies]
+nucifraga-ports = { path = "../nucifraga-ports", features = ["doubles"] }
 
 [lints]
 workspace = true

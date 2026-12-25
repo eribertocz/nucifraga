@@ -5,6 +5,7 @@ mod commands;
 mod filling;
 mod folder;
 mod forms;
+mod installation_key;
 mod keys;
 mod kinds;
 mod nearest;

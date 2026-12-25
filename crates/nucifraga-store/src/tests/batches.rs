@@ -3,12 +3,16 @@
 use std::fs;
 
 use nucifraga_contracts::types::shared::StreamKind;
-use nucifraga_contracts::types::stored_event_1::StoredEvent;
+use nucifraga_contracts::types::stored_event_1::{
+    StoredEvent, StoredEventBody, StoredEventBodyClear,
+};
 use nucifraga_contracts::{Hash, Identifier, List, Shape, UtcInstant};
-use nucifraga_ports::{Appended, StoreFailure};
+use nucifraga_ports::{Appended, EventNumber, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{Scratch, append, events, known, open, open_on, read, stream, written};
+use super::invented::{
+    Scratch, Stored, append, events, known, open, open_on, read, stream, written,
+};
 use crate::batch::{self, End, Signature};
 use crate::summed::summed;
 
@@ -57,6 +61,10 @@ fn signature() -> Signature {
     }
 }
 
+fn clear(_: EventNumber, body: &StoredEventBodyClear) -> Result<StoredEventBody, StoreFailure> {
+    Ok(StoredEventBody::Clear(body.clone()))
+}
+
 /// The object of a batch as the writer makes it, and if it refuses, as it would be.
 fn object(texts: &[&str]) -> (Result<Vec<u8>, StoreFailure>, Vec<u8>) {
     let start = End::of_nothing(&stream("m1")).unwrap();
@@ -64,10 +72,16 @@ fn object(texts: &[&str]) -> (Result<Vec<u8>, StoreFailure>, Vec<u8>) {
     let mut stored: Vec<StoredEvent> = Vec::new();
     for text in texts {
         // One by one, with little inside, because the writer would refuse them.
-        let (one, next) =
-            batch::write(StreamKind::Mission, &end, &events(&["-"]), &signature()).unwrap();
+        let (one, next) = batch::write(
+            StreamKind::Mission,
+            &end,
+            &events(&["-"]),
+            &signature(),
+            clear,
+        )
+        .unwrap();
         let mut event = batch::read(StreamKind::Mission, &one).unwrap().remove(0);
-        event.body = super::invented::event(text).body;
+        event.body = StoredEventBody::Clear(super::invented::event(text).body);
         event.previous = end.hash;
         end = End {
             last: next.last,
@@ -85,7 +99,7 @@ fn object(texts: &[&str]) -> (Result<Vec<u8>, StoreFailure>, Vec<u8>) {
     let written = writer
         .map_err(|_| StoreFailure::TooLarge)
         .and_then(|events| {
-            batch::write(StreamKind::Mission, &start, &events, &signature())
+            batch::write(StreamKind::Mission, &start, &events, &signature(), clear)
                 .map(|(object, _)| object)
         });
     (written, summed(&list.canonical()))

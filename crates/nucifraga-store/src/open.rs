@@ -9,10 +9,12 @@ use nucifraga_contracts::{Code, Identifier, Word};
 use nucifraga_ports::{Clock, Randomness, StoreFailure, StoredPath, StreamName};
 
 use crate::begin::{self, Format};
+use crate::cipher::InstallationKey;
 use crate::deletion::remove;
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
-use crate::layout;
+use crate::keyring::Keys;
+use crate::layout::{self, KEYS};
 use crate::lock::Lock;
 use crate::refusal::{at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
@@ -25,6 +27,8 @@ pub struct Settings {
     pub path: PathBuf,
     /// Who writes.
     pub replica: Identifier,
+    /// The key of the installation, which opens the others.
+    pub key: InstallationKey,
     /// What is kept for the last acts of a full disk.
     pub reserve: ReserveSize,
 }
@@ -48,6 +52,10 @@ pub enum OpenFailure {
     Newer,
     /// This is damaged, or should be there and is not.
     Damaged(StoredPath),
+    /// The installation key is not the one with which this was written.
+    Key,
+    /// A change of the installation key was left half done, and the same change ends it (FMT-5.4).
+    KeyHalfChanged,
     /// The folder cannot be made, read or written, or its file system does not give two names to a file.
     Unavailable,
 }
@@ -59,6 +67,7 @@ impl OpenFailure {
             Self::Locked => Code::StoLocked,
             Self::Newer => Code::DelStateNewer,
             Self::Damaged(_) => Code::StoDamaged,
+            Self::Key | Self::KeyHalfChanged => Code::StoKey,
             Self::Unavailable => Code::StoUnavailable,
         }
     }
@@ -85,9 +94,9 @@ impl From<io::Error> for OpenFailure {
 pub struct Opened {
     /// The storage.
     pub directory: Directory,
-    /// What is damaged, or refused, or was half done and cannot be ended, by its path. It stays closed, and all the rest
-    /// works.
-    pub closed: Vec<StoredPath>,
+    /// What stays closed, each one with its path: whether it is damaged, or the disk refuses it, which may pass. All the
+    /// rest works.
+    pub closed: Vec<StoreFailure>,
 }
 
 impl Directory {
@@ -107,6 +116,10 @@ impl Directory {
         begin::format(&files)?;
         let lock = Lock::take(&files)?;
         let format = begin::format(&files)?;
+        if format == Format::Ours {
+            begin::check_installation(&files)?;
+            begin::check_keys(&files, &settings.key)?;
+        }
         let mut closed = Vec::new();
         let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
         tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
@@ -115,9 +128,8 @@ impl Directory {
         let try_links = || files.try_links().map_err(at(STORAGE));
         let tried = reserve.write(&files, &now, Need::Upkeep, try_links);
         tried.map_err(|_| OpenFailure::Unavailable)?;
-        match format {
-            Format::Missing => begin::begin(&files)?,
-            Format::Ours => begin::check_installation(&files)?,
+        if format == Format::Missing {
+            begin::begin(&files, &settings.key, &now)?;
         }
         for refused in reserve.complete(&files, &now) {
             tell(Err(refused), &mut closed)?;
@@ -126,9 +138,11 @@ impl Directory {
             files,
             clock: outside.clock,
             replica: settings.replica,
+            key: settings.key,
             state: Mutex::new(State {
                 reserve,
                 streams: Streams::default(),
+                keys: Keys::default(),
             }),
             _lock: lock,
         };
@@ -138,9 +152,13 @@ impl Directory {
         Ok(Opened { directory, closed })
     }
 
-    /// Looks at each stream and at each folder of blobs, and ends what was half done in it.
-    fn end_what_was_cut(&self, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
+    /// Looks at each folder of keys and of blobs and at each stream, and ends what was half done in it.
+    fn end_what_was_cut(&self, closed: &mut Vec<StoreFailure>) -> Result<(), StoreFailure> {
         let mut state = self.state();
+        let owners = self.files.names(KEYS).map_err(refused(KEYS))?;
+        for owner in owners {
+            tell(self.tidy(&mut state, &format!("{KEYS}/{owner}")), closed)?;
+        }
         for stream in streams(&self.files, layout::BLOBS, closed)? {
             tell(self.tidy(&mut state, &layout::blobs(&stream)), closed)?;
         }
@@ -180,10 +198,13 @@ impl Directory {
 }
 
 /// What is damaged or refused closes only itself: it is told, and the start goes on.
-fn tell(ended: Result<(), StoreFailure>, closed: &mut Vec<StoredPath>) -> Result<(), StoreFailure> {
+fn tell(
+    ended: Result<(), StoreFailure>,
+    closed: &mut Vec<StoreFailure>,
+) -> Result<(), StoreFailure> {
     match ended {
-        Err(StoreFailure::Damaged(path) | StoreFailure::Refused(path)) => {
-            closed.push(path);
+        Err(told @ (StoreFailure::Damaged(_) | StoreFailure::Refused(_))) => {
+            closed.push(told);
             Ok(())
         }
         ended => ended,
@@ -194,7 +215,7 @@ fn tell(ended: Result<(), StoreFailure>, closed: &mut Vec<StoredPath>) -> Result
 fn streams(
     files: &Files,
     what: &str,
-    closed: &mut Vec<StoredPath>,
+    closed: &mut Vec<StoreFailure>,
 ) -> Result<Vec<StreamName>, StoreFailure> {
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {

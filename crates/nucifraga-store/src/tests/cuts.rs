@@ -9,7 +9,7 @@ use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
-    Chance, Scratch, append, clock, events, known, open_on, opened, paths, said, stream,
+    Chance, Scratch, Stored, append, clock, events, known, open_on, opened, paths, said, stream,
 };
 use crate::{Directory, OpenFailure};
 

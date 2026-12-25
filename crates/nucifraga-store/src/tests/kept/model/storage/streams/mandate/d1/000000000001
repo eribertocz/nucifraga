@@ -1,0 +1,2 @@
+ac617fb09df373f0821a286a3c5afc34f45a79de37f4fb0bdb42172ee5852426
+[{"at":"2026-12-23T10:00:00.000Z","body":{"state":"active"},"contract":"nucifraga.stored_event","contract_version":"1.0.0","kind":"mandate","n":1,"previous":"6bb08c5b19b8bad606cb2e1e5231a8d39b2484a20e6c79dbdf40319ba73cb425","replica":"r1","schema_version":1},{"at":"2026-12-23T10:00:00.000Z","body":{"state":"ended"},"contract":"nucifraga.stored_event","contract_version":"1.0.0","kind":"mandate","n":2,"previous":"e8250faccb2207f1d8ae87946cc4783468eef128d04c23a643935023c0139e9c","replica":"r1","schema_version":1}]

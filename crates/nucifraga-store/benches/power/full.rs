@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
-use nucifraga_ports::Room;
+use nucifraga_ports::{Room, Store};
 use nucifraga_store::{Directory, ReserveSize, SystemDisk};
 
 use super::storage;
@@ -41,7 +41,7 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
     }
 
     let stream = storage::stream(0)?;
-    let keep = |room| directory.keep(&stream, room, &vec![1; LARGE]);
+    let keep = |room| storage::keep(&directory, &stream, room, &vec![1; LARGE]);
     if keep(Room::Common).is_ok() {
         return Err("a full disk took something large that is not of the last acts".into());
     }
@@ -87,9 +87,13 @@ fn try_on(volume: &Volume, fill: fn(&Path) -> io::Result<()>) -> Outcome<()> {
 /// A large thing in a stream of its own.
 fn keep_one(directory: &Directory, place: usize) -> Outcome<()> {
     let content = vec![1; LARGE];
-    let kept = directory.keep(&storage::stream(place)?, Room::LastActs, &content);
-    kept.map(drop)
-        .map_err(|failure| format!("{failure:?}").into())
+    let kept = storage::keep(
+        directory,
+        &storage::stream(place)?,
+        Room::LastActs,
+        &content,
+    );
+    kept.map_err(|failure| format!("{failure:?}").into())
 }
 
 /// It ends when there is no more.

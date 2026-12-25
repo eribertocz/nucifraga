@@ -1,22 +1,30 @@
 //! The first files of the storage, and what says that it is one (STO-1.4, FMT-3.6, FMT-3.9).
 
 use std::io::{self, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use nucifraga_contracts::UtcInstant;
 use nucifraga_ports::StoreFailure;
 use uuid::Builder;
 
 use crate::OpenFailure;
+use crate::cipher::{InstallationKey, Key};
+use crate::deletion::remove;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
-use crate::layout::{FORMAT, INSTALLATION, LOCK, RESERVE, damaged};
-use crate::refusal::is_strange;
+use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, second_of};
+use crate::layout::{
+    self, CHANGING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES, RESERVE,
+    Series, damaged,
+};
+use crate::refusal::{is_strange, refused};
 use crate::summed::{content, summed};
 
 /// The version of the layout that this program writes and reads.
 const LAYOUT: u64 = 1;
 
 /// What the first level may hold before the storage begins, besides what was never whole.
-const BEFORE_THE_BEGINNING: [&str; 5] = [LOCK, RESERVE, INSTALLATION, "copying", "lost+found"];
+const BEFORE_THE_BEGINNING: [&str; 6] =
+    [LOCK, RESERVE, INSTALLATION, KEYS, "copying", "lost+found"];
 
 /// More than what `format` and `installation` have.
 const BYTES_OF_A_FIRST_FILE: usize = 1000;
@@ -28,17 +36,23 @@ pub(crate) enum Format {
     Ours,
 }
 
+/// The folder where something is. The root of a disk has none.
+pub(crate) fn above(path: &Path) -> Option<PathBuf> {
+    let above = path.parent()?;
+    let is_here = above == Path::new("");
+    Some(if is_here { Path::new(".") } else { above }.to_owned())
+}
+
 /// Makes the folder of the storage if the one above exists and can be flushed.
 ///
 /// # Errors
 ///
 /// The disk refuses it.
 pub(crate) fn make(files: &Files) -> io::Result<()> {
-    let above = match files.storage.parent() {
-        Some(above) if above == Path::new("") => Path::new("."),
-        Some(above) => above,
-        None => return Ok(()),
+    let Some(above) = above(&files.storage) else {
+        return Ok(());
     };
+    let above = &above;
     let exists = found(files.disk.look(&files.storage))?.is_some();
     match files.disk.flush_folder(above) {
         // Whoever may not flush it made nothing there: it is tried before.
@@ -108,17 +122,66 @@ pub(crate) fn check_installation(files: &Files) -> Result<(), OpenFailure> {
     }
 }
 
+/// Looks at whether the installation key opens those without which nothing starts (FMT-5.4). It touches nothing.
+///
+/// # Errors
+///
+/// It does not, one is damaged, or a change of key was left half done.
+pub(crate) fn check_keys(files: &Files, key: &InstallationKey) -> Result<(), OpenFailure> {
+    let changing = files.read(STORAGE, CHANGING, BYTES_OF_A_FIRST_FILE);
+    if changing.map_err(first_level(CHANGING))?.is_some() {
+        return Err(OpenFailure::KeyHalfChanged);
+    }
+    let names = files
+        .names(KEYS_OF_NOBODY)
+        .map_err(refused(KEYS_OF_NOBODY))?;
+    let secrets = names.iter().filter(|name| name.starts_with("secrets-"));
+    let needed = essential(&names).into_iter().chain(secrets.cloned());
+    for path in needed.filter_map(|name| layout::key(KEYS_OF_NOBODY, &name)) {
+        let wrapped = first_level_key(files, &path)?;
+        wrapped.open(&path, &key.0).ok_or(OpenFailure::Key)?;
+    }
+    Ok(())
+}
+
+/// A key without which nothing works, as it is stored.
+///
+/// # Errors
+///
+/// It is damaged, and so it is if it is missing or destroyed, or if the installation key is not what wraps it.
+pub(crate) fn first_level_key(files: &Files, path: &KeyPath) -> Result<Wrapped, OpenFailure> {
+    match keys::read(files, path)? {
+        Some(StoredKey::Wrapped(wrapped)) if wrapped.by == Wrapper::Installation => Ok(wrapped),
+        _ => Err(damaged(path.as_str()).into()),
+    }
+}
+
+/// Of the names of the keys of nobody, those without which nothing works. That of the company has no number if there is
+/// none, because nobody knows it.
+pub(crate) fn essential(names: &[String]) -> [String; 2] {
+    let company = Series::Company;
+    let last = company.last(names);
+    let last = last.map_or_else(|| company.word().to_owned(), |last| company.name(last));
+    [NAMES.to_owned(), last]
+}
+
 /// Writes the first files. `format` is the last one, so without it nothing was ever confirmed here, and it begins again.
 ///
 /// # Errors
 ///
 /// There is something of somebody else, or the disk refuses it.
-pub(crate) fn begin(files: &Files) -> Result<(), OpenFailure> {
+pub(crate) fn begin(
+    files: &Files,
+    key: &InstallationKey,
+    now: &UtcInstant,
+) -> Result<(), OpenFailure> {
     let names = files.names(STORAGE)?;
     let is_known = |name: &String| {
         name.starts_with(UNFINISHED) || BEFORE_THE_BEGINNING.contains(&name.as_str())
     };
-    if !names.iter().all(is_known) {
+    let owners = files.names(KEYS)?;
+    let has_owners = owners.iter().any(|owner| owner != "_");
+    if has_owners || !names.iter().all(is_known) {
         return Err(damaged(FORMAT).into());
     }
     found(files.disk.remove(&files.at(INSTALLATION)))?;
@@ -128,7 +191,24 @@ pub(crate) fn begin(files: &Files) -> Result<(), OpenFailure> {
     let installation = Builder::from_random_bytes(random).into_uuid();
     let installation = summed(format!("{installation}\n").as_bytes());
     files.place(STORAGE, INSTALLATION, &installation)?;
+    begin_keys(files, key, now)?;
     let format = format!("nucifraga {LAYOUT}\n");
     files.place(STORAGE, FORMAT, format.as_bytes())?;
+    Ok(())
+}
+
+/// The keys that every storage has, new.
+fn begin_keys(files: &Files, key: &InstallationKey, now: &UtcInstant) -> Result<(), OpenFailure> {
+    let removed = remove(files, KEYS_OF_NOBODY, |_| true);
+    removed.map_err(|refused| refused.told())?;
+    files.settle(KEYS_OF_NOBODY)?;
+    for name in [NAMES.to_owned(), Series::Company.name(second_of(now))] {
+        let path = layout::key(KEYS_OF_NOBODY, &name).ok_or(OpenFailure::Unavailable)?;
+        let new = Key::new(&*files.randomness).map_err(|_| OpenFailure::Unavailable)?;
+        let new = DataKey { path, key: new };
+        let by = (Wrapper::Installation, &key.0);
+        let wrapped = Wrapped::new(&*files.randomness, &new, by, now.clone())?;
+        files.place(KEYS_OF_NOBODY, &name, &wrapped.object())?;
+    }
     Ok(())
 }

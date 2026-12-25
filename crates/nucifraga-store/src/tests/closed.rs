@@ -8,7 +8,9 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, EventNumber, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
-use super::invented::{Chance, Scratch, append, clock, opened, read, said, stream, written};
+use super::invented::{
+    Chance, Scratch, Stored, append, clock, opened, read, said, stream, written,
+};
 use crate::layout::path;
 use crate::{Directory, Disk, Opened, SystemDisk};
 
@@ -23,11 +25,10 @@ fn refused(text: &str) -> StoreFailure {
     StoreFailure::Refused(path(text))
 }
 
-/// The storage, and the paths that it says that stay closed.
-fn open_closed(storage: &Path, disk: impl Disk + 'static) -> (Directory, Vec<String>) {
+/// The storage, and what it says that stays closed.
+fn open_closed(storage: &Path, disk: impl Disk + 'static) -> (Directory, Vec<StoreFailure>) {
     let Opened { directory, closed } = opened(storage, disk, Chance, clock()).unwrap();
-    let closed = closed.iter().map(|path| path.as_str().to_owned());
-    (directory, closed.collect())
+    (directory, closed)
 }
 
 /// Two streams, of which `m1` has three batches, and a blob each.
@@ -154,7 +155,7 @@ fn sto_4_13_what_the_disk_refuses_is_told_with_its_path_and_not_as_damage() {
             let disk = ForgetfulDisk::over(scratch.path(), fault(name));
             let (directory, told) = open_closed(scratch.path(), disk);
             // A folder that is not read is seen by the start.
-            assert_eq!(told.contains(&M1.to_owned()), name == "m1");
+            assert_eq!(told.contains(&refused(M1)), name == "m1");
             assert_eq!(read(&directory, "m1"), Err(refused(closed)));
             the_rest_works(&directory);
         }
@@ -182,7 +183,9 @@ fn sto_4_13_a_deletion_over_a_part_of_the_disk_that_fails_does_not_prevent_the_s
         fs::write(scratch.path().join(M1).join("gone"), "").unwrap();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(name));
         let (directory, closed) = open_closed(scratch.path(), disk);
-        assert!(closed.iter().all(|path| path.contains("mission/m1")));
+        assert!(closed.iter().all(
+            |one| matches!(one, StoreFailure::Refused(path) if path.as_str().contains("mission/m1"))
+        ));
         assert!(!closed.is_empty(), "{name}");
         assert!(append(&directory, "m1", 0, &["a"]).is_err());
         the_rest_works(&directory);
@@ -201,7 +204,7 @@ fn sto_4_13_a_file_that_cannot_be_taken_away_does_not_prevent_the_start() {
         fs::write(scratch.path().join(of_somebody), "").unwrap();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(".tmp-1"));
         let (directory, closed) = open_closed(scratch.path(), disk);
-        assert_eq!(closed, [of_somebody]);
+        assert_eq!(closed, [refused(of_somebody)]);
         the_rest_works(&directory);
     }
 }
@@ -292,7 +295,7 @@ fn sto_1_4_the_reserve_is_not_made_where_a_link_leads() {
     fs::remove_dir_all(&reserve).unwrap();
     link(elsewhere.path(), &reserve);
     let (directory, closed) = open_closed(scratch.path(), SystemDisk);
-    assert_eq!(closed, ["reserve"]);
+    assert_eq!(closed, [damaged("reserve")]);
     the_rest_works(&directory);
     assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0);
 }
@@ -373,7 +376,7 @@ fn sto_4_13_a_stream_that_the_start_left_pending_is_used_when_it_passes() {
     fs::write(scratch.path().join(&unfinished), "").unwrap();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(".tmp-1"));
     let (directory, closed) = open_closed(scratch.path(), disk.clone());
-    assert_eq!(closed, [unfinished.as_str()]);
+    assert_eq!(closed, [refused(&unfinished)]);
     assert_eq!(
         append(&directory, "m1", 3, &["d"]),
         Err(refused(&unfinished))
@@ -459,7 +462,7 @@ fn sto_4_13_nothing_strange_prevents_the_start_and_it_tells_which_one() {
         }
         for _ in ["the first time", "again"] {
             let (directory, closed) = open_closed(scratch.path(), SystemDisk);
-            assert_eq!(closed, [strange]);
+            assert_eq!(closed, [damaged(strange)]);
             if strange.starts_with(M1) {
                 assert_eq!(append(&directory, "m1", 3, &["d"]), Err(damaged(strange)));
             }
@@ -480,7 +483,7 @@ fn sto_4_13_a_deletion_that_cannot_be_ended_closes_only_its_stream() {
     drop(directory);
     for _ in ["the first time", "again"] {
         let (directory, closed) = open_closed(scratch.path(), SystemDisk);
-        assert_eq!(closed, [strange.as_str()]);
+        assert_eq!(closed, [damaged(&strange)]);
         assert_eq!(read(&directory, "m1"), Err(damaged(&strange)));
         assert_eq!(append(&directory, "m1", 0, &["a"]), Err(damaged(&strange)));
         the_rest_works(&directory);
@@ -528,13 +531,13 @@ fn sto_4_13_a_name_that_is_not_text_is_told_when_its_stream_is_deleted() {
 }
 
 #[cfg(unix)]
-fn link(target: &Path, place: &Path) {
+pub(super) fn link(target: &Path, place: &Path) {
     std::os::unix::fs::symlink(target, place).unwrap();
 }
 
 /// A junction, which any user can make.
 #[cfg(windows)]
-fn link(target: &Path, place: &Path) {
+pub(super) fn link(target: &Path, place: &Path) {
     // `mklink` takes for an option what follows a `/`.
     let paths = [place, target].map(|path| path.components().collect::<std::path::PathBuf>());
     let mut command = std::process::Command::new("cmd");
@@ -558,7 +561,7 @@ fn sto_1_4_no_link_is_followed_inside_the_storage() {
             let (directory, closed) = open_closed(scratch.path(), SystemDisk);
             let path = format!("{linked}/m1");
             if at_start {
-                assert_eq!(closed, [path.as_str()]);
+                assert_eq!(closed, [damaged(&path)]);
             } else {
                 written(&directory, "m1", 3, &["d"]);
                 exchange();
@@ -586,4 +589,67 @@ fn sto_1_4_the_folder_of_the_storage_may_be_a_link() {
     let (directory, _) = open_closed(&linked, SystemDisk);
     written(&directory, "m1", 0, &["a"]);
     assert!(place.join("streams/mission/m1").exists());
+}
+
+/// Whoever wrote after it would leave a hole, and whoever read would not know that something is missing.
+#[test]
+fn sto_4_13_a_last_batch_that_goes_away_while_it_is_remembered_is_missing() {
+    let last = "streams/mission/m1/000000000003";
+    let next: [Operation; 4] = [
+        |directory| {
+            directory
+                .read(&stream("m1"), super::invented::known(0))
+                .map(drop)
+        },
+        |directory| {
+            directory
+                .read(&stream("m1"), super::invented::known(3))
+                .map(drop)
+        },
+        |directory| append(directory, "m1", 3, &["d"]).map(drop),
+        |directory| {
+            let kept = directory.keep(&stream("m1"), Room::Common, b"other");
+            kept.map(drop)
+        },
+    ];
+    let removals: [Exchange; 2] = [|place| fs::remove_file(place).unwrap(), folder];
+    for (operation, remove) in next
+        .iter()
+        .flat_map(|one| removals.map(|other| (one, other)))
+    {
+        let scratch = storage();
+        let (directory, _) = open_closed(scratch.path(), SystemDisk);
+        assert_eq!(said(&directory, "m1").unwrap(), ["a", "b", "c"]);
+        let place = scratch.path().join(last);
+        let kept = fs::read(&place).unwrap();
+        remove(&place);
+        assert_eq!(operation(&directory), Err(damaged(last)));
+        assert!(
+            !scratch
+                .path()
+                .join("streams/mission/m1/000000000004")
+                .exists()
+        );
+        // It is remembered, although it comes back.
+        if place.is_dir() {
+            fs::remove_dir(&place).unwrap();
+        }
+        fs::write(&place, kept).unwrap();
+        assert_eq!(read(&directory, "m1"), Err(damaged(last)));
+        the_rest_works(&directory);
+    }
+}
+
+/// That it cannot be looked at says nothing of whether it is there.
+#[test]
+fn sto_4_13_a_last_batch_that_the_disk_refuses_to_look_at_is_not_missing() {
+    let scratch = storage();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let (directory, _) = open_closed(scratch.path(), disk.clone());
+    assert_eq!(said(&directory, "m1").unwrap().len(), 3);
+    // The first look is at the storage.
+    disk.put(Fault::BlindOnce(1));
+    let last = "streams/mission/m1/000000000003";
+    assert_eq!(append(&directory, "m1", 3, &["d"]), Err(refused(last)));
+    written(&directory, "m1", 3, &["d"]);
 }

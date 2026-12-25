@@ -2,6 +2,7 @@
 
 use nucifraga_contracts::types::report_1::{Report, ReportFinding};
 use nucifraga_contracts::{Code, List, Shape, Text, Whole, Word};
+use nucifraga_ports::StoredPath;
 
 use crate::broken::Broken;
 use crate::texts::{Catalog, Value, shortened};
@@ -56,6 +57,13 @@ impl Fault {
             about: shortened(about),
             values,
         }
+    }
+
+    /// The same error, of something inside the storage, whose path is never cut (TXT-1.5).
+    #[must_use]
+    pub fn of_stored(mut self, path: &StoredPath) -> Self {
+        path.as_str().clone_into(&mut self.about);
+        self
     }
 
     /// What happened with what did not, and what to do.

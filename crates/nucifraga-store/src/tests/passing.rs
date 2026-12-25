@@ -6,7 +6,7 @@ use nucifraga_ports::{Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
-    Chance, Scratch, append, clock, open, open_on, opened, said, stream, written,
+    Chance, Scratch, Stored, append, clock, open, open_on, opened, said, stream, written,
 };
 use crate::Directory;
 

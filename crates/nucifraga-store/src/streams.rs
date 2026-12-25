@@ -2,13 +2,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use nucifraga_ports::{Known, StoreFailure, StreamName};
+use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::End;
 use crate::reading::Unread;
 
 /// Of how many streams it remembers something. Beyond it, it forgets them all and looks at them again.
 pub(crate) const REMEMBERED: usize = 10_000;
+
+/// The last batch of a stream.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct LastBatch {
+    /// The number of its first event, with which it is named.
+    pub(crate) from: EventNumber,
+    /// Where the stream ends with it.
+    pub(crate) end: End,
+}
 
 /// What the disk refused of a stream. Nobody uses the stream until it no longer does.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -21,8 +30,8 @@ pub(crate) enum Pending {
 
 #[derive(Default)]
 pub(crate) struct Streams {
-    /// Where they end, or that they have no events. It is on disk.
-    ends: BTreeMap<StreamName, Option<End>>,
+    /// Their last batch, or that they have no events. It is on disk.
+    ends: BTreeMap<StreamName, Option<LastBatch>>,
     /// Those whose blobs that are seen are on disk.
     with_blobs: BTreeSet<StreamName>,
     /// Those that were read and are wrong, with the path that is. They are never forgotten: nobody writes in one again.
@@ -33,11 +42,11 @@ pub(crate) struct Streams {
 
 impl Streams {
     /// Where a stream ends, if it is remembered.
-    pub(crate) fn end(&self, stream: &StreamName) -> Option<Option<End>> {
+    pub(crate) fn end(&self, stream: &StreamName) -> Option<Option<LastBatch>> {
         self.ends.get(stream).cloned()
     }
 
-    pub(crate) fn remember(&mut self, stream: &StreamName, end: Option<End>) {
+    pub(crate) fn remember(&mut self, stream: &StreamName, end: Option<LastBatch>) {
         if self.ends.len() >= REMEMBERED {
             self.ends.clear();
         }

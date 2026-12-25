@@ -2,7 +2,7 @@ mod broken;
 
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
-use nucifraga_contracts::{Code, Identifier, List, Shape, UtcInstant, Whole};
+use nucifraga_contracts::{Code, Identifier, List, Refusal, Shape, UtcInstant, Whole};
 
 use crate::doubles::{CountedRandomness, FixedClock, MemoryStore, suite};
 use crate::{
@@ -116,13 +116,38 @@ fn eng_1_5_the_doubles_give_the_same_in_every_run() {
     assert_ne!(first, given(&one));
 }
 
+fn personal(person: &str, thing: Option<&str>) -> Result<PersonalKey, Refusal> {
+    let thing = thing.map(|thing| Identifier::ours(thing).unwrap());
+    PersonalKey::new(Identifier::ours(person).unwrap(), thing)
+}
+
+/// Destroying one of these would end the whole storage, or everything of a person.
+#[test]
+fn fmt_5_8_no_person_is_nobody_and_no_thing_has_the_name_of_a_key_of_the_person() {
+    for (person, thing) in [
+        ("_", None),
+        ("_", Some("names")),
+        ("ana", Some("person-1")),
+        ("ana", Some("person-01")),
+        ("ana", Some("person-12")),
+    ] {
+        assert!(personal(person, thing).is_err(), "{person} {thing:?}");
+    }
+    for thing in [
+        None,
+        Some("c1"),
+        Some("person-1a"),
+        Some("persons-1"),
+        Some("_"),
+    ] {
+        assert!(personal("ana", thing).is_ok(), "{thing:?}");
+    }
+}
+
 /// All that goes through the ports with a content or with whose it is.
 #[test]
 fn eng_1_13_no_port_prints_what_it_carries() {
-    let person = PersonalKey {
-        person: Identifier::ours("ana").unwrap(),
-        thing: Some(Identifier::ours("letter").unwrap()),
-    };
+    let person = personal("ana", Some("letter")).unwrap();
     let (stream, owner) = (stream(), Owner::Person(person));
     let batch = batch(owner.clone());
     let body = Content::Readable(batch.events.items()[0].body.clone());

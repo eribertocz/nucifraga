@@ -6,14 +6,17 @@ use std::sync::atomic::AtomicU64;
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
-    Chance, ChanceFor, Scratch, clock, open, open_on, open_with, opened, paths, said, written,
+    Chance, ChanceFor, Scratch, Stored, clock, open, open_on, open_with, opened, paths, said,
+    written,
 };
 use crate::layout;
 use crate::{Disk, OpenFailure, Opened, SystemDisk};
 
-const FIRST: [&str; 9] = [
+const FIRST: [&str; 11] = [
     "format",
     "installation",
+    "keys/_/company-1798020000",
+    "keys/_/names",
     "lock",
     "reserve/1",
     "reserve/2",
@@ -192,12 +195,30 @@ fn eng_1_4_the_disk_says_what_the_system_refuses() {
         disk.names(&missing).map(drop),
         disk.read(&missing).map(drop),
         disk.look(&missing).map(drop),
+        disk.replace(&there, &missing),
+        disk.flush_file(&missing),
+        disk.target(&missing).map(drop),
     ];
     for answer in refused {
         assert_eq!(answer.unwrap_err().kind(), ErrorKind::NotFound);
     }
     let taken = disk.create(&there, b"b").map(drop).unwrap_err();
     assert_eq!(taken.kind(), ErrorKind::AlreadyExists);
+}
+
+/// Of a folder, because on Windows not every user may make one that leads to a file.
+#[test]
+fn fmt_5_4_the_disk_says_where_a_link_leads() {
+    let scratch = Scratch::new();
+    let [folder, linked, file] = ["folder", "linked", "file"].map(|name| scratch.path().join(name));
+    fs::create_dir(&folder).unwrap();
+    fs::write(&file, "a").unwrap();
+    super::closed::link(&folder, &linked);
+    let target = SystemDisk.target(&linked).unwrap().unwrap();
+    assert!(target.ends_with("folder"), "{target:?}");
+    for other in [folder, file] {
+        assert_eq!(SystemDisk.target(&other).unwrap(), None);
+    }
 }
 
 #[test]

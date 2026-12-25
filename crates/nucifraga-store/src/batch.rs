@@ -1,10 +1,12 @@
 //! Events that are written together, and how each one follows the one before it (FMT-3.2, FMT-3.3).
 
 use nucifraga_contracts::types::shared::StreamKind;
-use nucifraga_contracts::types::stored_event_1::{StoredEvent, StoredEventBody};
+use nucifraga_contracts::types::stored_event_1::{
+    StoredEvent, StoredEventBody, StoredEventBodyClear,
+};
 use nucifraga_contracts::types::stream_start_1::StreamStart;
-use nucifraga_contracts::{Hash, Identifier, List, Refusal, Shape, Text, UtcInstant, Whole, hash};
-use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
+use nucifraga_contracts::{Hash, Identifier, List, Refusal, Shape, Text, UtcInstant, hash};
+use nucifraga_ports::{EventNumber, Known, NewEvent, StoreFailure, StreamName};
 
 use crate::summed::{content, summed};
 
@@ -13,15 +15,6 @@ const BYTES_OF_EVENT: usize = 1 << 20;
 pub(crate) const BYTES_OF_BATCH: usize = 8 << 20;
 
 type Events<T> = List<T, 1, 500>;
-
-/// An event that is still to be written, with its body already closed with its key if it has one.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ClosedEvent {
-    /// The version of the schema of its body, by the kind of its stream.
-    pub schema_version: Whole<1, 9_007_199_254_740_991>,
-    /// What it says, as it is stored.
-    pub body: StoredEventBody,
-}
 
 /// When events are written, and by whom.
 pub(crate) struct Signature {
@@ -76,30 +69,33 @@ impl End {
     }
 }
 
-/// The object of a batch that follows this end, and where the stream ends with it.
+/// The object of a batch that follows this end, and where the stream ends with it. `close` gives the body of the event with
+/// a number as it is stored.
 ///
 /// # Errors
 ///
-/// An event or the batch is too large.
+/// An event or the batch is too large, or one cannot be closed.
 pub(crate) fn write(
     kind: StreamKind,
     after: &End,
-    events: &Events<ClosedEvent>,
+    events: &Events<NewEvent>,
     signature: &Signature,
+    close: impl Fn(EventNumber, &StoredEventBodyClear) -> Result<StoredEventBody, StoreFailure>,
 ) -> Result<(Vec<u8>, End), StoreFailure> {
     let mut end = after.clone();
     let mut stored = Vec::new();
-    for ClosedEvent {
+    for NewEvent {
         schema_version,
         body,
     } in events.items()
     {
+        let n = end.next().map_err(|_| StoreFailure::TooLarge)?;
         let event = StoredEvent {
             at: signature.at.clone(),
-            body: body.clone(),
+            body: close(n, body)?,
             contract_version: Text::ours("1.0.0").map_err(|_| StoreFailure::TooLarge)?,
             kind,
-            n: end.next().map_err(|_| StoreFailure::TooLarge)?,
+            n,
             previous: end.hash,
             replica: signature.replica.clone(),
             schema_version: *schema_version,

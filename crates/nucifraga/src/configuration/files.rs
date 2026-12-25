@@ -4,6 +4,7 @@ use std::fs::{self, File, Metadata};
 use std::io::{self, Read};
 use std::path::Path;
 
+use nucifraga_store::InstallationKey;
 use zeroize::Zeroizing;
 
 /// No configuration, secret or list of authorities is larger.
@@ -30,11 +31,7 @@ impl Content {
 
     pub(super) fn admits(self, bytes: &[u8]) -> bool {
         match self {
-            Self::Key => {
-                let line = bytes.strip_suffix(b"\n").unwrap_or(bytes);
-                let line = line.strip_suffix(b"\r").unwrap_or(line);
-                line.len() == 64 && line.iter().all(u8::is_ascii_hexdigit)
-            }
+            Self::Key => InstallationKey::of_file(bytes).is_some(),
             Self::Secret => !bytes.trim_ascii().is_empty(),
             Self::Certificates => is_pem(bytes, "CERTIFICATE-----"),
             Self::PrivateKey => is_pem(bytes, "PRIVATE KEY-----"),
@@ -66,6 +63,11 @@ pub(super) fn read(path: &Path) -> io::Result<Zeroizing<Vec<u8>>> {
     let mut content = Zeroizing::new(Vec::with_capacity(room));
     File::open(path)?.take(length).read_to_end(&mut content)?;
     Ok(content)
+}
+
+/// The key that a file holds. Nothing, if it cannot be read or holds anything else.
+pub fn installation_key(path: &Path) -> Option<InstallationKey> {
+    InstallationKey::of_file(&read(path).ok()?)
 }
 
 fn regular(metadata: Metadata) -> io::Result<Metadata> {

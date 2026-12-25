@@ -1,4 +1,4 @@
-//! The line with which an object proves itself: the SHA-256 of all that follows it (FMT-3.9).
+//! The lines with which an object begins. The first one proves it: the SHA-256 of all that follows it (FMT-3.9).
 
 use nucifraga_contracts::Hash;
 
@@ -16,4 +16,10 @@ pub(crate) fn content(object: &[u8]) -> Option<&[u8]> {
     let (line, content) = object.split_at_checked(LENGTH_OF_LINE)?;
     let sum = line.strip_suffix(b"\n")?;
     (Hash::of_bytes(content).as_str().as_bytes() == sum).then_some(content)
+}
+
+/// The first line, without its line feed, and what follows it. Nothing, if there is no line.
+pub(crate) fn first_line(content: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut parts = content.splitn(2, |byte| *byte == b'\n');
+    parts.next().zip(parts.next())
 }

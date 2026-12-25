@@ -5,6 +5,7 @@ pub mod broken;
 pub mod check;
 pub mod commands;
 pub mod configuration;
+pub mod keys;
 mod named;
 pub mod nearest;
 pub mod texts;
@@ -16,6 +17,7 @@ use nucifraga_contracts::Code;
 
 use answer::{Answer, Fault};
 use broken::Broken;
+use commands::Command;
 use texts::{Catalog, Language};
 
 /// How a command ended.
@@ -35,7 +37,13 @@ pub struct Ended {
 /// The program has a mistake, and there is no answer.
 pub fn run(arguments: &[OsString], system: Language) -> Result<Ended, Broken> {
     let (answer, language) = match commands::read(arguments) {
-        Ok(commands::Command::Check { configuration }) => check::check(&configuration),
+        Ok(Command::Check { configuration }) => check::check(&configuration),
+        Ok(Command::KeysNew { folder }) => (keys::new(&folder), None),
+        Ok(Command::KeysChange {
+            configuration,
+            file,
+            damage,
+        }) => keys::change(&configuration, &file, damage),
         Err(answer) => (answer, None),
     };
     let catalog = Catalog::of(language.unwrap_or(system))?;

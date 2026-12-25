@@ -138,6 +138,33 @@ impl Files {
         }
     }
 
+    /// Writes a file in a folder that is on disk, also if there was already one with that name. It is always one of the two,
+    /// whole.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it. The new one was not confirmed, although it may be there.
+    pub(crate) fn replace(&self, folder: &str, name: &str, content: &[u8]) -> io::Result<()> {
+        if !self.has_folder(folder)? {
+            return Err(ErrorKind::NotFound.into());
+        }
+        let folder = self.at(folder);
+        let unfinished = folder.join(self.unfinished_name()?);
+        let written = self.disk.create(&unfinished, content);
+        let written = written.and_then(|file| self.disk.flush(file));
+        let place = folder.join(name);
+        let replaced = written.and_then(|()| {
+            let replaced = self.disk.replace(&unfinished, &place);
+            self.or_folder(&place, replaced)
+        });
+        if replaced.is_err() {
+            // The reason goes first: what is left is deleted at the next start.
+            self.disk.remove(&unfinished).unwrap_or_default();
+        }
+        replaced?;
+        self.disk.flush_folder(&folder)
+    }
+
     /// Makes what is missing of a folder, and leaves on disk all its names and those that lead to it. A process that was
     /// killed, or a call that failed, may have left names that everybody sees and that a cut of the power would take. Whoever
     /// calls has looked with `has_folder` at what there is.
@@ -179,11 +206,15 @@ impl Files {
     ///
     /// The disk refuses it: with `IsADirectory`, it is a folder. Some systems say only that it may not be touched.
     pub(crate) fn remove(&self, path: &Path) -> io::Result<()> {
-        let removed = self.disk.remove(path);
-        if removed.is_err() && matches!(self.disk.look(path), Ok(Thing::Folder)) {
+        self.or_folder(path, self.disk.remove(path))
+    }
+
+    /// What the disk answered of a file. If it refused it because it is a folder, it says so on every system.
+    fn or_folder(&self, path: &Path, answer: io::Result<()>) -> io::Result<()> {
+        if answer.is_err() && matches!(self.disk.look(path), Ok(Thing::Folder)) {
             return Err(ErrorKind::IsADirectory.into());
         }
-        removed
+        answer
     }
 
     /// Takes away a folder that is empty, if it is there, and leaves it so on disk.

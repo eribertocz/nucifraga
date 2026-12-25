@@ -13,14 +13,17 @@ use crate::room::Need;
 
 impl Directory {
     /// Deletes a stream whole, with its blobs, also if it is damaged. From when it begins, the stream does not exist for
-    /// anybody.
+    /// anybody. Its key is not of the stream: whoever deletes a thing destroys it before (FMT-3.4).
     ///
     /// # Errors
     ///
     /// The storage cannot be written, or the stream holds something that cannot be taken away: all the rest of it is. The
     /// deletion may have begun: whoever uses the stream next, or the next start, goes on with it.
-    pub fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {
-        let mut state = self.state();
+    pub(crate) fn delete_stream(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+    ) -> Result<(), StoreFailure> {
         state.streams.forget_all(stream);
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
         let has = |folder: &str| self.files.has_folder(folder).map_err(refused(folder));
@@ -30,7 +33,7 @@ impl Directory {
             let settled = self.files.settle_missing(&events);
             return settled.map_err(refused(&events));
         }
-        let marked = self.write(&mut state, Need::Upkeep, &events, || {
+        let marked = self.write(state, Need::Upkeep, &events, || {
             self.files.settle(&events)?;
             self.files.place(&events, GONE, b"")
         });
@@ -38,7 +41,7 @@ impl Directory {
         if !self.is_gone(stream).is_ok_and(|is_gone| is_gone) {
             marked?;
         }
-        self.end_deletion(&mut state, stream)
+        self.end_deletion(state, stream)
     }
 
     /// Goes on with the deletion of a stream that has the mark `gone`. If something in it prevents ending it, it stays
@@ -46,7 +49,7 @@ impl Directory {
     ///
     /// # Errors
     ///
-    /// Those of `delete`.
+    /// Those of `delete_stream`.
     pub(crate) fn end_deletion(
         &self,
         state: &mut State,
