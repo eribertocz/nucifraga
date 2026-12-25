@@ -13,7 +13,7 @@ use crate::{Disk, SystemDisk, Thing};
 const PLACES: [&str; 12] = [
     "", "a", "b", "c", "d", "e", "f", "a/a", "a/b", "b/a", "b/b", "a/a/a",
 ];
-const RUNS: u64 = 60;
+const RUNS: u64 = 80;
 const CALLS: u64 = 100;
 
 /// What a call answers. Each system says in its own way why it refuses, but for what the storage asks: that nothing has this
@@ -40,11 +40,12 @@ fn at(scratch: &Scratch, place: &str) -> PathBuf {
     scratch.path().join(place).components().collect()
 }
 
-const KINDS: usize = 14;
+const KINDS: usize = 15;
 const LAST_CREATE: usize = 2;
 const LINK: usize = 4;
 const REPLACE: usize = 5;
 const REMOVE_FOLDER: usize = 9;
+const MOVE: usize = 13;
 
 /// Makes a call of one kind over what is in `from` and in `to`. What it writes, nobody else does.
 fn call(disk: &dyn Disk, (kind, number): (usize, u64), [from, to]: [&Path; 2]) -> Answer {
@@ -62,12 +63,14 @@ fn call(disk: &dyn Disk, (kind, number): (usize, u64), [from, to]: [&Path; 2]) -
         10 => told(disk.flush_folder(to)),
         11 => told(disk.names(to)),
         12 => told(disk.read(to)),
+        MOVE => told(disk.move_to(from, to)),
         _ => told(disk.target(to)).and_then(|_| told(length(disk, to))),
     }
 }
 
 /// Whether the storage never asks it, and each system does it in its own way: to go through a file as if it were a folder,
-/// to make a file where there is a folder, to give another name to a folder, or to a file the one that it already has.
+/// to make a file where there is a folder, to link or replace a folder, to give a file the name that it already has, or to
+/// take something inside itself or where there is something.
 fn is_never_asked(disk: &dyn Disk, kind: usize, [from, to]: [&Path; 2]) -> bool {
     let is_file = |path: &Path| matches!(disk.look(path), Ok(Thing::File { .. }));
     let is_through_a_file = |path: &Path| path.ancestors().skip(1).any(is_file);
@@ -80,7 +83,12 @@ fn is_never_asked(disk: &dyn Disk, kind: usize, [from, to]: [&Path; 2]) -> bool 
     let is_strange =
         || is_through_a_file(from) || matches!(disk.look(from), Ok(Thing::Folder)) || is_the_same();
     let is_over_a_folder = kind <= LAST_CREATE && matches!(disk.look(to), Ok(Thing::Folder));
-    is_through_a_file(to) || is_over_a_folder || (gives_a_name && is_strange())
+    let is_a_wrong_move =
+        || is_through_a_file(from) || to.starts_with(from) || disk.look(to).is_ok();
+    is_through_a_file(to)
+        || is_over_a_folder
+        || (gives_a_name && is_strange())
+        || (kind == MOVE && is_a_wrong_move())
 }
 
 /// Nothing, a folder, or a file with its length and what it holds.
@@ -121,7 +129,10 @@ fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
                 _ => PLACES[any(choice + 1, PLACES.len())],
             };
             let places = [
-                choose(1, there(|thing| *thing != Thing::Folder)),
+                match kind {
+                    MOVE => choose(1, there(|_| true)),
+                    _ => choose(1, there(|thing| *thing != Thing::Folder)),
+                },
                 choose(3, there(|_| true)),
             ];
             let [from, to] = places.map(|place| at(&true_one, place));
@@ -159,7 +170,7 @@ fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
 /// A call that changes the names of the folder `a`.
 type Change = fn(&ForgetfulDisk, &Path) -> io::Result<()>;
 
-const CHANGES: [(&str, Change); 8] = [
+const CHANGES: [(&str, Change); 9] = [
     ("a new file", |disk, a| {
         disk.flush(disk.create(&a.join("new"), b"1234")?)
     }),
@@ -168,6 +179,9 @@ const CHANGES: [(&str, Change); 8] = [
     }),
     ("a rename", |disk, a| {
         disk.replace(&a.join("old"), &a.join("new"))
+    }),
+    ("a move", |disk, a| {
+        disk.move_to(&a.join("old"), &a.join("new"))
     }),
     ("a rename over another", |disk, a| {
         disk.flush(disk.create(&a.join("new"), b"1234")?)?;
@@ -246,4 +260,32 @@ fn sto_1_4_in_the_disk_of_the_tests_a_content_is_whole_only_when_it_is_flushed()
     assert_eq!(BTreeSet::from_iter(some), BTreeSet::from([2, 4]));
     disk.flush(file).unwrap();
     assert_eq!(read(Left::Nothing), [b"1234", b"1234"]);
+}
+
+/// What is taken from a folder to another one is whole in one of the two, whatever was flushed.
+#[test]
+fn sto_4_10_in_the_disk_of_the_tests_what_is_moved_is_in_one_of_both_places() {
+    let flushes: [(&[usize], bool); 4] =
+        [(&[], false), (&[0], false), (&[1], false), (&[0, 1], true)];
+    for (flushed, is_on_disk) in flushes {
+        let scratch = Scratch::new();
+        let (disk, folders) = two_folders(&scratch);
+        let [a, b] = &folders;
+        let [from, to] = [a.join("empty"), b.join("other")];
+        disk.write(&from.join("inside"), "whole");
+        disk.move_to(&from, &to).unwrap();
+        for folder in flushed {
+            disk.flush_folder(&folders[*folder]).unwrap();
+        }
+        let is_moved = |left| {
+            let found = disk.after_a_cut(left);
+            let inside = [&from, &to].map(|place| found.read(&place.join("inside")).ok());
+            assert!(inside.contains(&None) && inside.contains(&Some(b"whole".to_vec())));
+            inside[0].is_none()
+        };
+        assert_eq!(is_moved(Left::Nothing), is_on_disk, "{flushed:?}");
+        assert!(is_moved(Left::Everything));
+        let some: BTreeSet<bool> = (0..20).map(|choice| is_moved(Left::Some(choice))).collect();
+        assert_eq!(some.len(), if is_on_disk { 1 } else { 2 });
+    }
 }

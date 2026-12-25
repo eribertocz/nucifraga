@@ -46,6 +46,13 @@ pub trait Disk: Send + Sync {
     /// The system refuses it, and the other one stays.
     fn replace(&self, from: &Path, to: &Path) -> io::Result<()>;
 
+    /// Takes a file or a whole folder to another place, where there is nothing. After a cut it is in one of the two.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it, and it stays where it was.
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()>;
+
     /// Takes away the name of a file.
     ///
     /// # Errors
@@ -160,6 +167,10 @@ impl Disk for SystemDisk {
     }
 
     fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::rename(from, to)
     }
 

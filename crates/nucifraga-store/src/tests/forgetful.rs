@@ -11,7 +11,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use self::state::{Names, State, Thing};
+use self::state::{Move, Names, State, Thing};
 use super::invented::{Scratch, next};
 use crate::{Created, Disk, SystemDisk, Thing as Looked};
 
@@ -68,6 +68,18 @@ impl Left {
         Self::Some(1),
         Self::Some(2),
     ];
+
+    /// How many of the moves that were not flushed were done. The system does them in their order.
+    fn takes_moves(self, moves: &[Move]) -> usize {
+        match self {
+            Self::Nothing => 0,
+            Self::Names | Self::Everything => moves.len(),
+            Self::Some(_) => {
+                let taken = moves.iter().take_while(|one| self.takes_name(&one.to));
+                taken.count()
+            }
+        }
+    }
 
     fn takes_name(self, path: &Path) -> bool {
         match self {
@@ -144,7 +156,9 @@ impl ForgetfulDisk {
             fs::remove_file(state.root.join(lock)).unwrap_or_default();
         }
         let mut cut = State::new(&state.root, Fault::None);
-        state.leave(&state.root, left, &mut cut);
+        let left_by_moves = (!state.moves.is_empty()).then(|| state.with_moves(left));
+        let whole = left_by_moves.as_ref().unwrap_or(&state);
+        whole.leave(&state.root, left, &mut cut);
         Self(Arc::new(Mutex::new(cut)))
     }
 
@@ -280,6 +294,15 @@ impl Disk for ForgetfulDisk {
         Ok(())
     }
 
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let mut state = self.change(from)?;
+        state.find(from)?;
+        state.is_free(to)?;
+        state.carry(from, to);
+        state.moves.push(Move::new(from, to));
+        Ok(())
+    }
+
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
         let mut state = self.change(to)?;
         if state.fault == Fault::NoLinks {
@@ -333,6 +356,7 @@ impl Disk for ForgetfulDisk {
         if let Some(names) = state.seen.get(path).cloned() {
             state.flushed.insert(path.to_owned(), names);
         }
+        state.settle_moves(path);
         Ok(())
     }
 

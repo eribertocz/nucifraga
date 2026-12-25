@@ -142,6 +142,11 @@ impl Disk for CuttingDisk {
         self.after("replacing")
     }
 
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()> {
+        SystemDisk.move_to(from, to)?;
+        self.after("moving")
+    }
+
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
         SystemDisk.link(from, to)?;
         self.after("linking")

@@ -30,6 +30,27 @@ pub(super) struct State {
     pub(super) created: BTreeMap<PathBuf, (PathBuf, usize)>,
     /// Those that were flushed, which are used again: making one is two calls to the true disk.
     pub(super) spare: Vec<Created>,
+    /// Those that a cut may still undo, in their order.
+    pub(super) moves: Vec<Move>,
+}
+
+/// Something that was taken to another place. It is on disk once both folders were flushed.
+#[derive(Clone)]
+pub(super) struct Move {
+    pub(super) from: PathBuf,
+    pub(super) to: PathBuf,
+    /// The folders that are still to be flushed.
+    folders: BTreeSet<PathBuf>,
+}
+
+impl Move {
+    pub(super) fn new(from: &Path, to: &Path) -> Self {
+        Self {
+            from: from.to_owned(),
+            to: to.to_owned(),
+            folders: [from, to].map(|path| divided(path).0.to_owned()).into(),
+        }
+    }
 }
 
 pub(super) type Names = BTreeMap<OsString, Thing>;
@@ -41,6 +62,7 @@ pub(super) enum Thing {
     File(usize),
 }
 
+#[derive(Clone)]
 pub(super) struct File {
     pub(super) content: Vec<u8>,
     pub(super) flushed: bool,
@@ -60,6 +82,7 @@ impl State {
             files: Vec::new(),
             created: BTreeMap::new(),
             spare: Vec::new(),
+            moves: Vec::new(),
         }
     }
 
@@ -142,6 +165,64 @@ impl State {
     pub(super) fn take(&mut self, path: &Path) {
         let (folder, name) = divided(path);
         self.seen.get_mut(folder).unwrap().remove(&name);
+    }
+
+    /// Takes what has a name to another one, with all that is inside it, as everybody sees it.
+    pub(super) fn carry(&mut self, from: &Path, to: &Path) {
+        let thing = self.find(from).unwrap();
+        self.take(from);
+        self.give(to, thing);
+        for all in [&mut self.seen, &mut self.flushed] {
+            let inside: Vec<PathBuf> = all
+                .keys()
+                .filter(|one| one.starts_with(from))
+                .cloned()
+                .collect();
+            for path in inside {
+                let names = all.remove(&path).unwrap();
+                all.insert(
+                    to.join(path.strip_prefix(from).unwrap())
+                        .components()
+                        .collect(),
+                    names,
+                );
+            }
+        }
+    }
+
+    /// A folder was flushed.
+    pub(super) fn settle_moves(&mut self, folder: &Path) {
+        for one in &mut self.moves {
+            one.folders.remove(folder);
+        }
+        self.moves.retain(|one| !one.folders.is_empty());
+    }
+
+    /// The same disk, where each of the last moves was done whole or was not done.
+    pub(super) fn with_moves(&self, left: Left) -> Self {
+        let mut state = Self::new(&self.root, Fault::None);
+        state.seen.clone_from(&self.seen);
+        state.flushed.clone_from(&self.flushed);
+        state.files.clone_from(&self.files);
+        let taken = left.takes_moves(&self.moves);
+        for (place, Move { from, to, .. }) in self.moves.iter().enumerate().rev() {
+            let there = if place < taken { to } else { from };
+            let thing = state.find(to);
+            if place >= taken && thing.is_ok() {
+                state.carry(to, from);
+            }
+            for path in [from, to] {
+                let (folder, name) = divided(path);
+                let Some(names) = state.flushed.get_mut(folder) else {
+                    continue;
+                };
+                match thing {
+                    Ok(thing) if path == there => names.insert(name, thing),
+                    _ => names.remove(&name),
+                };
+            }
+        }
+        state
     }
 
     pub(super) fn is_let(&self, path: &Path) -> io::Result<()> {
