@@ -285,6 +285,6 @@ What goes inside a table has its own words, by its form:
 
 | # | Case | Expected | Rule |
 |---|---|---|---|
-| 1 | A text of the program that is not in this file | The check fails | TXT-1.4 |
+| 1 | A change of the code brings a text that is not in this file | The check fails | TXT-1.4 |
 | 2 | A secret written as a value | The answer names the key and never the value | TXT-1.2 |
 | 3 | A damaged blob | Its path inside the storage, without that of the computer | TXT-1.2, ERR-1.4 |
