@@ -762,3 +762,33 @@ fn sto_1_4_a_folder_that_was_never_whole_goes_at_the_next_start() {
     }
     assert!(cuts > 5);
 }
+
+/// The bench `load` measures the time. What each object asks of the disk is the same with many as with few.
+#[test]
+fn ops_3_2_what_an_object_costs_does_not_grow_with_how_many_there_are() {
+    let mut costs = Vec::new();
+    for count in [10, 20, 40] {
+        let place = Place::empty();
+        let store = place.open_at(NEXT_YEAR);
+        for number in 0..count {
+            let owner = Owner::Person(ana(Some(&format!("c{number:02}"))));
+            written(&store, &format!("c{number:02}"), 0, &owner, SAID);
+            super::owned::kept(&store, &format!("c{number:02}"), &owner);
+        }
+        drop(store);
+        place.disk.put(Fault::AnyOnce(usize::MAX));
+        assert!(place.back_up(Damage::Stops).is_ok());
+        drop(place.restore_apart("apart").unwrap());
+        let Fault::AnyOnce(left) = place.disk.fault() else {
+            panic!("nothing failed")
+        };
+        costs.push(usize::MAX.saturating_sub(left));
+    }
+    let [ten, twenty, forty] = costs[..] else {
+        panic!("{costs:?}")
+    };
+    let of_ten = twenty.saturating_sub(ten);
+    assert_eq!(forty.saturating_sub(twenty), of_ten.saturating_mul(2));
+    // Three files each, that are read twice and written twice, each in its folder.
+    assert!(of_ten < 2_000, "{costs:?}");
+}
