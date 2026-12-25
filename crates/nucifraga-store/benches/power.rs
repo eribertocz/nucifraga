@@ -42,7 +42,7 @@ fn main() -> Outcome<()> {
         }
         let (different, count) = (cuts.len(), faults.len());
         println!(
-            "a disk that forgets {forgets:?}: {calls} cuts, {different} different, {count} faults"
+            "a disk that forgets {forgets:?}: {calls} cuts, and {count} of the {different} different ones lost something"
         );
         for fault in &faults {
             println!("  {fault}");
@@ -63,7 +63,10 @@ fn main() -> Outcome<()> {
     Ok(fs::remove_dir_all(&work)?)
 }
 
-/// Writes in a new volume, whose disk is cut after each call.
+/// Writes in a new volume, whose disk is cut after each act that it confirmed and, if it forgets nothing, after each call.
+///
+/// The system also writes by itself after some time, and then what a disk forgot is not missing. So a disk that forgets
+/// is not cut only once.
 fn write(work: &Path, forgets: Forgets) -> Outcome<(usize, Vec<Cut>)> {
     let volume = Arc::new(Volume::create(work)?);
     let disk = CuttingDisk::new(Arc::clone(&volume), forgets);
@@ -71,12 +74,11 @@ fn write(work: &Path, forgets: Forgets) -> Outcome<(usize, Vec<Cut>)> {
     let mut held = Held::default();
     for act in storage::ACTS {
         let next = act.after(held);
-        disk.expect([held, next]);
+        disk.begin(held, next);
         act.ask(&directory, held)?;
+        disk.confirm(next)?;
         held = next;
     }
-    disk.expect([held, held]);
-    disk.cut("confirming everything")?;
     drop(directory);
     volume.close()?;
     Ok(disk.take_cuts())

@@ -16,8 +16,8 @@ pub(crate) struct Cut {
     pub(crate) call: String,
     /// What the disk had received.
     pub(crate) image: PathBuf,
-    /// What had been confirmed to whoever writes, and that with what they were writing.
-    pub(crate) admitted: [Held; 2],
+    /// What may be found in it.
+    pub(crate) admitted: Vec<Held>,
 }
 
 /// What a disk says that it does and does not, to see that it is noticed.
@@ -50,7 +50,7 @@ pub(crate) struct CuttingDisk {
 struct Seen {
     calls: usize,
     cuts: Vec<Cut>,
-    admitted: [Held; 2],
+    admitted: Vec<Held>,
 }
 
 impl CuttingDisk {
@@ -58,13 +58,23 @@ impl CuttingDisk {
         Self {
             volume,
             forgets,
-            seen: Arc::default(),
+            // Until the first act, nothing is held.
+            seen: Arc::new(Mutex::new(Seen {
+                admitted: vec![Held::default()],
+                ..Seen::default()
+            })),
         }
     }
 
-    /// From now on, this is what may be left.
-    pub(crate) fn expect(&self, admitted: [Held; 2]) {
-        self.seen().admitted = admitted;
+    /// From now on, a cut may leave what was confirmed, or that with what is being written.
+    pub(crate) fn begin(&self, confirmed: Held, next: Held) {
+        self.seen().admitted = vec![confirmed, next];
+    }
+
+    /// An act was confirmed, and it is cut at once. Until the next one begins, nothing else may be left.
+    pub(crate) fn confirm(&self, held: Held) -> io::Result<()> {
+        self.seen().admitted = vec![held];
+        self.cut("confirming an act")
     }
 
     /// How many calls there were, and the cuts that are not the same as another one.
@@ -73,16 +83,18 @@ impl CuttingDisk {
         (seen.calls, seen.cuts)
     }
 
-    /// Keeps what the disk has received, if it is not the same as in the last cut.
-    pub(crate) fn cut(&self, call: &str) -> io::Result<()> {
+    /// Keeps what the disk has received. If it is the same as in the last cut, that one has to be good for both, and where
+    /// nothing can be, each one is looked at.
+    fn cut(&self, call: &str) -> io::Result<()> {
         let mut seen = self.seen();
         seen.calls = seen.calls.saturating_add(1);
-        let (number, admitted) = (seen.calls, seen.admitted);
+        let (number, admitted) = (seen.calls, seen.admitted.clone());
         let image = self.volume.copy(number)?;
-        if let Some(last) = seen.cuts.last()
-            && last.admitted == admitted
+        if let Some(last) = seen.cuts.last_mut()
+            && last.admitted.iter().any(|held| admitted.contains(held))
             && fs::read(&last.image)? == fs::read(&image)?
         {
+            last.admitted.retain(|held| admitted.contains(held));
             return fs::remove_file(image);
         }
         let call = format!("{number}, {call}");
@@ -94,7 +106,7 @@ impl CuttingDisk {
         Ok(())
     }
 
-    /// Of a disk that forgets only the last cut is looked at: by then all was confirmed.
+    /// A disk that forgets is cut only after what it confirmed.
     fn after(&self, call: &str) -> io::Result<()> {
         match self.forgets {
             Forgets::Nothing => self.cut(call),
