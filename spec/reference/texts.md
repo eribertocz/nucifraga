@@ -179,6 +179,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `serve.ready` | Nucifraga {version} is ready at {address}. | Nucifraga {version} está listo en {address}. |
 | `serve.first` | This is a new installation. | Esta es una instalación nueva. |
 | `serve.reload.failed` | {key} could not be read again. The earlier one stays in use. | No se pudo volver a leer {key}. Sigue en uso el anterior. |
+| `serve.crowded` | The system lets nobody else connect: it may have no more files to open. Nucifraga keeps trying. | El sistema no deja conectar a nadie más: puede que no le queden archivos que abrir. Nucifraga lo sigue intentando. |
 | `serve.stopped` | Nucifraga stopped in order. | Nucifraga se detuvo en orden. |
 | `probe.ok` | It answers. | Responde. |
 | `keys.new.done` | Two keys were made: {path}. | Se crearon dos claves: {path}. |
