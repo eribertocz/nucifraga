@@ -1,6 +1,7 @@
 //! Streams and blobs in a directory, as they are stored: whoever calls has the lock, and has already closed them with their
 //! key.
 
+use std::ffi::OsString;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -36,6 +37,8 @@ pub struct Directory {
 
 pub(crate) struct State {
     pub(crate) reserve: Reserve,
+    /// What the start found unfinished in the first level. What is begun from then on is not here.
+    pub(crate) unfinished: Vec<OsString>,
     pub(crate) streams: Streams,
     pub(crate) keys: Keys,
 }

@@ -162,3 +162,97 @@ fn sto_4_13_who_writes_meanwhile_loses_nothing() {
         assert_eq!(said(&directory, id).unwrap(), ["a"; 5]);
     }
 }
+
+/// Of a restore that never was complete, and of a deletion that was cut.
+fn left_in_the_first_level() -> Scratch {
+    let scratch = Scratch::new();
+    drop(open(scratch.path()).unwrap());
+    for folder in ["restoring/streams", ".tmp-00/keys"] {
+        let folder = scratch.path().join(folder);
+        fs::create_dir_all(&folder).unwrap();
+        for number in 0..5 {
+            fs::write(folder.join(number.to_string()), "half").unwrap();
+        }
+    }
+    fs::write(scratch.path().join("keys/_/.tmp-00"), "of a key").unwrap();
+    scratch
+}
+
+fn unfinished(scratch: &Scratch) -> usize {
+    let names = fs::read_dir(scratch.path()).unwrap();
+    let names = names.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    names.filter(|name| name.starts_with(".tmp-")).count()
+}
+
+#[test]
+fn sto_4_13_the_start_only_gives_another_name_to_what_a_restore_left_unfinished() {
+    let scratch = left_in_the_first_level();
+    let directory = ready(scratch.path());
+    assert!(!is_there(&scratch, "restoring"));
+    assert_eq!(unfinished(&scratch), 2);
+    let half = paths(scratch.path());
+    let half = half.iter().filter(|path| path.starts_with(".tmp-"));
+    assert_eq!(half.count(), 10, "nothing of it has been deleted yet");
+    assert!(
+        !is_there(&scratch, "keys/_/.tmp-00"),
+        "it may be a destroyed key"
+    );
+    assert_eq!(tidied(&directory), []);
+    assert_eq!(unfinished(&scratch), 0);
+}
+
+/// Whoever looks at whether the storage can be written makes one there at any moment.
+#[test]
+fn sto_4_13_what_is_begun_once_it_is_ready_is_not_touched() {
+    let scratch = left_in_the_first_level();
+    let directory = ready(scratch.path());
+    fs::write(scratch.path().join(".tmp-new"), "in course").unwrap();
+    assert_eq!(tidied(&directory), []);
+    assert_eq!(unfinished(&scratch), 1);
+    assert!(is_there(&scratch, ".tmp-new"));
+}
+
+/// In the middle of a folder too. The next start goes on.
+#[test]
+fn sto_4_13_what_takes_long_to_delete_does_not_hold_the_end_of_the_service() {
+    let scratch = left_in_the_first_level();
+    let directory = ready(scratch.path());
+    let asked = Cell::new(0);
+    let is_ending = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 4
+    };
+    directory.end_half_done(&is_ending, &mut |told| panic!("{told:?}"));
+    assert_eq!(asked.get(), 5);
+    let left = |scratch: &Scratch| {
+        let paths = paths(scratch.path());
+        paths
+            .iter()
+            .filter(|path| path.starts_with(".tmp-"))
+            .count()
+    };
+    assert!((1..10).contains(&left(&scratch)));
+    drop(directory);
+    drop(open(scratch.path()).unwrap());
+    assert_eq!(unfinished(&scratch), 0);
+}
+
+#[test]
+fn sto_4_13_what_does_not_go_in_the_first_level_is_told_and_the_rest_goes() {
+    let scratch = left_in_the_first_level();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let opened = started(scratch.path(), disk.clone(), Chance, clock()).unwrap();
+    disk.put(Fault::Denied(".tmp-00"));
+    let told = tidied(&opened.directory);
+    assert_eq!(told, [StoreFailure::Refused(path(".tmp-00"))]);
+    disk.put(Fault::None);
+    let left = super::invented::paths_on(&disk, scratch.path());
+    let left: Vec<_> = left
+        .iter()
+        .filter(|path| path.starts_with(".tmp-"))
+        .collect();
+    assert!(
+        left.iter().all(|path| path.starts_with(".tmp-00/")),
+        "{left:?}"
+    );
+}

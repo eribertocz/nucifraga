@@ -1021,16 +1021,22 @@ fn sto_4_10_no_entry_of_the_first_level_is_lost_whatever_its_name() {
 #[test]
 fn sto_4_11_it_does_not_start_while_complete_may_come_back() {
     let place = gone_on();
-    place.write("storage/restoring/format", "half");
+    place.write("storage/restoring/half", "half");
     let open = || open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
     place.disk.put(Fault::Denied("storage/restoring"));
     assert_eq!(open().map(drop).err(), Some(OpenFailure::Restoring));
-    place.disk.put(Fault::Denied("restoring/format"));
-    let told = StoreFailure::Refused(path("restoring"));
-    assert_eq!(open().map(|opened| opened.closed), Ok(vec![told]));
+    // It has another name before it is deleted.
+    place.disk.put(Fault::Denied("half"));
+    let told = open().unwrap().closed;
+    assert!(
+        matches!(&told[..], [StoreFailure::Refused(path)] if path.as_str().starts_with(".tmp-")),
+        "{told:?}"
+    );
     place.disk.put(Fault::None);
     drop(place.open_at(NEXT_YEAR));
-    assert!(!place.has("storage/restoring"));
+    let state = place.state("storage");
+    let is_left = |path: &String| path.contains(".tmp-") || path.starts_with("restoring");
+    assert!(!state.keys().any(is_left));
 }
 
 type Order = fn(&Place) -> Result<(), RestoreFailure>;

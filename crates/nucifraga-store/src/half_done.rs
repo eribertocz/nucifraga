@@ -322,16 +322,21 @@ pub(crate) fn say_that_it_comes_back(files: &Files) -> io::Result<()> {
 ///
 /// The disk refuses it. What is left has a name that nobody reads, and the next start deletes it.
 pub(crate) fn discard(files: &Files, name: &str) -> Result<(), StoreFailure> {
-    let unfinished = files
-        .unfinished_name()
-        .map_err(crate::refusal::unavailable)?;
-    let discarded = carry(
-        files,
-        (STORAGE, name.as_ref()),
-        (STORAGE, unfinished.as_ref()),
-    )
-    .and_then(|()| files.disk.flush_folder(&files.storage))
-    .and_then(|()| remove_whole(&*files.disk, &files.at(&unfinished)))
-    .and_then(|()| files.disk.flush_folder(&files.storage));
+    let discarded = set_aside(files, name)
+        .and_then(|unfinished| remove_whole(&*files.disk, &files.at(&unfinished)))
+        .and_then(|()| files.disk.flush_folder(&files.storage));
     discarded.map_err(crate::refusal::refused(name))
+}
+
+/// Gives a folder of the first level a name that nobody reads, and says which one.
+///
+/// # Errors
+///
+/// The disk refuses it, and it has one of the two names.
+pub(crate) fn set_aside(files: &Files, name: &str) -> io::Result<String> {
+    let unfinished = files.unfinished_name()?;
+    let [from, to] = [name, &unfinished].map(|name| (STORAGE, name.as_ref()));
+    carry(files, from, to)?;
+    files.disk.flush_folder(&files.storage)?;
+    Ok(unfinished)
 }

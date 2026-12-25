@@ -1,6 +1,6 @@
 //! How a stream is deleted, so that nobody ever sees half of it (FMT-3.4).
 
-use std::io;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use nucifraga_ports::{StoreFailure, StreamName};
@@ -127,11 +127,27 @@ fn remove_each(
 ///
 /// The disk refuses it. Part of it may have gone.
 pub(crate) fn remove_whole(disk: &dyn Disk, path: &Path) -> io::Result<()> {
+    remove_until(&|| false, disk, path)
+}
+
+/// The same, which may take long, unless whoever called is ending: then it is `Interrupted`.
+///
+/// # Errors
+///
+/// Those of `remove_whole`.
+pub(crate) fn remove_until(
+    is_ending: &dyn Fn() -> bool,
+    disk: &dyn Disk,
+    path: &Path,
+) -> io::Result<()> {
+    if is_ending() {
+        return Err(ErrorKind::Interrupted.into());
+    }
     match found(disk.look(path))? {
         None => Ok(()),
         Some(Thing::Folder) => {
             for name in disk.names(path)? {
-                remove_whole(disk, &path.join(name))?;
+                remove_until(is_ending, disk, &path.join(name))?;
             }
             disk.remove_folder(path)
         }

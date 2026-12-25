@@ -1,5 +1,7 @@
 //! How the storage is opened (STO-1.4, STO-4.13).
 
+use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -9,7 +11,7 @@ use nucifraga_ports::{Clock, Randomness, StoreFailure, StreamName};
 
 use crate::begin::{self, Format};
 use crate::cipher::InstallationKey;
-use crate::deletion::{is_gone, remove, remove_unfinished};
+use crate::deletion::{is_gone, remove, remove_until};
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::half_done;
@@ -17,8 +19,9 @@ use crate::keyring::Keys;
 use crate::layout::{self, BLOBS, COPYING, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{Refused, at, refused};
+use crate::refusal::{Refused, at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
+use crate::shown_path::shown_name;
 use crate::streams::{Pending, Streams};
 use crate::{Directory, Disk, OpenFailure};
 
@@ -126,7 +129,7 @@ impl Taken {
             begin::check_keys(&files, &key)?;
         }
         let mut closed = Vec::new();
-        end_the_first_level(&files, &mut closed)?;
+        let unfinished = set_unfinished_aside(&files, &mut closed)?;
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
@@ -145,6 +148,7 @@ impl Taken {
             key,
             state: Mutex::new(State {
                 reserve,
+                unfinished,
                 streams: Streams::default(),
                 keys: Keys::default(),
             }),
@@ -177,8 +181,8 @@ impl Directory {
         Ok(())
     }
 
-    /// Ends what an earlier process left half done in each stream and in its blobs, while others read and write (STO-4.13). It
-    /// may take long, so it is for once the storage is ready. It tells what stays closed, and what is told as
+    /// Deletes what the start set aside, and ends what an earlier process left half done in each stream and in its blobs, while
+    /// others read and write (STO-4.13). It may take long, so it is for once the storage is ready. It tells what stays closed, and what is told as
     /// `Unavailable` is of the whole storage: then it goes no further, nor when whoever called is ending.
     pub fn end_half_done(&self, is_ending: &dyn Fn() -> bool, tell: &mut dyn FnMut(StoreFailure)) {
         // If it is the whole disk that refuses, it is not of each thing. It gives whether there is more to look at.
@@ -191,6 +195,18 @@ impl Directory {
             });
             is_there
         };
+        let unfinished = std::mem::take(&mut self.state().unfinished);
+        for name in unfinished {
+            let place = self.files.storage.join(&name);
+            let removed = remove_until(is_ending, &*self.files.disk, &place);
+            if matches!(&removed, Err(failure) if failure.kind() == ErrorKind::Interrupted) {
+                return;
+            }
+            let removed = removed.map_err(refused(&shown_name(&name)));
+            if removed.is_err_and(|failure| !goes_on(failure)) {
+                return;
+            }
+        }
         for what in [BLOBS, STREAMS] {
             for kind in StreamKind::ALL {
                 let streams = match reading::streams(&self.files, what, *kind) {
@@ -256,17 +272,22 @@ impl Directory {
     }
 }
 
-/// Deletes what an earlier process left half done in the first level. What does not go is told.
-fn end_the_first_level(files: &Files, closed: &mut Vec<StoreFailure>) -> Result<(), OpenFailure> {
-    let unfinished = remove_unfinished(files);
-    tell(unfinished.map_err(|refused| refused.told()), closed)?;
+/// Makes certain that nobody takes for good what an earlier process left half done in the first level, and gives its names, for
+/// `Directory::end_half_done`: deleting it may take long. What does not let it be done is told.
+fn set_unfinished_aside(
+    files: &Files,
+    closed: &mut Vec<StoreFailure>,
+) -> Result<Vec<OsString>, OpenFailure> {
     let replaced = remove(files, REPLACED, |name| name.starts_with(UNFINISHED));
     tell(replaced.map_err(|refused| refused.told()), closed)?;
     // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
-    half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)?;
-    let restoring = half_done::discard_unfinished(files);
-    tell(restoring.map_err(refused(RESTORING)), closed)?;
-    Ok(())
+    if half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)? {
+        let restoring = half_done::set_aside(files, RESTORING).map(drop);
+        tell(restoring.map_err(refused(RESTORING)), closed)?;
+    }
+    let mut unfinished = files.true_names(STORAGE).map_err(unavailable)?;
+    unfinished.retain(|name| shown_name(name).starts_with(UNFINISHED));
+    Ok(unfinished)
 }
 
 /// Why what is written there has not its name.
