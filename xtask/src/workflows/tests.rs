@@ -427,8 +427,7 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
 fn cin_1_6_every_machine_runs_each_of_its_checks() {
     const DENY: &str = "cargo install --locked cargo-deny@0.22.3";
     const PLATFORM: &str = "cargo xtask check lints tests libraries";
-    const TRAVEL: &str =
-        "cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel";
+    const TRAVEL: &str = "cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel ../../own ../../target/debug/nucifraga";
     const POWER: [&str; 2] = [
         "cargo bench --locked --package nucifraga-store --bench power",
         "cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings",

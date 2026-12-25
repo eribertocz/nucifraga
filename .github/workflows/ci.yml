@@ -93,13 +93,19 @@ jobs:
       # The power is cut after each call to the disk (STO-1.4).
       - run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
       - run: cargo bench --locked --package nucifraga-store --bench power
-      # A backup of this platform for the others, with its key apart and with this program. All of it is invented (DLV-10.3 of
-      # `ornis`).
-      - run: cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel
+      # A backup of this platform for the others, with its key apart, and the program of the tests that made it, which this
+      # platform uses again. All that it keeps is invented (DLV-10.3 of `ornis`).
+      - run: cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel ../../own ../../target/debug/nucifraga
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: travel-ubuntu-24.04
           path: travel
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: own-ubuntu-24.04
+          path: own
           if-no-files-found: error
           retention-days: 1
 
@@ -142,13 +148,19 @@ jobs:
         run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
       - if: matrix.system != 'windows-2025'
         run: cargo bench --locked --package nucifraga-store --bench power
-      # A backup of this platform for the others, with its key apart and with this program. All of it is invented (DLV-10.3 of
-      # `ornis`).
-      - run: cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel
+      # A backup of this platform for the others, with its key apart, and the program of the tests that made it, which this
+      # platform uses again. All that it keeps is invented (DLV-10.3 of `ornis`).
+      - run: cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel ../../own ../../target/debug/nucifraga
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: travel-${{ matrix.system }}
           path: travel
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: own-${{ matrix.system }}
+          path: own
           if-no-files-found: error
           retention-days: 1
 
@@ -191,11 +203,11 @@ jobs:
           path: travel
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: travel-${{ matrix.system }}
+          name: own-${{ matrix.system }}
           path: own
       # What is handed over loses its permissions.
       - if: runner.os != 'Windows'
-        run: chmod +x own/travel
+        run: chmod +x own/travel own/nucifraga
       - run: own/travel restore travel 5
 
   # The one that the host asks for before merging: it passes only if every other one passed, or had nothing to build.
