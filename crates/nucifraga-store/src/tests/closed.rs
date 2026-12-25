@@ -451,7 +451,6 @@ fn sto_4_13_nothing_strange_prevents_the_start_and_it_tells_which_one() {
         ("blobs/watch", false),
         ("streams/mission/m1/.tmp-1", true),
         ("blobs/mission/m1/.tmp-1", true),
-        (".tmp-1", true),
     ] {
         let scratch = storage();
         let place = scratch.path().join(strange);

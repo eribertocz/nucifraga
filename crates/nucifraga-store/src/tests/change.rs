@@ -145,7 +145,7 @@ fn is_opened_by(object: &[u8], path: &str, byte: u8) -> bool {
     }
 }
 
-/// All the files that are not of the reserve, with what they hold.
+/// All the files that are not of the reserve nor the one whose lock is taken, with what they hold.
 fn content_of(folder: &Path) -> BTreeMap<String, Vec<u8>> {
     content_on(&SystemDisk, folder)
 }
@@ -153,7 +153,7 @@ fn content_of(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 fn content_on(disk: &dyn Disk, folder: &Path) -> BTreeMap<String, Vec<u8>> {
     let storage = folder.join("storage");
     let files = paths_on(disk, &storage).into_iter();
-    let files = files.filter(|path| !path.starts_with("reserve/"));
+    let files = files.filter(|path| !path.starts_with("reserve/") && path != "copying");
     files
         .map(|path| (path.clone(), disk.read(&storage.join(path)).unwrap()))
         .collect()

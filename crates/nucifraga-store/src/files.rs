@@ -2,12 +2,12 @@
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nucifraga_ports::{NoRandomness, Randomness};
 
 use crate::Disk;
 use crate::disk::Thing;
-use crate::layout::LOCK;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
 pub(crate) const UNFINISHED: &str = ".tmp-";
@@ -28,10 +28,13 @@ pub(crate) enum Placed {
 }
 
 /// The folder of the storage may be a link. Inside it none is followed.
+#[derive(Clone)]
 pub(crate) struct Files {
     pub(crate) storage: PathBuf,
-    pub(crate) disk: Box<dyn Disk>,
-    pub(crate) randomness: Box<dyn Randomness>,
+    /// What the first level always has. If it is gone, so is the storage, and that something is not there says nothing.
+    pub(crate) sign: &'static str,
+    pub(crate) disk: Arc<dyn Disk>,
+    pub(crate) randomness: Arc<dyn Randomness>,
 }
 
 impl Files {
@@ -41,14 +44,22 @@ impl Files {
         names.fold(self.storage.clone(), |path, name| path.join(name))
     }
 
-    /// Whether the storage is still in its place. It has the file `lock` from when it is opened. If it is gone, that
-    /// something is not there says nothing.
+    /// Those of another folder of the same disk.
+    pub(crate) fn elsewhere(&self, storage: PathBuf, sign: &'static str) -> Self {
+        Self {
+            storage,
+            sign,
+            ..self.clone()
+        }
+    }
+
+    /// Whether the storage is still in its place.
     ///
     /// # Errors
     ///
     /// It is not, or the disk does not answer.
     pub(crate) fn is_there(&self) -> io::Result<()> {
-        self.disk.look(&self.storage.join(LOCK)).map(drop)
+        self.disk.look(&self.storage.join(self.sign)).map(drop)
     }
 
     /// Whether a folder exists.
@@ -70,20 +81,23 @@ impl Files {
         Ok(true)
     }
 
-    /// What a folder holds. One that does not exist holds nothing.
+    /// What a folder holds. One that does not exist holds nothing, also if somebody takes it away meanwhile.
     ///
     /// # Errors
     ///
     /// Those of `has_folder`.
     pub(crate) fn names(&self, folder: &str) -> io::Result<Vec<String>> {
         if self.has_folder(folder)? {
-            self.disk.names(&self.at(folder))
+            match found(self.disk.names(&self.at(folder)))? {
+                Some(names) => Ok(names),
+                None => self.is_there().map(|()| Vec::new()),
+            }
         } else {
             Ok(Vec::new())
         }
     }
 
-    /// What a file holds, if it exists.
+    /// What a file holds, if it exists until it is read.
     ///
     /// # Errors
     ///
@@ -104,7 +118,10 @@ impl Files {
             Some(Thing::File { length, .. })
                 if usize::try_from(length).is_ok_and(|it| it <= most) =>
             {
-                self.disk.read(&path).map(Some)
+                match found(self.disk.read(&path))? {
+                    None => self.is_there().map(|()| None),
+                    read => Ok(read),
+                }
             }
             Some(Thing::File { .. }) => Err(ErrorKind::FileTooLarge.into()),
             Some(Thing::Folder | Thing::Strange) => Err(ErrorKind::IsADirectory.into()),
@@ -262,7 +279,7 @@ impl Files {
         removed.map(drop)
     }
 
-    fn unfinished_name(&self) -> io::Result<String> {
+    pub(crate) fn unfinished_name(&self) -> io::Result<String> {
         let name = random_name(&*self.randomness);
         let name = name.map_err(|_| io::Error::other("the system gives no random bytes"))?;
         Ok(format!("{UNFINISHED}{name}"))

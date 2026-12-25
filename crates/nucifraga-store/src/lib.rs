@@ -1,30 +1,37 @@
 //! What Nucifraga keeps, in a directory of the computer: streams of events and blobs, closed with the key of their owner.
 //! What it confirms is on disk, what was cut halfway is never taken as good, and what a key closed is read only with it.
 
+mod backup;
 mod batch;
 mod begin;
 mod change;
 mod cipher;
 mod closed;
 mod conversion;
+mod copy;
 mod deletion;
 mod directory;
 mod disk;
 mod files;
+mod half_done;
 mod key_files;
 mod keyring;
 mod keys;
 mod layout;
 mod lock;
 mod network;
+mod objects;
 mod open;
 mod reading;
 mod refusal;
+mod restore;
 mod room;
 mod store;
 mod streams;
 mod summed;
+mod verify;
 
+pub use backup::{BackupFailure, BackupOrder, Made, Unfit, back_up};
 pub use change::{ChangeFailure, Damage, KeyChange, change_key};
 pub use cipher::{InstallationKey, SystemRandomness};
 pub use conversion::{Conversion, convert};
@@ -34,7 +41,11 @@ pub use files::random_name;
 pub use key_files::new_key_files;
 pub use network::is_of_the_network;
 pub use open::{OpenFailure, Opened, Outside, Settings, Taken};
+pub use restore::{
+    Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone, keep, restore, undo,
+};
 pub use room::ReserveSize;
+pub use verify::{Verified, VerifyFailure, verify};
 
 #[cfg(test)]
 mod tests;

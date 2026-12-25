@@ -1,7 +1,8 @@
 //! Reads what is stored, and never gives something damaged (FMT-3.2, FMT-3.9, STO-4.12).
 
-use nucifraga_contracts::Hash;
+use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
+use nucifraga_contracts::{Hash, Identifier, Word};
 use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::{self, BYTES_OF_BATCH, End};
@@ -32,6 +33,24 @@ impl From<StoreFailure> for Unread {
 /// That what has this path was read and is wrong, or is missing.
 fn wrong(path: &str) -> Unread {
     Unread::Wrong(damaged(path))
+}
+
+/// The streams of a kind that have a folder in `streams` or in `blobs`.
+///
+/// # Errors
+///
+/// The folder of the kind cannot be read.
+pub(crate) fn streams(
+    files: &Files,
+    what: &str,
+    kind: StreamKind,
+) -> Result<Vec<StreamName>, StoreFailure> {
+    let folder = format!("{what}/{}", kind.word());
+    let names = files.names(&folder).map_err(refused(&folder))?;
+    let ids = names
+        .into_iter()
+        .filter_map(|id| Identifier::as_it_came(id).ok());
+    Ok(ids.map(|id| StreamName { kind, id }).collect())
 }
 
 /// The events after what is known. They are read by whole batches, until they are as much as the largest one.
@@ -104,6 +123,22 @@ struct Read {
     bytes: usize,
 }
 
+/// What the object of a batch says. Nothing, if it is damaged (STO-4.12).
+///
+/// Without the end that it has to follow, only its first event is not compared with anything.
+pub(crate) fn batch_of(
+    stream: &StreamName,
+    from: EventNumber,
+    object: &[u8],
+    before: Option<&End>,
+) -> Option<(Vec<StoredEvent>, End)> {
+    let events = batch::read(stream.kind, object)?;
+    // Under another name, it could follow and be there twice.
+    events.first().filter(|event| event.n == from)?;
+    let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;
+    Some((events, end))
+}
+
 /// The numbers of the batches of a stream, in their order. The first one is 1, or something is missing.
 fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Unread> {
     let folder = layout::stream(stream);
@@ -122,7 +157,7 @@ fn path_of(stream: &StreamName, from: EventNumber) -> String {
     format!("{}/{}", layout::stream(stream), layout::batch(from))
 }
 
-/// A batch, after the end of the one before it. Without that end, only its first event is not compared with anything.
+/// A batch, after the end of the one before it.
 fn batch(
     files: &Files,
     stream: &StreamName,
@@ -139,8 +174,7 @@ fn batch(
     let object = files.read(&folder, &layout::batch(from), BYTES_OF_BATCH);
     let object = object.map_err(refused(&path))?;
     let read = object.and_then(|object| {
-        let events = batch::read(stream.kind, &object)?;
-        let end = batch::follow(&before_batch(stream, from, before, &events)?, &events)?;
+        let (events, end) = batch_of(stream, from, &object, before)?;
         let bytes = object.len();
         Some(Read { events, end, bytes })
     });

@@ -1,11 +1,11 @@
 //! How a key is stored: closed by another one, or destroyed (FMT-5.1, FMT-5.2, FMT-5.8).
 
-use nucifraga_contracts::UtcInstant;
-use nucifraga_ports::{Randomness, StoreFailure};
+use nucifraga_contracts::{Identifier, UtcInstant};
+use nucifraga_ports::{Randomness, StoreFailure, StoredPath};
 
-use crate::cipher::Key;
+use crate::cipher::{InstallationKey, Key};
 use crate::files::Files;
-use crate::layout::{KeyPath, damaged, place_of_key};
+use crate::layout::{self, KEYS, KEYS_OF_NOBODY, KeyPath, Series, damaged, place_of_key};
 use crate::refusal::refused;
 use crate::summed::{content, first_line, summed};
 
@@ -104,6 +104,9 @@ pub(crate) fn read(files: &Files, path: &KeyPath) -> Result<Option<StoredKey>, S
 
 /// What an object holds. Nothing, if it is not that of a key.
 pub(crate) fn stored(object: &[u8]) -> Option<StoredKey> {
+    if object.len() > BYTES_OF_A_KEY {
+        return None;
+    }
     let (line, closed) = first_line(content(object)?)?;
     let (first, instant) = std::str::from_utf8(line).ok()?.split_once(' ')?;
     let born = UtcInstant::as_it_came(instant.to_owned()).ok()?;
@@ -114,6 +117,70 @@ pub(crate) fn stored(object: &[u8]) -> Option<StoredKey> {
     };
     let closed = closed.to_vec();
     Some(StoredKey::Wrapped(Wrapped { by, born, closed }))
+}
+
+/// The keys of an owner.
+///
+/// # Errors
+///
+/// The disk refuses their folder.
+pub(crate) fn of_owner(files: &Files, owner: &Identifier) -> Result<Vec<KeyPath>, StoreFailure> {
+    let folder = layout::keys(owner);
+    let names = files.names(&folder).map_err(refused(&folder))?;
+    let paths = names.iter().filter_map(|name| layout::key(&folder, name));
+    Ok(paths.collect())
+}
+
+/// Whoever has keys here.
+///
+/// # Errors
+///
+/// The disk refuses it.
+pub(crate) fn owners(files: &Files) -> Result<Vec<Identifier>, StoreFailure> {
+    let names = files.names(KEYS).map_err(refused(KEYS))?;
+    let owners = names
+        .into_iter()
+        .filter_map(|name| Identifier::as_it_came(name).ok());
+    Ok(owners.collect())
+}
+
+/// The keys of the first level that are damaged, or that this installation key does not open.
+///
+/// # Errors
+///
+/// The disk refuses a folder of them.
+pub(crate) fn closed(
+    files: &Files,
+    key: &InstallationKey,
+) -> Result<Vec<StoredPath>, StoreFailure> {
+    let mut closed = Vec::new();
+    for owner in owners(files)? {
+        for path in of_owner(files, &owner)? {
+            let is_closed = match read(files, &path) {
+                Ok(Some(StoredKey::Wrapped(wrapped))) if wrapped.by == Wrapper::Installation => {
+                    wrapped.open(&path, &key.0).is_none()
+                }
+                Ok(_) => false,
+                Err(_) => is_of_first_level(files, &path),
+            };
+            if is_closed {
+                closed.push(StoredPath::ours(path.as_str()).map_err(|_| damaged(path.as_str()))?);
+            }
+        }
+    }
+    Ok(closed)
+}
+
+/// Whether the installation key wraps one that is damaged, by its name or by what is left of its file.
+fn is_of_first_level(files: &Files, path: &KeyPath) -> bool {
+    let (folder, name) = place_of_key(path);
+    let is_named = folder == KEYS_OF_NOBODY || Series::Person.number(name).is_some();
+    let says_it = || {
+        let object = files.read(folder, name, BYTES_OF_A_KEY).ok()??;
+        let (_, rest) = first_line(&object)?;
+        Some(rest.starts_with(format!("{INSTALLATION_KEY} ").as_bytes()))
+    };
+    is_named || says_it().unwrap_or_default()
 }
 
 fn associated(path: &KeyPath, born: &UtcInstant) -> String {

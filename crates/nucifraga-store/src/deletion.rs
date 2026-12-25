@@ -6,7 +6,8 @@ use nucifraga_ports::{StoreFailure, StreamName};
 
 use crate::Directory;
 use crate::directory::State;
-use crate::files::{Files, found};
+use crate::disk::Thing;
+use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::layout::{self, GONE};
 use crate::refusal::{Refused, at, refused};
 use crate::room::Need;
@@ -38,7 +39,7 @@ impl Directory {
             self.files.place(&events, GONE, b"")
         });
         // It may be there and not be on disk, and then what follows begins by flushing it.
-        if !self.is_gone(stream).is_ok_and(|is_gone| is_gone) {
+        if !is_gone(&self.files, stream).is_ok_and(|is_gone| is_gone) {
             marked?;
         }
         self.end_deletion(state, stream)
@@ -62,11 +63,6 @@ impl Directory {
         deleted.map_err(|refused| refused.told())
     }
 
-    pub(crate) fn is_gone(&self, stream: &StreamName) -> io::Result<bool> {
-        let mark = self.files.at(&layout::stream(stream)).join(GONE);
-        Ok(found(self.files.disk.look(&mark))?.is_some())
-    }
-
     /// The mark is on disk before anything goes, also if a process that was killed left it without flushing, and goes only
     /// when no name of the rest is left there.
     fn delete_what_it_held(&self, stream: &StreamName) -> Result<(), Refused> {
@@ -81,6 +77,12 @@ impl Directory {
         remove(&self.files, &events, |_| true)?;
         self.files.remove_folder(&events).map_err(at(&events))
     }
+}
+
+/// Whether a stream has the mark of being deleted.
+pub(crate) fn is_gone(files: &Files, stream: &StreamName) -> io::Result<bool> {
+    let mark = files.at(&layout::stream(stream)).join(GONE);
+    Ok(found(files.disk.look(&mark))?.is_some())
 }
 
 /// Takes away the files of a folder whose name is one of these: all that it can, before telling what it could not.
@@ -102,6 +104,40 @@ pub(crate) fn remove(
             format!("{folder}/{name}")
         };
         let removed = files.remove(&files.at(&path)).map_err(at(&path));
+        kept = first_to_tell(kept, removed.err()).err();
+    }
+    kept.map_or(Ok(()), Err)
+}
+
+/// Takes away a file, or a folder with all that it holds. What it leaves is not on disk until its folder is flushed.
+///
+/// # Errors
+///
+/// The disk refuses it. Part of it may have gone.
+pub(crate) fn remove_whole(files: &Files, path: &str) -> io::Result<()> {
+    let place = files.at(path);
+    match found(files.disk.look(&place))? {
+        None => Ok(()),
+        Some(Thing::Folder) => {
+            for name in files.disk.names(&place)? {
+                remove_whole(files, &format!("{path}/{name}"))?;
+            }
+            files.disk.remove_folder(&place)
+        }
+        Some(Thing::File { .. } | Thing::Strange) => files.disk.remove(&place),
+    }
+}
+
+/// Takes away what was never whole in the first level: all that it can, before telling what it could not.
+///
+/// # Errors
+///
+/// The disk refuses one.
+pub(crate) fn remove_unfinished(files: &Files) -> Result<(), Refused> {
+    let names = files.names(STORAGE).map_err(at(STORAGE))?;
+    let mut kept = None;
+    for name in names.iter().filter(|name| name.starts_with(UNFINISHED)) {
+        let removed = remove_whole(files, name).map_err(at(name));
         kept = first_to_tell(kept, removed.err()).err();
     }
     kept.map_or(Ok(()), Err)

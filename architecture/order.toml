@@ -138,27 +138,33 @@ maximum = 12000
 # Files of nucifraga-engine, -store, -identity and -audit that have to be trusted, each one by its path.
 [marked]
 files = [
+    "crates/nucifraga-store/src/backup.rs",
     "crates/nucifraga-store/src/batch.rs",
     "crates/nucifraga-store/src/begin.rs",
     "crates/nucifraga-store/src/change.rs",
     "crates/nucifraga-store/src/cipher.rs",
     "crates/nucifraga-store/src/closed.rs",
+    "crates/nucifraga-store/src/copy.rs",
     "crates/nucifraga-store/src/deletion.rs",
     "crates/nucifraga-store/src/directory.rs",
     "crates/nucifraga-store/src/disk.rs",
     "crates/nucifraga-store/src/files.rs",
+    "crates/nucifraga-store/src/half_done.rs",
     "crates/nucifraga-store/src/key_files.rs",
     "crates/nucifraga-store/src/keyring.rs",
     "crates/nucifraga-store/src/keys.rs",
     "crates/nucifraga-store/src/layout.rs",
     "crates/nucifraga-store/src/lock.rs",
+    "crates/nucifraga-store/src/objects.rs",
     "crates/nucifraga-store/src/open.rs",
     "crates/nucifraga-store/src/reading.rs",
     "crates/nucifraga-store/src/refusal.rs",
+    "crates/nucifraga-store/src/restore.rs",
     "crates/nucifraga-store/src/room.rs",
     "crates/nucifraga-store/src/store.rs",
     "crates/nucifraga-store/src/streams.rs",
     "crates/nucifraga-store/src/summed.rs",
+    "crates/nucifraga-store/src/verify.rs",
 ]
 maximum = 6000
 

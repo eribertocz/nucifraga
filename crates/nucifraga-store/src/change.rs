@@ -4,15 +4,17 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use nucifraga_contracts::Identifier;
 use nucifraga_ports::{Randomness, StoreFailure, StoredPath};
 
-use crate::begin::{self, Format, above, essential, first_level_key};
+use crate::begin::{self, Format, above, essential, first_level_key, one_key};
 use crate::cipher::InstallationKey;
 use crate::deletion::remove;
 use crate::files::{Files, STORAGE, UNFINISHED};
+use crate::half_done::is_cut;
 use crate::keys::{self, StoredKey, Wrapped, Wrapper};
-use crate::layout::{self, CHANGING, FORMAT, KEYS, KEYS_OF_NOBODY, KeyPath, damaged, place_of_key};
+use crate::layout::{
+    self, CHANGING, COPYING, FORMAT, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES, damaged, place_of_key,
+};
 use crate::lock::Lock;
 use crate::refusal::{is_full, refused};
 use crate::summed::first_line;
@@ -86,8 +88,9 @@ pub fn change_key(
 ) -> Result<(), ChangeFailure> {
     let files = Files {
         storage: change.storage.clone(),
-        disk,
-        randomness,
+        sign: LOCK,
+        disk: disk.into(),
+        randomness: randomness.into(),
     };
     // A folder that is not there is not one that is of something else.
     files
@@ -95,9 +98,10 @@ pub fn change_key(
         .names(&files.storage)
         .map_err(OpenFailure::from)?;
     // Also before the lock, whose file is not made where there is no storage.
-    is_ours(&files)?;
-    let _lock = Lock::take(&files)?;
-    is_ours(&files)?;
+    admits_a_change(&files)?;
+    let _lock = Lock::take(&files, LOCK)?;
+    let _alone = Lock::take(&files, COPYING)?;
+    admits_a_change(&files)?;
     let survey = Survey::of(&files, change)?;
     let mark = mark(change);
     survey.admits(&files, change, &mark)?;
@@ -116,7 +120,16 @@ pub fn change_key(
     })
 }
 
-fn is_ours(files: &Files) -> Result<(), OpenFailure> {
+/// Before looking at `format`, which a restore that was cut may have moved (STO-4.11).
+fn admits_a_change(files: &Files) -> Result<(), OpenFailure> {
+    if is_cut(files)? {
+        return Err(OpenFailure::RestoreHalfDone);
+    }
+    is_ours(files)
+}
+
+/// Whether the storage has begun, and this version reads it.
+pub(crate) fn is_ours(files: &Files) -> Result<(), OpenFailure> {
     match begin::format(files)? {
         Format::Ours => Ok(()),
         Format::Missing => Err(damaged(FORMAT).into()),
@@ -160,35 +173,26 @@ struct Survey {
     has_changed: bool,
     /// Those of the first level that open with neither key.
     closed: Vec<KeyPath>,
-    /// Whether one of those is needed for everything.
-    is_closed_whole: bool,
+    /// Why nothing works, if one of those is needed for everything.
+    closed_whole: Option<OpenFailure>,
 }
 
 impl Survey {
     /// Looks at every key, and opens those of the first level.
     fn of(files: &Files, change: &KeyChange<'_>) -> Result<Self, OpenFailure> {
         let mut survey = Self::default();
-        let owners = files.names(KEYS).map_err(refused(KEYS))?;
-        for owner in owners
-            .into_iter()
-            .filter_map(|name| Identifier::as_it_came(name).ok())
-        {
-            let folder = layout::keys(&owner);
-            let names = files.names(&folder).map_err(refused(&folder));
-            let Some(names) = survey.sound(names)? else {
+        for owner in keys::owners(files)? {
+            let Some(paths) = survey.sound(keys::of_owner(files, &owner))? else {
                 continue;
             };
-            for name in names {
-                let Some(path) = layout::key(&folder, &name) else {
-                    continue;
-                };
+            for path in paths {
                 if let Some(Some(StoredKey::Wrapped(key))) =
                     survey.sound(keys::read(files, &path))?
                 {
                     survey.add(change, path, key);
                 }
             }
-            survey.folders.push(folder);
+            survey.folders.push(layout::keys(&owner));
         }
         let names = files
             .names(KEYS_OF_NOBODY)
@@ -198,7 +202,14 @@ impl Survey {
             .filter_map(|name| layout::key(KEYS_OF_NOBODY, name))
         {
             first_level_key(files, &path)?;
-            survey.is_closed_whole |= survey.closed.contains(&path);
+            if survey.closed_whole.is_none() && survey.closed.contains(&path) {
+                let is_names = place_of_key(&path).1 == NAMES;
+                survey.closed_whole = Some(if is_names {
+                    OpenFailure::Key
+                } else {
+                    one_key(&path)
+                });
+            }
         }
         Ok(survey)
     }
@@ -250,15 +261,18 @@ impl Survey {
         // Whatever else it holds, a change whose keys open with one of the two can end.
         if !self.closed.is_empty() {
             match changing {
-                None if self.is_closed_whole => return Err(OpenFailure::Key.into()),
-                None => {}
+                None => {
+                    if let Some(closed) = &self.closed_whole {
+                        return Err(closed.clone().into());
+                    }
+                }
                 Some(changing) if new_key(&changing) != new_key(mark.as_bytes()) => {
                     return Err(ChangeFailure::AnotherChange);
                 }
                 // With another old key, all that is still to be changed would be left closed.
                 Some(changing)
                     if changing != mark.as_bytes()
-                        || self.is_closed_whole
+                        || self.closed_whole.is_some()
                         || change.damage == Damage::Stops =>
                 {
                     return Err(OpenFailure::KeyHalfChanged.into());

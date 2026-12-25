@@ -10,12 +10,14 @@ use nucifraga_ports::{Clock, Randomness, StoreFailure, StoredPath, StreamName};
 
 use crate::begin::{self, Format};
 use crate::cipher::InstallationKey;
-use crate::deletion::remove;
+use crate::deletion::{is_gone, remove, remove_unfinished};
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
+use crate::half_done;
 use crate::keyring::Keys;
-use crate::layout::{self, KEYS};
+use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED, RESTORING};
 use crate::lock::Lock;
+use crate::reading;
 use crate::refusal::{Refused, at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::streams::{Pending, Streams};
@@ -54,8 +56,12 @@ pub enum OpenFailure {
     Damaged(StoredPath),
     /// The installation key is not the one with which this was written.
     Key,
+    /// It opens the others, and not this one, which is needed for everything new.
+    OneKey(StoredPath),
     /// A change of the installation key was left half done, and the same change ends it (FMT-5.4).
     KeyHalfChanged,
+    /// A restore was left half done, and the next start or the same order ends it (STO-4.11).
+    RestoreHalfDone,
     /// The file system of the folder does not give two names to a file (STO-1.4).
     KindOfDisk,
     /// The folder cannot be made, read or written.
@@ -66,10 +72,10 @@ impl OpenFailure {
     /// The code with which it is told.
     pub fn code(&self) -> Code {
         match self {
-            Self::Locked => Code::StoLocked,
+            Self::Locked | Self::RestoreHalfDone => Code::StoLocked,
             Self::Newer => Code::DelStateNewer,
             Self::Damaged(_) => Code::StoDamaged,
-            Self::Key | Self::KeyHalfChanged => Code::StoKey,
+            Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
             Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
         }
     }
@@ -121,13 +127,21 @@ impl Taken {
     pub fn take(settings: Settings, outside: Outside) -> Result<Self, OpenFailure> {
         let files = Files {
             storage: settings.path,
-            disk: outside.disk,
-            randomness: outside.randomness,
+            sign: LOCK,
+            disk: outside.disk.into(),
+            randomness: outside.randomness.into(),
         };
         begin::make(&files)?;
-        // Also before the lock, whose file is not made where a later version writes.
-        begin::format(&files)?;
-        let lock = Lock::take(&files)?;
+        // Also before the lock, whose file is not made where a later version writes. A restore that was cut may have
+        // left there the one of before.
+        if !half_done::is_cut(&files)? {
+            begin::format(&files)?;
+        }
+        let lock = Lock::take(&files, LOCK)?;
+        if half_done::is_cut(&files)? {
+            let _alone = Lock::take(&files, COPYING)?;
+            half_done::end(&files)?;
+        }
         let format = begin::format(&files)?;
         Ok(Self {
             files,
@@ -165,8 +179,12 @@ impl Taken {
             begin::check_keys(&files, &key)?;
         }
         let mut closed = Vec::new();
-        let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
+        let unfinished = remove_unfinished(&files);
         tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
+        let replaced = remove(&files, REPLACED, |name| name.starts_with(UNFINISHED));
+        tell(replaced.map_err(|refused| refused.told()), &mut closed)?;
+        let restoring = half_done::discard_unfinished(&files);
+        tell(restoring.map_err(refused(RESTORING)), &mut closed)?;
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
@@ -225,7 +243,7 @@ impl Directory {
                 state.streams.leave_pending(&stream, Pending::Tidying);
             }
             let ended = tidied.and_then(|()| {
-                let is_gone = self.is_gone(&stream);
+                let is_gone = is_gone(&self.files, &stream);
                 if is_gone.map_err(refused(&folder))? {
                     self.end_deletion(&mut state, &stream)
                 } else {
@@ -284,15 +302,8 @@ fn streams(
 ) -> Result<Vec<StreamName>, StoreFailure> {
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {
-        let folder = format!("{what}/{}", kind.word());
-        let names = files.names(&folder).map_err(refused(&folder));
-        let listed = names.map(|names| {
-            let ids = names
-                .into_iter()
-                .filter_map(|id| Identifier::as_it_came(id).ok());
-            streams.extend(ids.map(|id| StreamName { kind: *kind, id }));
-        });
-        tell(listed, closed)?;
+        let listed = reading::streams(files, what, *kind);
+        tell(listed.map(|listed| streams.extend(listed)), closed)?;
     }
     Ok(streams)
 }

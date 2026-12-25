@@ -168,9 +168,10 @@ fn fmt_5_8_a_person_who_comes_back_begins_with_the_next_number() {
     written(&store, "c1", 0, &talk(), SAID);
     store.destroy(&ana(None)).unwrap();
     written(&store, "words", 1, &ana_herself(), "back");
-    let expected = ["ana/c1", "ana/person-1798020000", "ana/person-1798020001"];
-    assert_eq!(keys(scratch.path())[2..], expected);
-    for key in &expected[..2] {
+    let there = keys(scratch.path());
+    assert_eq!(there[2..4], ["ana/c1", "ana/person-1798020000"]);
+    assert_eq!(numbers(&there, "ana/person-").len(), 2);
+    for key in &there[2..4] {
         assert_eq!(line_of(scratch.path(), key), format!("destroyed {TODAY}"));
     }
     assert_eq!(
@@ -268,12 +269,57 @@ fn fmt_5_8_a_new_key_has_always_a_greater_number_than_the_ones_that_are_there() 
         written(&store, "words", number, &ana_herself(), SAID);
         store.destroy(&ana(None)).unwrap();
     }
-    let expected = [
-        "ana/person-1798020000",
-        "ana/person-1798020001",
-        "ana/person-1798020002",
-    ];
-    assert_eq!(keys(scratch.path())[2..], expected);
+    let numbers = numbers(&keys(scratch.path()), "ana/person-");
+    assert_eq!((numbers.len(), numbers[0]), (3, 1_798_020_000));
+}
+
+/// While the clock is behind the greatest number of a series, whoever loses its last key does not lose its number: when the
+/// file is put back, it opens what it closed and so does the one that came after.
+#[test]
+fn fmt_5_8_the_number_of_a_lost_key_is_not_given_again_while_the_clock_is_behind() {
+    for later in [TODAY, "2020-01-01T00:00:00.000Z"] {
+        for (owner, id, start) in [
+            (ana_herself(), "words", "ana/person-"),
+            (Owner::Company, "company", "_/company-"),
+        ] {
+            let scratch = Scratch::new();
+            // It has two, and the clock is behind the last one.
+            written(
+                &open_at(scratch.path(), "2030-01-01T00:00:00.000Z"),
+                id,
+                0,
+                &owner,
+                "a",
+            );
+            written(&open_at(scratch.path(), later), id, 1, &owner, "b");
+            let before = keys(scratch.path());
+            let lost = before.iter().rfind(|key| key.starts_with(start)).unwrap();
+            assert_eq!(numbers(&before, start).len(), 2);
+            let place = scratch.path().join("keys").join(lost);
+            let file = fs::read(&place).unwrap();
+            fs::remove_file(&place).unwrap();
+            written(&open_at(scratch.path(), later), id, 2, &owner, "c");
+            assert!(!place.exists(), "{lost}");
+            fs::write(&place, file).unwrap();
+            let said = said(&open_at(scratch.path(), later), id).unwrap();
+            assert_eq!(said, ["a", "b", "c"].map(|text| Some(text.to_owned())));
+        }
+    }
+}
+
+/// The numbers of the keys whose name begins so, in their order. While the clock is behind, each one jumps from 1 to 1,000,000
+/// over the one before.
+fn numbers(keys: &[String], start: &str) -> Vec<u64> {
+    let numbers = keys.iter().filter_map(|key| key.strip_prefix(start));
+    let mut numbers: Vec<u64> = numbers.map(|number| number.parse().unwrap()).collect();
+    numbers.sort_unstable();
+    let jumps = numbers.windows(2).map(|two| two[1].saturating_sub(two[0]));
+    assert!(
+        jumps
+            .into_iter()
+            .all(|jump| (1..=1_000_000).contains(&jump))
+    );
+    numbers
 }
 
 /// The key of a conversation is made again with the same path, and closes only the events of before.
@@ -350,14 +396,12 @@ fn sto_3_2_a_key_that_was_born_years_ahead_is_followed_by_another() {
             assert!(said(&store, id).unwrap().iter().all(Option::is_some));
         }
     }
-    let expected = [
-        "_/company-253339264800",
-        "_/company-253339264801",
-        "_/names",
-        "ana/person-253339264800",
-        "ana/person-253339264801",
-    ];
-    assert_eq!(keys(scratch.path()), expected);
+    let there = keys(scratch.path());
+    assert_eq!(there.len(), 5);
+    for start in ["_/company-", "ana/person-"] {
+        let numbers = numbers(&there, start);
+        assert_eq!((numbers.len(), numbers[0]), (2, 253_339_264_800));
+    }
 }
 
 /// Whoever reads again and decides may not write with it.
@@ -508,7 +552,12 @@ fn fmt_5_4_the_start_looks_at_the_keys_without_which_nothing_works() {
                 "names"
             });
             fs::copy(other, &place).unwrap();
-            assert_eq!(opens(scratch.path(), KEY), Err(OpenFailure::Key), "{key}");
+            // Only this one, if the others open.
+            let expected = match key {
+                "company-1829556000" => OpenFailure::OneKey(path(&format!("keys/_/{key}"))),
+                _ => OpenFailure::Key,
+            };
+            assert_eq!(opens(scratch.path(), KEY), Err(expected), "{key}");
         }
         match whole {
             Some(whole) => fs::write(&place, whole).unwrap(),

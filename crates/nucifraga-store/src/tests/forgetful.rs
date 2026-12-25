@@ -120,6 +120,11 @@ impl ForgetfulDisk {
         self.state().fault = fault;
     }
 
+    /// What is still to go wrong.
+    pub(super) fn fault(&self) -> Fault {
+        self.state().fault
+    }
+
     /// From now on it has only this space left.
     pub(super) fn leave_space(&self, bytes: usize) {
         let mut state = self.state();
@@ -160,6 +165,11 @@ impl ForgetfulDisk {
         let whole = left_by_moves.as_ref().unwrap_or(&state);
         whole.leave(&state.root, left, &mut cut);
         Self(Arc::new(Mutex::new(cut)))
+    }
+
+    /// The same disk after its process was killed: what was not flushed is still seen, and is still not on disk.
+    pub(super) fn after_being_killed(&self) -> Self {
+        Self(Arc::new(Mutex::new(self.state().as_it_is())))
     }
 
     /// A true folder with what this one shows.

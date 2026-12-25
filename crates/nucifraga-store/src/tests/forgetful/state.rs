@@ -198,12 +198,19 @@ impl State {
         self.moves.retain(|one| !one.folders.is_empty());
     }
 
-    /// The same disk, where each of the last moves was done whole or was not done.
-    pub(super) fn with_moves(&self, left: Left) -> Self {
+    /// Another one that is the same, without anything that goes wrong.
+    pub(super) fn as_it_is(&self) -> Self {
         let mut state = Self::new(&self.root, Fault::None);
         state.seen.clone_from(&self.seen);
         state.flushed.clone_from(&self.flushed);
         state.files.clone_from(&self.files);
+        state.moves.clone_from(&self.moves);
+        state
+    }
+
+    /// The same disk, where each of the last moves was done whole or was not done.
+    pub(super) fn with_moves(&self, left: Left) -> Self {
+        let mut state = self.as_it_is();
         let taken = left.takes_moves(&self.moves);
         for (place, Move { from, to, .. }) in self.moves.iter().enumerate().rev() {
             let there = if place < taken { to } else { from };

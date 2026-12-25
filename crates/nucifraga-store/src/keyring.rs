@@ -18,6 +18,9 @@ use crate::refusal::{Refused, at, refused};
 use crate::room::Need;
 use crate::streams::REMEMBERED;
 
+/// The most that the number of a key jumps over the greatest one while the clock is behind it.
+const LONGEST_JUMP: u64 = 1_000_000;
+
 /// What is remembered of the keys. None of them stays open.
 #[derive(Default)]
 pub(crate) struct Keys {
@@ -184,9 +187,20 @@ impl Directory {
             // It has one from the beginning, and nobody ever takes it away.
             return Err(damaged(&format!("{folder}/{}", series.word())));
         }
-        // So the number of one that was lost is not given again, and whoever puts its file back loses nothing (FMT-5.8).
-        let number = second_of(&now).max(last.map_or(0, |last| last.saturating_add(1)));
+        let number = match last {
+            Some(last) if last >= second_of(&now) => last.saturating_add(self.jump()?),
+            _ => second_of(&now),
+        };
         Ok(InUse::ToFollow(path_of(folder, &series.name(number))?, now))
+    }
+
+    /// From 1 to `LONGEST_JUMP`. While the clock is behind, the next second is not a number that nobody had: the last key may
+    /// have been lost, and whoever puts its file back loses nothing (FMT-5.8).
+    fn jump(&self) -> Result<u64, StoreFailure> {
+        let mut random = [0; 8];
+        let filled = self.files.randomness.fill(&mut random);
+        filled.map_err(|_| StoreFailure::Unavailable)?;
+        Ok((u64::from_le_bytes(random) % LONGEST_JUMP).saturating_add(1))
     }
 
     fn find_key(&self, state: &mut State, path: &KeyPath) -> Result<Found, StoreFailure> {

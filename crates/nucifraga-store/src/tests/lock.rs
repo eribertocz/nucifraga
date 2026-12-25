@@ -3,10 +3,11 @@
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::Barrier;
+use std::sync::{Arc, Barrier};
 
 use super::invented::{Chance, Scratch, open};
 use crate::files::Files;
+use crate::layout::LOCK;
 use crate::lock::Lock;
 use crate::{OpenFailure, SystemDisk};
 
@@ -59,13 +60,14 @@ fn sto_1_9_the_lock_ends_although_another_process_has_its_file() {
     let scratch = Scratch::new();
     let files = |scratch: &Scratch| Files {
         storage: scratch.path().to_owned(),
-        disk: Box::new(SystemDisk),
-        randomness: Box::new(Chance),
+        sign: LOCK,
+        disk: Arc::new(SystemDisk),
+        randomness: Arc::new(Chance),
     };
-    let lock = Lock::take(&files(&scratch)).unwrap();
+    let lock = Lock::take(&files(&scratch), LOCK).unwrap();
     let copy = lock.file.try_clone().unwrap();
     drop(lock);
-    assert!(Lock::take(&files(&scratch)).is_ok());
+    assert!(Lock::take(&files(&scratch), LOCK).is_ok());
     drop(copy);
 }
 
