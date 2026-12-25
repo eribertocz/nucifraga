@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use nucifraga_contracts::types::error_1::Error;
 use nucifraga_contracts::{Json, Object, Shape};
 
-const PROGRAM: &str = env!("CARGO_BIN_EXE_nucifraga");
+pub(super) const PROGRAM: &str = env!("CARGO_BIN_EXE_nucifraga");
 
 /// What only these tests write in the files of the keys and of the secret.
 const KEYS: [&str; 2] = [
@@ -102,7 +102,11 @@ impl Folder {
 
     /// Starts it, and does not wait for it.
     pub(super) fn begin(&self) -> Service<'_> {
-        let mut program = self.command("serve");
+        self.begin_as(self.command("serve"))
+    }
+
+    /// The same, with an order that ends in it.
+    pub(super) fn begin_as(&self, mut program: Command) -> Service<'_> {
         program.stdout(Stdio::piped()).stderr(Stdio::piped());
         // Alone in its group, so that what is said to it is not said to the test.
         #[cfg(windows)]

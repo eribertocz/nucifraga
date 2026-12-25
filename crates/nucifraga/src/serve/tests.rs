@@ -1,5 +1,6 @@
 //! What can be known without starting the process. The rest is tried with the program itself.
 
+mod crowd;
 mod heard;
 mod lines;
 mod readiness;

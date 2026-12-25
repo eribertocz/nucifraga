@@ -44,6 +44,7 @@ pub(super) fn door() -> Door {
         certificate: None,
         readiness: Arc::new(Ready(true.into())),
         texts: Arc::new(Echo),
+        crowded: Box::new(|| {}),
         randomness: Box::new(CountedRandomness::default()),
     }
 }

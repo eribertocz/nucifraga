@@ -37,6 +37,8 @@ pub struct Door {
     pub readiness: Arc<dyn Readiness>,
     /// Whoever has the texts.
     pub texts: Arc<dyn Texts>,
+    /// Told each time that the system refuses to let somebody in, which is tried again at once: it may be many times.
+    pub crowded: Box<dyn Fn() + Send + Sync>,
     /// For the identifier of each request.
     pub randomness: Box<dyn Randomness>,
 }

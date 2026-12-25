@@ -42,7 +42,7 @@ fn txt_1_4_the_catalogs_are_those_of_the_specification() {
     for &language in Language::ALL {
         let written = catalog(language);
         assert_eq!(written, texts(language));
-        assert_eq!(written.len(), 227);
+        assert_eq!(written.len(), 228);
         let read = Catalog::of(language).unwrap();
         for (key, text) in &written {
             assert_eq!(read.text(key).unwrap(), text);

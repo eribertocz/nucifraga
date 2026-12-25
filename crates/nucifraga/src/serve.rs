@@ -2,6 +2,7 @@
 //! the storage: until it is open it is alive and not ready. It listens to who stops it from before
 //! its first step.
 
+mod crowd;
 mod log;
 mod readiness;
 mod renewal;
@@ -32,6 +33,7 @@ use crate::clock::SystemClock;
 use crate::configuration::{Examined, LISTEN_PORT, Listening, Storage, examine};
 use crate::storage;
 use crate::texts::{Language, Value};
+use crowd::Crowd;
 use readiness::StorageTrials;
 use renewal::Renewal;
 use signals::{Reload, Stop};
@@ -163,6 +165,10 @@ impl Service {
             certificate: renewal.as_ref().map(Renewal::certificate),
             readiness: Arc::clone(&trials) as Arc<_>,
             texts: Arc::new(self.wording),
+            crowded: {
+                let crowd = Crowd::new(Arc::clone(&self.voice));
+                Box::new(move || crowd.refused())
+            },
             randomness: Box::new(SystemRandomness),
         };
         let (end, ending) = watch::channel(Phase::Serving);

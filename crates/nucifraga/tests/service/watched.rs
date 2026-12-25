@@ -3,9 +3,10 @@
 use std::collections::BTreeMap;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::SystemTime;
 
-use super::process::{Answer, Folder, Service};
+use super::process::{Answer, Folder, PROGRAM, Service};
 
 /// Everything inside a folder but the storage, with when it was last written.
 fn outside(folder: &Folder) -> BTreeMap<PathBuf, SystemTime> {
@@ -116,4 +117,33 @@ fn thr_4_5_with_every_place_taken_the_next_one_waits_and_the_storage_is_written(
     // It is the first one that asks for it, so the storage is tried now.
     assert_eq!(Answer::read(next, &folder).state, "200");
     service.stop_in_order();
+}
+
+/// The system lets it open only a few files. It goes on, says it once, and lets others in when there is room.
+#[test]
+fn thr_4_5_without_files_for_whoever_comes_it_goes_on_and_says_it_once() {
+    let folder = Folder::new();
+    folder.start().stop_in_order();
+    let mut few = Command::new("sh");
+    let serve = "ulimit -n 40; exec \"$0\" serve --config nucifraga.toml";
+    few.args(["-c", serve, PROGRAM])
+        .current_dir(&folder.path)
+        .env("LC_ALL", "C");
+    let mut service = folder.begin_as(few);
+    let ready = service.until_ready();
+    assert!(ready.last().unwrap().code().is_none(), "{ready:?}");
+    let many: Vec<_> = (0..60).map(|_| service.connect().unwrap()).collect();
+    let line = service.line().unwrap();
+    assert!(
+        line.message()
+            .starts_with("The system lets nobody else connect:")
+    );
+    assert_eq!(line.get("level"), Some("error"));
+    drop(many);
+    assert_eq!(service.ask("GET /healthz HTTP/1.1").state, "200");
+    service.stop();
+    let (exit, lines) = service.end();
+    assert_eq!(exit, Some(0));
+    let messages: Vec<&str> = lines.iter().map(|line| line.message()).collect();
+    assert_eq!(messages, ["Nucifraga stopped in order."]);
 }

@@ -1,5 +1,6 @@
 //! Who connects: how many at once, for how long, and how each one ends.
 
+use std::io::{self, ErrorKind};
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,13 +71,23 @@ pub(crate) async fn serve_at_most(
                 Ok((stream, _)) => {
                     connections.spawn(connection(stream, Arc::clone(&door), stopping.clone()));
                 }
-                Err(_) => sleep(PAUSE).await,
+                // Whoever was coming has gone.
+                Err(refused) if is_of_whoever_connects(&refused) => {}
+                Err(_) => {
+                    (door.crowded)();
+                    sleep(PAUSE).await;
+                }
             },
         }
     }
     drop(listener);
     // Each one knows that it has to end, and when it has to be cut.
     while connections.join_next().await.is_some() {}
+}
+
+fn is_of_whoever_connects(refused: &io::Error) -> bool {
+    use ErrorKind::{ConnectionAborted, ConnectionReset};
+    matches!(refused.kind(), ConnectionAborted | ConnectionReset)
 }
 
 /// Waits until it has to end. It has to end also if nobody is left to say it.

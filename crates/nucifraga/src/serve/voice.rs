@@ -36,9 +36,17 @@ impl Voice {
     /// Says that this file of the configuration does not serve, and that the one before goes on.
     pub(super) fn not_renewed(&self, key: &str) {
         let key = Value::Whole(key.to_owned());
-        self.say("serve.reload.failed", &[("key", key)], |text| {
-            tracing::error!(message = text);
-        });
+        self.alarm("serve.reload.failed", &[("key", key)]);
+    }
+
+    /// Says that the system lets nobody else in.
+    pub(super) fn crowded(&self) {
+        self.alarm("serve.crowded", &[]);
+    }
+
+    /// Says a text that is a failure without a code.
+    fn alarm(&self, key: &str, values: &[(&'static str, Value)]) {
+        self.say(key, values, |text| tracing::error!(message = text));
     }
 
     /// Says each error in its line, with its code.
