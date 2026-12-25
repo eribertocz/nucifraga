@@ -53,17 +53,18 @@ impl Voice {
     /// Says that there are files only for these places.
     pub(super) fn few_files(&self, places: usize) {
         let [count, most] = [places, MOST_CONNECTIONS].map(|one| Value::Whole(one.to_string()));
-        self.warning("serve.few-files", &[("count", count), ("most", most)]);
+        let values = [("count", count), ("most", most)];
+        self.say("serve.few-files", &values, |text| {
+            tracing::warn!(message = text)
+        });
     }
 
-    /// Says how many lines did not fit in the log.
-    pub(super) fn lost_lines(&self, count: usize) {
+    /// The text that says how many lines of the log were lost. It is not said here: whoever writes the log has its own place for
+    /// it.
+    pub(super) fn lost_lines(&self, count: usize) -> String {
         let count = Value::Whole(count.to_string());
-        self.warning("serve.lost-lines", &[("count", count)]);
-    }
-
-    fn warning(&self, key: &str, values: &[(&'static str, Value)]) {
-        self.say(key, values, |text| tracing::warn!(message = text));
+        let text = self.0.fill("serve.lost-lines", &[("count", count)]);
+        text.unwrap_or_else(|reason| reason.to_string())
     }
 
     /// Says a text that is a failure without a code.

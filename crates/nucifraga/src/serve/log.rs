@@ -21,14 +21,36 @@ const FIELDS: [&str; 4] = ["code", "message", "request_id", "trace_id"];
 
 /// Writes what our crates say. What the libraries say is not ours: it may hold anything.
 pub(super) struct Lines<W> {
-    pub(super) clock: Box<dyn Clock>,
-    pub(super) replica: String,
+    pub(super) form: Arc<Form>,
     /// Receives each line whole, with its end. Whoever says something waits for it.
     pub(super) write: W,
 }
 
-/// Sends the log of the whole process to the standard output, which a thread of its own writes. `tell` says how many lines were
-/// lost.
+/// What every line has besides what it says.
+pub(super) struct Form {
+    pub(super) clock: Box<dyn Clock>,
+    pub(super) replica: String,
+}
+
+impl Form {
+    fn line(&self, level: &str, Fields(mut fields): Fields) -> String {
+        for (name, value) in [
+            ("level", level),
+            ("replica", &self.replica),
+            ("timestamp", self.clock.now().as_str()),
+        ] {
+            fields.push((name, value.to_owned()));
+        }
+        let members = fields.into_iter();
+        let members = members.map(|(name, value)| (name.to_owned(), Json::Text(value)));
+        // No span repeats what its event says.
+        let line = Json::Object(Object::new(members.collect()).unwrap_or_default()).canonical();
+        format!("{}\n", String::from_utf8_lossy(&line))
+    }
+}
+
+/// Sends the log of the whole process to the standard output, which a thread of its own writes. `lost` is the text that says how
+/// many lines were lost.
 ///
 /// # Errors
 ///
@@ -36,19 +58,23 @@ pub(super) struct Lines<W> {
 pub(super) fn begin(
     clock: Box<dyn Clock>,
     replica: &Identifier,
-    tell: impl Fn(usize) + Send + 'static,
+    lost: impl Fn(usize) -> String + Send + 'static,
 ) -> Result<Arc<Queue>, Broken> {
     let queue = Arc::new(Queue::new());
     let said = Arc::clone(&queue);
-    let lines = Lines {
+    let form = Arc::new(Form {
         clock,
         replica: replica.as_str().to_owned(),
+    });
+    let lines = Lines {
+        form: Arc::clone(&form),
         write: move |line: &str| said.push(line),
     };
     let log = Registry::default().with(lines);
     tracing::subscriber::set_global_default(log).map_err(|_| Broken::Log)?;
     let written = Arc::clone(&queue);
-    let writer = Builder::new().spawn(move || written.write(write, tell));
+    let told = move |count| form.line("warn", Fields(vec![("message", lost(count))]));
+    let writer = Builder::new().spawn(move || written.write(write, told));
     writer.map_err(|_| Broken::System)?;
     Ok(queue)
 }
@@ -89,19 +115,7 @@ where
             Level::WARN => "warn",
             _ => "info",
         };
-        for (name, value) in [
-            ("level", level),
-            ("replica", &self.replica),
-            ("timestamp", self.clock.now().as_str()),
-        ] {
-            fields.0.push((name, value.to_owned()));
-        }
-        let members = fields.0.into_iter();
-        let members = members.map(|(name, value)| (name.to_owned(), Json::Text(value)));
-        if let Some(line) = Object::new(members.collect()) {
-            let line = Json::Object(line).canonical();
-            (self.write)(&format!("{}\n", String::from_utf8_lossy(&line)));
-        }
+        (self.write)(&self.form.line(level, fields));
     }
 }
 

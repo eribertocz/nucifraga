@@ -15,7 +15,6 @@ fn writer(queue: &Arc<Queue>, lets: Receiver<()>) -> Receiver<String> {
     let (written, reads) = sync_channel(2_000);
     let lets = Mutex::new(lets);
     std::thread::spawn(move || {
-        let tell = written.clone();
         queue.write(
             |line| {
                 // Once the test has gone, nobody holds it.
@@ -23,7 +22,7 @@ fn writer(queue: &Arc<Queue>, lets: Receiver<()>) -> Receiver<String> {
                 written.send(line.to_owned()).unwrap_or_default();
                 Ok(())
             },
-            |lost| tell.send(format!("lost {lost}")).unwrap_or_default(),
+            |lost| format!("lost {lost}"),
         )
     });
     reads
@@ -70,7 +69,7 @@ fn ops_2_3_the_end_waits_for_the_line_that_is_being_written_and_no_more_than_its
 fn ops_2_3_what_is_refused_is_counted_and_the_next_one_has_its_own_line() {
     let queue = Arc::new(Queue::new());
     let disk = Arc::new(Mutex::new((String::new(), false)));
-    let [writes, tells] = [(); 2].map(|()| Arc::clone(&queue));
+    let writes = Arc::clone(&queue);
     let holds = Arc::clone(&disk);
     std::thread::spawn(move || {
         writes.write(
@@ -83,7 +82,7 @@ fn ops_2_3_what_is_refused_is_counted_and_the_next_one_has_its_own_line() {
                 said.push_str(line);
                 Ok(())
             },
-            |lost| tells.push(&format!("lost {lost}\n")),
+            |lost| format!("lost {lost}\n"),
         )
     });
     let say = |lines: &[&str]| {
@@ -107,7 +106,7 @@ fn ops_2_3_a_count_that_is_refused_is_not_forgotten() {
     let queue = Arc::new(Queue::new());
     let (written, reads) = sync_channel(100);
     let refused = Mutex::new(vec![false, true, false, true]);
-    let [writes, tells] = [(); 2].map(|()| Arc::clone(&queue));
+    let writes = Arc::clone(&queue);
     std::thread::spawn(move || {
         writes.write(
             |line| match refused.lock().unwrap().pop() {
@@ -117,7 +116,7 @@ fn ops_2_3_a_count_that_is_refused_is_not_forgotten() {
                     Ok(())
                 }
             },
-            |lost| tells.push(&format!("lost {lost}")),
+            |lost| format!("lost {lost}"),
         )
     });
     // The first one is refused, the second one is written, its count is refused, and the third one brings it again.

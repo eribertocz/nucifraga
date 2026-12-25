@@ -8,7 +8,7 @@ use tracing::subscriber::DefaultGuard;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::Registry;
 
-use crate::serve::log::Lines;
+use crate::serve::log::{Form, Lines};
 
 /// What was said in this thread since it began.
 pub(super) struct Heard {
@@ -22,8 +22,10 @@ impl Heard {
         let kept = Arc::clone(&lines);
         let now = UtcInstant::ours("2026-12-23T10:00:00.000Z").unwrap();
         let log = Lines {
-            clock: Box::new(FixedClock::at(now)),
-            replica: "r1".to_owned(),
+            form: Arc::new(Form {
+                clock: Box::new(FixedClock::at(now)),
+                replica: "r1".to_owned(),
+            }),
             write: move |line: &str| kept.lock().unwrap().push(line.to_owned()),
         };
         Self {

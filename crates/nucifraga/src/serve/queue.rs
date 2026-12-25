@@ -19,19 +19,17 @@ struct State {
     lines: VecDeque<String>,
     /// How many did not fit, or were refused, since somebody was told of them.
     lost: usize,
-    /// How many those are of whom the line that is being written tells.
-    telling: usize,
     /// Whether the last one was refused, whole or half written. Then nobody is told until another one is written.
     is_refused: bool,
     /// Whether somebody writes one now.
     is_writing: bool,
 }
 
-/// What there is to do.
+/// What follows.
 enum Next {
-    Write(String),
-    /// So many lines were lost, and there is room again to say it.
-    Tell(usize),
+    Line(String),
+    /// So many were lost, and there is room again to say it.
+    Lost(usize),
 }
 
 impl State {
@@ -46,7 +44,6 @@ impl Queue {
             state: Mutex::new(State {
                 lines: VecDeque::with_capacity(MOST),
                 lost: 0,
-                telling: 0,
                 is_refused: false,
                 is_writing: false,
             }),
@@ -67,31 +64,29 @@ impl Queue {
         self.changed.notify_all();
     }
 
-    /// Writes what comes, for ever, in the order in which it was said. Of what was lost, `tell` is told how much when those
-    /// before it have been written. What is refused is lost, and what follows it begins on a line of its own.
+    /// Writes what comes, for ever, in the order in which it was said. Of what was lost, `told` gives the line that says how much,
+    /// which goes when those before it have been written. What is refused is lost, and what follows it begins on a line of its
+    /// own.
     pub(super) fn write(
         &self,
         write: impl Fn(&str) -> io::Result<()>,
-        tell: impl Fn(usize),
+        told: impl Fn(usize) -> String,
     ) -> Infallible {
         loop {
-            match self.next() {
-                Next::Write(line) if self.state().is_refused => {
-                    self.wrote(&write(&format!("\n{line}")));
-                }
-                Next::Write(line) => self.wrote(&write(&line)),
-                Next::Tell(lost) => tell(lost),
+            // The line, and how many are lost with it.
+            let (mut line, count) = match self.next() {
+                Next::Line(line) => (line, 1),
+                Next::Lost(count) => (told(count), count),
+            };
+            if self.state().is_refused {
+                line.insert(0, '\n');
             }
-        }
-    }
-
-    fn wrote(&self, written: &io::Result<()>) {
-        let mut state = self.state();
-        let telling = std::mem::take(&mut state.telling);
-        state.is_refused = written.is_err();
-        if state.is_refused {
-            // The line that tells of others is not one of them.
-            state.lost = state.lost.saturating_add(telling.max(1));
+            let is_refused = write(&line).is_err();
+            let mut state = self.state();
+            state.is_refused = is_refused;
+            if is_refused {
+                state.lost = state.lost.saturating_add(count);
+            }
         }
     }
 
@@ -113,11 +108,8 @@ impl Queue {
         self.changed.notify_all();
         loop {
             let next = match state.lines.pop_front() {
-                Some(line) => Some(Next::Write(line)),
-                None if state.has_to_tell() => {
-                    state.telling = std::mem::take(&mut state.lost);
-                    Some(Next::Tell(state.telling))
-                }
+                Some(line) => Some(Next::Line(line)),
+                None if state.has_to_tell() => Some(Next::Lost(std::mem::take(&mut state.lost))),
                 None => None,
             };
             if let Some(next) = next {
