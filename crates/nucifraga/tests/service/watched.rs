@@ -216,28 +216,34 @@ fn ops_2_3_with_nobody_reading_the_log_it_serves_and_ends() {
     drop(reads);
 }
 
-/// The system says at once how many threads a process has and which signals it listens to. That of the log is the first of the
-/// others, so whoever is seen listening with only one did it before the log and before the library could have its own.
+/// The system says at once how many threads a process has and which signals it listens to. The log has one of its own, and so
+/// would the library: none is ever seen before it listens.
 #[test]
 fn ops_1_2_it_listens_to_who_stops_it_before_the_log_and_before_it_has_threads() {
     const TERM: u32 = 15;
     let folder = Folder::new();
-    // It is seen for a moment: if it is missed, another one is started.
+    // Each one is seen only at some moments, so several are started, until one is seen with only one thread.
+    let (mut starts, mut seen_alone) = (0, false);
     wait_until("it listens with only one thread", || {
         let mut service = folder.begin();
         let about = format!("/proc/{}/status", service.process.id());
-        let mut seen = false;
-        let mut threads = 1;
-        while !seen && threads == 1 && service.process.try_wait().unwrap().is_none() {
+        let mut listens = false;
+        while !listens && service.process.try_wait().unwrap().is_none() {
             let about = std::fs::read_to_string(&about).unwrap();
             let field = |name: &str| {
                 let line = about.lines().find_map(|line| line.strip_prefix(name));
                 line.unwrap_or("0").trim().to_owned()
             };
-            threads = field("Threads:").parse::<usize>().unwrap();
-            let caught = u64::from_str_radix(&field("SigCgt:"), 16).unwrap();
-            seen = threads == 1 && caught & (1 << (TERM - 1)) != 0;
+            let threads: usize = field("Threads:").parse().unwrap();
+            let heard = u64::from_str_radix(&field("SigCgt:"), 16).unwrap();
+            listens = heard & (1 << (TERM - 1)) != 0;
+            assert!(
+                listens || threads <= 1,
+                "{threads} threads, and nobody listens"
+            );
+            seen_alone |= listens && threads == 1;
         }
-        seen
+        starts += 1;
+        seen_alone && starts >= 20
     });
 }
