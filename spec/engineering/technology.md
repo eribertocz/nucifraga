@@ -37,6 +37,7 @@ State the languages, libraries and services with which Nucifraga is built, and w
 | icu_normalizer, unicode-security | 2.4.0, 0.1.3 | Text; names that imitate others (THR-3.7) | — |
 | zeroize | 1.9.2 | Erase secrets from memory | — |
 | tracing | 0.1.45 | Logs, traces and measures | — |
+| tracing-subscriber | 0.3.24 | Receives what `tracing` gives out, with only `registry` | A receiver of our own: the bookkeeping of spans among threads is easy to get wrong |
 | opentelemetry, opentelemetry_sdk, opentelemetry-otlp, opentelemetry-appender-tracing | 0.33.1, 0.33.1, 0.33.1, 0.33.1 | Send them to where the administrator says | — |
 
 Only for tests: proptest 1.12.0, jsonschema 0.66.0, loom 0.7.3.
