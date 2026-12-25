@@ -8,7 +8,7 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, Stored, append, open_on, paths, said, stream};
+use super::invented::{Scratch, Stored, append, open_on, paths_on, said, stream};
 use crate::Directory;
 
 const BLOB: &[u8] = b"a blob";
@@ -82,10 +82,12 @@ fn write_at_the_end(directory: &Directory) -> Told {
     panic!("the stream ends nowhere")
 }
 
-fn look(storage: &Path, told: &Told, when: &str) {
+fn look(storage: &Path, disk: &ForgetfulDisk, told: &Told, when: &str) {
     // What was deleted has gone already, and not because the start ends it.
-    let has_files = paths(storage).iter().any(|path| path.contains("m1"));
-    let directory = open_on(storage, ForgetfulDisk::over(storage, Fault::None)).unwrap();
+    let has_files = paths_on(disk, storage)
+        .iter()
+        .any(|path| path.contains("m1"));
+    let directory = open_on(storage, disk.clone()).unwrap();
     let found = said(&directory, "m1").unwrap();
     let blob = directory
         .blob(&stream("m1"), &Hash::of_bytes(BLOB))
@@ -123,13 +125,11 @@ fn try_one(calls: usize, asked: Asked, is_killed: bool) -> bool {
         directory = open_on(storage, disk.clone()).unwrap();
     }
     let told = ask(&directory, asked);
+    drop(directory);
     for left in [Left::Nothing, Left::Some(1)] {
-        let found = disk.after_a_cut(storage, left);
-        look(
-            found.path(),
-            &told,
-            &format!("{calls} calls, {asked:?}, {left:?}"),
-        );
+        let found = disk.after_a_cut(left);
+        let when = format!("{calls} calls, {asked:?}, {left:?}");
+        look(storage, &found, &told, &when);
     }
     true
 }

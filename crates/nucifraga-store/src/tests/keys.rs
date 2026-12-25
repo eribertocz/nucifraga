@@ -576,10 +576,11 @@ fn fmt_5_8_a_key_that_cannot_be_replaced_does_not_save_the_others() {
     drop(store);
     // Some systems say of a folder that it may not be touched, and not that it is one.
     let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied("ana/c2"));
-    let store = open_on(scratch.path(), disk);
+    let store = open_on(scratch.path(), disk.clone());
     assert_eq!(store.destroy(&ana(None)), Err(damaged("keys/ana/c2")));
+    let left = disk.copied();
     for key in ["c1", "c3", "person-1798020000"] {
-        let line = line_of(scratch.path(), &format!("ana/{key}"));
+        let line = line_of(left.path(), &format!("ana/{key}"));
         assert!(line.starts_with("destroyed"), "{key}");
     }
 }

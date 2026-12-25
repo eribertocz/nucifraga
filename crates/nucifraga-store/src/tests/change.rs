@@ -9,7 +9,7 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Owner, Store};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Chance, KEY, Scratch, key, paths};
+use super::invented::{Chance, KEY, Scratch, key, paths, paths_on};
 use super::owned::{SAID, TODAY, ana, append, open_as, said, talk, written};
 use crate::keys::{self, StoredKey, Wrapper};
 use crate::layout::{self, path};
@@ -36,11 +36,13 @@ const STREAMS: [&str; 4] = ["company", "words", "c1", "c2"];
 /// A folder with the file of the new key and a storage of two years, with a conversation that was deleted.
 fn before() -> Scratch {
     let scratch = Scratch::new();
-    fs::write(scratch.path().join("new.key"), file(NEW)).unwrap();
+    let disk = quick(scratch.path());
+    disk.write(&scratch.path().join("new.key"), file(NEW));
     let storage = scratch.path().join("storage");
+    // For the lock, which is of the true system.
+    fs::create_dir(&storage).unwrap();
     for (now, number) in [(TODAY, 0), (NEXT_YEAR, 1)] {
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-        let store = open_as(&storage, disk, KEY, now).unwrap().directory;
+        let store = open_as(&storage, disk.clone(), KEY, now).unwrap().directory;
         written(&store, "company", number, &Owner::Company, SAID);
         written(&store, "words", number, &Owner::Person(ana(None)), SAID);
         written(&store, "c1", number, &talk(), SAID);
@@ -49,7 +51,12 @@ fn before() -> Scratch {
             store.destroy(&ana(Some("c2"))).unwrap();
         }
     }
-    scratch
+    disk.copied()
+}
+
+/// What a folder holds, in a disk that flushes nothing: a true flush is most of what these tests would take.
+fn quick(folder: &Path) -> ForgetfulDisk {
+    ForgetfulDisk::over(folder, Fault::None)
 }
 
 fn file(byte: u8) -> String {
@@ -77,15 +84,20 @@ fn change_from(
 }
 
 fn opens(folder: &Path, byte: u8) -> Result<(), OpenFailure> {
-    let disk = ForgetfulDisk::over(&folder.join("storage"), Fault::None);
-    open_as(&folder.join("storage"), disk, byte, NEXT_YEAR).map(drop)
+    opens_on(&quick(folder), folder, byte)
+}
+
+fn opens_on(disk: &ForgetfulDisk, folder: &Path, byte: u8) -> Result<(), OpenFailure> {
+    open_as(&folder.join("storage"), disk.clone(), byte, NEXT_YEAR).map(drop)
 }
 
 /// Everything that was kept opens with this key, and what was destroyed stays so.
 fn everything_opens(folder: &Path, byte: u8, when: &str) {
-    let storage = folder.join("storage");
-    let disk = ForgetfulDisk::over(&storage, Fault::None);
-    let store = open_as(&storage, disk, byte, NEXT_YEAR);
+    everything_opens_on(&quick(folder), folder, byte, when);
+}
+
+fn everything_opens_on(disk: &ForgetfulDisk, folder: &Path, byte: u8, when: &str) {
+    let store = open_as(&folder.join("storage"), disk.clone(), byte, NEXT_YEAR);
     let store = store
         .unwrap_or_else(|failure| panic!("{when}: {failure:?}"))
         .directory;
@@ -101,18 +113,25 @@ fn everything_opens(folder: &Path, byte: u8, when: &str) {
 
 /// No file of a key opens with the one of before, whatever its name is.
 fn nothing_opens(folder: &Path, byte: u8, when: &str) {
-    for name in paths(&folder.join("storage/keys")) {
-        let object = fs::read(folder.join("storage/keys").join(&name)).unwrap();
+    nothing_opens_on(&quick(folder), folder, byte, when);
+}
+
+fn nothing_opens_on(disk: &ForgetfulDisk, folder: &Path, byte: u8, when: &str) {
+    let keys = folder.join("storage/keys");
+    for name in paths_on(disk, &keys) {
+        let object = disk.read(&keys.join(&name)).unwrap();
         for path in FIRST_LEVEL {
             assert!(!is_opened_by(&object, path, byte), "{when}: {name}");
         }
     }
-    assert_eq!(opens(folder, byte), Err(OpenFailure::Key), "{when}");
+    let refused = Err(OpenFailure::Key);
+    assert_eq!(opens_on(disk, folder, byte), refused, "{when}");
 }
 
 /// Whether the installation key opens the one that has this path.
-fn is_opened(storage: &Path, path: &str, byte: u8) -> bool {
-    is_opened_by(&fs::read(storage.join(path)).unwrap(), path, byte)
+fn is_opened(disk: &dyn Disk, folder: &Path, path: &str, byte: u8) -> bool {
+    let place = folder.join("storage").join(path);
+    is_opened_by(&disk.read(&place).unwrap(), path, byte)
 }
 
 fn is_opened_by(object: &[u8], path: &str, byte: u8) -> bool {
@@ -128,29 +147,26 @@ fn is_opened_by(object: &[u8], path: &str, byte: u8) -> bool {
 
 /// All the files that are not of the reserve, with what they hold.
 fn content_of(folder: &Path) -> BTreeMap<String, Vec<u8>> {
+    content_on(&SystemDisk, folder)
+}
+
+fn content_on(disk: &dyn Disk, folder: &Path) -> BTreeMap<String, Vec<u8>> {
     let storage = folder.join("storage");
-    let files = paths(&storage).into_iter();
+    let files = paths_on(disk, &storage).into_iter();
     let files = files.filter(|path| !path.starts_with("reserve/"));
     files
-        .map(|path| (path.clone(), fs::read(storage.join(path)).unwrap()))
+        .map(|path| (path.clone(), disk.read(&storage.join(path)).unwrap()))
         .collect()
 }
 
 /// The start does not go on with a change that is half done, whichever the key is.
-fn is_told_half_done(folder: &Path, when: &str) {
-    if folder.join("storage/changing").exists() {
-        for byte in [KEY, NEW] {
-            assert_eq!(
-                opens(folder, byte),
-                Err(OpenFailure::KeyHalfChanged),
-                "{when}"
-            );
-        }
+fn is_told_half_done(disk: &ForgetfulDisk, folder: &Path, when: &str) {
+    let opened = [KEY, NEW].map(|byte| opens_on(disk, folder, byte));
+    if disk.look(&folder.join("storage/changing")).is_ok() {
+        let half_done = Err(OpenFailure::KeyHalfChanged);
+        assert_eq!(opened, [half_done.clone(), half_done], "{when}");
     } else {
-        assert!(
-            opens(folder, KEY).is_ok() || opens(folder, NEW).is_ok(),
-            "{when}"
-        );
+        assert!(opened.contains(&Ok(())), "{when}");
     }
 }
 
@@ -199,23 +215,26 @@ fn sto_3_2_the_year_of_a_key_is_counted_from_its_birth_also_after_a_change() {
 #[test]
 fn fmt_5_4_a_change_that_was_cut_in_any_call_is_ended_by_the_same_one() {
     let mut half_done = 0;
+    let scratch = before();
+    let before = quick(scratch.path());
     for calls in 0.. {
-        let scratch = before();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+        let disk = before.after_a_cut(Left::Everything);
+        disk.put(Fault::Cut(calls));
         let ended = change(scratch.path(), disk.clone(), NEW).is_ok();
         for left in Left::ALL {
-            let found = disk.after_a_cut(scratch.path(), left);
+            let found = disk.after_a_cut(left);
             let when = format!("{calls} calls, {left:?}");
-            is_told_half_done(found.path(), &when);
-            half_done += usize::from(found.path().join("storage/changing").exists());
+            is_told_half_done(&found, scratch.path(), &when);
+            let changing = scratch.path().join("storage/changing");
+            half_done += usize::from(found.look(&changing).is_ok());
             if ended {
-                everything_opens(found.path(), NEW, &when);
+                everything_opens_on(&found, scratch.path(), NEW, &when);
             } else {
-                let quick = ForgetfulDisk::over(found.path(), Fault::None);
-                assert_eq!(change(found.path(), quick, NEW), Ok(()), "{when}");
+                let again = change(scratch.path(), found.clone(), NEW);
+                assert_eq!(again, Ok(()), "{when}");
             }
-            everything_opens(found.path(), NEW, &when);
-            nothing_opens(found.path(), KEY, &when);
+            everything_opens_on(&found, scratch.path(), NEW, &when);
+            nothing_opens_on(&found, scratch.path(), KEY, &when);
         }
         if ended {
             assert!(half_done > 20);
@@ -227,24 +246,26 @@ fn fmt_5_4_a_change_that_was_cut_in_any_call_is_ended_by_the_same_one() {
 /// The process is killed and what it left is seen and not on disk. The next one ends the change, or is cut too.
 #[test]
 fn fmt_5_4_a_change_that_goes_on_after_a_killed_process_believes_nothing_that_is_not_on_disk() {
+    let scratch = before();
+    let before = quick(scratch.path());
     for calls in 0.. {
         for again in 0.. {
-            let scratch = before();
-            let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
+            let disk = before.after_a_cut(Left::Everything);
+            disk.put(Fault::Cut(calls));
             if change(scratch.path(), disk.clone(), NEW).is_ok() {
                 return;
             }
             // The cuts of the second one are met in turns by those of the first.
             disk.put(Fault::Cut(again * 4 + calls % 4));
             let ended = change(scratch.path(), disk.clone(), NEW).is_ok();
-            let found = disk.after_a_cut(scratch.path(), Left::Nothing);
+            let found = disk.after_a_cut(Left::Nothing);
             let when = format!("{calls} calls and {again}");
-            is_told_half_done(found.path(), &when);
+            is_told_half_done(&found, scratch.path(), &when);
             if !ended {
-                let quick = ForgetfulDisk::over(found.path(), Fault::None);
-                assert_eq!(change(found.path(), quick, NEW), Ok(()), "{when}");
+                let again = change(scratch.path(), found.clone(), NEW);
+                assert_eq!(again, Ok(()), "{when}");
             }
-            everything_opens(found.path(), NEW, &when);
+            everything_opens_on(&found, scratch.path(), NEW, &when);
             if ended {
                 break;
             }
@@ -255,9 +276,11 @@ fn fmt_5_4_a_change_that_goes_on_after_a_killed_process_believes_nothing_that_is
 /// Neither a call that only reads nor one that writes. What was said that ended, ended.
 #[test]
 fn eng_1_4_a_change_whose_disk_fails_once_is_ended_by_the_same_one() {
+    let scratch = before();
+    let before = quick(scratch.path());
     for calls in 0.. {
-        let scratch = before();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::AnyOnce(calls));
+        let disk = before.after_a_cut(Left::Everything);
+        disk.put(Fault::AnyOnce(calls));
         let answer = change(scratch.path(), disk.clone(), NEW);
         let when = format!("{calls} calls: {answer:?}");
         assert!(
@@ -270,11 +293,11 @@ fn eng_1_4_a_change_whose_disk_fails_once_is_ended_by_the_same_one() {
         let has_failed = disk.failed();
         disk.put(Fault::None);
         if answer.is_err() {
-            is_told_half_done(scratch.path(), &when);
-            assert_eq!(change(scratch.path(), disk, NEW), Ok(()), "{when}");
+            is_told_half_done(&disk, scratch.path(), &when);
+            assert_eq!(change(scratch.path(), disk.clone(), NEW), Ok(()), "{when}");
         }
-        everything_opens(scratch.path(), NEW, &when);
-        nothing_opens(scratch.path(), KEY, &when);
+        everything_opens_on(&disk, scratch.path(), NEW, &when);
+        nothing_opens_on(&disk, scratch.path(), KEY, &when);
         if !has_failed {
             return;
         }
@@ -284,11 +307,13 @@ fn eng_1_4_a_change_whose_disk_fails_once_is_ended_by_the_same_one() {
 #[test]
 fn fmt_5_4_a_full_disk_is_told_as_such_and_the_same_change_goes_on() {
     let scratch = before();
+    let disk = quick(scratch.path());
     let mut told = 0;
     for calls in 0.. {
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::StorageFull));
-        let answer = change(scratch.path(), disk, NEW);
-        let left = paths(scratch.path());
+        disk.put(Fault::Once(calls, ErrorKind::StorageFull));
+        let answer = change(scratch.path(), disk.clone(), NEW);
+        disk.put(Fault::None);
+        let left = paths_on(&disk, scratch.path());
         assert!(!left.iter().any(|path| path.contains(".tmp-")), "{left:?}");
         match answer {
             Ok(()) => break,
@@ -298,7 +323,7 @@ fn fmt_5_4_a_full_disk_is_told_as_such_and_the_same_change_goes_on() {
         }
     }
     assert!(told > 10);
-    everything_opens(scratch.path(), NEW, "after a full disk");
+    everything_opens_on(&disk, scratch.path(), NEW, "after a full disk");
 }
 
 /// Without it, a cut would leave a storage that nobody opens.
@@ -309,18 +334,22 @@ fn fmt_5_4_the_file_of_the_new_key_is_on_disk_before_any_key_changes() {
     fs::remove_file(&new).unwrap();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
     drop(disk.create(&new, file(NEW).as_bytes()).unwrap());
-    let lost = disk.after_a_cut(scratch.path(), Left::Nothing);
-    assert!(!lost.path().join("new.key").exists());
+    let lost = disk.after_a_cut(Left::Nothing);
+    assert!(lost.look(&new).is_err());
     assert_eq!(change(scratch.path(), disk.clone(), NEW), Ok(()));
-    let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-    let kept = fs::read_to_string(found.path().join("new.key")).unwrap();
-    assert_eq!(kept, file(NEW));
+    let found = disk.after_a_cut(Left::Nothing);
+    let kept = found.read(&new).unwrap();
+    assert_eq!(kept, file(NEW).as_bytes());
     // One that cannot be flushed changes nothing.
     let scratch = before();
     let earlier = content_of(scratch.path());
     let disk = ForgetfulDisk::over(scratch.path(), Fault::Denied("new.key"));
-    assert_eq!(change(scratch.path(), disk, NEW), Err(ChangeFailure::File));
-    assert_eq!(content_of(scratch.path()), earlier);
+    assert_eq!(
+        change(scratch.path(), disk.clone(), NEW),
+        Err(ChangeFailure::File)
+    );
+    disk.put(Fault::None);
+    assert_eq!(content_on(&disk, scratch.path()), earlier);
 }
 
 /// In the line of what wraps it, and in the rest.
@@ -418,15 +447,15 @@ fn fmt_5_4_with_another_key_in_storage_key_nothing_is_touched() {
 
 /// A change that is cut with some keys changed.
 fn half_done() -> Scratch {
+    let scratch = before();
     let cut_after = |calls| {
-        let scratch = before();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
-        change(scratch.path(), disk, NEW).unwrap_err();
-        let storage = scratch.path().join("storage");
+        change(scratch.path(), disk.clone(), NEW).unwrap_err();
+        disk.put(Fault::None);
         let changed = FIRST_LEVEL
             .iter()
-            .filter(|path| is_opened(&storage, path, NEW));
-        (changed.count() == 2).then_some(scratch)
+            .filter(|path| is_opened(&disk, scratch.path(), path, NEW));
+        (changed.count() == 2).then(|| disk.copied())
     };
     (0..).find_map(cut_after).unwrap()
 }
@@ -457,19 +486,13 @@ fn fmt_5_4_a_change_half_done_admits_only_the_same_new_key() {
     everything_opens(scratch.path(), NEW, "ended");
 }
 
-fn copy(from: &Path, to: &Path) {
-    for path in paths(from) {
-        let place = to.join(&path);
-        fs::create_dir_all(place.parent().unwrap()).unwrap();
-        fs::copy(from.join(&path), place).unwrap();
-    }
-}
-
 /// Every byte of `changing`, and anything else in its place: each key opens with one of the two, so the change ends.
 #[test]
 fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
-    let half_done = half_done();
-    let whole = fs::read(half_done.path().join("storage/changing")).unwrap();
+    let scratch = half_done();
+    let half_done = quick(scratch.path());
+    let changing = scratch.path().join("storage/changing");
+    let whole = half_done.read(&changing).unwrap();
     assert_eq!(whole.len(), 130);
     let mut contents: Vec<Vec<u8>> = (0..whole.len())
         .map(|at| {
@@ -480,12 +503,11 @@ fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
         .collect();
     contents.extend([Vec::new(), b"of somebody".to_vec(), vec![b'a'; 5000]]);
     for content in contents {
-        let scratch = Scratch::new();
-        copy(half_done.path(), scratch.path());
-        fs::write(scratch.path().join("storage/changing"), content).unwrap();
-        assert_eq!(change(scratch.path(), SystemDisk, NEW), Ok(()));
-        assert!(!scratch.path().join("storage/changing").exists());
-        everything_opens(scratch.path(), NEW, "ended");
+        let disk = half_done.after_a_cut(Left::Everything);
+        disk.write(&changing, content);
+        assert_eq!(change(scratch.path(), disk.clone(), NEW), Ok(()));
+        assert!(disk.look(&changing).is_err());
+        everything_opens_on(&disk, scratch.path(), NEW, "ended");
     }
 }
 
@@ -527,22 +549,23 @@ fn fmt_5_4_a_sound_key_that_does_not_open_counts_as_damaged_if_the_others_do() {
     let scratch = with_a_key_of_before();
     let person = "keys/ana/person-1798020000";
     let earlier = content_of(scratch.path());
-    let to_another =
-        |damage, disk: ForgetfulDisk| change_from(scratch.path(), disk, [NEW, ANOTHER], damage);
-    let disk = || ForgetfulDisk::over(scratch.path(), Fault::None);
+    let disk = quick(scratch.path());
+    let to_another = |damage| change_from(scratch.path(), disk.clone(), [NEW, ANOTHER], damage);
     let expected = Err(ChangeFailure::Damaged(vec![path(person)]));
-    assert_eq!(to_another(Damage::Stops, disk()), expected);
-    assert!(content_of(scratch.path()) == earlier);
+    assert_eq!(to_another(Damage::Stops), expected);
+    assert!(content_on(&disk, scratch.path()) == earlier);
     // A change that began with the option and was cut ends with it, and without it is told as what it is.
     let cut = |calls: usize| {
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
-        to_another(Damage::Stays, disk).unwrap_err();
-        scratch.path().join("storage/changing").exists()
+        disk.put(Fault::Cut(calls));
+        to_another(Damage::Stays).unwrap_err();
+        disk.put(Fault::None);
+        let changing = scratch.path().join("storage/changing");
+        disk.look(&changing).is_ok()
     };
     assert!((0..).any(cut));
     let half_done = Err(ChangeFailure::Storage(OpenFailure::KeyHalfChanged));
-    assert_eq!(to_another(Damage::Stops, disk()), half_done);
-    let another = change_from(scratch.path(), disk(), [NEW, KEY], Damage::Stays);
+    assert_eq!(to_another(Damage::Stops), half_done);
+    let another = change_from(scratch.path(), disk.clone(), [NEW, KEY], Damage::Stays);
     assert_eq!(another, Ok(()), "every key opens with one of these two");
     let scratch = with_a_key_of_before();
     let earlier = content_of(scratch.path());
@@ -557,18 +580,18 @@ fn fmt_5_4_a_sound_key_that_does_not_open_counts_as_damaged_if_the_others_do() {
 /// would close what they closed.
 #[test]
 fn fmt_5_4_whoever_puts_the_new_key_too_early_is_told_that_the_change_is_half_done() {
-    let changed = |scratch: &Scratch| {
-        let storage = scratch.path().join("storage");
+    let before = before();
+    let changed = |disk: &ForgetfulDisk| {
         let keys = FIRST_LEVEL
             .iter()
-            .filter(|key| is_opened(&storage, key, NEW));
+            .filter(|key| is_opened(disk, before.path(), key, NEW));
         keys.count()
     };
     let cut_after = |calls| {
-        let scratch = before();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
-        change(scratch.path(), disk, NEW).unwrap_err();
-        (changed(&scratch) == 3).then_some(scratch)
+        let disk = ForgetfulDisk::over(before.path(), Fault::Cut(calls));
+        change(before.path(), disk.clone(), NEW).unwrap_err();
+        disk.put(Fault::None);
+        (changed(&disk) == 3).then(|| disk.copied())
     };
     let scratch = (0..).find_map(cut_after).unwrap();
     let earlier = content_of(scratch.path());
@@ -607,24 +630,22 @@ fn fmt_5_4_the_file_of_the_new_key_is_on_disk_also_through_links() {
     symlink(&place, second.join("link.key")).unwrap();
     symlink("second/link.key", &new).unwrap();
     assert_eq!(change(scratch.path(), disk.clone(), NEW), Ok(()));
-    let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-    let kept = fs::read_to_string(found.path().join("real/kept.key")).unwrap();
-    assert_eq!(kept, file(NEW));
+    let found = disk.after_a_cut(Left::Nothing);
+    assert_eq!(found.read(&place).unwrap(), file(NEW).as_bytes());
     // Whatever the disk does not say of the links is not taken for their end.
     for looks in 0.. {
         // What a cut would bring back, if the new one is not on disk.
-        fs::write(&place, "").unwrap();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
-        fs::remove_file(&place).unwrap();
+        let disk = found.after_a_cut(Left::Nothing);
+        disk.write(&place, "");
+        disk.remove(&place).unwrap();
         drop(disk.create(&place, file(NEW).as_bytes()).unwrap());
         disk.put(Fault::BlindOnce(looks));
         let is_changed = change(scratch.path(), disk.clone(), NEW).is_ok();
-        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-        let kept = fs::read_to_string(found.path().join("real/kept.key"));
-        assert!(
-            !is_changed || kept.is_ok_and(|kept| kept == file(NEW)),
-            "{looks}"
-        );
+        let found = disk.after_a_cut(Left::Nothing);
+        let is_kept = found
+            .read(&place)
+            .is_ok_and(|kept| kept == file(NEW).as_bytes());
+        assert!(!is_changed || is_kept, "{looks}");
         if !disk.failed() {
             break;
         }
@@ -666,12 +687,12 @@ fn fmt_5_4_another_change_is_admitted_while_every_key_opens_with_the_one_of_befo
     let calls = (0..).find(|calls| {
         disk.put(Fault::Cut(*calls));
         change(scratch.path(), disk.clone(), NEW).unwrap_err();
-        fs::read(&changing).unwrap() == mark(NEW).as_bytes()
+        disk.put(Fault::None);
+        disk.read(&changing).unwrap() == mark(NEW).as_bytes()
     });
     assert!(calls.is_some());
-    disk.put(Fault::None);
-    assert_eq!(change(scratch.path(), disk, NEW), Ok(()));
-    everything_opens(scratch.path(), NEW, "the second one");
+    assert_eq!(change(scratch.path(), disk.clone(), NEW), Ok(()));
+    everything_opens_on(&disk, scratch.path(), NEW, "the second one");
 }
 
 /// It is what the administrator does if they do not know whether it ended.
@@ -722,8 +743,9 @@ fn sto_4_6_a_later_version_that_writes_before_the_lock_stops_the_change() {
     let scratch = before();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::NewerAtLock);
     let newer = Err(ChangeFailure::Storage(OpenFailure::Newer));
-    assert_eq!(change(scratch.path(), disk, NEW), newer);
-    assert!(!scratch.path().join("storage/changing").exists());
+    assert_eq!(change(scratch.path(), disk.clone(), NEW), newer);
+    let changing = scratch.path().join("storage/changing");
+    assert!(disk.look(&changing).is_err());
 }
 
 /// What a killed process left, which may be another name of a key of before.

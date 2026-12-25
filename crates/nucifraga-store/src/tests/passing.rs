@@ -6,7 +6,7 @@ use nucifraga_ports::{Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
-    Chance, Scratch, Stored, append, clock, open, open_on, opened, said, stream, written,
+    Chance, Scratch, Stored, append, clock, open_on, opened, said, stream, written,
 };
 use crate::Directory;
 
@@ -37,14 +37,15 @@ const OPERATIONS: [(&str, Operation); 5] = [
     }),
 ];
 
-fn storage() -> Scratch {
+fn storage() -> (Scratch, ForgetfulDisk) {
     let scratch = Scratch::new();
-    let directory = open(scratch.path()).unwrap();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let directory = open_on(scratch.path(), disk.clone()).unwrap();
     written(&directory, "m1", 0, &EVENTS[..1]);
     written(&directory, "m1", 1, &EVENTS[1..]);
     directory.keep(&stream("m1"), Room::Common, BLOB).unwrap();
     drop(directory);
-    scratch
+    (scratch, disk)
 }
 
 fn is_damage(failure: &StoreFailure) -> bool {
@@ -55,8 +56,7 @@ fn is_damage(failure: &StoreFailure) -> bool {
 fn sto_4_13_after_one_failure_in_any_call_the_next_operation_works() {
     for (name, operation) in OPERATIONS {
         for calls in 0.. {
-            let scratch = storage();
-            let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+            let (scratch, disk) = storage();
             let directory = open_on(scratch.path(), disk.clone()).unwrap();
             disk.put(Fault::AnyOnce(calls));
             let when = format!("{name}, {calls} calls");
@@ -78,10 +78,10 @@ fn sto_4_13_after_one_failure_in_any_call_the_next_operation_works() {
 #[test]
 fn sto_4_13_after_one_failure_in_any_call_of_the_start_everything_works() {
     for calls in 0.. {
-        let scratch = storage();
+        let (scratch, disk) = storage();
         let folder = scratch.path().join("streams/mission/m1");
-        std::fs::write(folder.join(".tmp-1"), "").unwrap();
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::AnyOnce(calls));
+        disk.write(&folder.join(".tmp-1"), "");
+        disk.put(Fault::AnyOnce(calls));
         let opened = opened(scratch.path(), disk.clone(), Chance, clock());
         let has_failed = disk.failed();
         disk.put(Fault::None);

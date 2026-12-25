@@ -1,0 +1,123 @@
+//! The disk of the tests does what the true one does (TST-1.1): the same calls, made at random, over both.
+
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
+
+use super::{Fault, ForgetfulDisk, chance};
+use crate::tests::invented::Scratch;
+use crate::{Disk, SystemDisk, Thing};
+
+/// Where things are made, one inside another. The first one is always there.
+const PLACES: [&str; 10] = [
+    "", "a", "b", "c", "a/a", "a/b", "b/a", "b/b", "a/a/a", "a/a/b",
+];
+const RUNS: u64 = 50;
+const CALLS: u64 = 100;
+
+/// What a call answers. Each system says in its own way why it refuses, but for what the storage asks: that nothing has this
+/// name, or that something has it.
+type Answer = Result<String, Option<ErrorKind>>;
+
+fn told<T: std::fmt::Debug>(answer: io::Result<T>) -> Answer {
+    let kind = |refused: io::Error| {
+        let is_asked = [ErrorKind::NotFound, ErrorKind::AlreadyExists].contains(&refused.kind());
+        is_asked.then_some(refused.kind())
+    };
+    answer.map(|it| format!("{it:?}")).map_err(kind)
+}
+
+fn length(disk: &dyn Disk, path: &Path) -> io::Result<Option<u64>> {
+    disk.look(path).map(|thing| match thing {
+        Thing::File { length, .. } => Some(length),
+        Thing::Folder | Thing::Strange => None,
+    })
+}
+
+/// Without the `/` that joining nothing leaves at the end.
+fn at(scratch: &Scratch, place: &str) -> PathBuf {
+    scratch.path().join(place).components().collect()
+}
+
+const KINDS: usize = 14;
+const REMOVE_FOLDER: usize = 9;
+
+/// Makes a call of one kind over what is in `from` and in `to`. What it writes, nobody else does.
+fn call(disk: &dyn Disk, (kind, number): (usize, u64), [from, to]: [&Path; 2]) -> Answer {
+    let content = number.to_string();
+    let create = || disk.create(to, content.as_bytes());
+    match kind {
+        0 | 1 => told(create().and_then(|file| disk.flush(file))),
+        2 => told(create().map(drop)),
+        3 => told(disk.flush_file(to)),
+        4 => told(disk.link(from, to)),
+        5 => told(disk.replace(from, to)),
+        6 => told(disk.remove(to)),
+        7 | 8 => told(disk.make_folder(to)),
+        REMOVE_FOLDER => told(disk.remove_folder(to)),
+        10 => told(disk.flush_folder(to)),
+        11 => told(disk.names(to)),
+        12 => told(disk.read(to)),
+        _ => told(disk.target(to)).and_then(|_| told(length(disk, to))),
+    }
+}
+
+/// Whether the storage never asks it, and each system does it in its own way: to go through a file as if it were a folder,
+/// to give another name to a folder, or to a file the one that it already has.
+fn is_never_asked(disk: &dyn Disk, [from, to]: [&Path; 2]) -> bool {
+    let is_file = |path: &Path| matches!(disk.look(path), Ok(Thing::File { .. }));
+    let is_through_a_file = |path: &Path| path.ancestors().skip(1).any(is_file);
+    // Each file has its own content.
+    let is_the_same = disk
+        .read(from)
+        .is_ok_and(|one| Some(one) == disk.read(to).ok());
+    is_through_a_file(from)
+        || is_through_a_file(to)
+        || matches!(disk.look(from), Ok(Thing::Folder))
+        || is_the_same
+}
+
+/// Nothing, a folder, or a file with its length and what it holds.
+type Holds = Option<(Option<u64>, Option<Vec<u8>>)>;
+
+/// What there is in each place.
+fn whole(disk: &dyn Disk, scratch: &Scratch) -> Vec<Holds> {
+    let paths = PLACES.map(|place| at(scratch, place));
+    let look = |path: &PathBuf| Some((length(disk, path).ok()?, disk.read(path).ok()));
+    paths.iter().map(look).collect()
+}
+
+#[test]
+fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
+    let mut refused = 0;
+    for run in 0..RUNS {
+        let [true_one, other] = [Scratch::new(), Scratch::new()];
+        let disk = ForgetfulDisk::over(other.path(), Fault::None);
+        for number in run * CALLS..(run + 1) * CALLS {
+            let any = |choice: u64, of: usize| {
+                let chance = chance(number * 3 + choice, Path::new(""));
+                usize::try_from(chance % of as u64).unwrap()
+            };
+            let places = [0, 1].map(|choice| PLACES[any(choice, PLACES.len())]);
+            let [from, to] = places.map(|place| at(&true_one, place));
+            let kind = any(2, KINDS);
+            // Nobody takes away the folder where everything is.
+            let is_whole = kind == REMOVE_FOLDER && places[1].is_empty();
+            if is_whole || is_never_asked(&SystemDisk, [&from, &to]) {
+                continue;
+            }
+            let expected = call(&SystemDisk, (kind, number), [&from, &to]);
+            let [from, to] = places.map(|place| at(&other, place));
+            let answer = call(&disk, (kind, number), [&from, &to]);
+            assert_eq!(answer, expected, "{number}: {kind} of {places:?}");
+            refused += usize::from(expected.is_err());
+        }
+        assert_eq!(whole(&disk, &other), whole(&SystemDisk, &true_one), "{run}");
+        // What is taken from memory to the true disk is the same too.
+        assert_eq!(
+            whole(&SystemDisk, &disk.copied()),
+            whole(&SystemDisk, &true_one)
+        );
+    }
+    let calls = usize::try_from(RUNS * CALLS).unwrap();
+    assert!((calls / 5..calls * 4 / 5).contains(&refused), "{refused}");
+}
