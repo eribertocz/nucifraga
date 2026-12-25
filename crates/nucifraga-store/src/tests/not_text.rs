@@ -25,6 +25,12 @@ fn not_text(start: &str) -> OsString {
     name
 }
 
+/// How it is shown (TXT-1.5).
+#[cfg(unix)]
+const SHOWN: &str = "%FF";
+#[cfg(windows)]
+const SHOWN: &str = "%ED%A0%80";
+
 impl Place {
     /// Somebody else leaves something with such a name in a folder, and gives where it is.
     fn leave(&self, folder: &str, start: &str) -> PathBuf {
@@ -42,12 +48,9 @@ impl Place {
 #[test]
 fn sto_4_2_in_a_backup_it_is_one_file_more_and_is_named() {
     for (folder, path) in [
-        ("backup", "\u{fffd}"),
-        ("backup/keys/_", "keys/_/\u{fffd}"),
-        (
-            "backup/streams/conversation/c1",
-            "streams/conversation/c1/\u{fffd}",
-        ),
+        ("backup", ""),
+        ("backup/keys/_", "keys/_/"),
+        ("backup/streams/conversation/c1", "streams/conversation/c1/"),
     ] {
         let place = gone_on();
         let before = place.state("storage");
@@ -55,7 +58,7 @@ fn sto_4_2_in_a_backup_it_is_one_file_more_and_is_named() {
         let Err(VerifyFailure::Damaged(paths)) = place.verify("backup") else {
             panic!("{folder}");
         };
-        assert_eq!(texts(&paths), [path]);
+        assert_eq!(texts(&paths), [format!("{path}{SHOWN}")]);
         let refused = RestoreFailure::Backup(VerifyFailure::Damaged(paths));
         assert_eq!(place.restore(Kept::Prevents), Err(refused));
         assert!(place.state("storage") == before);
@@ -76,7 +79,7 @@ fn sto_4_2_what_is_in_a_folder_with_such_a_name_is_named_too() {
     let Err(VerifyFailure::Damaged(paths)) = place.verify("backup") else {
         panic!();
     };
-    assert_eq!(texts(&paths), ["\u{fffd}/a"]);
+    assert_eq!(texts(&paths), [format!("{SHOWN}/a")]);
 }
 
 #[test]
@@ -132,18 +135,20 @@ fn sto_4_11_a_restore_ends_although_it_is_in_what_is_deleted() {
     }
 }
 
-/// In the first level it is of no state: it stays where it is.
+/// In the first level it goes and comes back like any other thing of what there was.
 #[test]
-fn sto_4_11_in_the_first_level_it_is_left_where_it_is() {
+fn sto_4_10_in_the_first_level_it_goes_and_comes_back() {
     let place = gone_on();
     let path = place.leave("storage", "");
-    for _ in 0..2 {
-        assert!(place.restore(Kept::Stays).is_ok());
-        assert!(matches!(place.disk.look(&path), Ok(Thing::File { .. })));
-        drop(place.open_at(NEXT_YEAR));
-    }
+    let replaced = place.at("storage/replaced").join(not_text(""));
+    let is_there = |path: &PathBuf| matches!(place.disk.look(path), Ok(Thing::File { .. }));
+    assert!(place.restore(Kept::Prevents).is_ok());
+    assert!(is_there(&replaced) && !is_there(&path));
+    assert!(place.restore(Kept::Stays).is_ok());
+    assert!(is_there(&replaced));
     assert!(place.undo().is_ok());
-    assert!(matches!(place.disk.look(&path), Ok(Thing::File { .. })));
+    assert!(is_there(&path) && !place.has("storage/replaced"));
+    drop(place.open_at(NEXT_YEAR));
 }
 
 /// What was never whole goes at the start, and so does what is not of the reserve.

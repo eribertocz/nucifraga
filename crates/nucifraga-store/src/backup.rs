@@ -2,8 +2,7 @@
 //! STO-4.12, STO-4.15).
 
 use std::collections::BTreeSet;
-use std::io::{self, ErrorKind};
-use std::path::PathBuf;
+use std::io;
 
 use nucifraga_contracts::{Shape, UtcInstant};
 use nucifraga_ports::{StoreFailure, StoredPath, StreamName};
@@ -18,84 +17,12 @@ use crate::index::{Contents, ItsPath};
 use crate::layout::{self, CHANGING, COPYING, FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION};
 use crate::lock::Lock;
 use crate::objects::{self, Held, Look, Object, Weight};
-use crate::refusal::{is_full, is_strange, refused, unavailable};
+use crate::of_nobody::of_nobody;
+use crate::orders::{BackupFailure, BackupOrder, Made, Unfit};
+use crate::refusal::{is_strange, refused, unavailable};
+use crate::shown_path::shown_path;
 use crate::summed::line;
 use crate::{Damage, OpenFailure, Outside, half_done};
-
-/// What is copied, and where.
-pub struct BackupOrder<'a> {
-    /// Where the storage is.
-    pub storage: PathBuf,
-    /// The key with which it was written.
-    pub key: &'a InstallationKey,
-    /// An empty folder, or one that does not exist and is made.
-    pub destination: PathBuf,
-    /// What is done with what is damaged.
-    pub damage: Damage,
-}
-
-/// A backup that is complete.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Made {
-    /// How many bytes it has.
-    pub size: u64,
-    /// How many things of it were damaged.
-    pub damaged: usize,
-}
-
-/// Why there is no backup. What had been written of it was deleted, unless `Left` says something else.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum BackupFailure {
-    /// The storage does not let itself be copied.
-    Storage(OpenFailure),
-    /// These cannot be copied, and the backup would not be a faithful copy.
-    Unfit(Vec<Unfit>),
-    /// The destination has something.
-    NotEmpty,
-    /// There is no room in the destination.
-    Full,
-    /// The destination is not written.
-    Destination,
-    /// It was not made for this reason, and what had been written could not be deleted whole.
-    Left(Box<BackupFailure>),
-}
-
-/// Something that cannot be copied as it should be.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum Unfit {
-    /// It is damaged, and without it no backup serves.
-    Essential(StoredPath),
-    /// It is damaged.
-    Damaged(StoredPath),
-    /// The disk does not give it, which may pass.
-    Refused(StoredPath),
-}
-
-impl From<OpenFailure> for BackupFailure {
-    fn from(failure: OpenFailure) -> Self {
-        Self::Storage(failure)
-    }
-}
-
-impl From<StoreFailure> for BackupFailure {
-    fn from(failure: StoreFailure) -> Self {
-        match failure {
-            StoreFailure::Refused(path) => Self::Unfit(vec![Unfit::Refused(path)]),
-            failure => Self::Storage(failure.into()),
-        }
-    }
-}
-
-/// The failure of whoever writes in the destination.
-impl From<io::Error> for BackupFailure {
-    fn from(failure: io::Error) -> Self {
-        if is_full(&failure) {
-            Self::Full
-        } else {
-            Self::Destination
-        }
-    }
-}
 
 /// Copies a storage, which may be in use.
 ///
@@ -115,8 +42,8 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
     let _shared = Lock::share(&files, COPYING)?;
     admits_a_copy(&files)?;
     match begin::check_essential_keys(&files, order.key) {
-        // It is told later, with the rest.
-        Ok(()) | Err(OpenFailure::Damaged(_)) => {}
+        // It is told later, with the rest and by its path.
+        Ok(()) | Err(OpenFailure::Damaged(_) | OpenFailure::Unavailable) => {}
         closed => closed?,
     }
     let at = outside.clock.now();
@@ -130,37 +57,38 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
     };
     let made = backing.whole(&files, order.key, &at);
     made.map_err(|reason| {
-        let undone = backing.copy.undo();
-        let removed = undone.and_then(|()| {
-            if !is_made {
-                return Ok(());
-            }
-            match destination.disk.remove_folder(&destination.storage) {
-                // Somebody else has written there meanwhile, and that is not ours.
-                Err(full) if full.kind() == ErrorKind::DirectoryNotEmpty => Ok(()),
-                removed => removed,
-            }
-        });
-        told_with(reason, &removed)
+        let left = backing.copy.undo();
+        if is_made {
+            // It stays if something is left, also of somebody else who has written there meanwhile. An empty one harms nobody.
+            let removed = destination.disk.remove_folder(&destination.storage);
+            removed.unwrap_or_default();
+        }
+        if left.is_empty() {
+            return reason;
+        }
+        let files = left.iter().filter_map(|path| shown_path(path));
+        BackupFailure::Left {
+            reason: Box::new(reason),
+            files: files.collect(),
+        }
     })
 }
 
-/// The reason, and whether what had been written could not be deleted.
-fn told_with(reason: BackupFailure, removed: &io::Result<()>) -> BackupFailure {
-    match removed {
-        Ok(()) => reason,
-        Err(_) => BackupFailure::Left(Box::new(reason)),
-    }
-}
-
 /// Whether nothing was left half done in the storage (STO-4.11, FMT-5.4).
-fn admits_a_copy(files: &Files) -> Result<(), OpenFailure> {
-    if half_done::is_cut(files)? {
-        return Err(OpenFailure::RestoreHalfDone);
+fn admits_a_copy(files: &Files) -> Result<(), BackupFailure> {
+    if half_done::is_cut(files).map_err(unavailable)? {
+        return Err(OpenFailure::RestoreHalfDone.into());
     }
-    is_ours(files)?;
-    match found(files.disk.look(&files.at(CHANGING)))? {
-        Some(_) => Err(OpenFailure::KeyHalfChanged),
+    is_ours(files).map_err(|failure| match failure {
+        // It is there, and it is only this that the disk does not give.
+        OpenFailure::Unavailable if files.is_there().is_ok() => StoredPath::ours(FORMAT)
+            .map_or(OpenFailure::Unavailable.into(), |path| {
+                BackupFailure::Unfit(vec![Unfit::RefusedEssential(path)])
+            }),
+        failure => failure.into(),
+    })?;
+    match found(files.disk.look(&files.at(CHANGING))).map_err(unavailable)? {
+        Some(_) => Err(OpenFailure::KeyHalfChanged.into()),
         None => Ok(()),
     }
 }
@@ -171,17 +99,13 @@ fn make_destination(destination: &Files) -> Result<bool, BackupFailure> {
     if is_there && !is_empty(destination)? {
         return Err(BackupFailure::NotEmpty);
     }
-    begin::make(destination).map_err(|reason| {
-        let removed = if is_there {
-            Ok(())
-        } else {
-            match found(destination.disk.look(&destination.storage)) {
-                Ok(None) => Ok(()),
-                _ => destination.disk.remove_folder(&destination.storage),
-            }
-        };
-        told_with(reason.into(), &removed)
-    })?;
+    let made = begin::make(destination);
+    if made.is_err() && !is_there {
+        // The reason goes first. It may not have been made.
+        let removed = destination.disk.remove_folder(&destination.storage);
+        removed.unwrap_or_default();
+    }
+    made?;
     Ok(!is_there)
 }
 
@@ -235,7 +159,11 @@ impl Backing {
                 left_out.insert(stream.clone());
             }
         }
-        self.end(at, &left_out)
+        let made = self.end(at, &left_out)?;
+        Ok(Made {
+            not_copied: of_nobody(files),
+            ..made
+        })
     }
 
     /// If something is wrong it is looked at again from its beginning: the stream may have been deleted and have begun again
@@ -267,6 +195,7 @@ impl Backing {
                 }
                 return Ok(self.copy.put(path, content)?);
             }
+            Held::Refused if weight == Weight::Everything => Unfit::RefusedEssential,
             Held::Refused => Unfit::Refused,
             _ if weight == Weight::Everything => Unfit::Essential,
             _ => Unfit::Damaged,
@@ -317,7 +246,7 @@ impl Backing {
             left_out,
         };
         let index = index.document();
-        let index = index.map_err(|_| StoreFailure::Unavailable)?;
+        let index = index.ok_or(StoreFailure::Unavailable)?;
         let damaged = index.damaged.items().len();
         let index = index.to_json().canonical();
         let hash = line(&index);
@@ -328,7 +257,11 @@ impl Backing {
             [index.len(), hash.len()].map(|length| length.try_into().unwrap_or(u64::MAX));
         let sizes = written.map(|file| file.size.get().unsigned_abs());
         let size = sizes.chain(of_index).fold(0, u64::saturating_add);
-        Ok(Made { size, damaged })
+        Ok(Made {
+            size,
+            damaged,
+            not_copied: Vec::new(),
+        })
     }
 
     /// The same as `is_over`. If the storage does not say it, that is told, unless the same is already told of something in it:
@@ -342,7 +275,10 @@ impl Backing {
                 files.is_there().map_err(unavailable)?;
                 return Ok(false);
             }
-            Err(refused(&layout::stream(stream))(failure).into())
+            Err(match refused(&layout::stream(stream))(failure) {
+                StoreFailure::Refused(path) => BackupFailure::Unfit(vec![Unfit::Refused(path)]),
+                failure => failure.into(),
+            })
         })
     }
 

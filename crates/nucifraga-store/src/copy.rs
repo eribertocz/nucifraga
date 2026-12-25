@@ -125,34 +125,25 @@ impl Copy {
         self.files.disk.flush_folder(&self.files.at(STORAGE))
     }
 
-    /// Takes away all that it wrote, and nothing else: all that it can, before telling what it could not.
-    ///
-    /// # Errors
-    ///
-    /// The disk refuses to take away something.
-    pub(crate) fn undo(self) -> io::Result<()> {
+    /// Takes away all that it wrote, and nothing else. It gives the files that the disk does not let go.
+    pub(crate) fn undo(self) -> Vec<String> {
         let Self {
             files,
             written,
             folders,
             last,
         } = self;
-        let mut removed = Ok(());
-        for path in written
-            .into_keys()
-            .chain(last.into_iter().map(str::to_owned))
-        {
-            // One may not have come to be there.
-            let path = files.at(&path);
-            removed = removed.and(match found(files.disk.look(&path)) {
-                Ok(None) => Ok(()),
-                _ => files.disk.remove(&path),
-            });
-        }
-        // First those that are inside others.
+        let mut left: Vec<String> = written.into_keys().collect();
+        left.extend(last.into_iter().map(str::to_owned));
+        left.retain(|path| {
+            let path = files.at(path);
+            files.disk.remove(&path).is_err() && !matches!(found(files.disk.look(&path)), Ok(None))
+        });
+        // First those that are inside others. One stays if something is left in it, and an empty one harms nobody.
         for folder in folders.iter().rev() {
-            removed = removed.and(files.disk.remove_folder(&files.at(folder)));
+            let removed = files.disk.remove_folder(&files.at(folder));
+            removed.unwrap_or_default();
         }
-        removed
+        left
     }
 }

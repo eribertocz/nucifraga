@@ -5,14 +5,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nucifraga_contracts::types::backup_1::{Backup, BackupFile};
-use nucifraga_contracts::{Hash, Json, Shape, UtcInstant};
-use nucifraga_ports::{StoreFailure, StoredPath};
+use nucifraga_contracts::{Hash, Json, Shape};
+use nucifraga_ports::StoredPath;
 
 use crate::begin::{self, InstallationId};
 use crate::disk::Thing;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::layout::{FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION, OF_THE_SYSTEM};
 use crate::objects::{self, Held, Look, Object, Weight};
+use crate::orders::{Verified, VerifyFailure};
 use crate::refusal::is_strange;
 use crate::shown_path::{shown_name, shown_path};
 use crate::summed::line;
@@ -20,38 +21,6 @@ use crate::{Disk, OpenFailure, SystemRandomness};
 
 /// `backup.sha256` has 64 digits and a line feed.
 const BYTES_OF_HASH: usize = 65;
-
-/// A backup that serves.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Verified {
-    /// When it was begun.
-    pub at: UtcInstant,
-    /// What was already damaged when it was made.
-    pub damaged: Vec<StoredPath>,
-}
-
-/// Why a backup does not serve.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum VerifyFailure {
-    /// It is no folder that can be read.
-    NoFolder,
-    /// A later version made it.
-    Newer,
-    /// The disk does not give something of it, which may pass.
-    Unavailable,
-    /// These are missing, are not what they were, or were not there.
-    Damaged(Vec<StoredPath>),
-}
-
-impl From<StoreFailure> for VerifyFailure {
-    fn from(failure: StoreFailure) -> Self {
-        match failure {
-            // As something else in the place of a folder.
-            StoreFailure::Damaged(path) => Self::Damaged(vec![path]),
-            _ => Self::Unavailable,
-        }
-    }
-}
 
 /// Checks each hash, number and chain of a backup.
 ///

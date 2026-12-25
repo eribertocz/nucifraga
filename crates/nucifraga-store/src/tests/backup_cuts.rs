@@ -7,7 +7,7 @@ use super::forgetful::{Fault, Left};
 use super::invented::paths_on;
 use super::owned::{SAID, written};
 use super::restore_model::State;
-use super::state::Place;
+use super::state::{Place, texts};
 use super::while_used::Meanwhile;
 use crate::{BackupFailure, Damage, Disk};
 use nucifraga_ports::Owner;
@@ -217,12 +217,22 @@ fn sto_4_1_what_a_backup_that_failed_could_not_delete_is_told() {
             assert!(made.is_ok());
             break;
         }
-        let is_told = matches!(&made, Err(BackupFailure::Left(_)));
+        let is_told = matches!(&made, Err(BackupFailure::Left { .. }));
         left += usize::from(is_told);
-        assert!(
-            made.is_ok() || is_told == place.has("backup"),
-            "{calls} calls: {made:?}"
-        );
+        // Only the files that it wrote are named, and each one is there.
+        if made.is_err() {
+            let mut files = match made {
+                Err(BackupFailure::Left { files, .. }) => files,
+                _ => Vec::new(),
+            };
+            files.sort();
+            let mut there = Vec::new();
+            if place.has("backup") {
+                there = paths_on(&place.disk, &place.at("backup"));
+                there.retain(|path| !path.contains(".tmp-"));
+            }
+            assert_eq!(texts(&files), there, "{calls} calls");
+        }
     }
     assert!(left > 20, "{left}");
 }
@@ -249,7 +259,7 @@ fn sto_4_1_a_backup_that_fails_deletes_nothing_of_another_one() {
             let has_ended = *ended.lock().unwrap();
             let when = format!("{is_there}, {calls} calls: {made:?}");
             assert!(made.is_ok() || disk.has_acted(), "{when}");
-            assert!(!matches!(made, Err(BackupFailure::Left(_))), "{when}");
+            assert!(!matches!(made, Err(BackupFailure::Left { .. })), "{when}");
             if made.is_ok() || has_ended {
                 assert!(place.verify("backup").is_ok(), "{when}");
             }

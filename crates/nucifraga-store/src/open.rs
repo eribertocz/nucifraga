@@ -15,7 +15,7 @@ use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::half_done;
 use crate::keyring::Keys;
-use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED};
+use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED, RESTORING};
 use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{Refused, at, refused, unavailable};
@@ -62,6 +62,8 @@ pub enum OpenFailure {
     KeyHalfChanged,
     /// A restore was left half done, and the next start or the same order ends it (STO-4.11).
     RestoreHalfDone,
+    /// The disk does not leave for certain that what a restore was bringing is no longer whole (STO-4.11).
+    Restoring,
     /// The file system of the folder does not give two names to a file (STO-1.4).
     KindOfDisk,
     /// The folder cannot be made, read or written.
@@ -76,7 +78,7 @@ impl OpenFailure {
             Self::Newer => Code::DelStateNewer,
             Self::Damaged(_) => Code::StoDamaged,
             Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
-            Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
+            Self::Restoring | Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
         }
     }
 }
@@ -183,8 +185,10 @@ impl Taken {
         tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
         let replaced = remove(&files, REPLACED, |name| name.starts_with(UNFINISHED));
         tell(replaced.map_err(|refused| refused.told()), &mut closed)?;
-        // If it does not go for certain, a `complete` that came back would delete what is written from now on.
-        half_done::discard_unfinished(&files)?;
+        // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
+        half_done::settle_unfinished(&files).map_err(|_| OpenFailure::Restoring)?;
+        let restoring = half_done::discard_unfinished(&files);
+        tell(restoring.map_err(refused(RESTORING)), &mut closed)?;
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));

@@ -17,8 +17,10 @@ use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
 };
 use crate::lock::Lock;
-use crate::orders::{Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
-use crate::verify::{self, Checked, VerifyFailure};
+use crate::orders::{
+    Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone, VerifyFailure,
+};
+use crate::verify::{self, Checked};
 use crate::{OpenFailure, Outside, begin, keys};
 
 /// Puts a backup in its place. If it was cut, the same order ends it, and so does the next start.

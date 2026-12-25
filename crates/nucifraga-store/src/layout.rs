@@ -34,6 +34,8 @@ pub(crate) const COMPLETE: &str = "complete";
 pub(crate) const SOCKET: &str = "socket";
 /// What a system puts in the first level of a disk. Nobody opens it.
 pub(crate) const OF_THE_SYSTEM: &str = "lost+found";
+/// Signs of life of each replica.
+pub(crate) const MARKS: &str = "marks";
 /// In the folder of a stream: it is being deleted.
 pub(crate) const GONE: &str = "gone";
 

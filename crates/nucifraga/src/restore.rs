@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use nucifraga_contracts::Code;
 use nucifraga_store::{
     Before, OpenFailure, Place, RestoreFailure, RestoreOrder, Restored, Resumed, keep, restore,
-    undo,
+    shown_name, undo,
 };
 
 use crate::answer::{Answer, Fault, Faults, Note};
@@ -14,10 +14,13 @@ use crate::configuration::{Examined, STORAGE_PATH, Storage, examine};
 use crate::inside::apart;
 use crate::storage::{not_open, of_argument, outside, unavailable, written};
 use crate::texts::{Language, Value, shortened};
-use crate::verify::{already_damaged, does_not_serve};
+use crate::verify::{does_not_serve, one_by_one};
 
 /// Where it is kept, inside the storage.
 const REPLACED: &str = "replaced";
+
+/// The longest path of a configuration, as a shell takes it, that is said in an order: two of them go in one text.
+const LONGEST_FILE: usize = 102;
 
 /// Does an order of `restore` with the storage of a configuration, and gives the language of the configuration.
 pub fn restored(configuration: &Path, order: &Order) -> (Answer, Option<Language>) {
@@ -57,7 +60,7 @@ fn carry_out(
         }
         Order::Undo => {
             let undone = undo(storage.path.clone(), &storage.key, outside()?).map_err(refused)?;
-            let mut notes = already_damaged("restore.undone-damaged", &undone.closed);
+            let mut notes = one_by_one("restore.undone-damaged", &undone.closed);
             notes.push(Note::new("restore.undone", Vec::new()));
             notes.extend(ended_first(undone.is_resumed));
             Ok(notes)
@@ -98,23 +101,9 @@ fn bring(
         is_resumed,
         before,
     } = restored;
-    let mut notes = already_damaged("restore.damaged", &damaged);
+    let mut notes = one_by_one("restore.damaged", &damaged);
     notes.push(Note::new("restore.done", vec![("date", Value::Date(at))]));
-    match before {
-        Before::Nothing => {}
-        Before::Bytes(size) => {
-            notes.push(Note::new(
-                "restore.kept",
-                what_is_kept(configuration, Some(size)),
-            ));
-        }
-        Before::Unknown => {
-            notes.push(Note::new(
-                "restore.kept-unknown",
-                what_is_kept(configuration, None),
-            ));
-        }
-    }
+    notes.extend(said_of(before, configuration));
     if let Some(directory) = &directory {
         let path = vec![("path", written(directory))];
         notes.push(Note::new("restore.apart", path));
@@ -123,12 +112,22 @@ fn bring(
     Ok(notes)
 }
 
+/// What is said of the state of before.
+fn said_of(before: Before, configuration: &Path) -> Option<Note> {
+    let (key, size) = match before {
+        Before::Nothing => return None,
+        Before::Bytes(size) => ("restore.kept", Some(size)),
+        Before::Unknown => ("restore.kept-unknown", None),
+    };
+    Some(Note::new(key, what_is_kept(configuration, size)))
+}
+
 fn ended_first(resumed: Resumed) -> Option<Note> {
     let is_resumed = resumed == Resumed::Restore;
     is_resumed.then(|| Note::new("restore.resumed", Vec::new()))
 }
 
-fn refused(configuration: &Path, storage: &Path, failure: RestoreFailure) -> Faults {
+pub(crate) fn refused(configuration: &Path, storage: &Path, failure: RestoreFailure) -> Faults {
     let of_storage = |code, case, values| Fault::new(code, case, STORAGE_PATH, values);
     let fault = match failure {
         RestoreFailure::Backup(failure) => return does_not_serve(storage, failure),
@@ -153,13 +152,11 @@ pub(crate) fn refused_apart(
 ) -> Faults {
     match failure {
         RestoreFailure::Full => of_argument(Code::StoUnavailable, "full", directory).into(),
-        RestoreFailure::Cut => of_argument(Code::StoUnavailable, "restore-cut", directory).into(),
+        RestoreFailure::Cut => {
+            of_argument(Code::StoUnavailable, "restore-cut-apart", directory).into()
+        }
         RestoreFailure::Storage(OpenFailure::Unavailable) => {
             of_argument(Code::StoUnavailable, "access", directory).into()
-        }
-        // No start ends that one.
-        RestoreFailure::Storage(OpenFailure::RestoreHalfDone) => {
-            of_argument(Code::StoLocked, "restore-apart", directory).into()
         }
         failure => refused(configuration, directory, failure),
     }
@@ -173,11 +170,16 @@ pub(crate) fn what_is_kept(configuration: &Path, size: Option<u64>) -> Vec<(&'st
     values
 }
 
-/// The two orders that end it, ready to be copied (TXT-1.2).
+/// The two orders that end it, ready to be copied (TXT-1.2). The path of the configuration is left out if a report would not
+/// admit the text with it (TXT-1.5).
 fn ways_out(configuration: &Path) -> [(&'static str, Value); 2] {
-    let file = quoted(&shortened(&configuration.to_string_lossy()));
+    let file = quoted(&shortened(&shown_name(configuration.as_os_str())));
+    let with_file = match file.chars().count() {
+        ..=LONGEST_FILE => format!(" {CONFIGURATION} {file}"),
+        _ => String::new(),
+    };
     [("undo", UNDO), ("keep", KEEP)].map(|(name, option)| {
-        let order = format!("nucifraga {RESTORE} {option} {CONFIGURATION} {file}");
+        let order = format!("nucifraga {RESTORE} {option}{with_file}");
         (name, Value::Whole(order))
     })
 }

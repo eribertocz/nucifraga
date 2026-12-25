@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use nucifraga_contracts::Code;
+use nucifraga_ports::StoredPath;
 use nucifraga_store::{BackupFailure, BackupOrder, Damage, Made, Unfit, back_up};
 
 use crate::answer::{Answer, Fault, Faults, Note};
@@ -11,7 +12,7 @@ use crate::configuration::{Examined, examine};
 use crate::inside::apart;
 use crate::storage::{damaged, not_open, of_argument, outside, written};
 use crate::texts::{Language, Value};
-use crate::verify::first_ones;
+use crate::verify::{first_ones, one_by_one};
 
 /// Copies the storage of a configuration to a folder, and gives the language of the configuration.
 pub fn backup(
@@ -47,20 +48,16 @@ fn make(examined: &Examined, destination: &Path, damage: Damage) -> Result<Made,
 /// Why there is no backup, and whether something of it is left.
 pub(crate) fn why(storage: &Path, destination: &Path, failure: BackupFailure) -> Refused {
     let faults = match failure {
-        BackupFailure::Left(reason) => {
-            let (faults, mut notes) = why(storage, destination, *reason);
-            let path = vec![("path", written(destination))];
-            notes.push(Note::new("backup.left", path));
-            return (faults, notes);
+        BackupFailure::Left { reason, files } => {
+            let (faults, _) = why(storage, destination, *reason);
+            return (faults, one_by_one("backup.left", &files));
         }
         BackupFailure::Storage(failure) => not_open(storage, failure).into(),
         BackupFailure::Unfit(unfit) => first_ones(&unfit, "more-backing-up", |one| match one {
             Unfit::Essential(path) => damaged("backing-up-essential", path),
             Unfit::Damaged(path) => damaged("while-backing-up", path),
-            Unfit::Refused(path) => {
-                let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
-                Fault::new(Code::StoUnavailable, "backing-up", "", values).of_stored(path)
-            }
+            Unfit::Refused(path) => not_read("backing-up", path),
+            Unfit::RefusedEssential(path) => not_read("backing-up-essential", path),
         }),
         BackupFailure::NotEmpty => of_argument(Code::StoNotEmpty, "folder", destination).into(),
         BackupFailure::Full => of_argument(Code::StoUnavailable, "backup-full", destination).into(),
@@ -71,15 +68,19 @@ pub(crate) fn why(storage: &Path, destination: &Path, failure: BackupFailure) ->
     (faults, Vec::new())
 }
 
+fn not_read(case: &str, path: &StoredPath) -> Fault {
+    let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
+    Fault::new(Code::StoUnavailable, case, "", values).of_stored(path)
+}
+
 fn sentences(destination: &Path, made: &Made, damage: Damage) -> Vec<Note> {
     let place = vec![
         ("path", written(destination)),
         ("size", Value::Size(made.size)),
     ];
-    let mut sentences = vec![
-        Note::new("backup.done", place),
-        Note::new("backup.key", Vec::new()),
-    ];
+    let mut sentences = one_by_one("backup.not-copied", &made.not_copied);
+    sentences.push(Note::new("backup.done", place));
+    sentences.push(Note::new("backup.key", Vec::new()));
     if damage == Damage::Stays && made.damaged > 0 {
         let count = Value::Whole(made.damaged.to_string());
         sentences.push(Note::new("backup.with-damage", vec![("count", count)]));

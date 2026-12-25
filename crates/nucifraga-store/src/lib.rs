@@ -25,6 +25,7 @@ mod layout;
 mod lock;
 mod network;
 mod objects;
+mod of_nobody;
 mod open;
 mod orders;
 mod reading;
@@ -37,7 +38,7 @@ mod streams;
 mod summed;
 mod verify;
 
-pub use backup::{BackupFailure, BackupOrder, Made, Unfit, back_up};
+pub use backup::back_up;
 pub use change::{ChangeFailure, Damage, KeyChange, change_key};
 pub use cipher::{InstallationKey, SystemRandomness};
 pub use conversion::{Conversion, convert};
@@ -47,10 +48,14 @@ pub use files::random_name;
 pub use key_files::new_key_files;
 pub use network::is_of_the_network;
 pub use open::{OpenFailure, Opened, Outside, Settings, Taken};
-pub use orders::{Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
+pub use orders::{
+    BackupFailure, BackupOrder, Before, Kept, Made, Place, RestoreFailure, RestoreOrder, Restored,
+    Resumed, Undone, Unfit, Verified, VerifyFailure,
+};
 pub use restore::{keep, restore, undo};
 pub use room::ReserveSize;
-pub use verify::{Verified, VerifyFailure, verify};
+pub use shown_path::shown_name;
+pub use verify::verify;
 
 #[cfg(test)]
 mod tests;

@@ -18,7 +18,7 @@ const MOST_TOLD: usize = 990;
 pub fn verify_backup(source: &Path) -> Answer {
     let (faults, notes) = match verify(source, Box::new(SystemDisk)) {
         Ok(verified) => {
-            let mut notes = already_damaged("verify.damaged", &verified.damaged);
+            let mut notes = one_by_one("verify.damaged", &verified.damaged);
             let date = vec![("date", Value::Date(verified.at))];
             notes.push(Note::new("verify.ok", date));
             (Faults::default(), notes)
@@ -58,8 +58,8 @@ fn left<T>(all: &[T]) -> Option<Vec<(&'static str, Value)>> {
     (left > 0).then(|| vec![("count", Value::Whole(left.to_string()))])
 }
 
-/// One note with this text for each thing that was damaged.
-pub(crate) fn already_damaged(key: &'static str, paths: &[StoredPath]) -> Vec<Note> {
+/// One note with this text for each one of these.
+pub(crate) fn one_by_one(key: &'static str, paths: &[StoredPath]) -> Vec<Note> {
     let whole = |path: &StoredPath| vec![("path", Value::Whole(path.as_str().to_owned()))];
     let first = paths.iter().take(MOST_TOLD);
     let mut notes: Vec<Note> = first.map(|path| Note::new(key, whole(path))).collect();

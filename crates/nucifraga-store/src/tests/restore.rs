@@ -935,49 +935,71 @@ fn sto_4_11_a_folder_is_looked_at_again_once_it_is_locked() {
     assert!(!place.has("apart/restoring") && !place.has("apart/format"));
 }
 
-/// `complete` could not name them, or would be taken for the one of a restore.
+/// Any name can be in `complete`, and no two are written the same. Only one like its own stays where it is.
 #[test]
-fn sto_4_11_what_could_not_be_named_is_of_no_state_and_stays() {
-    let names = ["complete", "a\nb", "a\u{7}"];
+fn sto_4_10_no_entry_of_the_first_level_is_lost_whatever_its_name() {
+    let names = [
+        "a\nb",
+        "a%0Ab",
+        "a\u{7}",
+        "a\u{85}",
+        "100%",
+        "é",
+        "of-somebody",
+    ];
     let place = gone_on();
-    for name in names {
-        place.write(&format!("storage/{name}"), "mine");
+    for name in names.iter().chain(&["complete"]) {
+        place.write(&format!("storage/{name}"), name);
     }
-    let good = place.state("backup");
-    let there = |when: &str| {
+    let there = |folder: &str, when: &str| {
         for name in names {
-            let read = place.disk.read(&place.at("storage").join(name));
-            assert_eq!(read.ok().as_deref(), Some(&b"mine"[..]), "{when}, {name:?}");
+            let read = place.disk.read(&place.at(folder).join(name));
+            assert_eq!(read.ok().as_deref(), Some(name.as_bytes()), "{when}");
         }
+        assert_eq!(place.read("storage/complete"), b"complete", "{when}");
     };
     assert!(place.restore(Kept::Prevents).is_ok());
     drop(place.open_at(NEXT_YEAR));
-    there("after a restore");
+    there("storage/replaced", "after a restore");
     assert!(place.restore(Kept::Stays).is_ok());
-    assert!(
-        good.iter()
-            .all(|(path, content)| place.read(&format!("storage/{path}")) == *content)
-    );
-    there("after another one");
+    there("storage/replaced", "after another one");
+    let whole = place.again();
     assert!(place.undo().is_ok());
     drop(place.open_at(NEXT_YEAR));
-    there("undone");
+    there("storage", "undone");
+    // The same after any cut.
+    for calls in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::Cut(calls));
+        let is_done = place.undo().is_ok();
+        place.disk.put(Fault::None);
+        drop(place.open_at(NEXT_YEAR));
+        let folder = if place.has("storage/replaced") {
+            "storage/replaced"
+        } else {
+            "storage"
+        };
+        for name in names {
+            let read = place.disk.read(&place.at(folder).join(name));
+            assert_eq!(read.ok().as_deref(), Some(name.as_bytes()), "{calls} calls");
+        }
+        if is_done {
+            break;
+        }
+    }
 }
 
-/// A `complete` that came back would delete what is written after the start.
+/// A `complete` that came back would delete what is written after the start. The rest that is left harms nobody.
 #[test]
-fn sto_4_11_it_does_not_start_while_what_was_unfinished_does_not_go() {
+fn sto_4_11_it_does_not_start_while_complete_may_come_back() {
     let place = gone_on();
     place.write("storage/restoring/format", "half");
-    for refused in ["storage/restoring", "restoring/format"] {
-        place.disk.put(Fault::Denied(refused));
-        let opened = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
-        assert_eq!(
-            opened.map(drop).err(),
-            Some(OpenFailure::Unavailable),
-            "{refused}"
-        );
-    }
+    let open = || open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
+    place.disk.put(Fault::Denied("storage/restoring"));
+    assert_eq!(open().map(drop).err(), Some(OpenFailure::Restoring));
+    place.disk.put(Fault::Denied("restoring/format"));
+    let told = StoreFailure::Refused(path("restoring"));
+    assert_eq!(open().map(|opened| opened.closed), Ok(vec![told]));
     place.disk.put(Fault::None);
     drop(place.open_at(NEXT_YEAR));
     assert!(!place.has("storage/restoring"));

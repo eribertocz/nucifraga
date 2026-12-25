@@ -38,25 +38,12 @@ impl Look<'_> {
             }
             let listed = match self.names(&folder)? {
                 Listed::Names(names) => names,
-                // It was a folder a moment ago. What was refused last is already told, and with it that nobody knows what
-                // comes after it: only what the disk gives makes this go on.
+                // It was a folder a moment ago.
                 Listed::Strange(_) | Listed::Refused => {
-                    if walk.is_refused {
-                        return Ok(());
+                    if self.is_given_unlisted(&mut walk, see)? {
+                        continue;
                     }
-                    // The next one may be given, although nobody says whether it is there.
-                    let expected = walk.expected();
-                    let seen = match expected {
-                        Some(from) => self.batch(&mut walk, from, see)?,
-                        None => Seen::Nothing,
-                    };
-                    match seen {
-                        Seen::Something => continue,
-                        Seen::Refused => return Ok(()),
-                        Seen::Nothing => {
-                            return see(walk.object(walk.path(expected), Held::Refused));
-                        }
-                    }
+                    return Ok(());
                 }
             };
             if self.next(&mut walk, see)? != Seen::Nothing {
@@ -69,6 +56,28 @@ impl Look<'_> {
                 return Ok(());
             }
         }
+    }
+
+    /// Whether the disk gives the next batch of a folder that it does not list, so that nobody says whether it is there. What
+    /// was refused last is already told, and with it that nobody knows what comes after it: only what the disk gives makes the
+    /// look go on.
+    fn is_given_unlisted<E: From<StoreFailure>>(
+        &mut self,
+        walk: &mut Walk<'_>,
+        see: &mut impl FnMut(Object) -> Result<(), E>,
+    ) -> Result<bool, E> {
+        if walk.is_refused {
+            return Ok(false);
+        }
+        let expected = walk.expected();
+        let seen = match expected {
+            Some(from) => self.batch(walk, from, see)?,
+            None => Seen::Nothing,
+        };
+        if seen == Seen::Nothing {
+            see(walk.object(walk.path(expected), Held::Refused))?;
+        }
+        Ok(seen == Seen::Something)
     }
 
     /// Goes on with what the folder says and nobody has seen. It gives whether there is something.

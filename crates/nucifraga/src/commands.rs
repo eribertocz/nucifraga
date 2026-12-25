@@ -4,7 +4,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use nucifraga_contracts::Code;
-use nucifraga_store::{Damage, Kept};
+use nucifraga_store::{Damage, Kept, shown_name};
 
 use crate::answer::{Answer, Fault};
 use crate::nearest::nearest;
@@ -173,9 +173,9 @@ pub fn read(arguments: &[OsString]) -> Result<Command, Answer> {
         let commands = vec![("commands", all_commands())];
         return Err(refused(UNKNOWN, Code::DelCommand, "none", commands));
     };
-    let name = name.to_string_lossy();
+    let name = shown_name(name);
     let whole = match rest.first() {
-        Some(second) => format!("{name} {}", second.to_string_lossy()),
+        Some(second) => format!("{name} {}", shown_name(second)),
         None => String::new(),
     };
     let (connections, version) = CONNECTIONS;

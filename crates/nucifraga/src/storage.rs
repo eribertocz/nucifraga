@@ -5,7 +5,7 @@ use std::path::Path;
 use nucifraga_contracts::{Code, Identifier};
 use nucifraga_ports::StoredPath;
 use nucifraga_store::{
-    OpenFailure, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness, Taken,
+    OpenFailure, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness, Taken, shown_name,
 };
 
 use crate::answer::Fault;
@@ -53,6 +53,7 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
             Fault::new(Code::StoLocked, "restore", STORAGE_PATH, Vec::new())
         }
         OpenFailure::KeyHalfChanged => of_key("half-changed"),
+        OpenFailure::Restoring => unavailable("access", Path::new("restoring")),
         OpenFailure::KindOfDisk => unavailable("kind-of-disk", storage),
         OpenFailure::Unavailable => unavailable("access", storage),
     }
@@ -76,18 +77,23 @@ pub(crate) fn unavailable(case: &str, storage: &Path) -> Fault {
 /// That of a folder that somebody gives refuses something, or this code speaks of that folder.
 pub(crate) fn of_argument(code: Code, case: &str, path: &Path) -> Fault {
     let values = vec![("path", written(path))];
-    Fault::new(code, case, &path.to_string_lossy(), values)
+    Fault::new(code, case, &shown_name(path.as_os_str()), values)
 }
 
 pub(crate) fn written(path: &Path) -> Value {
-    Value::Written(path.to_string_lossy().into_owned())
+    Value::Written(shown_name(path.as_os_str()))
 }
 
 /// A file or a folder that is not what the command expects. `argument` is the key of the text that says it.
 pub(crate) fn not_expected(path: &Path, argument: &str) -> Fault {
     let admitted = Value::Text(format!("argument.{argument}"));
     let values = vec![("path", written(path)), ("admitted", admitted)];
-    Fault::new(Code::DelCommand, "file", &path.to_string_lossy(), values)
+    Fault::new(
+        Code::DelCommand,
+        "file",
+        &shown_name(path.as_os_str()),
+        values,
+    )
 }
 
 /// What a command asks of the outside.

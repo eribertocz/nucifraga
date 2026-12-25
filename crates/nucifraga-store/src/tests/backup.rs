@@ -397,41 +397,107 @@ fn sto_4_12_what_the_disk_does_not_give_is_refused_or_its_place_is_kept() {
     assert_eq!(place.read(&format!("backup/{TALK}")), b"");
 }
 
-/// A stream, all blobs of one, and the keys of a person that nobody may list.
+/// A stream, all blobs of one, the keys of a person and a kind of streams that nobody may list. Without the last two nobody
+/// would know what is left out.
 #[test]
 fn sto_4_12_a_folder_that_the_disk_does_not_give_is_never_an_empty_one() {
-    for (name, folder, told) in [
+    for (folder, told, may_stay) in [
         (
-            "storage/streams/conversation/c1",
-            true,
+            "streams/conversation/c1",
             "streams/conversation/c1/000000000005",
-        ),
-        (
-            "storage/blobs/conversation/c1",
             true,
-            "blobs/conversation/c1",
         ),
-        ("storage/keys/ana", false, "keys/ana"),
-        (
-            "storage/streams/conversation",
-            false,
-            "streams/conversation",
-        ),
+        ("blobs/conversation/c1", "blobs/conversation/c1", true),
+        ("keys/ana", "keys/ana", false),
+        ("keys/_", "keys/_", false),
+        ("streams/conversation", "streams/conversation", false),
     ] {
         let place = Place::new();
-        place.disk.put(Fault::Denied(name));
-        let refused = place.back_up(Damage::Stops);
-        assert!(
-            matches!(&refused, Err(BackupFailure::Unfit(unfit)) if *unfit == [Unfit::Refused(path(told))]),
-            "{name}: {refused:?}"
-        );
+        place
+            .disk
+            .put(Fault::Denied(["storage/", folder].concat().leak()));
+        let unfit = if may_stay {
+            Unfit::Refused
+        } else {
+            Unfit::RefusedEssential
+        };
+        let refused = Err(BackupFailure::Unfit(vec![unfit(path(told))]));
+        assert_eq!(place.back_up(Damage::Stops), refused, "{folder}");
         let stays = place.back_up(Damage::Stays);
-        assert_eq!(stays.is_ok(), folder, "{name}: {stays:?}");
-        if folder {
+        if may_stay {
+            assert!(stays.is_ok(), "{folder}: {stays:?}");
             let verified = place.verify("backup").unwrap();
             assert_eq!(texts(&verified.damaged), [told]);
+        } else {
+            assert_eq!(stays, refused, "{folder}");
         }
     }
+}
+
+/// These have to be read.
+#[test]
+fn sto_4_12_an_essential_file_that_the_disk_does_not_give_makes_no_backup() {
+    for name in ["format", "installation", "keys/_/names", COMPANY] {
+        let place = Place::new();
+        place
+            .disk
+            .put(Fault::Denied(["storage/", name].concat().leak()));
+        for damage in [Damage::Stops, Damage::Stays] {
+            let refused = BackupFailure::Unfit(vec![Unfit::RefusedEssential(path(name))]);
+            assert_eq!(place.back_up(damage), Err(refused), "{name}");
+            assert!(!place.has("backup"));
+        }
+    }
+}
+
+/// It is not copied and is no damage, but whoever made the backup knows it.
+#[test]
+fn sto_4_12_what_is_of_nobody_is_told_by_its_path() {
+    let place = Place::new();
+    let strangers = [
+        "blobs/conversation/c1/notes",
+        "blobs/other/a",
+        "keys/Ana/a",
+        "keys/ana/A key",
+        "of-somebody/a",
+        "streams/conversation/C/000000000001",
+        "streams/conversation/c1/1",
+        "z\n",
+    ];
+    for path in strangers.iter().copied().chain([
+        "lost+found/a",
+        "marks/alive-r1",
+        "reserve/a",
+        "replaced/a",
+        "streams/feed/r1/anything",
+        "streams/conversation/c1/.tmp-1",
+        ".tmp-1/a",
+    ]) {
+        place.write(&format!("storage/{path}"), "of somebody");
+    }
+    let made = place.back_up(Damage::Stops).unwrap();
+    assert_eq!(made.damaged, 0);
+    let mut told = texts(&made.not_copied);
+    told.sort_unstable();
+    let expected = [
+        "blobs/conversation/c1/notes",
+        "blobs/other",
+        "keys/Ana",
+        "keys/ana/A key",
+        "of-somebody",
+        "streams/conversation/C",
+        "streams/conversation/c1/1",
+        "zU+000A",
+    ];
+    assert_eq!(told, expected);
+    drop(place.verify("backup").unwrap());
+    // A path that is too long is told by its beginning.
+    let place = Place::new();
+    let name = ["streams/conversation", &"a".repeat(64), &"b".repeat(250)].join("/");
+    place.write(&format!("storage/{name}"), "");
+    let made = place.back_up(Damage::Stops).unwrap();
+    let beginning: String = name.chars().take(300).collect();
+    assert_eq!(texts(&made.not_copied), [beginning]);
 }
 
 #[test]

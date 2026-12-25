@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use nucifraga_contracts::types::report_1::Report;
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
-use nucifraga_contracts::{Identifier, List, Object, Shape, Whole};
+use nucifraga_contracts::{Identifier, List, Object, Shape, Whole, Word};
 use nucifraga_ports::{
     Batch, EventNumber, Known, NewEvent, Owner, PersonalKey, Room, Store, StreamName,
 };
@@ -582,7 +582,7 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
     use nucifraga_store::{BackupFailure, OpenFailure, RestoreFailure, Unfit};
 
     use super::super::backup::why;
-    use super::super::restore::refused_apart;
+    use super::super::restore::{refused, refused_apart};
     use crate::answer::Answer;
     let [storage, place] = ["/data", "/copy"].map(Path::new);
     let blobs = nucifraga_ports::StoredPath::ours("blobs/mission").unwrap();
@@ -599,30 +599,124 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
     assert_eq!(alone.exit, 4);
     let start = "NUC_STO_UNAVAILABLE What had to be copied cannot be read: blobs/mission.";
     assert!(alone.said.starts_with(start), "{}", alone.said);
-    let left = said(why(storage, place, BackupFailure::Left(Box::new(unfit()))));
+    let essential = BackupFailure::Unfit(vec![Unfit::RefusedEssential(blobs.clone())]);
+    let essential = said(why(storage, place, essential));
+    let start =
+        "NUC_STO_UNAVAILABLE Something without which no backup would serve cannot be read: ";
+    assert!(essential.said.starts_with(start) && !essential.said.contains("--with-damage"));
+    let (reason, files) = (Box::new(unfit()), vec![blobs.clone()]);
+    let left = said(why(storage, place, BackupFailure::Left { reason, files }));
     assert_eq!(left.exit, 4);
-    assert!(left.said.contains(&alone.said), "{}", left.said);
+    let note = "Part of what was written could not be deleted: blobs/mission.";
     assert!(
-        left.said.contains("/copy") && !alone.said.contains("/copy"),
+        left.said.starts_with(&alone.said) && left.said.contains(note),
         "{}",
         left.said
     );
-    let cut = said((
-        refused_apart(Path::new("a.toml"), place, RestoreFailure::Cut),
-        Vec::new(),
-    ));
-    let start =
-        "NUC_STO_UNAVAILABLE The disk of /copy failed, and what was asked was left half done.";
+    let file = Path::new("a.toml");
+    let cut = said((refused_apart(file, place, RestoreFailure::Cut), Vec::new()));
+    let start = "NUC_STO_UNAVAILABLE The disk of /copy refused something, and the restore was left half done there.";
     assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
-    let half_done = RestoreFailure::Storage(OpenFailure::RestoreHalfDone);
-    let apart = said((
-        refused_apart(Path::new("a.toml"), place, half_done),
-        Vec::new(),
-    ));
-    let start = "NUC_STO_LOCKED A restore in /copy was left half done.";
-    assert!(
-        apart.exit == 4 && apart.said.starts_with(start),
-        "{}",
-        apart.said
-    );
+    let cut = said((refused(file, storage, RestoreFailure::Cut), Vec::new()));
+    let start = "NUC_STO_UNAVAILABLE The disk of /data refused something, and the restore was left half done.";
+    assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
+    let restoring = RestoreFailure::Storage(OpenFailure::Restoring);
+    let restoring = said((refused(file, storage, restoring), Vec::new()));
+    let start = "NUC_STO_UNAVAILABLE The folder restoring cannot be read or written.";
+    assert!(restoring.said.starts_with(start), "{}", restoring.said);
+}
+
+/// What a backup leaves out is said, and it is no failure.
+#[test]
+fn sto_4_12_what_is_of_nobody_is_said() {
+    let folder = kept();
+    folder.write("data/notes.txt", "of somebody");
+    let made = order(&folder, &["backup", "@copy"]);
+    assert_eq!(made.exit, 0);
+    let first = made.said.lines().next();
+    let said = "This is not of Nucifraga and was not copied: notes.txt.";
+    assert_eq!(first, Some(said));
+}
+
+/// Its bytes are said, and a report always goes out.
+#[cfg(target_os = "linux")]
+#[test]
+fn txt_1_5_a_name_that_is_not_text_is_said_by_its_bytes() {
+    use std::os::unix::ffi::OsStringExt;
+    let folder = kept();
+    let name = OsString::from_vec(b"a\xffb".to_vec());
+    fs::write(folder.path("data").join(&name), "").unwrap();
+    let made = report(&folder, &["backup", "@copy", "--config", "@nucifraga.toml"]);
+    let note = made.notes.items()[0].as_str();
+    let said = "This is not of Nucifraga and was not copied: a%FFb.";
+    assert_eq!(note, said);
+    let source = folder.path("").join(&name).into_os_string();
+    let ended = crate::run(&["verify-backup".into(), source], Language::English).unwrap();
+    assert!(ended.said.contains("a%FFb"), "{}", ended.said);
+}
+
+/// The paths inside a storage are never cut (TXT-1.5).
+const OF_A_STORAGE: [&str; 7] = [
+    "backup.",
+    "nuc_sto_damaged",
+    "nuc_sto_key",
+    "nuc_sto_unavailable.backing-up",
+    "restore.damaged",
+    "restore.undone-damaged",
+    "verify.",
+];
+
+/// With every value at its longest, a report admits every text. What passes 100 characters is cut there, but those paths, what
+/// is admitted and the orders.
+#[test]
+fn txt_1_5_the_longest_text_fits_in_a_report() {
+    use super::super::restore::what_is_kept;
+    use super::catalogs::catalog;
+    use crate::texts::{Catalog, Value};
+    let long = |length: usize| Value::Whole("a".repeat(length));
+    let configurations = [
+        format!("/{}", "a b".repeat(40)),
+        "'".repeat(100),
+        "a'b".repeat(9),
+    ];
+    for &language in Language::ALL {
+        let texts = catalog(language);
+        let read = Catalog::of(language).unwrap();
+        let admitted = texts.iter().filter(|(key, _)| {
+            let starts = ["admitted.", "argument.", "inside."];
+            starts.iter().any(|start| key.starts_with(start))
+        });
+        let admitted = admitted
+            .map(|(_, text)| text.chars().count())
+            .max()
+            .unwrap();
+        for configuration in &configurations {
+            let kept = what_is_kept(configuration.as_ref(), Some(u64::MAX));
+            let fill = |key: &str| {
+                let mut values = kept.clone();
+                if !key.starts_with("restore.kept") {
+                    let is_whole = OF_A_STORAGE.iter().any(|start| key.starts_with(start));
+                    values.retain(|(name, _)| *name != "path");
+                    values.push(("path", long(if is_whole { 300 } else { 100 })));
+                }
+                values.push(("admitted", long(admitted)));
+                for part in read.text(key).unwrap().split('{').skip(1) {
+                    let name = part.split('}').next().unwrap();
+                    if !values.iter().any(|(one, _)| *one == name) {
+                        values.push((name.to_owned().leak(), long(100)));
+                    }
+                }
+                read.fill(key, &values).unwrap()
+            };
+            for (key, _) in &texts {
+                let said = match key.strip_suffix(".not_done") {
+                    // Both are one text of the report.
+                    Some(error) => format!("{} {}", fill(&format!("{error}.happened")), fill(key)),
+                    None => fill(key),
+                };
+                let length = said.chars().count();
+                assert!(length <= 500, "{key} in {}: {length}", language.word());
+            }
+        }
+    }
 }
