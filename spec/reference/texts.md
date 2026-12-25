@@ -172,14 +172,17 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | not_done | What is in that folder does not serve yet. The data in use was not touched. | Lo que hay en esa carpeta todavía no sirve. Los datos en uso no se tocaron. |
 | | next | Check the disk and repeat the same order, which finishes it, or give another folder. | Compruebe el disco y repita la misma orden, que la termina, o indique otra carpeta. |
 | `NUC_STO_UNAVAILABLE`, not restored | happened | The disk of {path} refused {inside}, and nothing was restored. | El disco de {path} rechazó {inside}, y no se restauró nada. |
-| | not_done | What there was is still in its place. | Lo que había sigue en su lugar. |
+| | not_done | What is in place now was not touched. | No se tocó lo que hay ahora. |
 | | next | Check the disk, and repeat the same order before starting Nucifraga. | Compruebe el disco, y repita la misma orden antes de iniciar Nucifraga. |
 | `NUC_STO_UNAVAILABLE`, not restored, apart | happened | The disk of {path} refused {inside}, and nothing was restored there. | El disco de {path} rechazó {inside}, y ahí no se restauró nada. |
 | | not_done | What is in that folder does not serve. The data in use was not touched. | Lo que hay en esa carpeta no sirve. Los datos en uso no se tocaron. |
 | | next | Check the disk and repeat the same order, or give another folder. | Compruebe el disco y repita la misma orden, o indique otra carpeta. |
-| `NUC_STO_UNAVAILABLE`, restore unknown | happened | The disk of {path} refused {inside}, and it is not known how far the restore got. | El disco de {path} rechazó {inside}, y no se sabe hasta dónde llegó la restauración. |
-| | not_done | Nothing was mixed: there is one whole state. | No se mezcló nada: hay un estado entero. |
-| | next | Check the disk, and repeat the same order before starting Nucifraga. | Compruebe el disco, y repita la misma orden antes de iniciar Nucifraga. |
+| `NUC_STO_UNAVAILABLE`, not certain | happened | The disk of {path} refused {inside}. All is in its place, but it is not certain that a power cut would leave it so. | El disco de {path} rechazó {inside}. Todo está en su lugar, pero no es seguro que siguiera así tras un corte de luz. |
+| | not_done | The last step was not confirmed. | No se confirmó el último paso. |
+| | next | Check the disk, and start Nucifraga, which finishes it. Do not repeat the order. | Compruebe el disco, e inicie Nucifraga, que lo termina. No repita la orden. |
+| `NUC_STO_UNAVAILABLE`, not certain, apart | happened | The disk of {path} refused {inside}. All was restored there, but it is not certain that a power cut would leave it so. | El disco de {path} rechazó {inside}. Todo se restauró ahí, pero no es seguro que siguiera así tras un corte de luz. |
+| | not_done | The last step was not confirmed. The data in use was not touched. | No se confirmó el último paso. Los datos en uso no se tocaron. |
+| | next | Check the disk, and restore again in another folder. | Compruebe el disco, y restaure de nuevo en otra carpeta. |
 | `NUC_STO_UNAVAILABLE`, not begun | happened | The disk of {path} refused {inside}. An earlier restore was finished, and what was asked now did not begin. | El disco de {path} rechazó {inside}. Se terminó una restauración anterior, y lo que se pidió ahora no empezó. |
 | | not_done | What is in place now is what that earlier restore left. | Lo que hay ahora es lo que dejó esa restauración anterior. |
 | | next | Check the disk and repeat the same order. | Compruebe el disco y repita la misma orden. |
