@@ -525,3 +525,17 @@ fn sto_4_12_a_batch_that_no_other_one_leads_to_is_damage_for_whoever_reads_and_w
         assert!(place.state("backup") == place.state("storage"));
     }
 }
+
+/// Nobody knows then what comes after what is damaged.
+#[test]
+fn sto_4_12_a_damaged_stream_whose_folder_is_not_given_keeps_the_place_of_the_next_one() {
+    let place = Place::new();
+    place.harm("storage/streams/conversation/c1/000000000004");
+    place
+        .disk
+        .put(Fault::Denied("storage/streams/conversation/c1"));
+    assert_eq!(place.back_up(Damage::Stays).unwrap().damaged, 2);
+    let verified = place.verify("backup").unwrap();
+    let next = "streams/conversation/c1/000000000005";
+    assert_eq!(texts(&verified.damaged), [LAST, next]);
+}

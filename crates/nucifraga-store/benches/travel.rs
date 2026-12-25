@@ -33,6 +33,7 @@ fn main() -> Outcome<()> {
     let arguments: Vec<String> = arguments.collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match arguments.as_slice() {
+        [] => Ok(()),
         ["make", folder] => make(Path::new(folder)),
         ["restore", folder, count] => restore_all(Path::new(folder), count.parse()?),
         _ => Err("give `make <folder>`, or `restore <folder> <count>`".into()),
@@ -41,7 +42,8 @@ fn main() -> Outcome<()> {
 
 fn make(folder: &Path) -> Outcome<()> {
     let storage = temporary("made");
-    state::write(&storage, OBJECTS)?;
+    let kept = state::write(&storage, OBJECTS)?;
+    println!("{} objects, {} bytes", kept.objects, kept.bytes);
     fs::create_dir_all(folder)?;
     let order = BackupOrder {
         storage: storage.clone(),
@@ -53,7 +55,10 @@ fn make(folder: &Path) -> Outcome<()> {
     println!("{:?}", made.map_err(|failure| format!("{failure:?}"))?);
     fs::write(folder.join(KEY_FILE), KEY.repeat(32))?;
     let program = std::env::current_exe()?;
-    fs::copy(program, folder.join(format!("travel{}", std::env::consts::EXE_SUFFIX)))?;
+    fs::copy(
+        program,
+        folder.join(format!("travel{}", std::env::consts::EXE_SUFFIX)),
+    )?;
     Ok(fs::remove_dir_all(storage)?)
 }
 
@@ -89,7 +94,12 @@ fn restore_one(made: &Path) -> Outcome<()> {
     }
     for talk in 0..OBJECTS / state::OBJECTS_OF_A_TALK {
         for number in 0..STREAMS {
-            opens(&opened.directory, &directory, &stream(talk, number)?, number == 0)?;
+            opens(
+                &opened.directory,
+                &directory,
+                &stream(talk, number)?,
+                number == 0,
+            )?;
         }
     }
     drop(opened);
@@ -104,7 +114,7 @@ fn opens(store: &Directory, folder: &Path, stream: &StreamName, is_first: bool) 
         .iter()
         .all(|event| matches!(event.body, Content::Readable(_)));
     let blobs = folder.join("blobs/mission").join(stream.id.as_str());
-    let mut open_blobs = 0;
+    let mut open_blobs: usize = 0;
     if is_first {
         for entry in fs::read_dir(blobs)? {
             let name = entry?.file_name().to_string_lossy().into_owned();
@@ -112,7 +122,7 @@ fn opens(store: &Directory, folder: &Path, stream: &StreamName, is_first: bool) 
             let blob = store.blob(stream, &name);
             match blob.map_err(|failure| format!("{failure:?}"))? {
                 Some(Content::Readable(content)) if content.len() == state::BYTES_OF_BLOB => {
-                    open_blobs += 1;
+                    open_blobs = open_blobs.saturating_add(1);
                 }
                 other => return Err(format!("{other:?}").into()),
             }
@@ -122,7 +132,11 @@ fn opens(store: &Directory, folder: &Path, stream: &StreamName, is_first: bool) 
     if are_open && (events.len(), open_blobs) == expected {
         Ok(())
     } else {
-        Err(format!("a stream has {} events and {open_blobs} blobs", events.len()).into())
+        Err(format!(
+            "a stream has {} events and {open_blobs} blobs",
+            events.len()
+        )
+        .into())
     }
 }
 

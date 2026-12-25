@@ -4,7 +4,8 @@ Written for whoever uses Nucifraga. Versions follow [semantic versioning](https:
 
 ## Unreleased
 
-It starts, answers whether it is ready and stops in order. It does nothing else yet.
+It starts, answers whether it is ready and stops in order, and what it keeps is backed up and restored. It does nothing else
+yet.
 
 - `nucifraga serve --config <file>` starts the service. It takes its storage, which it makes the first time, and answers
   `/healthz` and `/readyz` over TLS 1.3 or 1.2, or without encryption only on the computer itself. A renewed certificate is
@@ -19,3 +20,12 @@ It starts, answers whether it is ready and stops in order. It does nothing else 
   over a key.
 - `nucifraga keys change <new key file> --config <file>` changes the key that opens everything that is kept. If it is cut, the
   same order ends it.
+- `nucifraga backup <destination> --config <file>` copies all that is kept, with the service running or stopped. The copy is
+  encrypted as it was, serves on any of the systems, and does not have the installation key: keep `storage.key` apart. If
+  something is damaged it says what and makes no copy; with `--with-damage` it copies it as it is and notes it.
+- `nucifraga verify-backup <source>` says whether a backup is complete and unaltered.
+- `nucifraga restore <source> --config <file>` puts a backup in the place of what there is, with the service stopped. What there
+  was is kept until `restore --keep`, and comes back with `restore --undo`. With `--to <directory>` it is rehearsed apart. If it
+  is cut at any moment, the same order or the next start ends it, and two states are never mixed.
+- `nucifraga check` and `serve` refuse a configuration in which a folder or a key is inside another of its folders, and so do the
+  commands with the places that they are given.

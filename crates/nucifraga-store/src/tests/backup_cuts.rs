@@ -5,6 +5,7 @@ use std::io::ErrorKind;
 use super::forgetful::{Fault, Left};
 use super::invented::paths_on;
 use super::owned::{SAID, written};
+use super::restore_model::State;
 use super::state::Place;
 use crate::{BackupFailure, Damage, Disk};
 use nucifraga_ports::Owner;
@@ -89,10 +90,23 @@ fn sto_4_1_a_backup_that_fails_in_any_call_leaves_nothing_of_it() {
     }
 }
 
+/// Each file is in the copy or, if nobody could say what its folder held, that is told: there is an empty file in the place of
+/// the folder, or in that of the first batch that nobody saw.
+fn nothing_is_left_out(before: &State, copy: &State) {
+    for path in before.keys().filter(|path| !copy.contains_key(*path)) {
+        let (folder, _) = path.rsplit_once('/').unwrap();
+        let told = copy.iter().any(|(one, content)| {
+            let is_before = one.starts_with(folder) && one < path;
+            is_before && content.is_empty()
+        });
+        assert!(told, "{path}");
+    }
+}
+
 /// Nothing is taken for damaged, and nothing is left out in silence.
 #[test]
 fn sto_4_1_a_storage_that_fails_once_while_it_is_read_is_never_a_smaller_backup() {
-    let whole_place = before();
+    let whole_place = Place::new();
     for damage in [Damage::Stops, Damage::Stays] {
         for looks in 0.. {
             let place = whole_place.again();
@@ -104,7 +118,7 @@ fn sto_4_1_a_storage_that_fails_once_while_it_is_read_is_never_a_smaller_backup(
             match made {
                 Ok(made) => {
                     let copy = place.state("backup");
-                    assert!(before.keys().all(|path| copy.contains_key(path)));
+                    nothing_is_left_out(&before, &copy);
                     // One that says that nobody knows what came next is one more.
                     let different = copy
                         .iter()
@@ -120,5 +134,68 @@ fn sto_4_1_a_storage_that_fails_once_while_it_is_read_is_never_a_smaller_backup(
                 break;
             }
         }
+    }
+}
+
+/// The same of a storage where much was already damaged, which has to be copied as it is.
+#[test]
+fn sto_4_12_a_storage_with_damage_that_fails_once_is_copied_as_it_is_or_not_at_all() {
+    let whole_place = Place::new();
+    for name in ["c1/000000000002", "words/000000000001"] {
+        whole_place.harm(&format!("storage/streams/conversation/{name}"));
+    }
+    for name in [
+        super::state::OLD_COMPANY,
+        "streams/conversation/clear/000000000002",
+    ] {
+        whole_place
+            .disk
+            .remove(&whole_place.at(&format!("storage/{name}")))
+            .unwrap();
+    }
+    let before = whole_place.state("storage");
+    for looks in 0.. {
+        let place = whole_place.again();
+        place.disk.put(Fault::BlindOnce(looks));
+        let made = place.back_up(Damage::Stays);
+        let has_failed = place.disk.failed();
+        place.disk.put(Fault::None);
+        if made.is_ok() {
+            let copy = place.state("backup");
+            nothing_is_left_out(&before, &copy);
+            drop(place.verify("backup").unwrap());
+        } else {
+            assert!(!place.has("backup"), "{looks} looks");
+        }
+        if !has_failed {
+            assert_eq!(made.map(|made| made.damaged), Ok(4));
+            break;
+        }
+    }
+}
+
+/// Writing fails in any call, also when what was copied has to be taken out again.
+#[test]
+fn sto_4_12_a_backup_with_damage_that_cannot_be_written_leaves_nothing_of_it() {
+    let whole_place = before();
+    whole_place.harm("storage/streams/conversation/c1/000000000001");
+    whole_place.write("storage/streams/conversation/old/000000000001", "half");
+    whole_place.write("storage/streams/conversation/old/gone", "");
+    let blob = nucifraga_contracts::Hash::of_bytes(b"old");
+    let there = format!("storage/blobs/conversation/old/{}", blob.as_str());
+    whole_place.write(&there, "old");
+    for calls in 0.. {
+        let place = whole_place.again();
+        place.disk.put(Fault::Once(calls, ErrorKind::Other));
+        let made = place.back_up(Damage::Stays);
+        if !place.disk.failed() {
+            assert_eq!(made.map(|made| made.damaged), Ok(1));
+            let left_out = place.index("backup").left_out;
+            assert_eq!(left_out.items().len(), 1);
+            assert_eq!(left_out.items()[0].as_str(), "streams/conversation/old");
+            break;
+        }
+        assert_eq!(made, Err(BackupFailure::Destination), "{calls} calls");
+        assert!(!place.has("backup"), "{calls} calls");
     }
 }

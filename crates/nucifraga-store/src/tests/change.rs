@@ -514,6 +514,24 @@ fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
     }
 }
 
+/// The installation key is the right one, and only the key with which everything new is written is of another place.
+#[test]
+fn fmt_5_4_the_key_in_use_of_the_company_that_alone_does_not_open_is_named() {
+    let scratch = before();
+    let keys = scratch.path().join("storage/keys/_");
+    fs::copy(keys.join("names"), keys.join("company-1829556000")).unwrap();
+    let earlier = content_of(scratch.path());
+    for damage in [Damage::Stops, Damage::Stays] {
+        let answer = change_from(scratch.path(), SystemDisk, [KEY, NEW], damage);
+        let one = OpenFailure::OneKey(path("keys/_/company-1829556000"));
+        assert_eq!(answer, Err(ChangeFailure::Storage(one)));
+        // With another installation key none opens, and it is the one that is wrong.
+        let answer = change_from(scratch.path(), SystemDisk, [ANOTHER, NEW], damage);
+        assert_eq!(answer, Err(ChangeFailure::Storage(OpenFailure::Key)));
+    }
+    assert!(content_of(scratch.path()) == earlier);
+}
+
 /// The start refuses them too, and nothing would open after the change.
 #[test]
 fn fmt_5_4_the_keys_that_everything_needs_are_damaged_if_the_installation_key_does_not_wrap_them() {

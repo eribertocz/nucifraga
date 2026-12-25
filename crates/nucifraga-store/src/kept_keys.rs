@@ -89,7 +89,8 @@ impl Look<'_> {
             if !is_of_company || self.there.contains(&key) {
                 continue;
             }
-            if self.read(folder, name)? == Held::Missing {
+            // If the disk does not say it now, the list of the keys says it at the end.
+            if matches!(self.read(folder, name)?, Held::Missing | Held::Refused) {
                 self.missing.entry(key).or_default().insert(stream.clone());
             } else {
                 self.there.insert(key);

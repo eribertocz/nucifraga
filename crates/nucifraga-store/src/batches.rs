@@ -38,10 +38,16 @@ impl Look<'_> {
             }
             let listed = match self.names(&folder)? {
                 Listed::Names(names) => names,
-                Listed::Strange(held) => return see(walk.object(folder, held)),
-                Listed::Refused => {
-                    let path = walk.path(walk.expected());
-                    return see(walk.object(path, Held::Refused));
+                // It was a folder a moment ago.
+                Listed::Strange(_) | Listed::Refused => {
+                    // The next one may be given, although nobody says whether it is there.
+                    let expected = walk.expected();
+                    if let Some(from) = expected
+                        && self.batch(&mut walk, from, see)?
+                    {
+                        continue;
+                    }
+                    return see(walk.object(walk.path(expected), Held::Refused));
                 }
             };
             if self.next(&mut walk, see)? {
@@ -149,7 +155,7 @@ impl<'a> Walk<'a> {
         self.end.as_ref()?.next().ok()
     }
 
-    /// The number that a batch would have that nobody can see.
+    /// The number of the next batch or, if nobody knows it, the first one that it may have.
     fn expected(&self) -> Option<EventNumber> {
         let after_last = || EventNumber::new(self.last?.get().saturating_add(1)).ok();
         self.next().or_else(after_last)

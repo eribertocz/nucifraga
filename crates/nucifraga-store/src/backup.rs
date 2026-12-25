@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use nucifraga_contracts::form;
 use nucifraga_contracts::types::backup_1::{Backup, BackupFile};
-use nucifraga_contracts::{DistinctList, List, Refusal, Shape, Text, UtcInstant, Whole};
+use nucifraga_contracts::{DistinctList, List, Refusal, Shape, Text, UtcInstant};
 use nucifraga_ports::{StoreFailure, StoredPath, StreamName};
 
 use crate::begin::{self, InstallationId};
@@ -159,7 +159,15 @@ fn make_destination(destination: &Files) -> Result<bool, BackupFailure> {
     if is_there && !is_empty(destination)? {
         return Err(BackupFailure::NotEmpty);
     }
-    begin::make(destination)?;
+    let made = begin::make(destination);
+    if made.is_err() && !is_there {
+        // The reason goes first. It may not have been made.
+        destination
+            .disk
+            .remove_folder(&destination.storage)
+            .unwrap_or_default();
+    }
+    made?;
     Ok(!is_there)
 }
 
@@ -208,12 +216,12 @@ impl Backing {
         // Last, because a newer version writes its number before anything else.
         begin::format(files)?;
         look.first_level(&mut |object| self.see(object))?;
-        let mut left_out = Vec::new();
+        let mut left_out = BTreeSet::new();
         for stream in &streams {
             if self.is_over(files, stream)? {
                 self.copy.take_out(&layout::stream(stream))?;
                 self.copy.take_out(&layout::blobs(stream))?;
-                left_out.push(stream.clone());
+                left_out.insert(stream.clone());
             }
         }
         self.end(at, &left_out)
@@ -270,7 +278,11 @@ impl Backing {
     }
 
     /// Ends it, unless something prevents it: the index is the last file.
-    fn end(&mut self, at: &UtcInstant, left_out: &[StreamName]) -> Result<Made, BackupFailure> {
+    fn end(
+        &mut self,
+        at: &UtcInstant,
+        left_out: &BTreeSet<StreamName>,
+    ) -> Result<Made, BackupFailure> {
         // Whatever was found in what was being deleted says nothing.
         self.problems.retain(|problem| {
             problem.of.is_empty() || !problem.of.iter().all(|one| left_out.contains(one))
@@ -292,18 +304,20 @@ impl Backing {
         let files = &self.copy.files;
         files.replace(STORAGE, HASH_OF_INDEX, hash.as_bytes())?;
         files.replace(STORAGE, INDEX, &index)?;
-        let written = self.copy.written().values().map(|file| file.size);
-        let of_index = index.len().saturating_add(hash.len());
-        let size = written.fold(of_index.try_into().unwrap_or(u64::MAX), u64::saturating_add);
+        let written = self.copy.written().values();
+        let of_index =
+            [index.len(), hash.len()].map(|length| length.try_into().unwrap_or(u64::MAX));
+        let sizes = written.map(|file| file.size.get().unsigned_abs());
+        let size = sizes.chain(of_index).fold(0, u64::saturating_add);
         Ok(Made { size, damaged })
     }
 
-    fn index(&self, at: &UtcInstant, left_out: &[StreamName]) -> Result<Backup, Refusal> {
+    fn index(&self, at: &UtcInstant, left_out: &BTreeSet<StreamName>) -> Result<Backup, Refusal> {
         let files = self.copy.written().iter().map(|(path, written)| {
             Ok(BackupFile {
                 path: Text::as_it_came(path.clone())?,
                 sha256: written.hash.clone(),
-                size: Whole::new(written.size.try_into().unwrap_or(i64::MAX))?,
+                size: written.size,
             })
         });
         let left_out = left_out.iter().map(layout::stream).map(Text::as_it_came);

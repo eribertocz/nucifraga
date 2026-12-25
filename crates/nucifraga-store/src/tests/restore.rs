@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use nucifraga_contracts::UtcInstant;
+use nucifraga_contracts::{Hash, UtcInstant};
 use nucifraga_ports::{Owner, Store, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
@@ -197,6 +197,44 @@ fn sto_4_10_a_backup_that_does_not_serve_changes_nothing() {
     is_the_same();
 }
 
+#[test]
+fn sto_4_10_in_a_folder_that_never_was_a_storage_nothing_is_written() {
+    let place = Place::empty();
+    place.write("storage/of-somebody", "a");
+    assert_eq!(place.undo(), Err(RestoreFailure::NothingKept));
+    assert_eq!(place.keep(), Err(RestoreFailure::NothingKept));
+    // Those of the locks are of the true system.
+    assert_eq!(super::invented::paths(&place.at("storage")), [""; 0]);
+    let gone = keep(place.at("nothing"), outside(place.disk.clone()));
+    let unavailable = RestoreFailure::Storage(OpenFailure::Unavailable);
+    assert_eq!(gone, Err(unavailable));
+}
+
+/// Its key in use of the company alone does not open, so no installation key serves for it. It is not solved in the storage.
+#[test]
+fn sto_4_10_a_backup_without_the_key_in_use_of_the_company_is_refused() {
+    let place = gone_on();
+    let names = place.read("backup/keys/_/names");
+    let mut index = place.index("backup");
+    let mut files = index.files.items().to_vec();
+    let company = files
+        .iter_mut()
+        .find(|file| file.path.as_str() == COMPANY)
+        .unwrap();
+    company.sha256 = Hash::of_bytes(&names);
+    company.size = nucifraga_contracts::Whole::new(i64::try_from(names.len()).unwrap()).unwrap();
+    index.files = nucifraga_contracts::List::new(files).unwrap();
+    let index = nucifraga_contracts::Shape::to_json(&index).canonical();
+    place.write(&format!("backup/{COMPANY}"), names);
+    place.write("backup/backup.sha256", crate::summed::line(&index));
+    place.write("backup/backup.json", index);
+    drop(place.verify("backup").unwrap());
+    assert_eq!(
+        place.restore(Kept::Prevents),
+        Err(RestoreFailure::Storage(OpenFailure::Key))
+    );
+}
+
 /// The state of a later version is not looked at: this is how one goes back to this one.
 #[test]
 fn fmt_3_6_a_backup_takes_the_place_of_a_state_of_a_later_version_also_if_it_is_cut() {
@@ -329,6 +367,20 @@ fn sto_4_11_a_restore_whose_mark_is_damaged_touches_nothing() {
         assert_eq!(place.keep(), Err(RestoreFailure::Storage(damaged)));
         assert!(held(&place) == before, "{content}");
     }
+}
+
+/// A folder in the place of `complete`.
+#[test]
+fn sto_4_11_something_else_in_the_place_of_the_mark_touches_nothing() {
+    let place = gone_on();
+    cut_when_complete(&place);
+    let before = held(&place);
+    let mark = place.at("storage/restoring/complete");
+    place.disk.remove(&mark).unwrap();
+    place.disk.make_folder(&mark).unwrap();
+    let damaged = OpenFailure::Damaged(path("restoring/complete"));
+    assert_eq!(place.undo(), Err(RestoreFailure::Storage(damaged)));
+    assert!(held(&place) == before);
 }
 
 /// The state that there is and the one that comes in.

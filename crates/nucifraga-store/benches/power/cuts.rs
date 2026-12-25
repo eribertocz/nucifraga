@@ -48,6 +48,8 @@ pub(crate) struct CuttingDisk {
 
 #[derive(Default)]
 struct Seen {
+    /// Nothing is cut until a file takes this name.
+    waits_for: Option<&'static str>,
     calls: usize,
     cuts: Vec<Cut>,
     admitted: Vec<Held>,
@@ -64,6 +66,13 @@ impl CuttingDisk {
                 ..Seen::default()
             })),
         }
+    }
+
+    /// One that is cut only from when a file has this name.
+    pub(crate) fn since(volume: Arc<Volume>, forgets: Forgets, name: &'static str) -> Self {
+        let disk = Self::new(volume, forgets);
+        disk.seen().waits_for = Some(name);
+        disk
     }
 
     /// From now on, a cut may leave what was confirmed, or that with what is being written.
@@ -109,7 +118,7 @@ impl CuttingDisk {
     /// A disk that forgets is cut only after what it confirmed.
     fn after(&self, call: &str) -> io::Result<()> {
         match self.forgets {
-            Forgets::Nothing => self.cut(call),
+            Forgets::Nothing if self.seen().waits_for.is_none() => self.cut(call),
             _ => Ok(()),
         }
     }
@@ -139,6 +148,10 @@ impl Disk for CuttingDisk {
 
     fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
         SystemDisk.replace(from, to)?;
+        let mut seen = self.seen();
+        let was_awaited = |name: &mut &str| to.ends_with(&**name);
+        seen.waits_for.take_if(was_awaited);
+        drop(seen);
         self.after("replacing")
     }
 

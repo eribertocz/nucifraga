@@ -194,17 +194,21 @@ pub(crate) fn open(
         key: InstallationKey::of_file("0f".repeat(32).as_bytes()).ok_or("it is not a key")?,
         reserve,
     };
-    let now = UtcInstant::ours("2026-12-23T10:00:00.000Z").map_err(refused)?;
-    let outside = Outside {
-        disk: Box::new(disk),
-        clock: Box::new(FixedClock::at(now)),
-        randomness: Box::new(SystemRandomness),
-    };
-    let opened = Directory::open(settings, outside).map_err(|failure| format!("{failure:?}"))?;
+    let opened =
+        Directory::open(settings, outside(disk)?).map_err(|failure| format!("{failure:?}"))?;
     match opened.closed.first() {
         Some(closed) => Err(format!("it stays closed: {closed:?}").into()),
         None => Ok(opened.directory),
     }
+}
+
+pub(crate) fn outside(disk: impl Disk + 'static) -> Outcome<Outside> {
+    let now = UtcInstant::ours("2026-12-23T10:00:00.000Z").map_err(refused)?;
+    Ok(Outside {
+        disk: Box::new(disk),
+        clock: Box::new(FixedClock::at(now)),
+        randomness: Box::new(SystemRandomness),
+    })
 }
 
 pub(crate) fn stream(place: usize) -> Outcome<StreamName> {

@@ -12,6 +12,7 @@
 mod power {
     pub(crate) mod cuts;
     pub(crate) mod full;
+    pub(crate) mod restored;
     pub(crate) mod storage;
     pub(crate) mod volume;
 }
@@ -34,12 +35,7 @@ fn main() -> Outcome<()> {
     println!("a full disk takes only the last acts");
     for forgets in Forgets::ALL {
         let (calls, cuts) = write(&work, forgets)?;
-        let mut faults = Vec::new();
-        for cut in &cuts {
-            let found = Volume::attach(cut.image.clone(), &work)?;
-            faults.extend(fault_of(cut, found.folder()));
-            found.close()?;
-        }
+        let faults = faults_of(&cuts, &work)?;
         let (different, count) = (cuts.len(), faults.len());
         println!(
             "a disk that forgets {forgets:?}: {calls} cuts, and {count} of the {different} different ones lost something"
@@ -60,7 +56,27 @@ fn main() -> Outcome<()> {
             fs::remove_file(cut.image)?;
         }
     }
+    let (calls, cuts) = power::restored::cut(&work)?;
+    let faults = faults_of(&cuts, &work)?;
+    let (different, count) = (cuts.len(), faults.len());
+    println!(
+        "a restore: {calls} cuts, and {count} of the {different} different ones mixed or lost something"
+    );
+    if !faults.is_empty() {
+        return Err(faults.join("\n").into());
+    }
     Ok(fs::remove_dir_all(&work)?)
+}
+
+/// What is wrong in each cut, once it is mounted again.
+fn faults_of(cuts: &[Cut], work: &Path) -> Outcome<Vec<String>> {
+    let mut faults = Vec::new();
+    for cut in cuts {
+        let found = Volume::attach(cut.image.clone(), work)?;
+        faults.extend(fault_of(cut, found.folder()));
+        found.close()?;
+    }
+    Ok(faults)
 }
 
 /// Writes in a new volume, whose disk is cut after each act that it confirmed and, if it forgets nothing, after each call.

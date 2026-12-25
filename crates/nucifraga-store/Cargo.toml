@@ -28,17 +28,15 @@ name = "power"
 harness = false
 bench = false
 
-# It takes as long as what it is asked to write. Only whoever names it runs it.
+# It does nothing without its arguments, and takes as long as what it is asked to write.
 [[bench]]
 name = "load"
 harness = false
-bench = false
 
-# Only the CI names it: a backup that is carried from one platform to the others.
+# The same. A backup that is carried from one platform to the others.
 [[bench]]
 name = "travel"
 harness = false
-bench = false
 
 [lints]
 workspace = true

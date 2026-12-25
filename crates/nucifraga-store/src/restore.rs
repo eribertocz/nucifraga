@@ -183,8 +183,7 @@ pub fn undo(
     outside: Outside,
 ) -> Result<Undone, RestoreFailure> {
     let files = files(storage, outside);
-    files.disk.names(&files.storage)?;
-    let _locks = locks(&files)?;
+    let _locks = locks_of_storage(&files)?;
     let ended = half_done::end(&files)?;
     let is_resumed = resumed(ended.as_ref());
     if !is_kept(&files)? {
@@ -214,8 +213,7 @@ pub fn undo(
 /// Those of `RestoreFailure`. Nothing was deleted, or it is no longer kept and the next start deletes what is left.
 pub fn keep(storage: PathBuf, outside: Outside) -> Result<Resumed, RestoreFailure> {
     let files = files(storage, outside);
-    files.disk.names(&files.storage)?;
-    let _locks = locks(&files)?;
+    let _locks = locks_of_storage(&files)?;
     let ended = half_done::end(&files)?;
     if !is_kept(&files)? {
         return Err(RestoreFailure::NothingKept);
@@ -247,6 +245,16 @@ fn files(storage: PathBuf, outside: Outside) -> Files {
 /// Nobody else uses the storage nor copies it.
 fn locks(files: &Files) -> Result<[Lock; 2], OpenFailure> {
     Ok([Lock::take(files, LOCK)?, Lock::take(files, COPYING)?])
+}
+
+/// The same, of a storage that is there. In a folder that never was one not even the files of the locks are made.
+fn locks_of_storage(files: &Files) -> Result<[Lock; 2], RestoreFailure> {
+    let names = files.disk.names(&files.storage)?;
+    let is_one = |name: &String| [LOCK, REPLACED, RESTORING].contains(&name.as_str());
+    if !names.iter().any(is_one) {
+        return Err(RestoreFailure::NothingKept);
+    }
+    Ok(locks(files)?)
 }
 
 fn resumed(ended: Option<&Complete>) -> Resumed {

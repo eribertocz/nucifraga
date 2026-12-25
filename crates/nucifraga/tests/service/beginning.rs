@@ -24,25 +24,30 @@ fn del_4_3_http_of_the_computer_itself_starts_and_says_that_it_is_new_only_once(
 #[test]
 fn ops_1_2_until_its_storage_is_open_it_is_alive_and_not_ready() {
     let folder = Folder::new();
-    let mut service = folder.begin();
-    let mut states: Vec<String> = Vec::new();
-    wait_until("it is ready", || {
-        if service.connect().is_ok() {
-            assert_eq!(service.ask("GET /healthz HTTP/1.1").state, "200");
-            let state = service.ask("GET /readyz HTTP/1.1").state;
-            assert!(state == "503" || state == "200", "{state}");
-            states.push(state);
-        } else if service.process.try_wait().unwrap().is_some() {
-            let lines = service.until_ready();
-            let last = lines.last().unwrap().code();
-            assert_eq!(last, Some("NUC_DEL_LISTEN"), "{lines:?}");
-            folder.move_elsewhere();
-            service = folder.begin();
+    loop {
+        let mut service = folder.begin();
+        let mut states: Vec<String> = Vec::new();
+        wait_until("it is ready, or it ends", || {
+            if service.process.try_wait().unwrap().is_some() {
+                return true;
+            }
+            if service.connect().is_ok() {
+                assert_eq!(service.ask("GET /healthz HTTP/1.1").state, "200");
+                let state = service.ask("GET /readyz HTTP/1.1").state;
+                assert!(state == "503" || state == "200", "{state}");
+                states.push(state);
+            }
+            states.last().is_some_and(|state| state == "200")
+        });
+        // Whoever took its port meanwhile may be the one that answered.
+        let lines = service.until_ready();
+        let last = lines.last().unwrap();
+        if last.code() != Some("NUC_DEL_LISTEN") {
+            assert!(last.message().contains("is ready"), "{lines:?}");
+            return;
         }
-        states.last().is_some_and(|state| state == "200")
-    });
-    let ready = service.until_ready();
-    assert!(ready.last().unwrap().message().contains("is ready"));
+        folder.move_elsewhere();
+    }
 }
 
 #[test]

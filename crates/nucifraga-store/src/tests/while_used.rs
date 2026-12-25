@@ -269,3 +269,82 @@ fn sto_4_15_a_stream_whose_deletion_was_cut_is_left_out_or_has_no_key() {
     }
     assert!(kinds[0] > 3 && kinds[1] > 3, "{kinds:?}");
 }
+
+/// A disk that is taken away in the middle: what is no longer there is never taken for deleted nor for damaged.
+#[test]
+fn sto_4_1_a_storage_that_goes_while_it_is_copied_is_never_a_smaller_backup() {
+    let whole = before();
+    let state = whole.state("storage");
+    for damage in [Damage::Stops, Damage::Stays] {
+        let mut gone = 0;
+        for calls in 0.. {
+            let place = whole.again();
+            let (disk, from, to) = (
+                place.disk.clone(),
+                place.at("storage"),
+                place.at("elsewhere"),
+            );
+            let act = Box::new(move || disk.move_to(&from, &to).unwrap());
+            let disk = Meanwhile::new(place.disk.clone(), calls, act);
+            let when = format!("{damage:?}, {calls} calls");
+            if place
+                .back_up_on(disk.clone(), KEY, "backup", damage)
+                .is_ok()
+            {
+                assert!(place.state("backup") == state, "{when}");
+                drop(place.verify("backup").unwrap());
+            } else {
+                assert!(!place.has("backup"), "{when}");
+                gone += 1;
+            }
+            if !disk.has_acted() {
+                break;
+            }
+        }
+        assert!(gone > 50, "{gone}");
+    }
+}
+
+/// Of a stream that is damaged, what the folder says is followed, and it may no longer be true.
+#[test]
+fn sto_4_15_what_is_damaged_or_goes_meanwhile_is_told_or_left_out() {
+    let whole = before();
+    let store = whole.open_at(NEXT_YEAR);
+    for number in 1..4 {
+        written(&store, "c1", number, &talk(), SAID);
+    }
+    drop(store);
+    whole.harm("storage/streams/conversation/c1/000000000002");
+    let acts: [fn(&Directory, &ForgetfulDisk, &Path); 3] = [
+        |store, _, _| store.delete(&conversation("c1")).unwrap(),
+        // Two days after it was destroyed.
+        |_, disk, storage| disk.remove(&storage.join("keys/ana/c1")).unwrap(),
+        |_, disk, storage| {
+            let batch = "streams/conversation/c1/000000000003";
+            disk.remove(&storage.join(batch)).unwrap();
+        },
+    ];
+    for (number, act) in acts.into_iter().enumerate() {
+        for calls in 0.. {
+            let place = whole.again();
+            let store = place.open_at(NEXT_YEAR);
+            let (disk, storage) = (place.disk.clone(), place.at("storage"));
+            let act = Box::new(move || act(&store, &disk, &storage));
+            let disk = Meanwhile::new(place.disk.clone(), calls, act);
+            let made = place.back_up_on(disk.clone(), KEY, "backup", Damage::Stays);
+            let when = format!("{number}, {calls} calls");
+            let damaged = made
+                .unwrap_or_else(|failure| panic!("{when}: {failure:?}"))
+                .damaged;
+            drop(place.verify("backup").unwrap());
+            let is_there = place
+                .state("backup")
+                .keys()
+                .any(|path| path.starts_with("streams/conversation/c1/"));
+            assert_eq!(damaged > 0, is_there, "{when}");
+            if !disk.has_acted() {
+                break;
+            }
+        }
+    }
+}

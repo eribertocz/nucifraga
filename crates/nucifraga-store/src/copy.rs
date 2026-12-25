@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind};
 
-use nucifraga_contracts::Hash;
+use nucifraga_contracts::{Hash, Whole};
 
 use crate::files::{Files, STORAGE};
 
 /// What was written of a file.
 pub(crate) struct Written {
-    pub(crate) size: u64,
+    pub(crate) size: Whole<0, 9_007_199_254_740_991>,
     pub(crate) hash: Hash,
 }
 
@@ -49,8 +49,10 @@ impl Copy {
             // It is of somebody else.
             return created.map(drop);
         }
+        let size = i64::try_from(content.len()).ok();
+        let size = size.and_then(|size| Whole::new(size).ok());
         let written = Written {
-            size: content.len().try_into().map_err(io::Error::other)?,
+            size: size.ok_or(ErrorKind::FileTooLarge)?,
             hash: Hash::of_bytes(content),
         };
         self.written.insert(path, written);
