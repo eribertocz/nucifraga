@@ -1,14 +1,47 @@
-//! How what the storage refuses is told.
+//! The storage of a configuration, and how what it refuses is told.
 
 use std::path::Path;
 
-use nucifraga_contracts::Code;
+use nucifraga_contracts::{Code, Identifier};
 use nucifraga_ports::StoredPath;
-use nucifraga_store::OpenFailure;
+use nucifraga_store::{
+    OpenFailure, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness, Taken,
+};
 
 use crate::answer::Fault;
-use crate::configuration::{STORAGE_KEY, STORAGE_PATH};
+use crate::clock::SystemClock;
+use crate::configuration::{STORAGE_KEY, STORAGE_PATH, Storage};
 use crate::texts::Value;
+
+/// What is kept for the last acts of a full disk (STO-1.10).
+const RESERVE: ReserveSize = ReserveSize {
+    bytes: 64 << 20,
+    files: 1_024,
+    last_files: 16,
+    last_bytes: 64 << 10,
+};
+
+/// Takes the storage of a configuration for this replica, on the disk of the computer.
+///
+/// # Errors
+///
+/// It does not let itself be taken.
+pub(crate) fn take(storage: Storage, replica: Identifier) -> Result<Taken, Fault> {
+    let clock = SystemClock::new();
+    let clock = clock.ok_or_else(|| unavailable("access", &storage.path))?;
+    let settings = Settings {
+        path: storage.path.clone(),
+        replica,
+        key: storage.key,
+        reserve: RESERVE,
+    };
+    let outside = Outside {
+        disk: Box::new(SystemDisk),
+        clock: Box::new(clock),
+        randomness: Box::new(SystemRandomness),
+    };
+    Taken::take(settings, outside).map_err(|failure| not_open(&storage.path, failure))
+}
 
 /// Why a storage does not open.
 pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {

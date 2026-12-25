@@ -1,7 +1,8 @@
 //! The names of the keys that more than one place of the code uses.
 
-pub(super) const ADDRESS: &str = "server.address";
+pub(crate) const ADDRESS: &str = "server.address";
 pub(super) const LISTEN_ADDRESS: &str = "server.listen_address";
+pub(crate) const LISTEN_PORT: &str = "server.listen_port";
 pub(super) const TLS_CERTIFICATE: &str = "server.tls_certificate";
 pub(super) const TLS_KEY: &str = "server.tls_key";
 pub(crate) const STORAGE_PATH: &str = "storage.path";

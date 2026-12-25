@@ -3,11 +3,14 @@
 pub mod answer;
 pub mod broken;
 pub mod check;
+mod clock;
 pub mod commands;
 pub mod configuration;
 pub mod keys;
 mod named;
 pub mod nearest;
+pub mod probe;
+pub mod serve;
 mod storage;
 pub mod texts;
 pub mod version;
@@ -16,7 +19,7 @@ use std::ffi::OsString;
 
 use nucifraga_contracts::Code;
 
-use answer::{Answer, Fault};
+use answer::{Answer, Fault, Faults};
 use broken::Broken;
 use commands::Command;
 use texts::{Catalog, Language};
@@ -24,7 +27,7 @@ use texts::{Catalog, Language};
 /// How a command ended.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ended {
-    /// What it says in the standard output.
+    /// What it says in the standard output. Of `serve`, which has already said it in the log, nothing.
     pub said: String,
     /// Its code of exit (OPS-1.1).
     pub exit: u8,
@@ -37,7 +40,22 @@ pub struct Ended {
 ///
 /// The program has a mistake, and there is no answer.
 pub fn run(arguments: &[OsString], system: Language) -> Result<Ended, Broken> {
+    let log = |exit| Ended {
+        said: String::new(),
+        exit,
+    };
     let (answer, language) = match commands::read(arguments) {
+        Ok(Command::Serve { configuration }) => {
+            return serve::serve(&configuration, system).map(log);
+        }
+        Err(answer) if answer.command() == commands::SERVE => {
+            return serve::refuse(&answer, system).map(log);
+        }
+        Ok(Command::Probe { configuration }) => probe::probe(&configuration),
+        Ok(Command::Version) => (
+            Answer::new(commands::VERSION, Faults::default(), Vec::new()),
+            None,
+        ),
         Ok(Command::Check { configuration }) => check::check(&configuration),
         Ok(Command::KeysNew { folder }) => (keys::new(&folder), None),
         Ok(Command::KeysChange {
@@ -50,6 +68,9 @@ pub fn run(arguments: &[OsString], system: Language) -> Result<Ended, Broken> {
     let catalog = Catalog::of(language.unwrap_or(system))?;
     let said = if commands::asks_for_a_report(arguments) {
         answer.json(&catalog)?
+    } else if answer.command() == commands::VERSION && answer.exit() == 0 {
+        // The same in both languages, so it is no text of a catalog.
+        format!("nucifraga {}\n", env!("CARGO_PKG_VERSION"))
     } else {
         answer.sentences(&catalog)?
     };

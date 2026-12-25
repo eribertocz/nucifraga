@@ -1,0 +1,88 @@
+//! What the service says in its log, with the texts of a language.
+
+use std::path::Path;
+
+use nucifraga_contracts::{Code, Word};
+use nucifraga_ports::StoreFailure;
+
+use crate::answer::Faults;
+use crate::broken::Broken;
+use crate::storage::{damaged, unavailable};
+use crate::texts::{Catalog, Language, Value};
+
+/// Says things in the log.
+pub(crate) struct Voice(Catalog);
+
+impl Voice {
+    /// # Errors
+    ///
+    /// The catalog that the program carries is broken.
+    pub(super) fn of(language: Language) -> Result<Self, Broken> {
+        Catalog::of(language).map(Self)
+    }
+
+    /// Says a text that is no failure.
+    pub(super) fn note(&self, key: &str, values: &[(&'static str, Value)]) {
+        self.say(key, values, |text| tracing::info!(message = text));
+    }
+
+    /// Says that it is ready.
+    pub(super) fn ready(&self, address: &str) {
+        let version = Value::Whole(env!("CARGO_PKG_VERSION").to_owned());
+        let address = Value::Written(address.to_owned());
+        self.note("serve.ready", &[("version", version), ("address", address)]);
+    }
+
+    /// Says that this file of the configuration does not serve, and that the one before goes on.
+    pub(super) fn not_renewed(&self, key: &str) {
+        let key = Value::Whole(key.to_owned());
+        self.say("serve.reload.failed", &[("key", key)], |text| {
+            tracing::error!(message = text);
+        });
+    }
+
+    /// Says each error in its line, with its code.
+    pub(super) fn faults(&self, faults: &Faults) {
+        for fault in faults.first() {
+            match fault.said(&self.0) {
+                Ok((message, what_to_do)) => {
+                    let text = format!("{message} {what_to_do}");
+                    tracing::error!(code = fault.code().word(), message = text.as_str());
+                }
+                Err(reason) => tell_broken(&reason),
+            }
+        }
+        match faults.count().saturating_sub(faults.first().len()) {
+            0 => {}
+            more => self.note("notes.more", &[("count", Value::Whole(more.to_string()))]),
+        }
+    }
+
+    /// Says what stays closed in a storage that is open.
+    pub(super) fn closed(&self, closed: &[StoreFailure], storage: &Path) {
+        let mut faults = Faults::default();
+        for failure in closed {
+            faults.push(match failure {
+                StoreFailure::Damaged(path) => damaged("item", path),
+                StoreFailure::Refused(path) => unavailable("access", Path::new(path.as_str())),
+                StoreFailure::Unavailable | StoreFailure::TooLarge => {
+                    unavailable("access", storage)
+                }
+            });
+        }
+        self.faults(&faults);
+    }
+
+    fn say(&self, key: &str, values: &[(&'static str, Value)], say: impl Fn(&str)) {
+        match self.0.fill(key, values) {
+            Ok(text) => say(&text),
+            Err(reason) => tell_broken(&reason),
+        }
+    }
+}
+
+/// Says that the program has a mistake: only what is broken, because there may be no text to say it with.
+pub(super) fn tell_broken(reason: &Broken) {
+    let reason = reason.to_string();
+    tracing::error!(code = Code::ApiInternal.word(), message = reason.as_str());
+}

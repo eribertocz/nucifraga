@@ -897,10 +897,15 @@ dependencies = [
 name = "nucifraga"
 version = "0.1.0"
 dependencies = [
+ "jiff",
+ "nucifraga-api",
  "nucifraga-contracts",
  "nucifraga-ports",
  "nucifraga-store",
+ "tokio",
  "toml",
+ "tracing",
+ "tracing-subscriber",
  "zeroize",
 ]
 

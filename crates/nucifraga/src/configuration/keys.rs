@@ -88,7 +88,7 @@ pub const KEYS: &[Key] = &[
         Admits::Value(Form::IpAddress),
     ),
     key(
-        "server.listen_port",
+        names::LISTEN_PORT,
         Version(0, 1),
         Need::Default("47403"),
         Admits::Value(Form::Number(1, 65_535)),
