@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::io;
 
-use nucifraga_contracts::{Shape, UtcInstant};
+use nucifraga_contracts::UtcInstant;
 use nucifraga_ports::{StoreFailure, StoredPath, StreamName};
 
 use crate::begin::{self, InstallationId};
@@ -236,19 +236,19 @@ impl Backing {
             return Err(BackupFailure::Unfit(unfit.into_iter().collect()));
         }
         self.copy.flush()?;
-        let damaged = self.problems.iter();
-        let damaged = damaged.filter_map(|problem| problem.listed.clone());
+        let listed = self.problems.iter();
+        let listed: BTreeSet<ItsPath> = listed
+            .filter_map(|problem| problem.listed.clone())
+            .collect();
+        let damaged = listed.len();
         let index = Contents {
             at,
             written: self.copy.written(),
             installation: self.installation.as_ref(),
-            damaged: damaged.collect(),
+            damaged: listed,
             left_out,
         };
-        let index = index.document();
-        let index = index.ok_or(StoreFailure::Unavailable)?;
-        let damaged = index.damaged.items().len();
-        let index = index.to_json().canonical();
+        let index = index.canonical().ok_or(StoreFailure::Unavailable)?;
         let hash = line(&index);
         self.copy.put_last(HASH_OF_INDEX, hash.as_bytes())?;
         self.copy.put_last(INDEX, &index)?;

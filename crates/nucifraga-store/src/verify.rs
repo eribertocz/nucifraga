@@ -5,13 +5,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nucifraga_contracts::types::backup_1::{Backup, BackupFile};
-use nucifraga_contracts::{Hash, Json, Shape};
+use nucifraga_contracts::{Hash, Json};
 use nucifraga_ports::StoredPath;
 
 use crate::begin::{self, InstallationId};
 use crate::disk::Thing;
 use crate::files::{Files, STORAGE, UNFINISHED};
-use crate::layout::{FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION, OF_THE_SYSTEM};
+use crate::index;
+use crate::layout::{self, FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION, OF_THE_SYSTEM};
 use crate::objects::{self, Held, Look, Object, Weight};
 use crate::orders::{Verified, VerifyFailure};
 use crate::refusal::is_strange;
@@ -85,7 +86,7 @@ pub(crate) fn check(files: &Files) -> Result<Checked, VerifyFailure> {
         // One of the two is wrong, and nobody knows which.
         return Err(damaged([INDEX, HASH_OF_INDEX].map(str::to_owned)));
     }
-    let index = index(of_index)?;
+    let index = index_of(of_index)?;
     let strange = strange(files, &index)?;
     let mut wrong = match Comparison::of(&index).whole(files) {
         // A file in the place of a folder is among the strange ones, by its own path.
@@ -107,10 +108,7 @@ pub(crate) fn read(
     name: &str,
     most: usize,
 ) -> Result<Vec<u8>, VerifyFailure> {
-    let path = || match folder {
-        STORAGE => name.to_owned(),
-        folder => format!("{folder}/{name}"),
-    };
+    let path = || layout::inside(folder, name);
     match files.read(folder, name, most) {
         Ok(Some(content)) => Ok(content),
         Ok(None) => Err(damaged([path()])),
@@ -119,23 +117,16 @@ pub(crate) fn read(
     }
 }
 
-fn index(bytes: &[u8]) -> Result<Backup, VerifyFailure> {
-    let wrong = || damaged([INDEX.to_owned()]);
-    let json = Json::read(bytes).map_err(|_| wrong())?;
-    // Before the rest, which a later version may write in another way.
-    if let Json::Object(members) = &json
-        && let Some(Json::Text(layout)) = members.get("layout")
-        && begin::is_newer(layout)
-    {
-        return Err(VerifyFailure::Newer);
-    }
-    let index = Backup::from_json(json).map_err(|_| wrong())?;
-    let is_in_order = |[one, next]: &[BackupFile; 2]| one.path < next.path;
-    if index.to_json().canonical() != bytes || !index.files.items().array_windows().all(is_in_order)
-    {
-        return Err(wrong());
-    }
-    Ok(index)
+fn index_of(bytes: &[u8]) -> Result<Backup, VerifyFailure> {
+    index::read(bytes).ok_or_else(|| match Json::read(bytes) {
+        // A later version may write all the rest in another way.
+        Ok(Json::Object(members))
+            if matches!(members.get("layout"), Some(Json::Text(layout)) if begin::is_newer(layout)) =>
+        {
+            VerifyFailure::Newer
+        }
+        _ => damaged([INDEX.to_owned()]),
+    })
 }
 
 /// That these are wrong.
@@ -179,9 +170,9 @@ impl<'a> Comparison<'a> {
     fn whole(mut self, files: &Files) -> Result<BTreeSet<String>, VerifyFailure> {
         let streams = objects::streams(files)?;
         // What is longer than the index says is wrong without reading it.
-        let lengths = self.files.iter();
-        let lengths = lengths.map(|(path, file)| ((*path).to_owned(), length(file)));
-        let mut look = Look::new(files, None).within(lengths.collect());
+        let listed = self.files.clone();
+        let most = |path: &str| listed.get(path).map(|file| length(file));
+        let mut look = Look::new(files, None).within(&most);
         look.first_level(&mut |object| self.see(object))?;
         for stream in &streams {
             look.stream(stream, &mut |object| self.see(object))?;
@@ -247,11 +238,7 @@ fn strange(files: &Files, index: &Backup) -> Result<Vec<String>, VerifyFailure> 
             if is_ignored {
                 continue;
             }
-            let path = if folder == STORAGE {
-                shown
-            } else {
-                format!("{folder}/{shown}")
-            };
+            let path = layout::inside(&folder, &shown);
             if is_known(&path) {
                 continue;
             }

@@ -98,22 +98,25 @@ pub(crate) fn remove(
     folder: &str,
     is_one: impl Fn(&str) -> bool,
 ) -> Result<(), Refused> {
+    remove_each(files, folder, is_one, |path| files.remove(path))
+}
+
+/// The same, as `take` takes each one away.
+fn remove_each(
+    files: &Files,
+    folder: &str,
+    is_one: impl Fn(&str) -> bool,
+    take: impl Fn(&Path) -> io::Result<()>,
+) -> Result<(), Refused> {
     let names = files.true_names(folder).map_err(at(folder))?;
     let mut kept = None;
     for name in names {
         let shown = shown_name(&name);
-        if !is_one(&shown) {
-            continue;
+        if is_one(&shown) {
+            let taken = take(&files.at(folder).join(name));
+            let taken = taken.map_err(at(&layout::inside(folder, &shown)));
+            kept = first_to_tell(kept, taken.err()).err();
         }
-        let path = if folder.is_empty() {
-            shown
-        } else {
-            format!("{folder}/{shown}")
-        };
-        let removed = files
-            .remove(&files.at(folder).join(name))
-            .map_err(at(&path));
-        kept = first_to_tell(kept, removed.err()).err();
     }
     kept.map_or(Ok(()), Err)
 }
@@ -142,17 +145,10 @@ pub(crate) fn remove_whole(disk: &dyn Disk, path: &Path) -> io::Result<()> {
 ///
 /// The disk refuses one.
 pub(crate) fn remove_unfinished(files: &Files) -> Result<(), Refused> {
-    let names = files.true_names(STORAGE).map_err(at(STORAGE))?;
-    let mut kept = None;
-    for name in names {
-        let shown = shown_name(&name);
-        if !shown.starts_with(UNFINISHED) {
-            continue;
-        }
-        let removed = remove_whole(&*files.disk, &files.storage.join(name)).map_err(at(&shown));
-        kept = first_to_tell(kept, removed.err()).err();
-    }
-    kept.map_or(Ok(()), Err)
+    let is_one = |name: &str| name.starts_with(UNFINISHED);
+    remove_each(files, STORAGE, is_one, |path| {
+        remove_whole(&*files.disk, path)
+    })
 }
 
 /// Of two refusals, that there is no room goes first, because the reserve can give it, and then the first one.

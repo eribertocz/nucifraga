@@ -72,6 +72,9 @@ pub(crate) enum Held {
 /// Whether what a file holds is what it has to be.
 type Judge = fn(&[u8]) -> bool;
 
+/// How many bytes the file of a path may have, if one is expected there.
+type Most<'a> = &'a dyn Fn(&str) -> Option<usize>;
+
 /// Looks at everything. The batches are in `batches`, and the keys in `kept_keys`.
 pub(crate) struct Look<'a> {
     pub(crate) files: &'a Files,
@@ -81,9 +84,9 @@ pub(crate) struct Look<'a> {
     pub(crate) there: BTreeSet<KeyPath>,
     /// Those that are named and are not, with the streams that name them.
     pub(crate) missing: BTreeMap<KeyPath, BTreeSet<StreamName>>,
-    /// How many bytes each file may have, by its path. One that is longer is not read, and one that is not here is not
+    /// How many bytes the file of a path may have. One that is longer is not read, and one that is not here is not
     /// expected. Without them, all are read.
-    most: Option<BTreeMap<String, usize>>,
+    most: Option<Most<'a>>,
 }
 
 impl<'a> Look<'a> {
@@ -98,7 +101,7 @@ impl<'a> Look<'a> {
     }
 
     /// The same, where each file has a length that is known.
-    pub(crate) fn within(self, most: BTreeMap<String, usize>) -> Self {
+    pub(crate) fn within(self, most: Most<'a>) -> Self {
         let most = Some(most);
         Self { most, ..self }
     }
@@ -165,13 +168,8 @@ impl<'a> Look<'a> {
     ///
     /// The storage is gone.
     pub(crate) fn read(&self, folder: &str, name: &str) -> Result<Held, StoreFailure> {
-        let path = || match folder {
-            STORAGE => name.to_owned(),
-            folder => format!("{folder}/{name}"),
-        };
-        let most = self.most.as_ref();
-        let most = most.map_or(usize::MAX, |most| {
-            most.get(&path()).copied().unwrap_or_default()
+        let most = self.most.map_or(usize::MAX, |most| {
+            most(&layout::inside(folder, name)).unwrap_or_default()
         });
         match self.files.read(folder, name, most) {
             Ok(Some(content)) => Ok(Held::Whole(content)),

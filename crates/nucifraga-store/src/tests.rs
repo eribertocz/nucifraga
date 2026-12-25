@@ -9,6 +9,7 @@ mod damage;
 mod encryption;
 mod forgetful;
 mod formats;
+mod index;
 mod invented;
 mod key_cuts;
 mod key_files;

@@ -3,6 +3,7 @@
 use nucifraga_contracts::{Hash, Identifier, Text, Word, form};
 use nucifraga_ports::{EventNumber, StoreFailure, StoredPath, StreamName};
 
+use crate::files::STORAGE;
 use crate::shown_path::shown_path;
 
 pub(crate) const FORMAT: &str = "format";
@@ -75,6 +76,15 @@ impl Series {
     /// The greatest number of these names.
     pub(crate) fn last(self, names: &[String]) -> Option<u64> {
         names.iter().filter_map(|name| self.number(name)).max()
+    }
+}
+
+/// The path of what has this name in a folder, which may be that of the storage itself.
+pub(crate) fn inside(folder: &str, name: &str) -> String {
+    if folder == STORAGE {
+        name.to_owned()
+    } else {
+        format!("{folder}/{name}")
     }
 }
 
