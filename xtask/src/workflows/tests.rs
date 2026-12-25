@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::yaml::{Node, read};
 use super::{check_robot, check_workflows};
 use crate::tests::invented::{assert_one, page, this_repository, told};
@@ -380,13 +382,14 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
             ("host", Some(open)),
             ("linux", Some("needs.text.outputs.builds == 'true'")),
             ("platforms", None),
+            ("power", None),
             ("ci", Some("always() && github.event.action != 'closed'")),
         ]
     );
     let [step] = decides.get("steps").unwrap().items() else {
         panic!("it has one step")
     };
-    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS\" in\n\"success success true success success\") ;;\n\"success success false skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
+    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS $POWER\" in\n\"success success true success success success\") ;;\n\"success success false skipped skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
     assert_eq!(
         step.get("run").and_then(Node::text).map(str::trim),
         Some(command.trim())
@@ -400,6 +403,7 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
             ("BUILDS", "${{ needs.text.outputs.builds }}"),
             ("LINUX", "${{ needs.linux.result }}"),
             ("PLATFORMS", "${{ needs.platforms.result }}"),
+            ("POWER", "${{ needs.power.result }}"),
         ]
     );
     let change = read(
@@ -413,6 +417,69 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
     assert_eq!(
         jobs.get("change").unwrap().get("if").and_then(Node::text),
         Some(open)
+    );
+}
+
+/// What each machine runs, in whichever of its jobs: dividing one leaves nothing out.
+#[test]
+fn cin_1_6_every_machine_runs_each_of_its_checks() {
+    const DENY: &str = "cargo install --locked cargo-deny@0.22.3";
+    const PLATFORM: &str = "cargo xtask check lints tests libraries";
+    const POWER: [&str; 2] = [
+        "cargo bench --locked --package nucifraga-store --bench power",
+        "cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings",
+    ];
+    let ci = read(&this_repository().read(PATH).unwrap()).unwrap();
+    let mut runs = BTreeMap::<&str, BTreeSet<&str>>::new();
+    for name in ["linux", "platforms", "power"] {
+        let job = ci.get("jobs").unwrap().get(name).unwrap();
+        let systems = match job.get("runs-on").and_then(Node::text).unwrap() {
+            "${{ matrix.system }}" => {
+                let matrix = job.get("strategy").unwrap().get("matrix").unwrap();
+                assert_eq!(matrix.keys(), ["system"]);
+                matrix.get("system").unwrap().names()
+            }
+            system => vec![system],
+        };
+        for step in job.get("steps").unwrap().items() {
+            let command = step.get("run").and_then(Node::text).unwrap_or_default();
+            if !command.starts_with("cargo ") {
+                continue;
+            }
+            for system in &systems {
+                let holds = match step.get("if").and_then(Node::text) {
+                    None => true,
+                    Some("runner.os == 'Linux'") => system.starts_with("ubuntu"),
+                    Some("matrix.system != 'windows-2025'") => *system != "windows-2025",
+                    Some(other) => panic!("a condition that this test does not know: {other}"),
+                };
+                if holds {
+                    runs.entry(system).or_default().insert(command);
+                }
+            }
+        }
+    }
+    let with_power = |others: &[&'static str]| {
+        let all = others.iter().chain(&POWER);
+        all.copied().collect::<BTreeSet<_>>()
+    };
+    assert_eq!(
+        runs,
+        BTreeMap::from([
+            (
+                "ubuntu-24.04",
+                with_power(&[
+                    DENY,
+                    "cargo xtask check lints versions advisories",
+                    "cargo xtask check tests libraries",
+                    "cargo xtask check measures",
+                ])
+            ),
+            ("ubuntu-24.04-arm", with_power(&[DENY, PLATFORM])),
+            ("macos-15", with_power(&[PLATFORM])),
+            ("macos-15-intel", with_power(&[PLATFORM])),
+            ("windows-2025", with_power(&[PLATFORM])),
+        ])
     );
 }
 
