@@ -44,8 +44,10 @@ pub(crate) struct State {
 pub enum CannotWrite {
     /// There is no space left.
     Full,
-    /// It is no longer there, or the disk refuses it.
+    /// The disk refuses it.
     Refused,
+    /// The lock is no longer in its place, so this storage may be of somebody else. It is so until it is opened again.
+    LockLost,
 }
 
 impl Directory {
@@ -61,7 +63,7 @@ impl Directory {
             self.was_lost.store(true, Ordering::Relaxed);
         }
         if self.was_lost.load(Ordering::Relaxed) {
-            return Err(CannotWrite::Refused);
+            return Err(CannotWrite::LockLost);
         }
         self.files.try_writing().map_err(|failure| {
             if is_full(&failure) {

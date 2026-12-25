@@ -1,6 +1,6 @@
 //! The lines of the log: each one is an object of JSON with the fields of OPS-2.3, and none else.
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::sync::Arc;
 use std::thread::Builder;
 
@@ -53,11 +53,10 @@ pub(super) fn begin(
     Ok(queue)
 }
 
-/// Whoever reads the log may go away, and the service goes on without it: there is nobody else to tell.
-fn write(line: &str) {
-    let mut screen = std::io::stdout().lock();
-    let written = screen.write_all(line.as_bytes());
-    written.and_then(|()| screen.flush()).unwrap_or_default();
+fn write(line: &str) -> io::Result<()> {
+    let mut screen = io::stdout().lock();
+    screen.write_all(line.as_bytes())?;
+    screen.flush()
 }
 
 impl<S, W> Layer<S> for Lines<W>

@@ -167,3 +167,25 @@ async fn ops_1_2_a_trial_that_fails_inside_is_not_ready() {
     trials.open(Arc::new(|| std::panic::resume_unwind(Box::new(()))));
     assert!(!is_ready(&trials).await);
 }
+
+/// It is told once, also when the disk already failed, and nothing that comes later hides it.
+#[tokio::test(start_paused = true)]
+async fn sto_1_9_that_the_lock_was_lost_is_told_once() {
+    let heard = Heard::begin();
+    let (trials, disk) = open();
+    let mut said = Vec::new();
+    for answer in [
+        CannotWrite::Refused,
+        CannotWrite::LockLost,
+        CannotWrite::Refused,
+        CannotWrite::LockLost,
+    ] {
+        *disk.answer.lock().unwrap() = Err(answer);
+        advance(FIVE).await;
+        assert!(!is_ready(&trials).await);
+        said.extend(heard.lines());
+    }
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].contains("cannot be read or written"));
+    assert!(said[1].contains("start Nucifraga again.") && !said[1].contains("code"));
+}

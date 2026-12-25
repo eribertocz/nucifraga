@@ -45,6 +45,11 @@ impl Voice {
         self.alarm("serve.crowded", &[]);
     }
 
+    /// Says that the storage may be of somebody else, and that it has to be started again.
+    pub(super) fn lost_lock(&self) {
+        self.alarm("serve.lost-lock", &[]);
+    }
+
     /// Says that there are files only for these places.
     pub(super) fn few_files(&self, places: usize) {
         let [count, most] = [places, MOST_CONNECTIONS].map(|one| Value::Whole(one.to_string()));

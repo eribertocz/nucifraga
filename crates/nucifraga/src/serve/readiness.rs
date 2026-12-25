@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -29,7 +28,7 @@ pub(super) struct StorageTrials {
     trial: Mutex<Option<Trial>>,
     trials: tokio::sync::Mutex<Trials>,
     /// What was said last in the log.
-    was_ready: AtomicBool,
+    said: Mutex<Result<(), CannotWrite>>,
     voice: Arc<Voice>,
     storage: PathBuf,
     address: String,
@@ -54,7 +53,7 @@ impl StorageTrials {
         Self {
             trial: Mutex::default(),
             trials: tokio::sync::Mutex::default(),
-            was_ready: true.into(),
+            said: Mutex::new(Ok(())),
             voice,
             storage: storage.to_owned(),
             address: address.to_owned(),
@@ -110,13 +109,18 @@ impl StorageTrials {
         }
     }
 
-    /// Only when it changes, so that the log does not repeat it for whoever asks each second.
+    /// Only when it begins to fail, when it works again and when it will not any more, so that the log does not repeat it for
+    /// whoever asks each second.
     fn tell(&self, told: Result<(), CannotWrite>) {
-        if self.was_ready.swap(told.is_ok(), Ordering::Relaxed) == told.is_ok() {
+        let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_news = said.is_ok() != told.is_ok() || told == Err(CannotWrite::LockLost);
+        if *said == told || !is_news {
             return;
         }
+        *said = told;
         let case = match told {
             Ok(()) => return self.voice.ready(&self.address),
+            Err(CannotWrite::LockLost) => return self.voice.lost_lock(),
             Err(CannotWrite::Full) => "full",
             Err(CannotWrite::Refused) => "access",
         };

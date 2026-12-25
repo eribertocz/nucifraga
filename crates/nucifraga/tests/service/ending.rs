@@ -115,7 +115,11 @@ fn ops_2_3_a_storage_that_goes_away_is_told_with_the_request_that_found_it() {
     ));
     assert_eq!(answer.state, "503");
     let line = service.line().unwrap();
-    assert_eq!(line.code(), Some("NUC_STO_UNAVAILABLE"));
+    assert!(
+        line.message()
+            .starts_with("The folder of the storage was changed or moved")
+    );
+    assert_eq!((line.get("level"), line.code()), (Some("error"), None));
     assert_eq!(line.get("request_id"), answer.head("x-request-id"));
     assert_eq!(line.get("trace_id"), Some(trace));
     let probe = service.folder.probe();

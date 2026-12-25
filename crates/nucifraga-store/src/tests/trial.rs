@@ -109,10 +109,10 @@ fn sto_1_9_whoever_lost_its_lock_cannot_write_again() {
         let first = open(&storage).unwrap();
         assert_eq!(first.try_writing(), Ok(()));
         act(&storage);
-        assert_eq!(first.try_writing(), Err(CannotWrite::Refused));
+        assert_eq!(first.try_writing(), Err(CannotWrite::LockLost));
         let second = open(&storage).unwrap();
         assert_eq!(second.try_writing(), Ok(()));
-        assert_eq!(first.try_writing(), Err(CannotWrite::Refused));
+        assert_eq!(first.try_writing(), Err(CannotWrite::LockLost));
     }
 }
 
