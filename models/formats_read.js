@@ -8,13 +8,15 @@ const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && 
 const hash = d => { const { signatures, ...r } = d; return c.createHash('sha256').update(d.contract + '\0' + d.contract_version.split('.')[0] + '\0' + canon(r)).digest(); };
 const open = (key, b, ...aad) => { const d = c.createDecipheriv('aes-256-gcm', key, b.subarray(0, 12)); d.setAAD(Buffer.from(aad.join('\0')));
   d.setAuthTag(b.subarray(-16)); return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]); };
-const key = (p, by, name = 'storage') => { const b = proved(p), i = b.indexOf(10); const [w, born] = b.subarray(0, i).toString().split(' '); if (w !== name) throw Error('wrapped by another key'); return open(by, b.subarray(i + 1), 'key', p, born); };
-const master = Buffer.from(read('../outside.storage.key').toString().trim(), 'hex'), names = key('keys/_/names', master);
+const master = Buffer.from(read('../outside.storage.key').toString().trim(), 'hex');
+const key = p => { const b = proved(p), i = b.indexOf(10); const [by, born] = b.subarray(0, i).toString().split(' '); return open(by === 'storage' ? master : key(by), b.subarray(i + 1), 'key', p, born); };
+const names = key('keys/_/names');
 const p = c.createHmac('sha256', names).update('https://id.example.com\0ana').digest('hex').slice(0, 32);
 const follow = (kind, id) => { let prev = hash({ contract: 'nucifraga.stream_start', contract_version: '1.0.0', kind, id }).toString('hex');
   const es = JSON.parse(proved(`streams/${kind}/${id}/000000000001`)); es.forEach((e, i) => { if (e.previous !== prev || e.n !== i + 1) throw Error('chain broken'); prev = hash(e).toString('hex'); }); return { es, prev }; };
-const person = key(`keys/${p}/person-1`, master), talk = follow('conversation', 'c1').es
-  .map(e => JSON.parse(open(key(e.body.key, person, `keys/${p}/person-1`), un(e.body.data), 'event', 'conversation', 'c1', String(e.n))).text);
+const mine = path => { if (!path.startsWith(`keys/${p}/`)) throw Error('of another person'); return path; };
+const talk = follow('conversation', 'c1').es
+  .map(e => JSON.parse(open(key(mine(e.body.key)), un(e.body.data), 'event', 'conversation', 'c1', String(e.n))).text);
 const seal = follow('seals', '_').es[0].body;
 const blob = (name, want) => { const b = read(`blobs/seals/_/${name}`), d = JSON.parse(b.subarray(1)); if (c.createHash('sha256').update(b).digest('hex') !== name || hash(d).toString('hex') !== want) throw Error('other list'); return d; };
 if (seal.seal_before !== null || !seal.at) throw Error('first seal');
