@@ -30,6 +30,7 @@ pub use cipher::{InstallationKey, SystemRandomness};
 pub use conversion::{Conversion, convert};
 pub use directory::{CannotWrite, Directory};
 pub use disk::{Created, Disk, SystemDisk, Thing};
+pub use files::random_name;
 pub use key_files::new_key_files;
 pub use network::is_of_the_network;
 pub use open::{OpenFailure, Opened, Outside, Settings, Taken};

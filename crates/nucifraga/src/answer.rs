@@ -60,6 +60,11 @@ impl Fault {
         }
     }
 
+    /// That something failed inside, which never should.
+    pub(crate) fn inside() -> Self {
+        Self::new(Code::ApiInternal, "in-a-command", "", Vec::new())
+    }
+
     /// The same error, of something inside the storage, whose path is never cut (TXT-1.5).
     #[must_use]
     pub fn of_stored(mut self, path: &StoredPath) -> Self {

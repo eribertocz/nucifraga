@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use super::process::{Answer, Folder};
+use super::process::{Answer, Folder, wait_until};
 
 /// What C6 gives it.
 const LONGEST: Duration = Duration::from_secs(30);
@@ -23,7 +23,7 @@ fn ops_1_2_it_stops_with_0_and_answers_the_request_that_was_open() {
     let since = Instant::now();
     service.stop();
     // Nobody else is let in, and this one is still answered.
-    while service.connect().is_ok() {}
+    wait_until("it lets nobody in", || service.connect().is_err());
     open.write_all(b"ab").unwrap();
     let answer = Answer::read(open, service.folder);
     assert_eq!(answer.state, "404");
@@ -55,27 +55,37 @@ fn ops_1_2_it_stops_at_any_moment_of_its_start_and_the_next_one_goes_on() {
         "data/reserve/1",
         "data/reserve/1000",
     ] {
-        for name in ["TERM", "INT"] {
-            if folder.data().exists() {
-                std::fs::remove_dir_all(folder.data()).unwrap();
-            }
-            let mut service = folder.begin();
-            while !folder.path.join(moment).exists() {
-                assert!(service.process.try_wait().unwrap().is_none(), "{moment}");
-            }
-            super::process::signal(&service.process, name);
-            let (exit, lines) = service.end();
-            if exit.is_none() {
-                assert!(lines.is_empty(), "{moment}: {lines:?}");
-            } else {
-                assert_eq!(exit, Some(0), "{moment}: {lines:?}");
-                let last = lines.last().unwrap().message();
-                assert_eq!(last, "Nucifraga stopped in order.", "{moment}");
-            }
-            drop(service);
+        if folder.data().exists() {
+            std::fs::remove_dir_all(folder.data()).unwrap();
         }
+        let mut service = folder.begin();
+        wait_until(moment, || {
+            let ended = service.process.try_wait().unwrap();
+            assert!(ended.is_none(), "{moment}");
+            folder.path.join(moment).exists()
+        });
+        service.stop();
+        let (exit, lines) = service.end();
+        if moment.is_empty() && exit.is_none() {
+            assert!(lines.is_empty(), "{lines:?}");
+        } else {
+            assert_eq!(exit, Some(0), "{moment}: {lines:?}");
+            let last = lines.last().unwrap().message();
+            assert_eq!(last, "Nucifraga stopped in order.", "{moment}");
+        }
+        drop(service);
         folder.start().stop_in_order();
     }
+}
+
+/// `Ctrl+C`.
+#[cfg(unix)]
+#[test]
+fn ops_1_2_it_also_stops_from_a_keyboard() {
+    let folder = Folder::new();
+    let mut service = folder.start();
+    super::process::signal(&service.process, "INT");
+    assert_eq!(service.end().0, Some(0));
 }
 
 /// Without a certificate there is nothing to read again, and the signal does not end it.

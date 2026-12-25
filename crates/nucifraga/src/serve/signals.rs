@@ -1,11 +1,36 @@
 //! Who asks the process to stop, or to read its certificate again. What arrives while nobody waits is kept.
 
-pub(super) use system::{Reload, Stop, listen};
+use std::io;
+
+use tokio::runtime::Builder;
+
+pub(super) use system::{Reload, Stop};
+
+/// Somebody who may ask for something, more than once.
+pub(super) trait Asks: Send {
+    /// Waits until somebody asks.
+    fn wait(&mut self) -> impl Future<Output = ()> + Send;
+}
+
+/// Begins to listen. What came before ended the process, as the system does.
+///
+/// The library listens to the system first and only then has who receives each signal, and its threads may tell the first one to
+/// nobody between both. So here there is no thread: this runtime never runs, and what arrives waits for the one of the service.
+///
+/// # Errors
+///
+/// The system does not let it.
+pub(super) fn listen() -> io::Result<(Stop, Reload)> {
+    let still = Builder::new_current_thread().enable_all().build()?;
+    let _inside = still.enter();
+    system::listen()
+}
 
 #[cfg(unix)]
 mod system {
     use std::io;
 
+    use super::Asks;
     use tokio::signal::unix::{Signal, SignalKind, signal};
 
     /// `SIGTERM`, or `SIGINT` from a keyboard.
@@ -14,12 +39,7 @@ mod system {
         keyboard: Signal,
     }
 
-    /// Begins to listen. Before this, the system ends the process by itself.
-    ///
-    /// # Errors
-    ///
-    /// The system does not let it.
-    pub(crate) fn listen() -> io::Result<(Stop, Reload)> {
+    pub(super) fn listen() -> io::Result<(Stop, Reload)> {
         let stop = Stop {
             asked: signal(SignalKind::terminate())?,
             keyboard: signal(SignalKind::interrupt())?,
@@ -27,8 +47,8 @@ mod system {
         Ok((stop, Reload(signal(SignalKind::hangup())?)))
     }
 
-    impl Stop {
-        pub(crate) async fn wait(&mut self) {
+    impl Asks for Stop {
+        async fn wait(&mut self) {
             tokio::select! {
                 _ = self.asked.recv() => {}
                 _ = self.keyboard.recv() => {}
@@ -39,8 +59,8 @@ mod system {
     /// `SIGHUP`, which would end whoever does not listen to it.
     pub(crate) struct Reload(Signal);
 
-    impl Reload {
-        pub(crate) async fn wait(&mut self) {
+    impl Asks for Reload {
+        async fn wait(&mut self) {
             self.0.recv().await;
         }
     }
@@ -50,6 +70,7 @@ mod system {
 mod system {
     use std::io;
 
+    use super::Asks;
     use tokio::signal::windows::{
         CtrlBreak, CtrlC, CtrlClose, CtrlShutdown, ctrl_break, ctrl_c, ctrl_close, ctrl_shutdown,
     };
@@ -62,12 +83,7 @@ mod system {
         shutdown: CtrlShutdown,
     }
 
-    /// Begins to listen. Before this, the system ends the process by itself.
-    ///
-    /// # Errors
-    ///
-    /// The system does not let it.
-    pub(crate) fn listen() -> io::Result<(Stop, Reload)> {
+    pub(super) fn listen() -> io::Result<(Stop, Reload)> {
         let stop = Stop {
             keyboard: ctrl_c()?,
             asked: ctrl_break()?,
@@ -77,8 +93,8 @@ mod system {
         Ok((stop, Reload))
     }
 
-    impl Stop {
-        pub(crate) async fn wait(&mut self) {
+    impl Asks for Stop {
+        async fn wait(&mut self) {
             tokio::select! {
                 _ = self.keyboard.recv() => {}
                 _ = self.asked.recv() => {}
@@ -91,8 +107,8 @@ mod system {
     /// Windows has no signal for it: the files are looked at from time to time (CFG-1.2).
     pub(crate) struct Reload;
 
-    impl Reload {
-        pub(crate) async fn wait(&mut self) {
+    impl Asks for Reload {
+        async fn wait(&mut self) {
             std::future::pending().await
         }
     }

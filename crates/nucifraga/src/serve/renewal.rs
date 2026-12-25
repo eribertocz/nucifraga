@@ -9,7 +9,7 @@ use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
-use super::signals::Reload;
+use super::signals::Asks;
 use super::voice::Voice;
 use crate::answer::Fault;
 use crate::configuration::{CertificateContent, CertificateFiles, secret_file};
@@ -80,7 +80,7 @@ impl Renewal {
 /// Reads the files each time that somebody asks for it, and each minute.
 pub(super) async fn renew(
     renewal: Option<Renewal>,
-    mut reload: Reload,
+    reload: &mut impl Asks,
     voice: &Voice,
 ) -> Infallible {
     let Some(mut renewal) = renewal else {

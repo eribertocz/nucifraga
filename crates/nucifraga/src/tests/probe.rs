@@ -3,12 +3,15 @@
 use std::ffi::OsString;
 use std::net::TcpListener;
 use std::path::Path;
+use std::sync::mpsc::sync_channel;
+use std::time::Duration;
 
 use nucifraga_contracts::types::report_1::Report;
 use nucifraga_contracts::{Shape, Word};
 
 use super::folder::{Folder, with};
 use crate::Ended;
+use crate::probe::within;
 use crate::texts::Language;
 
 fn probe(file: &Path, more: &[&str]) -> Ended {
@@ -68,4 +71,14 @@ fn ops_1_2_version_reads_nothing_and_says_the_same_in_both_languages() {
         assert_eq!(report.version.as_str(), "0.1.0");
         assert_eq!(run(&["--config", "a"]).exit, 2);
     }
+}
+
+/// A disk that hangs does not give its file, and the thread that asks for it is left behind.
+#[test]
+fn ops_1_2_what_does_not_end_is_not_waited_for() {
+    let (release, released) = sync_channel::<()>(1);
+    let hangs = within(Duration::from_millis(1), move || released.recv());
+    assert!(hangs.is_none());
+    drop(release);
+    assert_eq!(within(Duration::from_secs(60), || 1), Some(1));
 }

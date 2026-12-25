@@ -14,36 +14,42 @@ use super::invented::{Answer, Client, door, get};
 use crate::connections::LONGEST_END;
 use crate::{Door, Phase, Readiness, serve};
 
-/// It answers when somebody gives it a permit.
-struct Slow(Arc<Semaphore>);
+/// It answers when somebody gives it a permit, and says that somebody asked.
+struct Slow {
+    asked: Semaphore,
+    gate: Semaphore,
+}
 
 impl Readiness for Slow {
     fn is_ready(&self) -> Pin<Box<dyn Future<Output = bool> + Send + '_>> {
-        Box::pin(async { self.0.acquire().await.is_ok() })
+        Box::pin(async {
+            self.asked.add_permits(1);
+            self.gate.acquire().await.is_ok()
+        })
     }
 }
 
-fn slow() -> (Door, Arc<Semaphore>) {
-    let gate = Arc::new(Semaphore::new(0));
-    let readiness = Arc::new(Slow(Arc::clone(&gate)));
-    (
-        Door {
-            readiness,
-            ..door()
-        },
-        gate,
-    )
+/// Whoever has asked such a door, and waits for its answer.
+async fn waiting() -> (Client, Arc<Slow>) {
+    let slow = Arc::new(Slow {
+        asked: Semaphore::new(0),
+        gate: Semaphore::new(0),
+    });
+    let mut client = Client::of(Door {
+        readiness: Arc::clone(&slow) as Arc<_>,
+        ..door()
+    });
+    client.send(&get("/readyz")).await;
+    slow.asked.acquire().await.unwrap().forget();
+    (client, slow)
 }
 
 #[tokio::test(start_paused = true)]
 async fn ops_1_2_a_request_that_is_open_when_it_stops_is_answered() {
-    let (door, gate) = slow();
-    let mut client = Client::of(door);
-    client.send(&get("/readyz")).await;
-    tokio::task::yield_now().await;
+    let (mut client, slow) = waiting().await;
     client.stop.send(Phase::Ending).unwrap();
     tokio::task::yield_now().await;
-    gate.add_permits(1);
+    slow.gate.add_permits(1);
     let answer = client.answer().await;
     assert_eq!(answer.state, 200);
     assert_eq!(answer.head("connection"), Some("close"));
@@ -64,12 +70,10 @@ async fn ops_1_2_a_connection_without_a_request_ends_at_once_when_it_stops() {
 /// It has nothing else to send, and still waits.
 #[tokio::test(start_paused = true)]
 async fn api_1_8_whoever_closes_only_its_side_has_its_answer() {
-    let (door, gate) = slow();
-    let mut client = Client::of(door);
-    client.send(&get("/readyz")).await;
+    let (mut client, slow) = waiting().await;
     client.stream.shutdown().await.unwrap();
     tokio::task::yield_now().await;
-    gate.add_permits(1);
+    slow.gate.add_permits(1);
     assert_eq!(client.answer().await.state, 200);
     assert!(client.is_closed().await);
 }
@@ -77,17 +81,12 @@ async fn api_1_8_whoever_closes_only_its_side_has_its_answer() {
 /// A route that never ends does not prevent the service from ending.
 #[tokio::test(start_paused = true)]
 async fn ops_1_2_what_does_not_end_in_its_time_is_cut() {
-    let (door, _gate) = slow();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let (stop, stopping) = watch::channel(Phase::Serving);
-    let served = tokio::spawn(serve(listener, door, stopping));
-    let mut stream = TcpStream::connect(address).await.unwrap();
-    stream.write_all(get("/readyz").as_bytes()).await.unwrap();
+    let (mut client, _slow) = waiting().await;
     let since = Instant::now();
-    stop.send(Phase::Ending).unwrap();
-    served.await.unwrap();
-    assert!(since.elapsed() <= LONGEST_END + Duration::from_secs(1));
+    client.stop.send(Phase::Ending).unwrap();
+    assert!(client.is_closed().await);
+    client.served.await.unwrap();
+    assert_eq!(since.elapsed().as_secs(), LONGEST_END.as_secs());
 }
 
 #[tokio::test]

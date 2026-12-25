@@ -1,11 +1,13 @@
 //! A service of a test: its folder, its process and what it says.
 
 use std::cell::Cell;
-use std::io::{BufRead, BufReader, ErrorKind, Lines, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::{Duration, Instant};
 
 use nucifraga_contracts::types::error_1::Error;
 use nucifraga_contracts::{Json, Object, Shape};
@@ -18,6 +20,35 @@ const KEYS: [&str; 2] = [
     "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
 ];
 const SECRET: &str = "invented-for-a-test";
+
+/// What any wait of these tests may last. None of them needs it: whoever passes it hangs, and the test says at what.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// Looks again and again, until it is so.
+pub(super) fn wait_until(what: &str, mut is_so: impl FnMut() -> bool) {
+    let since = Instant::now();
+    while !is_so() {
+        assert!(since.elapsed() < PATIENCE, "still waiting until {what}");
+    }
+}
+
+/// The code with which a process ends. Nothing, if a signal ended it.
+pub(super) fn exit(process: &mut Child) -> Option<i32> {
+    let mut ended = None;
+    wait_until("the process ends", || {
+        std::thread::sleep(Duration::from_millis(1));
+        ended = process.try_wait().unwrap();
+        ended.is_some()
+    });
+    ended.unwrap().code()
+}
+
+/// What a program that ends by itself says.
+pub(super) fn output(mut program: Command) -> Output {
+    let (ends, ended) = channel();
+    std::thread::spawn(move || ends.send(program.output().unwrap()));
+    ended.recv_timeout(PATIENCE).expect("the program ends")
+}
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -112,7 +143,14 @@ impl Folder {
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut program, 0x200);
         let mut process = program.spawn().unwrap();
-        let said = BufReader::new(process.stdout.take().unwrap()).lines();
+        let read = BufReader::new(process.stdout.take().unwrap()).lines();
+        let (hears, said) = channel();
+        std::thread::spawn(move || {
+            for line in read.map_while(Result::ok) {
+                // The test may have ended before.
+                hears.send(line).unwrap_or_default();
+            }
+        });
         Service {
             folder: self,
             process,
@@ -141,7 +179,7 @@ impl Folder {
 
     /// One that does not start, whole: its code of exit and its lines.
     pub(super) fn refused(&self) -> (i32, Vec<Line>) {
-        let ended = self.command("serve").output().unwrap();
+        let ended = output(self.command("serve"));
         assert!(ended.stderr.is_empty(), "{ended:?}");
         let said = String::from_utf8(ended.stdout).unwrap();
         let lines = said.lines().map(|line| Line::read(line, self)).collect();
@@ -149,7 +187,7 @@ impl Folder {
     }
 
     pub(super) fn probe(&self) -> Output {
-        self.command("probe").output().unwrap()
+        output(self.command("probe"))
     }
 }
 
@@ -163,14 +201,17 @@ impl Drop for Folder {
 pub(super) struct Service<'a> {
     pub(super) folder: &'a Folder,
     pub(super) process: Child,
-    said: Lines<BufReader<ChildStdout>>,
+    said: Receiver<String>,
 }
 
 impl Service<'_> {
     /// The next line of its log. Nothing, once it ends.
     pub(super) fn line(&mut self) -> Option<Line> {
-        let line = self.said.next()?.unwrap();
-        Some(Line::read(&line, self.folder))
+        match self.said.recv_timeout(PATIENCE) {
+            Ok(line) => Some(Line::read(&line, self.folder)),
+            Err(RecvTimeoutError::Disconnected) => None,
+            Err(RecvTimeoutError::Timeout) => panic!("it says nothing else, and does not end"),
+        }
     }
 
     /// Its lines until it says that it is ready, or until it ends.
@@ -198,7 +239,7 @@ impl Service<'_> {
         let errors = self.process.stderr.as_mut().unwrap();
         errors.read_to_string(&mut failures).unwrap();
         assert_eq!(failures, "");
-        (self.process.wait().unwrap().code(), lines)
+        (exit(&mut self.process), lines)
     }
 
     /// Stops it, and looks at whether it did it in order.
@@ -216,6 +257,7 @@ impl Service<'_> {
         if stream.local_addr()? == stream.peer_addr()? {
             return Err(ErrorKind::ConnectionRefused.into());
         }
+        stream.set_read_timeout(Some(PATIENCE))?;
         Ok(stream)
     }
 

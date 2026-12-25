@@ -17,9 +17,6 @@ use tokio_rustls::TlsConnector;
 
 use crate::receive::REQUEST_ID;
 
-/// It leaves time, of the 5 seconds that a check of health has, to begin and to end the program.
-const LONGEST: Duration = Duration::from_secs(4);
-
 /// How the service speaks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Encryption {
@@ -40,9 +37,14 @@ pub enum Asked {
     Nothing,
 }
 
-/// Asks for `/readyz`, in less than 5 seconds. `name` is that of the service, with its port if it has one.
-pub async fn ask(service: SocketAddr, name: &str, encryption: Encryption) -> Asked {
-    let answered = timeout(LONGEST, head(service, name, encryption)).await;
+/// Asks for `/readyz`, and waits no more than `longest`. `name` is that of the service, with its port if it has one.
+pub async fn ask(
+    service: SocketAddr,
+    name: &str,
+    encryption: Encryption,
+    longest: Duration,
+) -> Asked {
+    let answered = timeout(longest, head(service, name, encryption)).await;
     match answered
         .ok()
         .and_then(Result::ok)

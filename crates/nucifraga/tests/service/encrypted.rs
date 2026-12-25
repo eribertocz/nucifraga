@@ -1,6 +1,8 @@
 //! The service with a certificate (THR-4.2).
 
 use std::io::{Read, Write};
+#[cfg(unix)]
+use std::time::{Duration, Instant};
 
 use nucifraga_api::doubles::InventedCertificate;
 
@@ -42,8 +44,11 @@ fn cfg_1_2_a_certificate_that_does_not_serve_is_told_and_the_one_before_goes_on(
     let folder = encrypted();
     let mut service = folder.start();
     std::fs::write(service.folder.path.join("tls.key"), "").unwrap();
+    let since = Instant::now();
     super::process::signal(&service.process, "HUP");
     let line = service.line().unwrap();
+    // It is for the signal: by time it would be said after a minute.
+    assert!(since.elapsed() < Duration::from_secs(30));
     assert_eq!(
         line.message(),
         "server.tls_key could not be read again. The earlier one stays in use."

@@ -25,6 +25,9 @@ pub(crate) struct Listening {
 }
 
 impl Listening {
+    /// Those without which it is not known where it listens.
+    pub(super) const KEYS: [&str; 3] = [ADDRESS, LISTEN_ADDRESS, LISTEN_PORT];
+
     /// Nothing, if one of its keys is missing or does not have its form.
     pub(super) fn of(table: &Table) -> Option<Self> {
         let ip = match find(table, LISTEN_ADDRESS) {

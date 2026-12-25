@@ -21,8 +21,7 @@ use std::time::Duration;
 
 use nucifraga_api::{Door, MOST_CONNECTIONS, Phase, serve as serve_door};
 use nucifraga_contracts::{Code, Identifier};
-use nucifraga_ports::Randomness;
-use nucifraga_store::{OpenFailure, Opened, SystemRandomness, Taken};
+use nucifraga_store::{OpenFailure, Opened, SystemRandomness, Taken, random_name};
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 use tokio::sync::watch;
@@ -39,7 +38,7 @@ use crowd::Crowd;
 use queue::Queue;
 use readiness::StorageTrials;
 use renewal::Renewal;
-use signals::{Reload, Stop};
+use signals::{Asks, Reload, Stop};
 use voice::{Voice, tell_broken};
 use wording::Wording;
 
@@ -55,8 +54,11 @@ const LONGEST_LOG: Duration = Duration::from_secs(2);
 ///
 /// There is no log to say anything.
 pub fn serve(configuration: &Path, system: Language) -> Result<u8, Broken> {
+    // Before anything else: who asks to stop is heard from the first moment.
+    let signals = signals::listen();
     let (replica, log) = begin_log(system)?;
-    let ended = work(configuration, system, replica);
+    let signals = signals.map_err(|_| Broken::System);
+    let ended = signals.and_then(|signals| work(configuration, system, replica, signals));
     let exit = ended.unwrap_or_else(|reason| {
         tell_broken(&reason);
         1
@@ -65,10 +67,15 @@ pub fn serve(configuration: &Path, system: Language) -> Result<u8, Broken> {
     Ok(exit)
 }
 
-fn work(configuration: &Path, system: Language, replica: Identifier) -> Result<u8, Broken> {
+fn work(
+    configuration: &Path,
+    system: Language,
+    replica: Identifier,
+    signals: (Stop, Reload),
+) -> Result<u8, Broken> {
     let runtime = Builder::new_multi_thread().enable_all().build();
     let runtime = runtime.map_err(|_| Broken::System)?;
-    let ended = runtime.block_on(run(configuration, system, replica));
+    let ended = runtime.block_on(run(configuration, system, replica, signals));
     // A call to a disk that does not answer would be waited for without an end.
     runtime.shutdown_background();
     ended
@@ -88,27 +95,25 @@ pub fn refuse(answer: &Answer, system: Language) -> Result<u8, Broken> {
 
 /// From now on what is said goes to the standard output, in the name of this replica, and also that something failed inside.
 fn begin_log(system: Language) -> Result<(Identifier, Arc<Queue>), Broken> {
-    let replica = replica(&SystemRandomness).ok_or(Broken::System)?;
+    // A new name each time that it starts.
+    let replica = random_name(&SystemRandomness).map_err(|_| Broken::System)?;
+    let replica = Identifier::ours(&replica).map_err(|_| Broken::System)?;
     let clock = SystemClock::new().ok_or(Broken::System)?;
     let [voice, counts] = [Voice::of(system)?, Voice::of(system)?];
     let log = log::begin(Box::new(clock), &replica, move |lost| {
         counts.lost_lines(lost)
     })?;
     // What the library says of a failure may hold what it was doing (ENG-1.13).
-    std::panic::set_hook(Box::new(move |_| voice.faults(&broken().into())));
+    std::panic::set_hook(Box::new(move |_| voice.faults(&Fault::inside().into())));
     Ok((replica, log))
 }
 
-/// A new name each time that it starts.
-fn replica(randomness: &dyn Randomness) -> Option<Identifier> {
-    let mut random = [0; 16];
-    randomness.fill(&mut random).ok()?;
-    let digits: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-    Identifier::ours(&digits).ok()
-}
-
-async fn run(file: &Path, system: Language, replica: Identifier) -> Result<u8, Broken> {
-    let (mut stop, reload) = signals::listen().map_err(|_| Broken::System)?;
+async fn run(
+    file: &Path,
+    system: Language,
+    replica: Identifier,
+    (mut stop, mut reload): (impl Asks, impl Asks),
+) -> Result<u8, Broken> {
     let file = file.to_owned();
     let Some(examined) = until(&mut stop, spawn_blocking(move || examine(&file))).await else {
         Voice::of(system)?.note("serve.stopped", &[]);
@@ -122,7 +127,7 @@ async fn run(file: &Path, system: Language, replica: Identifier) -> Result<u8, B
         voice: Arc::clone(&voice),
         replica,
     };
-    Ok(match service.run(examined, &mut stop, reload).await {
+    Ok(match service.run(examined, &mut stop, &mut reload).await {
         Ok(()) => {
             voice.note("serve.stopped", &[]);
             0
@@ -162,7 +167,12 @@ impl Service {
     /// # Errors
     ///
     /// Why it could not start, or go on. What had begun is ended.
-    async fn run(self, examined: Examined, stop: &mut Stop, reload: Reload) -> Result<(), Faults> {
+    async fn run(
+        self,
+        examined: Examined,
+        stop: &mut impl Asks,
+        reload: &mut impl Asks,
+    ) -> Result<(), Faults> {
         let storage = examined.storage()?;
         let listening = examined.listening()?;
         let (path, address) = (storage.path.clone(), listening.address.clone());
@@ -170,26 +180,14 @@ impl Service {
         let Some(prepared) = until(stop, preparing).await else {
             return Ok(());
         };
-        let Prepared {
-            renewal,
-            storage,
-            places,
-            listener,
-        } = prepared?;
-        if places < MOST_CONNECTIONS {
-            self.voice.few_files(places);
+        let prepared = prepared?;
+        if prepared.places < MOST_CONNECTIONS {
+            self.voice.few_files(prepared.places);
         }
         let voice = Arc::clone(&self.voice);
-        let trials = Arc::new(StorageTrials::new(Arc::clone(&self.voice), &path, &address));
-        let door = self.door(places, renewal.as_ref(), Arc::clone(&trials));
-        let (end, ending) = watch::channel(Phase::Serving);
-        let is_new = storage.is_new();
-        let mut running = Running {
-            trials,
-            end,
-            door: tokio::spawn(serve_door(listener, door, ending)),
-            opening: spawn_blocking(move || storage.open()),
-        };
+        let trials = Arc::new(StorageTrials::new(Arc::clone(&voice), &path, &address));
+        let is_new = prepared.storage.is_new();
+        let (mut running, renewal) = self.start(prepared, trials);
         let serving = async {
             running.open(&voice, &path).await?;
             if is_new {
@@ -199,7 +197,7 @@ impl Service {
             tokio::select! {
                 never = renewal::renew(renewal, reload, &voice) => match never {},
                 // It ends only when it is asked to.
-                _ = &mut running.door => Err(Faults::from(broken())),
+                _ = &mut running.door => Err(Faults::from(Fault::inside())),
             }
         };
         let ended = until(stop, serving).await.unwrap_or(Ok(()));
@@ -207,16 +205,31 @@ impl Service {
         ended
     }
 
-    fn door(self, places: usize, renewal: Option<&Renewal>, trials: Arc<StorageTrials>) -> Door {
-        let crowd = Crowd::new(self.voice);
-        Door {
-            certificate: renewal.map(Renewal::certificate),
+    /// Lets others in, and begins to open the storage.
+    fn start(self, prepared: Prepared, trials: Arc<StorageTrials>) -> (Running, Option<Renewal>) {
+        let Prepared {
+            renewal,
+            storage,
             places,
-            readiness: trials,
+            listener,
+        } = prepared;
+        let crowd = Crowd::new(self.voice);
+        let door = Door {
+            certificate: renewal.as_ref().map(Renewal::certificate),
+            places,
+            readiness: Arc::clone(&trials) as Arc<_>,
             texts: Arc::new(self.wording),
             crowded: Box::new(move || crowd.refused()),
             randomness: Box::new(SystemRandomness),
-        }
+        };
+        let (end, ending) = watch::channel(Phase::Serving);
+        let running = Running {
+            trials,
+            end,
+            door: tokio::spawn(serve_door(listener, door, ending)),
+            opening: spawn_blocking(move || storage.open()),
+        };
+        (running, renewal)
     }
 }
 
@@ -227,7 +240,7 @@ impl Running {
     ///
     /// It does not open.
     async fn open(&mut self, voice: &Voice, path: &Path) -> Result<(), Fault> {
-        let opened = (&mut self.opening).await.map_err(|_| broken())?;
+        let opened = (&mut self.opening).await.map_err(|_| Fault::inside())?;
         let opened = opened.map_err(|failure| storage::not_open(path, failure))?;
         voice.closed(&opened.closed, path);
         let directory = opened.directory;
@@ -257,7 +270,7 @@ async fn prepare(
         let renewal = listening.files.map(Renewal::new).transpose()?;
         Ok::<_, Fault>((renewal, storage::take(storage, replica)?))
     });
-    let (renewal, storage) = taking.await.map_err(|_| broken())??;
+    let (renewal, storage) = taking.await.map_err(|_| Fault::inside())??;
     let places = places::places(place);
     let listener = TcpListener::bind(place).await.map_err(|_| {
         let [address, port] = [place.ip().to_string(), place.port().to_string()].map(Value::Whole);
@@ -273,7 +286,7 @@ async fn prepare(
 }
 
 /// Does something until somebody asks to stop. Then there is nothing.
-async fn until<T>(stop: &mut Stop, work: impl Future<Output = T>) -> Option<T> {
+async fn until<T>(stop: &mut impl Asks, work: impl Future<Output = T>) -> Option<T> {
     tokio::select! {
         () = stop.wait() => None,
         done = work => Some(done),
@@ -285,9 +298,4 @@ async fn rest_of<T>(task: &mut JoinHandle<T>) {
     if !task.is_finished() {
         task.await.map(drop).unwrap_or_default();
     }
-}
-
-/// Something failed that never should.
-fn broken() -> Fault {
-    Fault::new(Code::ApiInternal, "in-a-command", "", Vec::new())
 }

@@ -4,10 +4,14 @@ use std::path::PathBuf;
 
 use nucifraga_api::doubles::InventedCertificate;
 use tokio::sync::watch;
+use tokio::time::Instant;
 
 use crate::configuration::{CertificateFiles, examine};
-use crate::serve::renewal::{Renewal, Why};
+use crate::serve::renewal::{Renewal, Why, renew};
+use crate::serve::signals::Asks;
+use crate::serve::voice::Voice;
 use crate::tests::folder::{Folder, REQUIRED, complete};
+use crate::texts::Language;
 
 const CERTIFICATE: &str = "server.tls_certificate";
 const KEY: &str = "server.tls_key";
@@ -89,4 +93,35 @@ fn thr_4_2_it_does_not_begin_with_one_that_does_not_serve() {
     assert!(Renewal::new(files).is_err());
     let without = folder.configured(REQUIRED);
     assert!(examine(&without).listening().ok().unwrap().files.is_none());
+}
+
+/// Nobody asks: Windows has no signal for it.
+struct Nobody;
+
+impl Asks for Nobody {
+    async fn wait(&mut self) {
+        std::future::pending().await
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn cfg_1_2_without_anybody_asking_it_is_read_again_each_minute() {
+    let folder = Folder::new();
+    let renewal = Renewal::new(files(&folder)).unwrap();
+    let mut used = renewal.certificate();
+    let voice = Voice::of(Language::English).unwrap();
+    let mut nobody = Nobody;
+    let renews = renew(Some(renewal), &mut nobody, &voice);
+    let watches = async {
+        for number in 2..4 {
+            let since = Instant::now();
+            write(&folder, number, number);
+            used.changed().await.unwrap();
+            assert_eq!(since.elapsed().as_secs(), 60);
+        }
+    };
+    tokio::select! {
+        never = renews => match never {},
+        () = watches => {}
+    }
 }

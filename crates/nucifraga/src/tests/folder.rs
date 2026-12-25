@@ -150,7 +150,7 @@ client_secret = { file = "/etc/nucifraga/oidc.secret" }
 "#;
 
 /// What is required, with one more line inside a table that it has.
-pub(super) fn with(table: &str, line: &str) -> String {
+pub(crate) fn with(table: &str, line: &str) -> String {
     let title = format!("[{table}]\n");
     if REQUIRED.contains(&title) {
         REQUIRED.replacen(&title, &format!("{title}{line}\n"), 1)

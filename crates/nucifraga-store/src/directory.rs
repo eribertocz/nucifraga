@@ -57,8 +57,7 @@ impl Directory {
     ///
     /// It cannot.
     pub fn try_writing(&self) -> Result<(), CannotWrite> {
-        let in_its_place = self.lock.is_in_its_place(&self.files);
-        if in_its_place.is_ok_and(|is_there| !is_there) {
+        if self.lock.is_lost(&self.files) {
             self.was_lost.store(true, Ordering::Relaxed);
         }
         if self.was_lost.load(Ordering::Relaxed) {

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::process::{Answer, Folder, PROGRAM, Service};
+use super::process::{Answer, Folder, PROGRAM, Service, exit, wait_until};
 
 /// Everything inside a folder but the storage, with when it was last written.
 fn outside(folder: &Folder) -> BTreeMap<PathBuf, SystemTime> {
@@ -126,7 +126,7 @@ fn next_one_waits(service: &Service, places: usize) {
     assert_eq!(nothing.kind(), ErrorKind::WouldBlock);
     next.set_nonblocking(false).unwrap();
     // It asks without end, and stops only when it has to go.
-    while !is_last(&mut taken[0]) {}
+    wait_until("every place is taken", || is_last(&mut taken[0]));
     // It is the first one that asks for it, so the storage is tried now.
     assert_eq!(Answer::read(next, service.folder).state, "200");
 }
@@ -204,13 +204,14 @@ fn ops_2_3_with_nobody_reading_the_log_it_serves_and_ends() {
     fills.write_all(&[b' '; 64 * 1024]).unwrap();
     let mut program = folder.command("serve");
     let mut process = program.stdout(fills).spawn().unwrap();
-    while folder.probe().status.code() != Some(0) {
+    wait_until("it is ready", || {
         assert!(process.try_wait().unwrap().is_none());
-    }
+        folder.probe().status.code() == Some(0)
+    });
     // Its first line is still waiting to be written.
     let since = Instant::now();
     super::process::signal(&process, "TERM");
-    assert_eq!(process.wait().unwrap().code(), Some(0));
+    assert_eq!(exit(&mut process), Some(0));
     assert!(since.elapsed() < Duration::from_secs(30));
     drop(reads);
 }

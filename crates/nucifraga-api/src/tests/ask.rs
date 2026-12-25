@@ -2,6 +2,7 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -10,6 +11,9 @@ use tokio::time::Instant;
 
 use super::invented::{Ready, certificate, door};
 use crate::{Asked, Door, Encryption, Phase, ask, serve};
+
+const FOUR: Duration = Duration::from_secs(4);
+const LONG: Duration = Duration::from_secs(60);
 
 async fn listener() -> (TcpListener, SocketAddr) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -31,7 +35,7 @@ async fn ops_1_2_it_believes_the_state_with_whatever_certificate() {
             let (_stop, stopping) = watch::channel(Phase::Serving);
             tokio::spawn(serve(listener, door, stopping));
             for name in ["localhost:1", "other.example.com", "[::1]:1", "-"] {
-                assert_eq!(ask(address, name, encryption).await, asked, "{name}");
+                assert_eq!(ask(address, name, encryption, LONG).await, asked, "{name}");
             }
         }
     }
@@ -41,7 +45,7 @@ async fn ops_1_2_it_believes_the_state_with_whatever_certificate() {
 async fn ops_1_2_nobody_or_somebody_else_is_no_answer() {
     let (closed, address) = listener().await;
     drop(closed);
-    let nobody = ask(address, "a", Encryption::None).await;
+    let nobody = ask(address, "a", Encryption::None, LONG).await;
     assert_eq!(nobody, Asked::Nothing);
     for said in [
         "",
@@ -58,19 +62,19 @@ async fn ops_1_2_nobody_or_somebody_else_is_no_answer() {
             assert!(stream.read(&mut request).await.unwrap() > 0);
             stream.write_all(said.as_bytes()).await.unwrap();
         });
-        let asked = ask(address, "a", Encryption::None).await;
+        let asked = ask(address, "a", Encryption::None, LONG).await;
         assert_eq!(asked, Asked::Nothing, "{said}");
     }
 }
 
 /// The system lets it in, and nobody looks at it.
 #[tokio::test(start_paused = true)]
-async fn ops_1_2_a_service_that_hangs_is_no_answer_in_its_five_seconds() {
+async fn ops_1_2_a_service_that_hangs_is_no_answer_in_the_time_that_is_given() {
     let (_listener, address) = listener().await;
     for encryption in [Encryption::Tls, Encryption::None] {
         let since = Instant::now();
-        assert_eq!(ask(address, "a", encryption).await, Asked::Nothing);
-        assert!(since.elapsed().as_secs() < 5);
+        assert_eq!(ask(address, "a", encryption, FOUR).await, Asked::Nothing);
+        assert_eq!(since.elapsed().as_secs(), 4);
     }
 }
 
@@ -89,6 +93,6 @@ async fn ops_1_2_only_the_state_200_is_ready() {
             let said = format!("HTTP/1.1 {state} a\r\nX-Request-Id: a\r\n\r\n");
             stream.write_all(said.as_bytes()).await.unwrap();
         });
-        assert_eq!(ask(address, "a", Encryption::None).await, expected);
+        assert_eq!(ask(address, "a", Encryption::None, LONG).await, expected);
     }
 }

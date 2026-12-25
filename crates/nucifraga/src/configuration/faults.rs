@@ -16,7 +16,7 @@ fn written(text: &str) -> Value {
     Value::Written(text.to_owned())
 }
 
-pub(super) fn unreadable(file: &Path) -> Fault {
+pub(crate) fn unreadable(file: &Path) -> Fault {
     let file = file.to_string_lossy();
     fault("unreadable", &file, vec![("file", written(&file))])
 }

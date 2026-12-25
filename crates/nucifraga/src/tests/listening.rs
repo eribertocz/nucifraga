@@ -1,10 +1,14 @@
 //! Where a configuration says that the service listens (DEL-4.3, OPS-1.2).
 
+use std::path::PathBuf;
+
 use super::folder::{Folder, REQUIRED, complete, faults, with};
-use crate::configuration::{Listening, examine};
+use crate::answer::Answer;
+use crate::configuration::{Listening, examine_on, find_service};
+use crate::texts::{Catalog, Language};
 
 fn listening(folder: &Folder, configuration: &str) -> Option<Listening> {
-    examine(&folder.configured(configuration)).listening().ok()
+    find_service(&folder.configured(configuration)).0.ok()
 }
 
 #[test]
@@ -73,4 +77,33 @@ fn del_4_3_http_is_only_of_the_computer_itself() {
         let file = REQUIRED.replace("https://nucifraga.example.com", other);
         assert_eq!(faults(&folder, &file).len(), 1, "{other}");
     }
+}
+
+/// The kind of the disk is what the test says: nobody mounts one here.
+#[test]
+fn sto_1_4_check_and_serve_refuse_a_storage_on_a_disk_of_the_network() {
+    let folder = Folder::new();
+    let file = folder.configured(REQUIRED);
+    let data = folder.path("data");
+    let on = |place: PathBuf| examine_on(&file, move |path| path == place);
+    assert_eq!(on(folder.path("other")).faults.count(), 0);
+    let examined = on(data);
+    // `check` tells what there is in `faults`, and `serve` begins with the storage.
+    for faults in [examined.faults.clone(), examined.storage().err().unwrap()] {
+        let answer = Answer::new("check", faults, Vec::new());
+        assert_eq!(answer.exit(), 3);
+        let said = answer.sentences(&Catalog::of(Language::English).unwrap());
+        let begins =
+            "NUC_DEL_CONFIGURATION The folder of storage.path is on a disk of the network.";
+        assert!(said.unwrap().starts_with(begins));
+    }
+}
+
+/// Each fault of the keys of the door, and none of the others.
+#[test]
+fn ops_1_2_what_is_wrong_where_it_listens_is_told() {
+    let folder = Folder::new();
+    let file = folder.configured("notices = 1\n[server]\nlisten_port = 0\n");
+    let (listening, _) = find_service(&file);
+    assert_eq!(listening.err().unwrap().count(), 2);
 }

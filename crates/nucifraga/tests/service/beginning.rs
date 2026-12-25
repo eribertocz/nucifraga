@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::process::Folder;
+use super::process::{Folder, output, wait_until};
 
 #[test]
 fn del_4_3_http_of_the_computer_itself_starts_and_says_that_it_is_new_only_once() {
@@ -26,7 +26,7 @@ fn ops_1_2_until_its_storage_is_open_it_is_alive_and_not_ready() {
     let folder = Folder::new();
     let mut service = folder.begin();
     let mut states: Vec<String> = Vec::new();
-    while states.last().is_none_or(|state| state != "200") {
+    wait_until("it is ready", || {
         if service.connect().is_ok() {
             assert_eq!(service.ask("GET /healthz HTTP/1.1").state, "200");
             let state = service.ask("GET /readyz HTTP/1.1").state;
@@ -39,7 +39,8 @@ fn ops_1_2_until_its_storage_is_open_it_is_alive_and_not_ready() {
             folder.move_elsewhere();
             service = folder.begin();
         }
-    }
+        states.last().is_some_and(|state| state == "200")
+    });
     let ready = service.until_ready();
     assert!(ready.last().unwrap().message().contains("is ready"));
 }
@@ -139,7 +140,10 @@ fn ops_1_3_what_was_badly_written_goes_to_the_log_too() {
     let folder = Folder::new();
     for more in ["--jason", "a", "--json --json"] {
         let mut program = folder.command("serve");
-        let ended = program.args(more.split(' ')).output().unwrap();
+        let ended = {
+            program.args(more.split(' '));
+            output(program)
+        };
         assert_eq!(ended.status.code(), Some(2));
         let said = String::from_utf8(ended.stdout).unwrap();
         assert!(said.starts_with("{\"code\":\"NUC_DEL_COMMAND\""), "{said}");
@@ -149,4 +153,32 @@ fn ops_1_3_what_was_badly_written_goes_to_the_log_too() {
     let (exit, lines) = folder.refused();
     assert_eq!(exit, 3);
     assert_eq!(lines[0].code(), Some("NUC_DEL_CONFIGURATION"));
+}
+
+/// Something strange in the reserve, which closes nothing else.
+#[test]
+fn sto_4_13_what_stays_closed_is_told_before_it_is_ready() {
+    let folder = Folder::new();
+    folder.start().stop_in_order();
+    let strange = folder.data().join("reserve").join("strange");
+    std::fs::create_dir(strange).unwrap();
+    let (service, lines) = folder.start_and_hear();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0].code(), Some("NUC_STO_DAMAGED"));
+    assert!(lines[0].message().contains(": reserve/strange."));
+    service.stop_in_order();
+}
+
+/// Neither the storage nor its key are looked at, nor any other key: the disk where they are may not answer.
+#[test]
+fn ops_1_2_probe_needs_only_where_the_service_listens() {
+    let folder = Folder::new();
+    let service = folder.start();
+    let configuration = format!(
+        "[server]\naddress = \"http://localhost:1\"\nlisten_port = {}\n[storage]\npath = 1\n",
+        folder.port()
+    );
+    std::fs::write(folder.path.join("nucifraga.toml"), configuration).unwrap();
+    assert_eq!(folder.probe().status.code(), Some(0));
+    service.stop_in_order();
 }

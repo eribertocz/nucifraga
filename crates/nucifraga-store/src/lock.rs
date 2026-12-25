@@ -1,7 +1,7 @@
 //! One replica in a directory: whoever has the lock of the system on the file `lock` (STO-1.9).
 
 use std::fs::{File, OpenOptions};
-use std::io::{self, ErrorKind};
+use std::io::ErrorKind;
 
 use crate::OpenFailure;
 use crate::disk::{Thing, only_ours};
@@ -22,16 +22,15 @@ impl Drop for Lock {
 }
 
 impl Lock {
-    /// Whether what has its name is still the file that this process holds. If it was deleted, or another folder is in the
-    /// place of its own, somebody else may hold another one.
-    ///
-    /// # Errors
-    ///
-    /// The system does not say it now.
-    pub(crate) fn is_in_its_place(&self, files: &Files) -> io::Result<bool> {
-        match found(std::fs::symlink_metadata(files.at(LOCK)))? {
-            Some(there) => Ok(system::is_same(&there, &self.file.metadata()?)),
-            None => Ok(false),
+    /// Whether what has its name is no longer the file that this process holds, because it was deleted or another folder is in the
+    /// place of its own: somebody else may hold another one. A system that does not say it now does not say that it was lost.
+    pub(crate) fn is_lost(&self, files: &Files) -> bool {
+        match found(std::fs::symlink_metadata(files.at(LOCK))) {
+            Ok(Some(there)) => {
+                let held = self.file.metadata();
+                held.is_ok_and(|held| !system::is_same(&there, &held))
+            }
+            missing => missing.is_ok(),
         }
     }
 

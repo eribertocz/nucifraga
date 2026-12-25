@@ -17,8 +17,6 @@ pub mod version;
 
 use std::ffi::OsString;
 
-use nucifraga_contracts::Code;
-
 use answer::{Answer, Fault, Faults};
 use broken::Broken;
 use commands::Command;
@@ -84,8 +82,8 @@ pub fn run(arguments: &[OsString], system: Language) -> Result<Ended, Broken> {
 ///
 /// Not even that can be said.
 pub fn failed(system: Language) -> Result<String, Broken> {
-    let fault = Fault::new(Code::ApiInternal, "in-a-command", "", Vec::new());
-    Answer::new(commands::UNKNOWN, fault.into(), Vec::new()).sentences(&Catalog::of(system)?)
+    Answer::new(commands::UNKNOWN, Fault::inside().into(), Vec::new())
+        .sentences(&Catalog::of(system)?)
 }
 
 #[cfg(test)]

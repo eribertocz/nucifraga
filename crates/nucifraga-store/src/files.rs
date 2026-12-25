@@ -3,7 +3,7 @@
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use nucifraga_ports::Randomness;
+use nucifraga_ports::{NoRandomness, Randomness};
 
 use crate::Disk;
 use crate::disk::Thing;
@@ -263,12 +263,21 @@ impl Files {
     }
 
     fn unfinished_name(&self) -> io::Result<String> {
-        let mut random = [0; 16];
-        let filled = self.randomness.fill(&mut random);
-        filled.map_err(|_| io::Error::other("the system gives no random bytes"))?;
-        let digits: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-        Ok(format!("{UNFINISHED}{digits}"))
+        let name = random_name(&*self.randomness);
+        let name = name.map_err(|_| io::Error::other("the system gives no random bytes"))?;
+        Ok(format!("{UNFINISHED}{name}"))
     }
+}
+
+/// A name that nobody else has, of 32 hexadecimal digits.
+///
+/// # Errors
+///
+/// The system gives no random bytes.
+pub fn random_name(randomness: &dyn Randomness) -> Result<String, NoRandomness> {
+    let mut random = [0; 16];
+    randomness.fill(&mut random)?;
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// Of whoever has just written in a folder, a refusal to link there is of its file system. Linux and Windows say it in other
