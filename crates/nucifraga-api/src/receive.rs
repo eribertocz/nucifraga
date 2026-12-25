@@ -1,12 +1,15 @@
 //! What every request goes through before its route, and every answer after it (API-1.8, THR-4.5).
 
+use std::error::Error;
 use std::fmt;
+use std::io::{self, ErrorKind};
 use std::pin::Pin;
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::header::{ACCEPT_LANGUAGE, CONNECTION};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Request, Response, StatusCode, Uri};
 use hyper::body::{Body as _, Incoming};
 use hyper::service::Service;
@@ -35,7 +38,7 @@ const LONGEST_BODY: Duration = Duration::from_secs(30);
 
 const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
-/// There is no answer, and the connection is closed: the body did not arrive, or the program cannot answer.
+/// There is no answer, and the connection is closed: the body was cut, and nobody waits for one, or the program cannot answer.
 #[derive(Debug)]
 pub(crate) struct Unanswered;
 
@@ -45,7 +48,7 @@ impl fmt::Display for Unanswered {
     }
 }
 
-impl std::error::Error for Unanswered {}
+impl Error for Unanswered {}
 
 /// Answers a request.
 ///
@@ -58,34 +61,39 @@ pub(crate) async fn receive(
     request: Request<Incoming>,
 ) -> Result<Response<Body>, Unanswered> {
     if let Some(refused) = refused(request.uri(), request.headers()) {
-        let mut answer = Response::new(Body::empty());
-        *answer.status_mut() = refused;
-        return Ok(and_close(answer));
+        return Ok(only(refused));
     }
+    let (head, mut body) = request.into_parts();
+    let fits = match timeout(LONGEST_BODY, fits(&mut body)).await {
+        Ok(Ok(fits)) => fits,
+        Ok(Err(failure)) if is_broken(&failure) => return Ok(only(StatusCode::BAD_REQUEST)),
+        Ok(Err(_)) => return Err(Unanswered),
+        Err(_) => return Ok(only(StatusCode::REQUEST_TIMEOUT)),
+    };
     let id = identifier(&*door.randomness).ok_or(Unanswered)?;
-    let trace = trace_of(request.headers());
+    let trace = trace_of(&head.headers);
     let span = tracing::info_span!("request", request_id = id.as_str(), trace_id = trace);
-    let answered = answered(door, routes, request, &id).instrument(span);
+    let answered = answered(door, routes, head, fits, &id).instrument(span);
     let mut answer = answered.await?;
     let id = HeaderValue::from_str(id.as_str()).map_err(|_| Unanswered)?;
     answer.headers_mut().insert(REQUEST_ID, id);
     Ok(answer)
 }
 
+/// The answer of a request that is whole. `fits` is whether its body did.
 async fn answered(
     door: &Door,
     routes: &TowerToHyperService<Router>,
-    request: Request<Incoming>,
+    head: Parts,
+    fits: bool,
     id: &Identifier,
 ) -> Result<Response<Body>, Unanswered> {
-    let (head, mut body) = request.into_parts();
     let languages = head.headers.get(ACCEPT_LANGUAGE).cloned();
     let error = |code| {
         let languages = languages.as_ref().and_then(|one| one.to_str().ok());
         error(&*door.texts, code, id, languages).ok_or(Unanswered)
     };
-    let fits = timeout(LONGEST_BODY, fits(&mut body)).await;
-    if !fits.map_err(|_| Unanswered)?? {
+    if !fits {
         return error(Code::LimTooLarge).map(and_close);
     }
     let Ok(answer) = routes.call(Request::from_parts(head, Body::empty())).await;
@@ -119,14 +127,14 @@ fn refused(address: &Uri, heads: &HeaderMap) -> Option<StatusCode> {
 /// # Errors
 ///
 /// It was cut, or it is not written as HTTP says.
-async fn fits(body: &mut Incoming) -> Result<bool, Unanswered> {
+async fn fits(body: &mut Incoming) -> Result<bool, hyper::Error> {
     let mut left = LARGEST_BODY;
     if body.size_hint().lower() > left {
         return Ok(false);
     }
     while let Some(part) = std::future::poll_fn(|task| Pin::new(&mut *body).poll_frame(task)).await
     {
-        let part = part.map_err(|_| Unanswered)?;
+        let part = part?;
         let length = part.data_ref().map_or(0, |data| data.len());
         match u64::try_from(length).map(|length| left.checked_sub(length)) {
             Ok(Some(rest)) => left = rest,
@@ -134,6 +142,20 @@ async fn fits(body: &mut Incoming) -> Result<bool, Unanswered> {
         }
     }
     Ok(true)
+}
+
+/// Whether a body is not written as HTTP says. If it is not that, it was cut.
+fn is_broken(failure: &hyper::Error) -> bool {
+    let reason = failure.source().and_then(|reason| reason.downcast_ref());
+    let kind = reason.map(io::Error::kind);
+    matches!(kind, Some(ErrorKind::InvalidData | ErrorKind::InvalidInput))
+}
+
+/// An answer with only its state, of what never came to be a request.
+fn only(state: StatusCode) -> Response<Body> {
+    let mut answer = Response::new(Body::empty());
+    *answer.status_mut() = state;
+    and_close(answer)
 }
 
 /// 32 hexadecimal digits. Nothing, if the system gives no random bytes.

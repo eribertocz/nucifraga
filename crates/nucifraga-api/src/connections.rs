@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
-use hyper_util::rt::{TokioIo, TokioTimer};
+use hyper_util::rt::TokioIo;
 use hyper_util::service::TowerToHyperService;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
@@ -15,19 +15,16 @@ use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
 
 use crate::Door;
+use crate::pace::{Pace, Paced};
 use crate::receive::{LONGEST_HEAD, MOST_HEADS, receive};
 use crate::routes::routes;
 
-/// The most at once. The others wait for a place in the queue of the system. It is under the 256 files that some systems
-/// let a process have open, because the storage needs some too.
-const MOST_CONNECTIONS: usize = 200;
+/// The most at once (THR-4.5), so that they never take the files that the storage needs. The others wait for a place in the
+/// queue of the system.
+const MOST_CONNECTIONS: usize = 500;
 
-/// To receive the heads of a request (THR-4.5), to agree on the encryption before the first one, and to wait for the next.
-pub(crate) const LONGEST_WAIT: Duration = Duration::from_secs(10);
-
-/// After it a connection serves no other request, so that nobody has a place for ever: not even whoever asks and never reads
-/// what is answered. It is more than what a request may take.
-pub(crate) const LONGEST_CONNECTION: Duration = Duration::from_secs(60);
+/// To agree on the encryption.
+const LONGEST_AGREEMENT: Duration = Duration::from_secs(10);
 
 /// What the requests that are being answered have to end. It leaves time for the rest of the end of the service, which has 30
 /// seconds.
@@ -99,7 +96,7 @@ where
     };
     let agreed = tokio::select! {
         () = stopped(&mut stop) => return,
-        agreed = timeout(LONGEST_WAIT, certificate.0.accept(stream)) => agreed,
+        agreed = timeout(LONGEST_AGREEMENT, certificate.0.accept(stream)) => agreed,
     };
     // To whoever does not agree, the library has already said why.
     if let Ok(Ok(stream)) = agreed {
@@ -112,25 +109,36 @@ async fn requests<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<Phase
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
+    let pace = Arc::new(Pace::new());
+    let stream = Paced {
+        stream,
+        pace: Arc::clone(&pace),
+    };
     let routes = TowerToHyperService::new(routes(Arc::clone(&door)));
-    let service = service_fn(|request| receive(&door, &routes, request));
+    let service = service_fn(async |request| {
+        let _answers = pace.answers();
+        receive(&door, &routes, request).await
+    });
     let connection = http1::Builder::new()
-        .timer(TokioTimer::new())
-        .header_read_timeout(LONGEST_WAIT)
+        // The limits of time are those of `Pace`.
+        .header_read_timeout(None)
         .max_headers(MOST_HEADS)
         .max_header_size(LONGEST_HEAD)
         .max_buf_size(LARGEST_BUFFER)
-        // The answers of health carry nothing but the number of the request.
-        .auto_date_header(false)
         .serve_connection(TokioIo::new(stream), service);
     let mut connection = pin!(connection);
     tokio::select! {
         _ = connection.as_mut() => return,
+        () = pace.is_over() => return,
         () = stopped(&mut stop) => {}
-        () = sleep(LONGEST_CONNECTION) => {}
     }
     connection.as_mut().graceful_shutdown();
-    let ended = timeout(LONGEST_END, connection).await;
+    let ended = async {
+        tokio::select! {
+            _ = connection => {}
+            () = pace.is_over() => {}
+        }
+    };
     // How it ended is of whoever connected, and there is nobody to tell.
-    ended.unwrap_or(Ok(())).unwrap_or_default();
+    timeout(LONGEST_END, ended).await.unwrap_or_default();
 }

@@ -25,7 +25,7 @@ async fn refused(request: &str, state: u16) {
     client.send(request).await;
     let answer = client.answer().await;
     assert_eq!(answer.state, state);
-    assert_eq!(answer.names(), ["connection", "content-length"]);
+    assert_eq!(answer.names(), ["connection", "content-length", "date"]);
     assert_eq!(answer.head("connection"), Some("close"));
     assert!(answer.body.is_empty());
     assert!(client.is_closed().await);
@@ -147,39 +147,68 @@ async fn thr_4_5_a_body_with_two_lengths_never_hides_another_request() {
 }
 
 /// How long the door waits, with the clock of the test, until it closes without an answer.
-async fn closed_after(mut client: Client) -> Duration {
+async fn closed_after(mut client: Client) -> u64 {
     let since = Instant::now();
     assert!(client.is_closed().await);
     client.served.await.unwrap();
-    since.elapsed()
+    since.elapsed().as_secs()
 }
 
 #[tokio::test(start_paused = true)]
-async fn thr_4_5_whoever_says_nothing_has_ten_seconds() {
-    let is_ten = |time: Duration| (10 * SECOND..11 * SECOND).contains(&time);
-    assert!(is_ten(closed_after(Client::of(door())).await));
+async fn thr_4_5_the_first_heads_have_ten_seconds() {
+    assert_eq!(closed_after(Client::of(door())).await, 10);
     let mut half = Client::of(door());
     half.send("GET /healthz HTTP/1.1\r\nHost").await;
-    assert!(is_ten(closed_after(half).await));
-    let mut answered = Client::of(door());
-    answered.send(&get("/healthz")).await;
-    assert_eq!(answered.answer().await.state, 200);
-    assert!(is_ten(closed_after(answered).await));
+    assert_eq!(closed_after(half).await, 10);
 }
 
+/// Letter by letter, the first ones and those of another request that follows.
 #[tokio::test(start_paused = true)]
 async fn thr_4_5_whoever_sends_the_heads_slowly_has_ten_seconds_for_all_of_them() {
-    let mut client = Client::of(door());
-    let since = Instant::now();
-    while client.stream.write_all(b"G").await.is_ok() {
-        sleep(SECOND).await;
-        assert!(since.elapsed() < 12 * SECOND);
+    for follows in [false, true] {
+        let mut client = Client::of(door());
+        if follows {
+            client.send(&get("/healthz")).await;
+            assert_eq!(client.answer().await.state, 200);
+            sleep(30 * SECOND).await;
+        }
+        let since = Instant::now();
+        while client.stream.write_all(b"G").await.is_ok() {
+            sleep(SECOND).await;
+            assert!(since.elapsed() < 12 * SECOND);
+        }
+        assert!(since.elapsed() >= 10 * SECOND);
+        assert!(client.is_closed().await);
     }
-    assert!(client.is_closed().await);
 }
 
 #[tokio::test(start_paused = true)]
-async fn thr_4_5_whoever_sends_the_body_slowly_has_thirty_seconds() {
+async fn thr_4_5_a_connection_that_says_nothing_after_its_answer_is_closed_after_sixty() {
+    let mut client = Client::of(door());
+    for _ in 0..5 {
+        client.send(&get("/healthz")).await;
+        assert_eq!(client.answer().await.state, 200);
+        // However long it has lasted, whoever goes on asking is answered.
+        sleep(59 * SECOND).await;
+    }
+    client.send(&get("/healthz")).await;
+    assert_eq!(client.answer().await.state, 200);
+    assert_eq!(closed_after(client).await, 60);
+}
+
+/// Its answers fill what there is between both, and nothing else comes or goes.
+#[tokio::test(start_paused = true)]
+async fn thr_4_5_whoever_asks_and_never_reads_is_closed() {
+    let mut client = Client::of(door());
+    let since = Instant::now();
+    let request = get("/healthz");
+    while client.stream.write_all(request.as_bytes()).await.is_ok() {}
+    client.served.await.unwrap();
+    assert!(since.elapsed() <= 60 * SECOND);
+}
+
+#[tokio::test(start_paused = true)]
+async fn thr_4_5_a_body_that_does_not_arrive_in_thirty_seconds_is_408() {
     let mut client = Client::of(door());
     let since = Instant::now();
     client
@@ -190,15 +219,31 @@ async fn thr_4_5_whoever_sends_the_body_slowly_has_thirty_seconds() {
         assert!(since.elapsed() < 32 * SECOND);
     }
     assert!(since.elapsed() >= 30 * SECOND);
+    let answer = client.answer().await;
+    assert_eq!(answer.state, 408);
+    assert_eq!(answer.names(), ["connection", "content-length", "date"]);
     assert!(client.is_closed().await);
 }
 
 #[tokio::test(start_paused = true)]
-async fn thr_4_5_a_body_that_is_cut_or_broken_has_no_answer() {
+async fn thr_4_5_a_body_whose_form_is_broken_is_400() {
+    for body in [
+        "zz\r\nab\r\n",
+        "2\r\nabc\r\n",
+        "2;\n",
+        "ffffffffffffffffff\r\n",
+    ] {
+        let head = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked";
+        refused(&format!("{head}\r\n\r\n{body}"), 400).await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn thr_4_5_a_body_that_is_cut_has_nobody_to_answer() {
     for body in [
         "Content-Length: 5\r\n\r\nabc",
         "Transfer-Encoding: chunked\r\n\r\n5\r\nab",
-        "Transfer-Encoding: chunked\r\n\r\nzz\r\nab\r\n",
+        "Transfer-Encoding: chunked\r\n\r\n5",
     ] {
         let mut client = Client::of(door());
         client.send(&format!("POST / HTTP/1.1\r\n{body}")).await;
@@ -206,45 +251,4 @@ async fn thr_4_5_a_body_that_is_cut_or_broken_has_no_answer() {
         assert!(client.is_closed().await, "{body}");
         client.served.await.unwrap();
     }
-}
-
-#[tokio::test(start_paused = true)]
-async fn eng_1_6_nobody_has_a_connection_for_ever() {
-    let mut client = Client::of(door());
-    let since = Instant::now();
-    while client
-        .stream
-        .write_all(get("/healthz").as_bytes())
-        .await
-        .is_ok()
-    {
-        if super::invented::Answer::read(&mut client.stream)
-            .await
-            .is_none()
-        {
-            break;
-        }
-        sleep(5 * SECOND).await;
-        assert!(since.elapsed() < 70 * SECOND);
-    }
-    assert!(since.elapsed() >= 60 * SECOND);
-    client.served.await.unwrap();
-}
-
-/// Its answers fill what there is between both, and the door has nothing to wait for.
-#[tokio::test(start_paused = true)]
-async fn eng_1_6_whoever_asks_and_never_reads_is_cut() {
-    let mut client = Client::of(door());
-    let since = Instant::now();
-    let asks = async {
-        while client
-            .stream
-            .write_all(get("/healthz").as_bytes())
-            .await
-            .is_ok()
-        {}
-    };
-    asks.await;
-    client.served.await.unwrap();
-    assert!((60 * SECOND..=81 * SECOND).contains(&since.elapsed()));
 }

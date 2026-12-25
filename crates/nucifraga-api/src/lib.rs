@@ -8,6 +8,7 @@ mod answer;
 mod ask;
 mod certificate;
 mod connections;
+mod pace;
 mod receive;
 mod routes;
 mod trace;

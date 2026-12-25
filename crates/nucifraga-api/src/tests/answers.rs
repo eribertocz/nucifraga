@@ -78,7 +78,7 @@ async fn err_1_9_the_answer_of_every_code_is_a_document_of_the_contract() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn api_1_8_the_answers_of_health_have_only_the_number_of_the_request() {
+async fn api_1_8_the_answers_of_health_have_only_the_number_of_the_request_and_the_date() {
     for (is_ready, path, state) in [
         (true, "/healthz", 200),
         (false, "/healthz", 200),
@@ -92,7 +92,7 @@ async fn api_1_8_the_answers_of_health_have_only_the_number_of_the_request() {
         };
         let answer = asked(door, &get(path)).await;
         assert_eq!(answer.state, state, "{path}");
-        assert_eq!(answer.names(), ["content-length", "x-request-id"]);
+        assert_eq!(answer.names(), ["content-length", "date", "x-request-id"]);
         assert_eq!(answer.head("content-length"), Some("0"));
     }
 }
@@ -115,7 +115,7 @@ async fn api_1_8_any_other_address_or_method_does_not_exist() {
     ] {
         let answer = asked(door(), &format!("{request}\r\nHost: localhost\r\n\r\n")).await;
         assert_eq!(answer.state, 404, "{request}");
-        let heads = ["content-length", "content-type", "x-request-id"];
+        let heads = ["content-length", "content-type", "date", "x-request-id"];
         assert_eq!(answer.names(), heads, "{request}");
         let error = answer.error();
         assert_eq!(error.code.as_str(), "NUC_API_ROUTE");
@@ -127,17 +127,21 @@ async fn api_1_8_any_other_address_or_method_does_not_exist() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn api_1_8_the_heads_of_another_method_are_those_of_an_address_that_does_not_exist() {
-    let mut client = Client::of(door());
-    client
-        .send("HEAD /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-        .await;
-    let mut said = String::new();
-    tokio::io::AsyncReadExt::read_to_string(&mut client.stream, &mut said)
-        .await
-        .unwrap();
-    assert!(said.starts_with("HTTP/1.1 404 "), "{said}");
-    assert!(said.ends_with("\r\n\r\n"), "{said}");
+async fn api_1_8_head_is_answered_as_get_without_its_body() {
+    for (path, state) in [("/healthz", "200"), ("/readyz", "200"), ("/a", "404")] {
+        let mut client = Client::of(door());
+        let heads = "Host: localhost\r\nConnection: close";
+        client
+            .send(&format!("HEAD {path} HTTP/1.1\r\n{heads}\r\n\r\n"))
+            .await;
+        let mut said = String::new();
+        tokio::io::AsyncReadExt::read_to_string(&mut client.stream, &mut said)
+            .await
+            .unwrap();
+        assert!(said.starts_with(&format!("HTTP/1.1 {state} ")), "{said}");
+        assert!(said.ends_with("\r\n\r\n"), "{said}");
+        assert!(said.contains("x-request-id: "), "{said}");
+    }
 }
 
 #[tokio::test(start_paused = true)]

@@ -34,13 +34,13 @@ pub(crate) fn routes(door: Arc<Door>) -> Router {
 
 /// It answers, so it is alive.
 async fn healthz(method: Method) -> Result<StatusCode, Refused> {
-    only(Method::GET, &method)?;
+    only_get(&method)?;
     Ok(StatusCode::OK)
 }
 
 /// Whether it can serve.
 async fn readyz(State(door): State<Arc<Door>>, method: Method) -> Result<StatusCode, Refused> {
-    only(Method::GET, &method)?;
+    only_get(&method)?;
     Ok(if door.readiness.is_ready().await {
         StatusCode::OK
     } else {
@@ -48,8 +48,9 @@ async fn readyz(State(door): State<Arc<Door>>, method: Method) -> Result<StatusC
     })
 }
 
-fn only(admitted: Method, method: &Method) -> Result<(), Refused> {
-    if *method == admitted {
+/// `HEAD` is answered as `GET`, and the library takes its body away.
+fn only_get(method: &Method) -> Result<(), Refused> {
+    if matches!(*method, Method::GET | Method::HEAD) {
         Ok(())
     } else {
         Err(Refused(Code::ApiRoute))

@@ -1,10 +1,11 @@
 //! What the system sees that it does (THR-4.8).
 
 use std::collections::BTreeMap;
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::process::{Folder, Service};
+use super::process::{Answer, Folder, Service};
 
 /// Everything inside a folder but the storage, with when it was last written.
 fn outside(folder: &Folder) -> BTreeMap<PathBuf, SystemTime> {
@@ -81,4 +82,38 @@ fn thr_4_8_it_writes_only_in_its_storage_and_starts_no_other_program() {
     assert_eq!(numbers.split(' ').nth(8), Some("0"), "{about}");
     service.stop_in_order();
     assert_eq!(outside(&folder), before);
+}
+
+/// Whoever comes when every place is taken waits, and is answered when one is free. Meanwhile the storage has its files.
+#[test]
+fn thr_4_5_with_every_place_taken_the_next_one_waits_and_the_storage_is_written() {
+    const PLACES: usize = 500;
+    let folder = Folder::new();
+    let service = folder.start();
+    let request = b"GET /healthz HTTP/1.1\r\nHost: a\r\n\r\n";
+    let mut taken = Vec::new();
+    for _ in 0..PLACES {
+        let mut stream = service.connect().unwrap();
+        stream.write_all(request).unwrap();
+        let mut begins = [0; 15];
+        stream.read_exact(&mut begins).unwrap();
+        assert_eq!(&begins, b"HTTP/1.1 200 OK");
+        taken.push(stream);
+    }
+    let mut next = service.connect().unwrap();
+    let ready = b"GET /readyz HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n";
+    next.write_all(ready).unwrap();
+    // Another one that has its place is answered first.
+    let last = taken.last_mut().unwrap();
+    last.write_all(request).unwrap();
+    let mut rest = [0; 100];
+    assert!(last.read(&mut rest).unwrap() > 0);
+    next.set_nonblocking(true).unwrap();
+    let nothing = next.read(&mut rest).unwrap_err();
+    assert_eq!(nothing.kind(), ErrorKind::WouldBlock);
+    next.set_nonblocking(false).unwrap();
+    drop(taken.pop());
+    // It is the first one that asks for it, so the storage is tried now.
+    assert_eq!(Answer::read(next, &folder).state, "200");
+    service.stop_in_order();
 }

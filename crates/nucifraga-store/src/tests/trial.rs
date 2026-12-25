@@ -28,7 +28,11 @@ fn sto_1_9_a_storage_that_is_taken_is_of_nobody_else_before_it_is_open() {
     let taken = take(&scratch).unwrap();
     assert_eq!(paths(scratch.path()), ["lock"]);
     assert_eq!(take(&scratch).map(drop), Err(OpenFailure::Locked));
-    drop(taken);
+    // One that does not open is given back.
+    let strange = scratch.path().join("of somebody");
+    std::fs::write(&strange, "").unwrap();
+    assert!(taken.open().is_err());
+    std::fs::remove_file(&strange).unwrap();
     let taken = take(&scratch).unwrap();
     assert!(taken.is_new());
     drop(taken.open().unwrap());
