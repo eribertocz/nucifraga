@@ -57,6 +57,7 @@ async fn ops_1_2_an_opening_that_hangs_has_five_seconds_to_end() {
             ends.store(true, Ordering::Relaxed);
             Err(OpenFailure::Unavailable)
         }),
+        tidying: None,
     };
     let since = Instant::now();
     // While a thread works, the clock goes on only if somebody moves it.

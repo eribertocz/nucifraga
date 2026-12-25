@@ -14,7 +14,7 @@ use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::half_done;
 use crate::keyring::Keys;
-use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED, RESTORING};
+use crate::layout::{self, BLOBS, COPYING, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
 use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{Refused, at, refused};
@@ -48,7 +48,7 @@ pub struct Outside {
 pub struct Opened {
     /// The storage.
     pub directory: Directory,
-    /// What stays closed, each one with its path: whether it is damaged, or the disk refuses it, which may pass. All the
+    /// What stays closed of what was looked at, each one with its path: whether it is damaged, or the disk refuses it, which may pass. All the
     /// rest works.
     pub closed: Vec<StoreFailure>,
 }
@@ -105,7 +105,8 @@ impl Taken {
         self.format == Format::Missing
     }
 
-    /// Opens it, and begins it if it is new. What an earlier process left half done is ended or deleted.
+    /// Opens it, and begins it if it is new. What an earlier process left half done is ended or deleted, but for what is in the
+    /// streams, which `Directory::end_half_done` ends.
     ///
     /// # Errors
     ///
@@ -150,7 +151,7 @@ impl Taken {
             lock,
             was_lost: false.into(),
         };
-        directory.end_what_was_cut(&mut closed)?;
+        directory.end_in_keys(&mut closed)?;
         // If it was the whole disk that refused, it is not of each thing.
         directory.files.is_there()?;
         Ok(Opened { directory, closed })
@@ -167,31 +168,74 @@ impl Directory {
         Taken::take(settings, outside)?.open()
     }
 
-    /// Looks at each folder of keys and of blobs and at each stream, and ends what was half done in it.
-    fn end_what_was_cut(&self, closed: &mut Vec<StoreFailure>) -> Result<(), StoreFailure> {
+    /// Ends what was left half done in the folders of keys, without which nobody would know which keys there are.
+    fn end_in_keys(&self, closed: &mut Vec<StoreFailure>) -> Result<(), StoreFailure> {
         let mut state = self.state();
-        let owners = self.files.names(KEYS).map_err(refused(KEYS))?;
-        for owner in owners {
+        for owner in self.files.names(KEYS).map_err(refused(KEYS))? {
             tell(self.tidy(&mut state, &format!("{KEYS}/{owner}")), closed)?;
         }
-        for stream in streams(&self.files, layout::BLOBS, closed)? {
-            tell(self.tidy(&mut state, &layout::blobs(&stream)), closed)?;
-        }
-        for stream in streams(&self.files, layout::STREAMS, closed)? {
-            let folder = layout::stream(&stream);
-            let tidied = self.tidy(&mut state, &folder);
-            if tidied.is_err() {
-                state.streams.leave_pending(&stream, Pending::Tidying);
-            }
-            let ended = tidied.and_then(|()| {
-                let is_gone = is_gone(&self.files, &stream);
-                if is_gone.map_err(refused(&folder))? {
-                    self.end_deletion(&mut state, &stream)
-                } else {
-                    Ok(())
-                }
+        Ok(())
+    }
+
+    /// Ends what an earlier process left half done in each stream and in its blobs, while others read and write (STO-4.13). It
+    /// may take long, so it is for once the storage is ready. It tells what stays closed, and what is told as
+    /// `Unavailable` is of the whole storage: then it goes no further, nor when whoever called is ending.
+    pub fn end_half_done(&self, is_ending: &dyn Fn() -> bool, tell: &mut dyn FnMut(StoreFailure)) {
+        // If it is the whole disk that refuses, it is not of each thing. It gives whether there is more to look at.
+        let mut goes_on = |failure| {
+            let is_there = self.files.is_there().is_ok() && failure != StoreFailure::Unavailable;
+            tell(if is_there {
+                failure
+            } else {
+                StoreFailure::Unavailable
             });
-            tell(ended, closed)?;
+            is_there
+        };
+        for what in [BLOBS, STREAMS] {
+            for kind in StreamKind::ALL {
+                let streams = match reading::streams(&self.files, what, *kind) {
+                    Ok(streams) => streams,
+                    Err(failure) if goes_on(failure.clone()) => continue,
+                    Err(_) => return,
+                };
+                for stream in streams {
+                    if is_ending() {
+                        return;
+                    }
+                    let ended = self.end_in(what, &stream);
+                    if ended.is_err_and(|failure| !goes_on(failure)) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Nobody waits for the lock while there is nothing to end.
+    fn end_in(&self, what: &str, stream: &StreamName) -> Result<(), StoreFailure> {
+        let is_of_blobs = what == BLOBS;
+        let folder = if is_of_blobs {
+            layout::blobs(stream)
+        } else {
+            layout::stream(stream)
+        };
+        let is_half_done = |name: &String| name.starts_with(UNFINISHED) || name == GONE;
+        let names = self.files.names(&folder);
+        if names.is_ok_and(|names| !names.is_empty() && !names.iter().any(is_half_done)) {
+            return Ok(());
+        }
+        // From here on nobody else writes there, and it is looked at again.
+        let mut state = self.state();
+        let tidied = self.tidy(&mut state, &folder);
+        if is_of_blobs {
+            return tidied;
+        }
+        if tidied.is_err() {
+            state.streams.leave_pending(stream, Pending::Tidying);
+        }
+        tidied?;
+        if is_gone(&self.files, stream).map_err(refused(&folder))? {
+            self.end_deletion(&mut state, stream)?;
         }
         Ok(())
     }
@@ -246,18 +290,4 @@ fn tell(
         }
         ended => ended,
     }
-}
-
-/// The streams that have a folder in `streams` or in `blobs`.
-fn streams(
-    files: &Files,
-    what: &str,
-    closed: &mut Vec<StoreFailure>,
-) -> Result<Vec<StreamName>, StoreFailure> {
-    let mut streams = Vec::new();
-    for kind in StreamKind::ALL {
-        let listed = reading::streams(files, what, *kind);
-        tell(listed.map(|listed| streams.extend(listed)), closed)?;
-    }
-    Ok(streams)
 }

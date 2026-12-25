@@ -164,8 +164,34 @@ pub(super) fn open_with(
     Ok(directory)
 }
 
-/// With the list of what stays closed.
+/// Started, and with all that was left half done in its streams already ended, as the service does once it is ready. With the
+/// list of what stays closed.
 pub(super) fn opened(
+    path: &Path,
+    disk: impl Disk + 'static,
+    randomness: impl Randomness + 'static,
+    clock: impl Clock + 'static,
+) -> Result<Opened, OpenFailure> {
+    and_tidied(started(path, disk, randomness, clock)?)
+}
+
+pub(super) fn and_tidied(mut opened: Opened) -> Result<Opened, OpenFailure> {
+    opened.closed.extend(tidied(&opened.directory));
+    if opened.closed.contains(&StoreFailure::Unavailable) {
+        return Err(OpenFailure::Unavailable);
+    }
+    Ok(opened)
+}
+
+/// What is told of what was left half done.
+pub(super) fn tidied(directory: &Directory) -> Vec<StoreFailure> {
+    let mut told = Vec::new();
+    directory.end_half_done(&|| false, &mut |failure| told.push(failure));
+    told
+}
+
+/// Ready, and nothing more.
+pub(super) fn started(
     path: &Path,
     disk: impl Disk + 'static,
     randomness: impl Randomness + 'static,

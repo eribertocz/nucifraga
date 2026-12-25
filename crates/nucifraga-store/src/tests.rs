@@ -28,6 +28,7 @@ mod room;
 mod state;
 mod streams;
 mod suite;
+mod tidying;
 mod told;
 mod trial;
 mod verify;
