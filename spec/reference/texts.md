@@ -114,6 +114,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_KEY` | happened | The key of storage.key does not open the data. | La clave de storage.key no abre los datos. |
 | | not_done | Nothing was touched. | No se tocó nada. |
 | | next | Write in storage.key the path of the file with which the data was written. Without it, nobody can open them. | Escriba en storage.key la ruta del archivo con el que se escribieron los datos. Sin él, nadie puede abrirlos. |
+| `NUC_STO_KEY`, one key | happened | The rest opens with storage.key, but not this key, which is needed for everything new: {path}. | Lo demás se abre con storage.key, pero no esta clave, que hace falta para todo lo nuevo: {path}. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | With Nucifraga stopped, put back the file of that key from a backup made with this same storage.key. | Con Nucifraga detenido, vuelva a poner el archivo de esa clave desde una copia de seguridad hecha con esta misma storage.key. |
 | `NUC_STO_KEY`, half changed | happened | Some of the data opens with the old key and some with the new one: a change of key was left half done. | Una parte de los datos se abre con la clave anterior y otra con la nueva: un cambio de clave quedó a medias. |
 | | not_done | Nothing was lost and nothing was touched. | No se perdió ni se tocó nada. |
 | | next | Leave storage.key as it was, and run nucifraga keys change again with the same new file. | Deje storage.key como estaba y ejecute otra vez nucifraga keys change con el mismo archivo nuevo. |
@@ -200,6 +203,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `restore.done` | The backup of {date} was restored. What was done after that date is not here. | Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí. |
 | `restore.kept` | What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}. | Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}. |
 | `restore.undone` | What there was before the restore is back. | Volvió lo que había antes de la restauración. |
+| `restore.undone.damaged` | This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed. | Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado. |
 | `restore.accepted` | The restored state stays, and the one before was deleted. | Queda lo restaurado, y se borró lo anterior. |
 | `restore.apart` | It was restored apart, in {path}. The data in use was not touched. | Se restauró aparte, en {path}. Los datos en uso no se tocaron. |
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
