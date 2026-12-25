@@ -7,7 +7,7 @@ use crate::repository::Page;
 
 const RULE: &str = "CIN-1.4";
 
-type Texts = BTreeMap<String, String>;
+pub(super) type Texts = BTreeMap<String, String>;
 
 pub(crate) fn check_catalogs(pages: &[Page]) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -53,7 +53,7 @@ fn other_language(path: &str) -> Option<String> {
 }
 
 /// Its texts by their whole key, `error.route.happened`.
-fn read(page: &Page) -> Result<Texts, String> {
+pub(super) fn read(page: &Page) -> Result<Texts, String> {
     let value = if page.path.ends_with(".json") {
         serde_json::from_str(&page.content).map_err(|error| error.to_string())?
     } else {

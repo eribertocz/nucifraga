@@ -82,6 +82,73 @@ unused = \"deny\"
 ",
 );
 
+/// One row of each table that has texts, and one table that has none.
+pub(crate) const TEXTS: (&str, &str) = (
+    "spec/reference/texts.md",
+    "## TXT-2 Errors
+
+| Code, case | Part | English | Spanish |
+|---|---|---|---|
+| `NUC_A`, one thing, new | happened | One. | Uno. |
+| | next | Two. | Dos. |
+| `NUC_B` | happened | Three. | Tres. |
+
+## TXT-3 Commands
+
+| Key | English | Spanish |
+|---|---|---|
+| `check.ok` | Four. | Cuatro. |
+
+## TXT-4 Keys
+
+| Key of the configuration | Since | English | Spanish |
+|---|---|---|---|
+| `server.port` | 0.1 | { file = \"path\" } | { file = \"ruta\" } |
+
+| Argument of a command | Since | English | Spanish |
+|---|---|---|---|
+| `new key file` | 0.1 | Five | Cinco |
+
+## Test cases
+
+| # | Case | Expected | Rule |
+|---|---|---|---|
+| 1 | One | Two | A |
+",
+);
+
+pub(crate) const ENGLISH: (&str, &str) = (
+    "crates/nucifraga/src/texts/en.toml",
+    "[nuc_a.one-thing-new]
+happened = \"One.\"
+next = \"Two.\"
+[nuc_b]
+happened = \"Three.\"
+[check]
+ok = \"Four.\"
+[admitted.server]
+port = \"{ file = \\\"path\\\" }\"
+[argument]
+new-key-file = \"Five\"
+",
+);
+
+pub(crate) const SPANISH: (&str, &str) = (
+    "crates/nucifraga/src/texts/es.toml",
+    "[nuc_a.one-thing-new]
+happened = \"Uno.\"
+next = \"Dos.\"
+[nuc_b]
+happened = \"Tres.\"
+[check]
+ok = \"Cuatro.\"
+[admitted.server]
+port = \"{ file = \\\"ruta\\\" }\"
+[argument]
+new-key-file = \"Cinco\"
+",
+);
+
 const ROBOT: &str = "version: 2
 updates:
   - package-ecosystem: cargo
@@ -145,7 +212,12 @@ const OTHERS: [(&str, &str); 24] = [
     ),
 ];
 
-const CRATE: [(&str, &str); 2] = [
+const CRATES: [(&str, &str); 4] = [
+    (
+        "crates/nucifraga/Cargo.toml",
+        "[package]\nname = \"nucifraga\"\nedition = \"2024\"\n[lints]\nworkspace = true\n",
+    ),
+    ("crates/nucifraga/src/lib.rs", ""),
     (
         "xtask/nucifraga-libraries/Cargo.toml",
         "[package]\nname = \"nucifraga-libraries\"\nedition = \"2024\"\n[lints]\nworkspace = true\n",
@@ -157,6 +229,8 @@ const CRATE: [(&str, &str); 2] = [
 ];
 
 pub(crate) fn whole() -> Vec<(&'static str, &'static str)> {
-    let both_sides = [TECHNOLOGY, OVERVIEW, ORDER, MANIFEST];
-    both_sides.into_iter().chain(OTHERS).chain(CRATE).collect()
+    let both_sides = [
+        TECHNOLOGY, OVERVIEW, ORDER, MANIFEST, TEXTS, ENGLISH, SPANISH,
+    ];
+    both_sides.into_iter().chain(OTHERS).chain(CRATES).collect()
 }
