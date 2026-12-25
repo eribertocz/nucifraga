@@ -63,16 +63,16 @@ What is said of Menura was checked against its specification of 2026-12-23. How 
 
 **Without it.** Nucifraga writes it with what the receipt allows.
 
-### REQ-2.7 Subtotals also without writing SQL
+### REQ-2.7 Subtotals in one question
 
 **Kind** N, P · **Needed for** 0.9, not urgent · **Touches** SQG-1, SQG-2; RDM-5.4 of Ceyx · **Used by** CAL-2, INV
 
-**Problem.** 1.8 gives subtotals only in the form of SQL. Ceyx and Nucifraga ask in the wide-table form, and cannot use them.
+**Problem.** With one question for each level, a table with totals costs several questions of the quota of the person, and takes longer.
 
-**Proposal.** In that form, a list of sets of dimensions, with a mark in each row that tells a subtotal from an empty group. Same limits and meaning as in SQL. It answers also RDM-5.4 of Ceyx.
+**Proposal.** One question for all the levels. Answered: Menura 1.8 gives them in standard SQL, as Apache Ossie defines it: `ROLLUP`, `CUBE`, `GROUPING SETS` and `GROUPING()`. It is enough for Nucifraga (ACC-1.11), which no longer asks for an extension of the wide-table form. What Ceyx needs for its RDM-5.4 is said by Ceyx.
 
 **Accepted when**
-- For the same sets, the same rows as the form of SQL.
+- For the same sets, the same rows as one question for each level.
 - The subtotal of an average is not an average of averages.
 - 65 sets give a typed error.
 

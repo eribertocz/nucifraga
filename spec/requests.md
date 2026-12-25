@@ -138,7 +138,7 @@ the reason. What exists today only serves not to ask for it twice, and to know w
 | **REQ-2.3** | Say if higher is better | N, P | 0.17 | — | `menura#1017` |
 | **REQ-2.4** | Parameters, to answer "what if" | N, P | after Nucifraga 1.0 | — | `menura#1017` |
 | **REQ-2.6** | An explanation of a figure for the person who asked | N, P | 0.8, not urgent | — | `menura#1017` |
-| **REQ-2.7** | Subtotals also without writing SQL | N, P | 0.9, not urgent | — | `menura#1017` |
+| **REQ-2.7** | Subtotals in one question | N, P | 0.9, not urgent | — | `menura#1017` |
 | **REQ-2.9** | Say if a metric can be added | N, P | 0.6 | — | `menura#1008` |
 | **REQ-2.10** | The tree of a metric: what moves it | N, P | 0.9, not urgent | — | `menura#1017` |
 | **REQ-2.11** | Goals | N, P | 0.17 | REQ-2.3 | `menura#1017` |
