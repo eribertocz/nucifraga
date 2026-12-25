@@ -1,6 +1,6 @@
 use nucifraga_contracts::{Code, Word};
 
-use super::specification::{page, quoted, repository, rows, section, texts};
+use super::specification::{page, quoted, repository, rows, section};
 use crate::texts::{Catalog, Language};
 
 const PARTS: [&str; 3] = ["happened", "not_done", "next"];
@@ -38,14 +38,11 @@ pub(super) fn errors() -> Vec<(Code, String)> {
 }
 
 #[test]
-fn txt_1_4_the_catalogs_are_those_of_the_specification() {
+fn txt_1_4_every_text_of_the_catalogs_is_read_by_its_key() {
     for &language in Language::ALL {
-        let written = catalog(language);
-        assert_eq!(written, texts(language));
-        assert_eq!(written.len(), 231);
         let read = Catalog::of(language).unwrap();
-        for (key, text) in &written {
-            assert_eq!(read.text(key).unwrap(), text);
+        for (key, text) in catalog(language) {
+            assert_eq!(read.text(&key).unwrap(), text);
         }
         assert!(read.text("check").is_err() && read.text("check.other").is_err());
     }

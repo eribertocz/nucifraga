@@ -852,7 +852,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | ONT-3.1 | Writing into other systems of the company, such as approving an order in an ERP, is… | [`connections/ontology.md`](connections/ontology.md) |
 | OPS-1 | **Commands** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-1.1 | Exit codes, the same for all commands | [`engineering/operations.md`](engineering/operations.md) |
-| OPS-1.2 | probe asks for /readyz and answers 0 if it is 200, or 1, within 5 seconds | [`engineering/operations.md`](engineering/operations.md) |
+| OPS-1.2 | probe asks for /readyz and answers 0 if it is 200, or 1, within 5 seconds, also if a… | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-1.3 | Every command has --json | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2 | **What it measures** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.1 | Names begin with nucifraga_ | [`engineering/operations.md`](engineering/operations.md) |
