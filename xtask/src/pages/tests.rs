@@ -191,6 +191,11 @@ fn txt_1_4_a_table_that_cannot_be_read_is_never_passed_over() {
     for (from, to, words) in [
         (row, "| `check.ok` | Four. |", "check.ok"),
         (row, "| check.ok | Four. | Cuatro. |", "check.ok"),
+        (
+            "| `server.port` | 0.1 |",
+            "| `server.port` |",
+            "server.port",
+        ),
         (row, &format!("{row}\n{row}"), "twice"),
         (TEXTS.1, "## TXT-2 Errors\n", "no table"),
     ] {
