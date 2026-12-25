@@ -139,9 +139,9 @@ impl ForgetfulDisk {
     /// this one before, because the lock is a true one.
     pub(super) fn after_a_cut(&self, left: Left) -> Self {
         let state = self.state();
-        if let Some(lock) = &state.lock {
-            // The start may have been cut before making it.
-            fs::remove_file(lock).unwrap_or_default();
+        // Where the tests have a storage. That of another turn may be there.
+        for lock in ["lock", "storage/lock"] {
+            fs::remove_file(state.root.join(lock)).unwrap_or_default();
         }
         let mut cut = State::new(&state.root, Fault::None);
         state.leave(&state.root, left, &mut cut);
@@ -371,7 +371,6 @@ impl Disk for ForgetfulDisk {
             if state.fault == Fault::NewerAtLock {
                 state.write(&path.with_file_name("format"), b"nucifraga 2\n");
             }
-            state.lock = Some(path.to_owned());
             // It is not made through this disk, because it is a lock of the system.
             if state.is_free(path).is_ok() && SystemDisk.look(path).is_ok() {
                 let lock = state.add(Vec::new(), true);

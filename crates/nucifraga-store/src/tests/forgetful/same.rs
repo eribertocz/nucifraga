@@ -1,6 +1,7 @@
 //! The disk of the tests answers as the true one (TST-1.1): the same calls, made at random, over both. And a cut takes from
 //! it what the system did not promise (STO-1.4), which is not compared.
 
+use std::collections::BTreeSet;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
@@ -147,7 +148,7 @@ fn tst_1_1_the_disk_of_the_tests_answers_and_leaves_what_the_true_one_does() {
 /// A call that changes the names of the folder `a`.
 type Change = fn(&ForgetfulDisk, &Path) -> io::Result<()>;
 
-const CHANGES: [(&str, Change); 6] = [
+const CHANGES: [(&str, Change); 8] = [
     ("a new file", |disk, a| {
         disk.flush(disk.create(&a.join("new"), b"1234")?)
     }),
@@ -156,6 +157,14 @@ const CHANGES: [(&str, Change); 6] = [
     }),
     ("a rename", |disk, a| {
         disk.replace(&a.join("old"), &a.join("new"))
+    }),
+    ("a rename over another", |disk, a| {
+        disk.flush(disk.create(&a.join("new"), b"1234")?)?;
+        disk.replace(&a.join("new"), &a.join("old"))
+    }),
+    ("a new file that somebody else flushes", |disk, a| {
+        drop(disk.create(&a.join("new"), b"1234")?);
+        disk.flush_file(&a.join("new"))
     }),
     ("a removal", |disk, a| disk.remove(&a.join("old"))),
     ("a new folder", |disk, a| disk.make_folder(&a.join("new"))),
@@ -210,13 +219,20 @@ fn sto_1_4_in_the_disk_of_the_tests_a_name_changes_only_when_its_folder_is_flush
 fn sto_1_4_in_the_disk_of_the_tests_a_content_is_whole_only_when_it_is_flushed() {
     let scratch = Scratch::new();
     let (disk, [a, _]) = two_folders(&scratch);
-    let new = a.join("new");
+    let [new, other] = ["new", "other"].map(|name| a.join(name));
     let file = disk.create(&new, b"1234").unwrap();
+    // Another name of the same file.
+    disk.link(&new, &other).unwrap();
     disk.flush_folder(&a).unwrap();
-    let read = |left| disk.after_a_cut(left).read(&new).unwrap();
-    assert_eq!(read(Left::Nothing), b"12");
-    assert_eq!(read(Left::Names), b"12");
-    assert_eq!(read(Left::Everything), b"1234");
+    let read = |left| {
+        let found = disk.after_a_cut(left);
+        [&new, &other].map(|name| found.read(name).unwrap())
+    };
+    assert_eq!(read(Left::Nothing), [b"12", b"12"]);
+    assert_eq!(read(Left::Names), [b"12", b"12"]);
+    assert_eq!(read(Left::Everything), [b"1234", b"1234"]);
+    let some = (0..20).map(|choice| read(Left::Some(choice))[0].len());
+    assert_eq!(BTreeSet::from_iter(some), BTreeSet::from([2, 4]));
     disk.flush(file).unwrap();
-    assert_eq!(read(Left::Nothing), b"1234");
+    assert_eq!(read(Left::Nothing), [b"1234", b"1234"]);
 }

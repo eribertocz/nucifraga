@@ -124,6 +124,8 @@ fn sto_1_4_what_was_confirmed_is_there_after_a_cut_in_any_call() {
         for left in Left::ALL {
             let found = disk.after_a_cut(left);
             let when = format!("{calls} calls, {left:?}");
+            // The next start has to make it.
+            assert!(!scratch.path().join("lock").exists(), "{when}");
             check(scratch.path(), &found, &admitted, &when);
         }
         if !disk.failed() {
