@@ -11,7 +11,7 @@ State the screens of Nucifraga, where they live and how they behave.
 - **PCE-1.1.** **Side panel**, beside any dashboard: ask about what is being looked at.
 - **PCE-1.2.** **Section "Nucifraga"**, a whole screen, with the six places of PCE-2.
 - **PCE-1.3.** **Commands** in the palette: ask, investigate this, see what awaits me, stop everything.
-- **PCE-1.4.** They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own. In its own frame and on the pages of the own address, those of PCE-1.6.
+- **PCE-1.4.** They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own, except the logo (PCE-7.3). In its own frame and on the pages of the own address, those of PCE-1.6.
 - **PCE-1.5.** They follow the limits of the host: at most 300 kB compressed, first draw in 1 second on the reference machine, and ready in 5. The target is 150 kB [Target].
 - **PCE-1.6.** **The same look, also without Ceyx.** The frame gives the values, always with the names of `ceyx.design_tokens`:
 
@@ -21,7 +21,7 @@ State the screens of Nucifraga, where they live and how they behave.
 | Mergus without Ceyx | Those that Mergus sends, whose colours of state and palettes are those of Ceyx |
 | Its own frame, and the pages of the own address in every case | The document that Ceyx publishes, copied unchanged with its version and its hash, with its palette `ceyx`, its typefaces and its four themes. The person chooses theme, density and language there; at first, those of their system |
 
-  Nucifraga defines no colour, typeface or size of its own. The CI fails if a piece or a page has one written by hand, if the copy differs from its hash, or if a name that is used is not in it. The copy is renewed when the supported version of Ceyx goes up, and Nucifraga does not need Ceyx to be installed for it.
+  Nucifraga defines no colour, typeface or size of its own, except those of its logo (PCE-7.2). The CI fails if a piece or a page has one written by hand, if the copy differs from its hash, or if a name that is used is not in it. The copy is renewed when the supported version of Ceyx goes up, and Nucifraga does not need Ceyx to be installed for it.
 
 ## PCE-2 The six places
 
@@ -77,6 +77,25 @@ State the screens of Nucifraga, where they live and how they behave.
 - **PCE-6.12.** **Changing the frame does not change the answer.** Text, figures, grades and order are the same in every frame; only look and what the installation can do vary.
 - **PCE-6.13.** The sheets of PCE-4.1 are pages of the own address, not pieces, in every case: also in the own frame.
 
+## PCE-7 The logo
+
+A nutcracker in flight with a seed in its beak: it goes, finds and brings. Its files are in [`logo/`](logo/). The letters are
+drawn as shapes, from Montserrat (OFL-1.1), so no typeface travels with them.
+
+| Where | File |
+|---|---|
+| The page of the project, documents | `logo.svg`, or `logo-line.svg` in one line |
+| The head of the own pages, from 40 pixels wide | `mark.svg` |
+| Less than 40 pixels wide | `mark-small.svg`, without the fine detail |
+| Beside a conversation, and as an installed application | `icon.svg` |
+| The tab of the browser, and any icon of less than 32 pixels | `icon-tiny.svg`: only the head and the seed |
+| One ink: a menu, print, high contrast | `mark-ink-small.svg`; from 80 pixels wide, `mark-ink.svg` |
+
+- **PCE-7.1.** **One logo.** It is used from those files as they are: nobody redraws it, turns it or gives it other colours. On a dark ground, the file of the same name with `-dark` is used. The icons bring their own ground and the files of one ink take the colour of the text, so both serve on any ground.
+- **PCE-7.2.** Its colours are the only ones that Nucifraga brings: they live in those files and nowhere else, and the check of PCE-1.6 leaves out those files and nothing more. No button, state or chart takes a colour from the logo.
+- **PCE-7.3.** **Inside a host**, the menu shows it in one ink, with the colour that the host gives to its icons. The side panel shows `icon.svg` in its own colours, to say who answers. If the company has put its own brand in the host, the panel uses one ink too.
+- **PCE-7.4.** The name is always beside it as text or, where it does not fit, is its accessible name: "Nucifraga". Beside the name, a screen reader does not read it twice. In forced colours, one ink is used.
+
 ## Codes
 
 `NUC_PCE_OWN_ADDRESS`.
@@ -93,3 +112,6 @@ State the screens of Nucifraga, where they live and how they behave.
 | 6 | A mission begun in Ceyx is opened on a phone | Same event, same answer | PCE-6.9 |
 | 7 | A frame without REQ-4.7 | The address and the code as text; the approval can be completed | PCE-4.5 |
 | 8 | The own address without Ceyx installed, in the four themes | The colours and typefaces of Ceyx, and no value written by hand | PCE-1.6 |
+| 9 | The own address, light and dark, and with forced colours | `mark.svg`, `mark-dark.svg` and one ink; the name is read once | PCE-7.1, PCE-7.4 |
+| 10 | A button with the amber of the seed | The CI fails | PCE-7.2 |
+| 11 | Ceyx with its brand, and with that of a company | In the menu, the colour of its icons in both; in the panel, its own colours and one ink | PCE-7.3 |

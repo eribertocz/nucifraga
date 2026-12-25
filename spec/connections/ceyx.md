@@ -19,7 +19,7 @@ State how Nucifraga lives inside Ceyx and how it prepares dashboards there.
 
 ## CEY-2 As a guest
 
-- **CEY-2.1.** Nucifraga publishes a manifest with three pieces: a section, a side panel and commands. It adds none of its look: it uses the host's design tokens.
+- **CEY-2.1.** Nucifraga publishes a manifest with three pieces: a section, a side panel and commands. It adds none of its look, except the logo (PCE-7.3): it uses the host's design tokens.
 - **CEY-2.2.** The piece has no token and no network. All goes through the host's relay.
 - **CEY-2.3.** A mission lives in the server; the piece follows it by asking for events after a number, so a cut stream or a hidden panel loses nothing.
 

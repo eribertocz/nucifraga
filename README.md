@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="spec/doors/logo/logo-dark.svg">
+  <img src="spec/doors/logo/logo.svg" alt="A nutcracker in flight with a seed in its beak" width="300">
+</picture>
+
 # Nucifraga
 
 The intelligence of the Ornis platform: it understands what a person wants, investigates with the real data,

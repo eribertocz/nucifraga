@@ -879,7 +879,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | PCE-1.1 | Side panel, beside any dashboard | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.2 | Section "Nucifraga", a whole screen, with the six places of PCE-2 | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.3 | Commands in the palette | [`doors/pieces.md`](doors/pieces.md) |
-| PCE-1.4 | They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-1.4 | They use Ceyx's design tokens, themes, densities and icons, and bring no look of their… | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.5 | They follow the limits of the host | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.6 | The same look, also without Ceyx | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-2 | **The six places** | [`doors/pieces.md`](doors/pieces.md) |
@@ -911,6 +911,11 @@ Written by `tools/index.py`. Do not edit it by hand.
 | PCE-6.11 | A frame older or newer | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-6.12 | Changing the frame does not change the answer | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-6.13 | The sheets of PCE-4.1 are pages of the own address, not pieces, in every case | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7 | **The logo** | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7.1 | One logo | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7.2 | Its colours are the only ones that Nucifraga brings | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7.3 | Inside a host, the menu shows it in one ink, with the colour that the host gives to… | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7.4 | The name is always beside it as text or, where it does not fit, is its accessible name | [`doors/pieces.md`](doors/pieces.md) |
 | PLA-1 | **What a plan is** | [`kernel/plan.md`](kernel/plan.md) |
 | PLA-1.1 | A plan is a nucifraga.plan document | [`kernel/plan.md`](kernel/plan.md) |
 | PLA-1.2 | A plan always ends | [`kernel/plan.md`](kernel/plan.md) |
