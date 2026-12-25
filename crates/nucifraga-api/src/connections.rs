@@ -31,7 +31,7 @@ pub(crate) const LONGEST_CONNECTION: Duration = Duration::from_secs(60);
 
 /// What the requests that are being answered have to end. It leaves time for the rest of the end of the service, which has 30
 /// seconds.
-pub const LONGEST_END: Duration = Duration::from_secs(20);
+pub(crate) const LONGEST_END: Duration = Duration::from_secs(20);
 
 /// While the system gives no more connections, because it has no more files or for another reason of its own.
 const PAUSE: Duration = Duration::from_millis(100);
@@ -39,9 +39,18 @@ const PAUSE: Duration = Duration::from_millis(100);
 /// What is kept of what a connection sends and nobody has read yet.
 const LARGEST_BUFFER: usize = 64 * 1024;
 
-/// Serves whoever connects until `stop` is true. Then nobody else is let in, what was being answered ends, and what has not
+/// What the door has to do.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Phase {
+    /// To serve whoever connects.
+    Serving,
+    /// To end.
+    Ending,
+}
+
+/// Serves whoever connects until it has to end. Then nobody else is let in, what was being answered ends, and what has not
 /// ended after `LONGEST_END` is cut.
-pub async fn serve(listener: TcpListener, door: Door, stop: watch::Receiver<bool>) {
+pub async fn serve(listener: TcpListener, door: Door, stop: watch::Receiver<Phase>) {
     serve_at_most(MOST_CONNECTIONS, listener, door, stop).await;
 }
 
@@ -49,7 +58,7 @@ pub(crate) async fn serve_at_most(
     most: usize,
     listener: TcpListener,
     door: Door,
-    mut stop: watch::Receiver<bool>,
+    mut stop: watch::Receiver<Phase>,
 ) {
     let door = Arc::new(door);
     let mut connections = JoinSet::new();
@@ -74,13 +83,14 @@ pub(crate) async fn serve_at_most(
     timeout(LONGEST_END, ended).await.unwrap_or_default();
 }
 
-/// Waits until it has to stop. It has to stop also if nobody is left to say it.
-async fn stopped(stop: &mut watch::Receiver<bool>) {
-    drop(stop.wait_for(|stop| *stop).await);
+/// Waits until it has to end. It has to end also if nobody is left to say it.
+async fn stopped(stop: &mut watch::Receiver<Phase>) {
+    let ends = stop.wait_for(|phase| *phase == Phase::Ending).await;
+    ends.map(drop).unwrap_or_default();
 }
 
 /// One connection, from its beginning to its end.
-pub(crate) async fn connection<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<bool>)
+pub(crate) async fn connection<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<Phase>)
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
@@ -99,7 +109,7 @@ where
 }
 
 /// The requests of a connection, one after the other.
-async fn requests<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<bool>)
+async fn requests<S>(stream: S, door: Arc<Door>, mut stop: watch::Receiver<Phase>)
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
@@ -115,12 +125,13 @@ where
         .auto_date_header(false)
         .serve_connection(TokioIo::new(stream), service);
     let mut connection = pin!(connection);
-    // How it ended is of whoever connected, and there is nobody to tell.
     tokio::select! {
         _ = connection.as_mut() => return,
         () = stopped(&mut stop) => {}
         () = sleep(LONGEST_CONNECTION) => {}
     }
     connection.as_mut().graceful_shutdown();
-    drop(timeout(LONGEST_END, connection).await);
+    let ended = timeout(LONGEST_END, connection).await;
+    // How it ended is of whoever connected, and there is nobody to tell.
+    ended.unwrap_or(Ok(())).unwrap_or_default();
 }

@@ -1,8 +1,8 @@
 //! Doubles for the tests: a certificate that nobody issued, for whoever needs one that a library of TLS admits.
 
+use rustls::SignatureScheme;
 use rustls::crypto::aws_lc_rs::sign::any_supported_type;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
-use rustls::{SignatureAlgorithm, SignatureScheme};
 
 /// A certificate with its key, both in PEM. It lasts from 2026 to 2049, and signs itself.
 #[derive(Clone)]
@@ -32,16 +32,13 @@ const COMMON_NAME: [u8; 3] = [0x55, 0x04, 0x03];
 const ALTERNATIVE_NAME: [u8; 3] = [0x55, 0x1d, 0x11];
 
 impl InventedCertificate {
-    /// One of `localhost`. That of the same number has always the same bytes.
-    #[expect(clippy::missing_panics_doc, reason = "it is only for tests")]
-    #[expect(clippy::unwrap_used, reason = "it is only for tests")]
-    pub fn new(number: u8) -> Self {
+    /// One of `localhost`. That of the same number has always the same bytes. Nothing, if the library does not admit it.
+    pub fn new(number: u8) -> Option<Self> {
         let algorithm = der(SEQUENCE, &[&der(NAME, &[&ED25519])]);
         let secret = der(OCTET_STRING, &[&der(OCTET_STRING, &[&[number; 32]])]);
         let key = der(SEQUENCE, &[&der(INTEGER, &[&[0]]), &algorithm, &secret]);
         let signing = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(key.clone()));
-        let signing = any_supported_type(&signing).unwrap();
-        assert_eq!(signing.algorithm(), SignatureAlgorithm::ED25519);
+        let signing = any_supported_type(&signing).ok()?;
         let name = [
             der(NAME, &[&COMMON_NAME]),
             der(UTF8, &[b"invented for a test"]),
@@ -64,18 +61,18 @@ impl InventedCertificate {
                 &name,
                 &der(SEQUENCE, &[&dates[0], &dates[1]]),
                 &name,
-                signing.public_key().unwrap().as_ref(),
+                signing.public_key()?.as_ref(),
                 &der(EXTENSIONS, &[&der(SEQUENCE, &[&extension])]),
             ],
         );
-        let signer = signing.choose_scheme(&[SignatureScheme::ED25519]).unwrap();
-        let signature = signer.sign(&content).unwrap();
+        let signer = signing.choose_scheme(&[SignatureScheme::ED25519])?;
+        let signature = signer.sign(&content).ok()?;
         let signature = der(BIT_STRING, &[&[0], &signature]);
         let certificate = der(SEQUENCE, &[&content, &algorithm, &signature]);
-        Self {
+        Some(Self {
             certificate: pem("CERTIFICATE", &certificate),
             key: pem("PRIVATE KEY", &key),
-        }
+        })
     }
 }
 

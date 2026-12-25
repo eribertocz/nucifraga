@@ -9,7 +9,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::invented::{Ready, certificate, door};
-use crate::{Asked, Door, Encryption, ask, serve};
+use crate::{Asked, Door, Encryption, Phase, ask, serve};
 
 async fn listener() -> (TcpListener, SocketAddr) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -28,7 +28,7 @@ async fn ops_1_2_it_believes_the_state_with_whatever_certificate() {
                 readiness: Arc::new(Ready(is_ready.into())),
                 ..door()
             };
-            let (_stop, stopping) = watch::channel(false);
+            let (_stop, stopping) = watch::channel(Phase::Serving);
             tokio::spawn(serve(listener, door, stopping));
             for name in ["localhost:1", "other.example.com", "[::1]:1", "-"] {
                 assert_eq!(ask(address, name, encryption).await, asked, "{name}");

@@ -14,7 +14,7 @@ fn encrypted() -> Folder {
 }
 
 fn write(folder: &Folder, number: u8) {
-    let invented = InventedCertificate::new(number);
+    let invented = InventedCertificate::new(number).unwrap();
     std::fs::write(folder.path.join("tls.crt"), invented.certificate).unwrap();
     std::fs::write(folder.path.join("tls.key"), invented.key).unwrap();
 }
@@ -56,7 +56,7 @@ fn cfg_1_2_a_certificate_that_does_not_serve_is_told_and_the_one_before_goes_on(
 #[test]
 fn thr_4_2_with_a_certificate_that_is_not_that_of_its_key_it_does_not_start() {
     let folder = encrypted();
-    let other = InventedCertificate::new(2).key;
+    let other = InventedCertificate::new(2).unwrap().key;
     std::fs::write(folder.path.join("tls.key"), other).unwrap();
     let (exit, lines) = folder.refused();
     assert_eq!(exit, 3);

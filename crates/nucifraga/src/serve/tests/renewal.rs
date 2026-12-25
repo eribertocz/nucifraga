@@ -20,9 +20,9 @@ fn files(folder: &Folder) -> CertificateFiles {
 fn write(folder: &Folder, certificate: u8, key: u8) {
     folder.write(
         "tls.crt",
-        &InventedCertificate::new(certificate).certificate,
+        &InventedCertificate::new(certificate).unwrap().certificate,
     );
-    folder.write("tls.key", &InventedCertificate::new(key).key);
+    folder.write("tls.key", &InventedCertificate::new(key).unwrap().key);
 }
 
 /// What it says of the files, and whether another certificate is in use.

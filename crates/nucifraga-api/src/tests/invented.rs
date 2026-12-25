@@ -14,7 +14,7 @@ use tokio::task::JoinHandle;
 
 use crate::connections::connection;
 use crate::doubles::InventedCertificate;
-use crate::{Certificate, Door, Readiness, Texts, Told};
+use crate::{Certificate, Door, Phase, Readiness, Texts, Told};
 
 /// It is ready while this is true.
 pub(super) struct Ready(pub(super) AtomicBool);
@@ -50,7 +50,7 @@ pub(super) fn door() -> Door {
 
 /// The invented certificate with this number, as the door uses it.
 pub(super) fn certificate(number: u8) -> Certificate {
-    let invented = InventedCertificate::new(number);
+    let invented = InventedCertificate::new(number).unwrap();
     Certificate::of_pem(invented.certificate.as_bytes(), invented.key.as_bytes()).unwrap()
 }
 
@@ -60,14 +60,14 @@ pub(super) struct Client {
     /// Ends when the door has done with the connection.
     pub(super) served: JoinHandle<()>,
     /// Says to the door that it has to stop.
-    pub(super) stop: watch::Sender<bool>,
+    pub(super) stop: watch::Sender<Phase>,
 }
 
 impl Client {
     /// Between both there is room for only a few bytes, so nobody sends what the other does not read.
     pub(super) fn of(door: Door) -> Self {
         let (stream, other) = duplex(1024);
-        let (stop, stopping) = watch::channel(false);
+        let (stop, stopping) = watch::channel(Phase::Serving);
         let served = tokio::spawn(connection(other, Arc::new(door), stopping));
         Self {
             stream,

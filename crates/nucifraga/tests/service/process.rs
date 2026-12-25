@@ -12,6 +12,13 @@ use nucifraga_contracts::{Json, Object, Shape};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_nucifraga");
 
+/// What only these tests write in the files of the keys and of the secret.
+const KEYS: [&str; 2] = [
+    "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+];
+const SECRET: &str = "invented-for-a-test";
+
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// A folder with a configuration, its keys and, once it starts, its storage. It goes away with the test.
@@ -32,11 +39,7 @@ impl Folder {
         let name = format!("service-{}-{number}", std::process::id());
         let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         std::fs::create_dir(&path).unwrap();
-        for (file, content) in [
-            ("a.key", "0f".repeat(32)),
-            ("b.key", "a1".repeat(32)),
-            ("a.secret", "invented-for-a-test".to_owned()),
-        ] {
+        for (file, content) in [("a.key", KEYS[0]), ("b.key", KEYS[1]), ("a.secret", SECRET)] {
             std::fs::write(path.join(file), content).unwrap();
         }
         let server = format!("address = \"{address}\"\n{lines}\n");
@@ -45,8 +48,13 @@ impl Folder {
             port: Cell::new(0),
             server,
         };
-        drop(folder.take_port());
+        folder.move_elsewhere();
         folder
+    }
+
+    /// Changes to a port that is free now.
+    pub(super) fn move_elsewhere(&self) {
+        let _place = self.take_port();
     }
 
     pub(super) fn port(&self) -> u16 {
@@ -123,7 +131,7 @@ impl Folder {
                 assert!(last.message().contains(" is ready at "), "{last:?}");
                 return (service, lines);
             }
-            drop(self.take_port());
+            self.move_elsewhere();
         }
     }
 
@@ -310,13 +318,7 @@ impl Shape for Open {
 impl Folder {
     fn has_nothing_of_it(&self, said: &str) {
         let folder = self.path.display().to_string();
-        for value in [
-            folder.as_str(),
-            "invented-for-a-test",
-            "0f0f",
-            "a1a1",
-            "id.example.com",
-        ] {
+        for value in [folder.as_str(), SECRET, KEYS[0], KEYS[1], "id.example.com"] {
             assert!(!said.contains(value), "{said}");
         }
     }
@@ -333,21 +335,24 @@ impl Answer {
     pub(super) fn read(mut stream: impl Read, folder: &Folder) -> Self {
         let mut said = String::new();
         stream.read_to_string(&mut said).unwrap();
-        folder.has_nothing_of_it(&said);
-        for value in ["localhost", "127.0.0.1", &folder.port().to_string()] {
-            assert!(!said.contains(value), "{said}");
-        }
         let (head, body) = said.split_once("\r\n\r\n").unwrap();
         let mut lines = head.split("\r\n");
         let state = lines.next().unwrap().split(' ').nth(1).unwrap();
         let heads = lines.map(|line| line.split_once(": ").unwrap());
-        Self {
+        let answer = Self {
             state: state.to_owned(),
             heads: heads
                 .map(|(name, value)| (name.to_owned(), value.to_owned()))
                 .collect(),
             body: body.to_owned(),
+        };
+        // The digits of its number may say anything.
+        let known = said.replace(answer.head("x-request-id").unwrap(), "");
+        folder.has_nothing_of_it(&known);
+        for value in ["localhost", "127.0.0.1", &folder.port().to_string()] {
+            assert!(!known.contains(value), "{known}");
         }
+        answer
     }
 
     pub(super) fn head(&self, name: &str) -> Option<&str> {

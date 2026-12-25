@@ -16,10 +16,10 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nucifraga_api::{Door, serve as serve_door};
+use nucifraga_api::{Door, Phase, serve as serve_door};
 use nucifraga_contracts::{Code, Identifier};
 use nucifraga_ports::Randomness;
-use nucifraga_store::{Opened, SystemRandomness, Taken};
+use nucifraga_store::{OpenFailure, Opened, SystemRandomness, Taken};
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 use tokio::sync::watch;
@@ -133,6 +133,14 @@ struct Prepared {
     listener: TcpListener,
 }
 
+/// What goes on at the same time from when it listens.
+struct Running {
+    trials: Arc<StorageTrials>,
+    end: watch::Sender<Phase>,
+    door: JoinHandle<()>,
+    opening: JoinHandle<Result<Opened, OpenFailure>>,
+}
+
 impl Service {
     /// # Errors
     ///
@@ -157,17 +165,17 @@ impl Service {
             texts: Arc::new(self.wording),
             randomness: Box::new(SystemRandomness),
         };
-        let (end, ending) = watch::channel(false);
-        let mut door = tokio::spawn(serve_door(listener, door, ending));
+        let (end, ending) = watch::channel(Phase::Serving);
         let is_new = storage.is_new();
-        let mut opening = spawn_blocking(move || storage.open());
+        let mut running = Running {
+            trials,
+            end,
+            door: tokio::spawn(serve_door(listener, door, ending)),
+            opening: spawn_blocking(move || storage.open()),
+        };
         let voice = &self.voice;
         let serving = async {
-            let opened = (&mut opening).await.map_err(|_| broken())?;
-            let Opened { directory, closed } =
-                opened.map_err(|failure| storage::not_open(&path, failure))?;
-            voice.closed(&closed, &path);
-            trials.open(Arc::new(move || directory.try_writing()));
+            running.open(voice, &path).await?;
             if is_new {
                 voice.note("serve.first", &[]);
             }
@@ -175,18 +183,37 @@ impl Service {
             tokio::select! {
                 never = renewal::renew(renewal, reload, voice) => match never {},
                 // It ends only when it is asked to.
-                _ = &mut door => Err(Faults::from(broken())),
+                _ = &mut running.door => Err(Faults::from(broken())),
             }
         };
         let ended = until(stop, serving).await.unwrap_or(Ok(()));
-        // Nobody is told that it is ready from here on.
-        trials.close();
-        end.send_replace(true);
-        rest_of(&mut door).await;
-        timeout(LONGEST_OPENING, rest_of(&mut opening))
-            .await
-            .unwrap_or_default();
+        running.end().await;
         ended
+    }
+}
+
+impl Running {
+    /// Waits until the storage is open. From then on it is ready while the storage can be written.
+    ///
+    /// # Errors
+    ///
+    /// It does not open.
+    async fn open(&mut self, voice: &Voice, path: &Path) -> Result<(), Fault> {
+        let opened = (&mut self.opening).await.map_err(|_| broken())?;
+        let opened = opened.map_err(|failure| storage::not_open(path, failure))?;
+        voice.closed(&opened.closed, path);
+        let directory = opened.directory;
+        self.trials.open(Arc::new(move || directory.try_writing()));
+        Ok(())
+    }
+
+    /// Nobody is told that it is ready from here on. The requests that are open are answered, and the storage is let go.
+    async fn end(mut self) {
+        self.trials.close();
+        self.end.send_replace(Phase::Ending);
+        rest_of(&mut self.door).await;
+        let opening = timeout(LONGEST_OPENING, rest_of(&mut self.opening)).await;
+        opening.unwrap_or_default();
     }
 }
 
@@ -227,7 +254,7 @@ async fn until<T>(stop: &mut Stop, work: impl Future<Output = T>) -> Option<T> {
 /// Waits for what is left of a task. One that has already told how it ended is not to be asked again.
 async fn rest_of<T>(task: &mut JoinHandle<T>) {
     if !task.is_finished() {
-        drop(task.await);
+        task.await.map(drop).unwrap_or_default();
     }
 }
 

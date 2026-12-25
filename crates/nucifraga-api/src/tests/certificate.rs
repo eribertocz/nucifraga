@@ -19,7 +19,7 @@ use tokio_rustls::client::TlsStream;
 
 use super::invented::{Answer, Client, certificate, door, get};
 use crate::doubles::InventedCertificate;
-use crate::{Certificate, CertificateFault, Door};
+use crate::{Certificate, CertificateFault, Door, Phase};
 
 /// Whoever connects trusts whoever holds the key, and looks at the signature.
 #[derive(Debug)]
@@ -195,7 +195,7 @@ async fn thr_4_5_whoever_does_not_agree_on_the_encryption_has_ten_seconds() {
     let client = Client::of(door);
     tokio::task::yield_now().await;
     let since = Instant::now();
-    client.stop.send(true).unwrap();
+    client.stop.send(Phase::Ending).unwrap();
     client.served.await.unwrap();
     assert_eq!(since.elapsed(), Duration::ZERO);
 }
@@ -226,7 +226,7 @@ async fn thr_4_2_a_renewed_certificate_is_used_without_a_restart() {
 
 #[test]
 fn thr_4_2_a_certificate_that_does_not_serve_says_which_of_the_two_files_is_wrong() {
-    let [one, other] = [1, 2].map(InventedCertificate::new);
+    let [one, other] = [1, 2].map(|number| InventedCertificate::new(number).unwrap());
     let read = |certificate: &str, key: &str| {
         Certificate::of_pem(certificate.as_bytes(), key.as_bytes()).map(drop)
     };

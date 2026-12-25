@@ -16,7 +16,7 @@ use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::keyring::Keys;
 use crate::layout::{self, KEYS};
 use crate::lock::Lock;
-use crate::refusal::{at, refused, unavailable};
+use crate::refusal::{Refused, at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::streams::{Pending, Streams};
 use crate::{Directory, Disk};
@@ -171,13 +171,7 @@ impl Taken {
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
         let tried = reserve.write(&files, &now, Need::Upkeep, try_links);
-        tried.map_err(|refused| {
-            if refused.is_unsupported() {
-                OpenFailure::KindOfDisk
-            } else {
-                OpenFailure::Unavailable
-            }
-        })?;
+        tried.map_err(|refused| without_links(&refused))?;
         if format == Format::Missing {
             begin::begin(&files, &key, &now)?;
         }
@@ -255,6 +249,15 @@ impl Directory {
         let now = self.clock.now();
         let tidied = state.reserve.write(&self.files, &now, Need::Upkeep, tidy);
         tidied.map_err(|refused| refused.told())
+    }
+}
+
+/// Why what is written there has not its name.
+fn without_links(refused: &Refused) -> OpenFailure {
+    if refused.is_unsupported() {
+        OpenFailure::KindOfDisk
+    } else {
+        OpenFailure::Unavailable
     }
 }
 

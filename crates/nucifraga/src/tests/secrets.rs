@@ -163,7 +163,7 @@ fn cfg_1_1_the_file_of_each_secret_has_its_form() {
         (
             "tls.key",
             "server.tls_key",
-            &InventedCertificate::new(2).key,
+            &InventedCertificate::new(2).unwrap().key,
         ),
         ("ca.pem", "server.tls_trust_bundle", "text"),
         ("oidc.secret", "identity.issuers[1].client_secret", " \n"),

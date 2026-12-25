@@ -24,7 +24,7 @@ use tokio::sync::watch;
 
 pub use ask::{Asked, Encryption, ask};
 pub use certificate::{Certificate, CertificateFault};
-pub use connections::{LONGEST_END, serve};
+pub use connections::{Phase, serve};
 pub use receive::LARGEST_BODY;
 
 /// What the door needs of the others.

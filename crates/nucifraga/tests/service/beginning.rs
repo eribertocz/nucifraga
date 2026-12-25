@@ -36,7 +36,7 @@ fn ops_1_2_until_its_storage_is_open_it_is_alive_and_not_ready() {
             let lines = service.until_ready();
             let last = lines.last().unwrap().code();
             assert_eq!(last, Some("NUC_DEL_LISTEN"), "{lines:?}");
-            drop(folder.take_port());
+            folder.move_elsewhere();
             service = folder.begin();
         }
     }

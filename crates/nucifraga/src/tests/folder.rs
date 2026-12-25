@@ -23,7 +23,7 @@ impl Folder {
         let folder = Self(std::env::temp_dir().join(name));
         std::fs::create_dir(&folder.0).unwrap();
         let key = "0f".repeat(32);
-        let invented = InventedCertificate::new(1);
+        let invented = InventedCertificate::new(1).unwrap();
         folder.write("storage.key", &format!("{key}\n"));
         folder.write("audit.key", &key);
         folder.write("tls.crt", &invented.certificate);

@@ -11,8 +11,8 @@ use tokio::sync::{Semaphore, watch};
 use tokio::time::Instant;
 
 use super::invented::{Answer, Client, door, get};
-use crate::connections::serve_at_most;
-use crate::{Door, LONGEST_END, Readiness, serve};
+use crate::connections::{LONGEST_END, serve_at_most};
+use crate::{Door, Phase, Readiness, serve};
 
 /// It answers when somebody gives it a permit.
 struct Slow(Arc<Semaphore>);
@@ -41,7 +41,7 @@ async fn ops_1_2_a_request_that_is_open_when_it_stops_is_answered() {
     let mut client = Client::of(door);
     client.send(&get("/readyz")).await;
     tokio::task::yield_now().await;
-    client.stop.send(true).unwrap();
+    client.stop.send(Phase::Ending).unwrap();
     tokio::task::yield_now().await;
     gate.add_permits(1);
     let answer = client.answer().await;
@@ -56,7 +56,7 @@ async fn ops_1_2_a_connection_without_a_request_ends_at_once_when_it_stops() {
     client.send(&get("/healthz")).await;
     assert_eq!(client.answer().await.state, 200);
     let since = Instant::now();
-    client.stop.send(true).unwrap();
+    client.stop.send(Phase::Ending).unwrap();
     client.served.await.unwrap();
     assert_eq!(since.elapsed(), Duration::ZERO);
 }
@@ -67,12 +67,12 @@ async fn ops_1_2_what_does_not_end_in_its_time_is_cut() {
     let (door, _gate) = slow();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let (stop, stopping) = watch::channel(false);
+    let (stop, stopping) = watch::channel(Phase::Serving);
     let served = tokio::spawn(serve(listener, door, stopping));
     let mut stream = TcpStream::connect(address).await.unwrap();
     stream.write_all(get("/readyz").as_bytes()).await.unwrap();
     let since = Instant::now();
-    stop.send(true).unwrap();
+    stop.send(Phase::Ending).unwrap();
     served.await.unwrap();
     assert!(since.elapsed() <= LONGEST_END + Duration::from_secs(1));
 }
@@ -81,7 +81,7 @@ async fn ops_1_2_what_does_not_end_in_its_time_is_cut() {
 async fn ops_1_2_once_it_stops_nobody_else_is_let_in() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let (stop, stopping) = watch::channel(false);
+    let (stop, stopping) = watch::channel(Phase::Serving);
     let served = tokio::spawn(serve(listener, door(), stopping));
     let mut stream = TcpStream::connect(address).await.unwrap();
     stream.write_all(get("/healthz").as_bytes()).await.unwrap();
@@ -96,7 +96,7 @@ async fn ops_1_2_once_it_stops_nobody_else_is_let_in() {
 async fn eng_1_6_beyond_the_most_at_once_the_others_wait_for_a_place() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let (_stop, stopping) = watch::channel(false);
+    let (_stop, stopping) = watch::channel(Phase::Serving);
     tokio::spawn(serve_at_most(2, listener, door(), stopping));
     let ask = async |stream: &mut TcpStream| {
         let request = get("/healthz");
