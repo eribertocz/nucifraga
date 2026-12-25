@@ -8,8 +8,8 @@ use nucifraga_contracts::Hash;
 use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Scratch, Stored, append, open_on, paths, said, stream};
-use crate::Directory;
+use super::invented::{Scratch, Stored, append, open_on, paths_on, said, stream};
+use crate::{Directory, Disk};
 
 const BLOB: &[u8] = b"a blob";
 
@@ -82,10 +82,12 @@ fn write_at_the_end(directory: &Directory) -> Told {
     panic!("the stream ends nowhere")
 }
 
-fn look(storage: &Path, told: &Told, when: &str) {
+fn look(storage: &Path, disk: &ForgetfulDisk, told: &Told, when: &str) {
     // What was deleted has gone already, and not because the start ends it.
-    let has_files = paths(storage).iter().any(|path| path.contains("m1"));
-    let directory = open_on(storage, ForgetfulDisk::over(storage, Fault::None)).unwrap();
+    let has_files = paths_on(disk, storage)
+        .iter()
+        .any(|path| path.contains("m1"));
+    let directory = open_on(storage, disk.clone()).unwrap();
     let found = said(&directory, "m1").unwrap();
     let blob = directory
         .blob(&stream("m1"), &Hash::of_bytes(BLOB))
@@ -123,15 +125,39 @@ fn try_one(calls: usize, asked: Asked, is_killed: bool) -> bool {
         directory = open_on(storage, disk.clone()).unwrap();
     }
     let told = ask(&directory, asked);
+    drop(directory);
     for left in [Left::Nothing, Left::Some(1)] {
-        let found = disk.after_a_cut(storage, left);
-        look(
-            found.path(),
-            &told,
-            &format!("{calls} calls, {asked:?}, {left:?}"),
-        );
+        let found = disk.after_a_cut(left);
+        let when = format!("{calls} calls, {asked:?}, {left:?}");
+        look(storage, &found, &told, &when);
     }
     true
+}
+
+/// Somebody took away the stream with the folders that led to it, and it only seems to have gone.
+#[test]
+fn sto_1_4_a_stream_that_is_told_as_missing_does_not_come_back() {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let open = || open_on(scratch.path(), disk.clone()).unwrap();
+    append(&open(), "m1", 0, &["a"]).unwrap();
+    // One that remembers nothing of it.
+    let directory = open();
+    let mut folder = scratch.path().join("streams/mission/m1");
+    disk.remove(&folder.join("000000000001")).unwrap();
+    while folder != scratch.path() {
+        disk.remove_folder(&folder).unwrap();
+        folder.pop();
+    }
+    let told = ask(&directory, Asked::Read);
+    assert!(matches!(&told, Told::Says(texts) if texts.is_empty()));
+    drop(directory);
+    look(
+        scratch.path(),
+        &disk.after_a_cut(Left::Nothing),
+        &told,
+        "gone",
+    );
 }
 
 #[test]

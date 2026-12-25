@@ -17,13 +17,13 @@ use nucifraga_ports::{
 
 use crate::{
     Directory, Disk, InstallationKey, OpenFailure, Opened, Outside, ReserveSize, Settings,
-    SystemDisk,
+    SystemDisk, Thing,
 };
 
 static MADE: AtomicU64 = AtomicU64::new(0);
 
 /// A number that no other test has.
-fn next() -> u64 {
+pub(super) fn next() -> u64 {
     MADE.fetch_add(1, Ordering::Relaxed)
 }
 
@@ -271,12 +271,16 @@ fn text(event: &StoredEvent) -> String {
 
 /// Every file inside a folder, by its path with `/`, in order.
 pub(super) fn paths(folder: &Path) -> Vec<String> {
+    paths_on(&SystemDisk, folder)
+}
+
+/// The same, of any disk.
+pub(super) fn paths_on(disk: &dyn Disk, folder: &Path) -> Vec<String> {
     let mut found = Vec::new();
-    for entry in fs::read_dir(folder).unwrap() {
-        let entry = entry.unwrap();
-        let name = entry.file_name().into_string().unwrap();
-        if entry.file_type().unwrap().is_dir() {
-            let inside = paths(&entry.path()).into_iter();
+    for name in disk.names(folder).unwrap() {
+        let path = folder.join(&name);
+        if disk.look(&path).unwrap() == Thing::Folder {
+            let inside = paths_on(disk, &path).into_iter();
             found.extend(inside.map(|path| format!("{name}/{path}")));
         } else {
             found.push(name);

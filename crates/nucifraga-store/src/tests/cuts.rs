@@ -9,14 +9,9 @@ use nucifraga_ports::{Appended, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
-    Chance, Scratch, Stored, append, clock, events, known, open_on, opened, paths, said, stream,
+    Chance, Scratch, Stored, append, clock, events, known, open_on, opened, paths_on, said, stream,
 };
-use crate::{Directory, OpenFailure};
-
-/// Nobody cuts the power of this one, so it flushes nothing: a true flush is most of what these tests would take.
-fn open(storage: &Path) -> Result<Directory, OpenFailure> {
-    open_on(storage, ForgetfulDisk::over(storage, Fault::None))
-}
+use crate::{Directory, Disk};
 
 const IDS: [&str; 2] = ["m1", "m2"];
 const BLOB: &[u8] = b"a long text";
@@ -108,11 +103,12 @@ fn write(storage: &Path, disk: &ForgetfulDisk) -> [Held; 2] {
 }
 
 /// Opens what a cut left, and sees that it is one of these two.
-fn check(storage: &Path, admitted: &[Held; 2], when: &str) {
-    let directory = open(storage).unwrap_or_else(|failure| panic!("{when}: {failure:?}"));
+fn check(storage: &Path, disk: &ForgetfulDisk, admitted: &[Held; 2], when: &str) {
+    let directory = open_on(storage, disk.clone());
+    let directory = directory.unwrap_or_else(|failure| panic!("{when}: {failure:?}"));
     let found = Held::look(&directory).unwrap_or_else(|failure| panic!("{when}: {failure:?}"));
     assert!(admitted.contains(&found), "{when}: {found:?}");
-    let left = paths(storage);
+    let left = paths_on(disk, storage);
     let half_done = left
         .iter()
         .any(|path| path.contains(".tmp-") || path.ends_with("gone"));
@@ -126,8 +122,11 @@ fn sto_1_4_what_was_confirmed_is_there_after_a_cut_in_any_call() {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
         let admitted = write(scratch.path(), &disk);
         for left in Left::ALL {
-            let found = disk.after_a_cut(scratch.path(), left);
-            check(found.path(), &admitted, &format!("{calls} calls, {left:?}"));
+            let found = disk.after_a_cut(left);
+            let when = format!("{calls} calls, {left:?}");
+            // The next start has to make it.
+            assert!(!scratch.path().join("lock").exists(), "{when}");
+            check(scratch.path(), &found, &admitted, &when);
         }
         if !disk.failed() {
             return;
@@ -142,9 +141,11 @@ fn sto_1_4_the_folder_of_the_storage_is_on_disk_when_it_opens() {
         let scratch = Scratch::new();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
         let storage = scratch.path().join("storage");
+        // For the lock, which is of the true system.
+        std::fs::create_dir(&storage).unwrap();
         let opened = opened(&storage, disk.clone(), Chance, clock()).is_ok();
-        let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-        let is_there = found.path().join("storage/format").exists();
+        let found = disk.after_a_cut(Left::Nothing);
+        let is_there = found.look(&storage.join("format")).is_ok();
         assert!(is_there || !opened, "{calls} calls");
         if !disk.failed() {
             return;
@@ -173,15 +174,12 @@ fn sto_1_4_a_second_cut_while_it_starts_again_loses_nothing() {
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
         let admitted = write(scratch.path(), &disk);
         for again in 0.. {
-            let found = disk.after_a_cut(scratch.path(), Left::Some(3));
-            let second = ForgetfulDisk::over(found.path(), Fault::Cut(again));
-            let opened = open_on(found.path(), second.clone()).is_ok();
-            let left = second.after_a_cut(found.path(), Left::Some(4));
-            check(
-                left.path(),
-                &admitted,
-                &format!("{calls} calls and {again}"),
-            );
+            let second = disk.after_a_cut(Left::Some(3));
+            second.put(Fault::Cut(again));
+            let opened = open_on(scratch.path(), second.clone()).is_ok();
+            let left = second.after_a_cut(Left::Some(4));
+            let when = format!("{calls} calls and {again}");
+            check(scratch.path(), &left, &admitted, &when);
             if opened {
                 break;
             }
@@ -206,9 +204,9 @@ fn sto_1_4_a_cut_while_it_starts_after_being_killed_loses_nothing() {
             disk.put(Fault::Cut(again));
             let opened = open_on(scratch.path(), disk.clone()).is_ok();
             for left in [Left::Nothing, Left::Some(1)] {
-                let found = disk.after_a_cut(scratch.path(), left);
+                let found = disk.after_a_cut(left);
                 let when = format!("{calls} calls and {again}, {left:?}");
-                check(found.path(), &admitted, &when);
+                check(scratch.path(), &found, &admitted, &when);
             }
             if opened {
                 break;
@@ -234,8 +232,8 @@ fn eng_1_4_a_call_that_fails_once_loses_nothing_and_confirms_nothing() {
 /// Whether there were so many calls.
 fn fails_once(fault: Fault) -> bool {
     let scratch = Scratch::new();
-    drop(open(scratch.path()).unwrap());
     let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    drop(open_on(scratch.path(), disk.clone()).unwrap());
     let directory = open_on(scratch.path(), disk.clone()).unwrap();
     disk.put(fault);
     let mut held = Held::default();
@@ -252,20 +250,22 @@ fn fails_once(fault: Fault) -> bool {
         );
         held = found;
     }
-    let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-    check(found.path(), &[held.clone(), held], &format!("{fault:?}"));
+    drop(directory);
+    let found = disk.after_a_cut(Left::Nothing);
+    let admitted = [held.clone(), held];
+    check(scratch.path(), &found, &admitted, &format!("{fault:?}"));
     disk.failed()
 }
 
 /// A stream with two batches and a blob, and its deletion, that stops after so many calls. It gives whether it ended.
 fn delete_for(calls: usize, storage: &Path) -> (ForgetfulDisk, bool) {
+    let disk = ForgetfulDisk::over(storage, Fault::None);
     {
-        let directory = open(storage).unwrap();
+        let directory = open_on(storage, disk.clone()).unwrap();
         append(&directory, "m1", 0, &["a"]).unwrap();
         append(&directory, "m1", 1, &["b"]).unwrap();
         directory.keep(&stream("m1"), Room::Common, BLOB).unwrap();
     }
-    let disk = ForgetfulDisk::over(storage, Fault::None);
     let directory = open_on(storage, disk.clone()).unwrap();
     disk.put(Fault::Cut(calls));
     let ended = directory.delete(&stream("m1")).is_ok();
@@ -273,11 +273,13 @@ fn delete_for(calls: usize, storage: &Path) -> (ForgetfulDisk, bool) {
 }
 
 /// All of the stream is there or nothing, and in this case no file of it. It gives whether it is there.
-fn is_whole(storage: &Path, when: &str) -> bool {
-    let held = Held::look(&open(storage).unwrap()).unwrap();
+fn is_whole(storage: &Path, disk: &ForgetfulDisk, when: &str) -> bool {
+    let held = Held::look(&open_on(storage, disk.clone()).unwrap()).unwrap();
     let is_whole = held.blob && held.said[0] == ["a", "b"];
     assert!(is_whole || held == Held::default(), "{when}: {held:?}");
-    let has_files = paths(storage).iter().any(|path| path.contains("m1"));
+    let has_files = paths_on(disk, storage)
+        .iter()
+        .any(|path| path.contains("m1"));
     assert_eq!(has_files, is_whole, "{when}");
     is_whole
 }
@@ -288,9 +290,10 @@ fn fmt_3_4_a_deletion_that_was_cut_goes_on_and_ends() {
         let scratch = Scratch::new();
         let (disk, ended) = delete_for(calls, scratch.path());
         for left in Left::ALL {
-            let found = disk.after_a_cut(scratch.path(), left);
+            let found = disk.after_a_cut(left);
             let when = format!("{calls} calls, {left:?}");
-            assert!(!(is_whole(found.path(), &when) && ended), "{when}");
+            let is_whole = is_whole(scratch.path(), &found, &when);
+            assert!(!(is_whole && ended), "{when}");
         }
         if ended {
             return;
@@ -311,8 +314,9 @@ fn fmt_3_4_gone_is_on_disk_before_what_it_deletes_also_after_a_killed_process() 
             }
             disk.put(Fault::Cut(again));
             let opened = open_on(scratch.path(), disk.clone()).is_ok();
-            let found = disk.after_a_cut(scratch.path(), Left::Nothing);
-            is_whole(found.path(), &format!("{calls} calls and {again}"));
+            let found = disk.after_a_cut(Left::Nothing);
+            let when = format!("{calls} calls and {again}");
+            is_whole(scratch.path(), &found, &when);
             if opened {
                 break;
             }
@@ -331,8 +335,10 @@ fn sto_1_10_a_deletion_has_the_room_of_the_reserve_in_every_call() {
         disk.put(Fault::Once(calls, ErrorKind::StorageFull));
         assert_eq!(directory.delete(&stream("m1")), Ok(()), "{calls} calls");
         drop(directory);
-        assert!(!is_whole(scratch.path(), "deleted"));
-        if !disk.failed() {
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        assert!(!is_whole(scratch.path(), &disk, "deleted"));
+        if !has_failed {
             return;
         }
     }
@@ -343,13 +349,14 @@ fn sto_1_10_a_deletion_has_the_room_of_the_reserve_in_every_call() {
 fn sto_1_10_the_start_has_the_room_of_the_reserve_to_end_a_deletion() {
     for calls in 1.. {
         let scratch = Scratch::new();
-        delete_for(0, scratch.path());
-        std::fs::write(scratch.path().join("streams/mission/m1/gone"), "").unwrap();
-        let full = Fault::Once(calls, ErrorKind::StorageFull);
-        let disk = ForgetfulDisk::over(scratch.path(), full);
+        let (disk, _) = delete_for(0, scratch.path());
+        disk.write(&scratch.path().join("streams/mission/m1/gone"), "");
+        disk.put(Fault::Once(calls, ErrorKind::StorageFull));
         drop(open_on(scratch.path(), disk.clone()).unwrap());
-        assert!(!is_whole(scratch.path(), "deleted"));
-        if !disk.failed() {
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        assert!(!is_whole(scratch.path(), &disk, "deleted"));
+        if !has_failed {
             return;
         }
     }

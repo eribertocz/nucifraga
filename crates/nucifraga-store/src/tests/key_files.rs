@@ -5,8 +5,8 @@ use std::io::ErrorKind;
 use std::sync::atomic::AtomicU64;
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{Chance, ChanceFor, Scratch, paths};
-use crate::{InstallationKey, SystemDisk, SystemRandomness, new_key_files};
+use super::invented::{Chance, ChanceFor, Scratch, paths, paths_on};
+use crate::{Disk, InstallationKey, SystemDisk, SystemRandomness, new_key_files};
 
 const BOTH: [&str; 2] = ["audit.key", "storage.key"];
 
@@ -69,14 +69,14 @@ fn fmt_5_5_the_keys_are_on_disk_when_they_are_told_and_none_stays_after_a_failur
         let disk = ForgetfulDisk::over(scratch.path(), fault);
         let made = new_key_files(&folder, &disk, &Chance);
         if made.is_err() {
-            assert!(paths(scratch.path()).is_empty(), "{calls} calls");
+            assert!(paths_on(&disk, scratch.path()).is_empty(), "{calls} calls");
             continue;
         }
         assert!(!disk.failed(), "no failure is hidden");
         for left in Left::ALL {
-            let found = disk.after_a_cut(scratch.path(), left);
+            let found = disk.after_a_cut(left);
             for name in BOTH {
-                let content = fs::read(found.path().join("keys").join(name)).unwrap();
+                let content = found.read(&folder.join(name)).unwrap();
                 assert!(InstallationKey::of_file(&content).is_some());
             }
         }
@@ -91,8 +91,8 @@ fn fmt_5_5_a_key_that_somebody_makes_at_the_same_time_is_not_taken_away() {
     let disk = ForgetfulDisk::over(scratch.path(), Fault::KeyAtFolder);
     let refused = new_key_files(scratch.path(), &disk, &Chance).unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::AlreadyExists);
-    assert_eq!(paths(scratch.path()), ["audit.key"]);
-    let kept = fs::read(scratch.path().join("audit.key")).unwrap();
+    assert_eq!(paths_on(&disk, scratch.path()), ["audit.key"]);
+    let kept = disk.read(&scratch.path().join("audit.key")).unwrap();
     assert_eq!(kept, b"of somebody");
 }
 
@@ -103,9 +103,9 @@ fn eng_1_15_keys_new_that_was_cut_is_never_written_over() {
         let scratch = Scratch::new();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::Cut(calls));
         let made = new_key_files(scratch.path(), &disk, &Chance).is_ok();
-        let found = disk.after_a_cut(scratch.path(), Left::Everything);
-        let left = paths(found.path());
-        let again = new_key_files(found.path(), &SystemDisk, &SystemRandomness);
+        let found = disk.after_a_cut(Left::Everything);
+        let left = paths_on(&found, scratch.path());
+        let again = new_key_files(scratch.path(), &found, &SystemRandomness);
         assert_eq!(again.is_err(), !left.is_empty(), "{calls} calls");
         if made {
             assert_eq!(left, BOTH);

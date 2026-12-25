@@ -12,7 +12,7 @@ receipts. No model takes part.
 - **CAL-1.1.** If Accipiter can compute it, Accipiter does. CAL exists for what compares or models results already obtained.
 - **CAL-1.2.** Money and counts use exact decimals; statistics use floating point with a fixed order of operations, so that the same input gives the same bytes on every platform.
 - **CAL-1.3.** Every value has unit, currency, period and grain. Operating on incompatible ones is an error, not a conversion.
-- **CAL-1.4.** What cannot be added is not added: averages, distinct counts and rates are asked again to Accipiter at the right grain. What says it is `additivity` of the metric (Menura 1.8): it is added only when `additive`; when `semi_additive`, never across the field of `over`, and if `over` is not said, across none; otherwise it is asked again, or with `grouping_sets`.
+- **CAL-1.4.** What cannot be added is not added: averages, distinct counts and rates are asked again to Accipiter at the right grain. What says it is `additivity` of the metric (Menura 1.8): it is added only when `additive`; when `semi_additive`, never across the field of `over`, and if `over` is not said, across none; otherwise it is asked again, or with its subtotals (ACC-1.11).
 - **CAL-1.5.** Every result carries `nucifraga.calculation`: operator, version, inputs by receipt, parameters and hash. Anyone can repeat it with `nucifraga recalculate`.
 - **CAL-1.6.** An empty, missing or partial input is stated and never taken as zero.
 

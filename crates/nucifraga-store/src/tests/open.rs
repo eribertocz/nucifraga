@@ -6,8 +6,8 @@ use std::sync::atomic::AtomicU64;
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
-    Chance, ChanceFor, Scratch, Stored, clock, open, open_on, open_with, opened, paths, said,
-    written,
+    Chance, ChanceFor, Scratch, Stored, clock, open, open_on, open_with, opened, paths, paths_on,
+    said, written,
 };
 use crate::layout;
 use crate::{Disk, OpenFailure, Opened, SystemDisk};
@@ -163,17 +163,21 @@ fn fmt_3_6_without_format_and_with_anything_else_it_is_damaged() {
 #[test]
 fn eng_1_4_a_storage_that_is_not_read_does_not_begin_again() {
     let scratch = Scratch::new();
-    written(&open(scratch.path()).unwrap(), "m1", 0, &["a"]);
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let open = || open_on(scratch.path(), disk.clone()).unwrap();
+    written(&open(), "m1", 0, &["a"]);
     for looks in 0.. {
-        let disk = ForgetfulDisk::over(scratch.path(), Fault::BlindOnce(looks));
+        disk.put(Fault::BlindOnce(looks));
         let opened = opened(scratch.path(), disk.clone(), Chance, clock());
         if let Ok(Opened { directory, closed }) = opened {
             let found = said(&directory, "m1");
             let is_wrong = found.is_ok_and(|found| found != ["a"]);
             assert!(!closed.is_empty() || !is_wrong, "{looks} looks");
         }
-        assert_eq!(said(&open(scratch.path()).unwrap(), "m1").unwrap(), ["a"]);
-        if !disk.failed() {
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        assert_eq!(said(&open(), "m1").unwrap(), ["a"]);
+        if !has_failed {
             return;
         }
     }
@@ -242,9 +246,12 @@ fn eng_1_4_without_random_bytes_it_does_not_open_and_leaves_nothing_half_done() 
 fn sto_4_6_a_later_version_that_writes_before_the_lock_is_noticed_after_it() {
     let scratch = Scratch::new();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::NewerAtLock);
-    let refused = open_on(scratch.path(), disk).map(drop);
+    let refused = open_on(scratch.path(), disk.clone()).map(drop);
     assert_eq!(refused, Err(OpenFailure::Newer));
-    assert_eq!(paths(scratch.path()), ["format", "lock"]);
+    disk.put(Fault::None);
+    assert_eq!(paths_on(&disk, scratch.path()), ["format"]);
+    // The lock is of the true system.
+    assert_eq!(paths(scratch.path()), ["lock"]);
 }
 
 #[test]
@@ -276,8 +283,9 @@ fn sto_1_4_the_folder_is_made_only_where_the_one_above_can_be_flushed() {
     let denied = || ForgetfulDisk::over(scratch.path(), Fault::Denied("above"));
     let refused = Err(OpenFailure::Unavailable);
     for _ in ["the first time", "again"] {
-        assert_eq!(open_on(&storage, denied()).map(drop), refused);
-        assert!(!storage.exists());
+        let disk = denied();
+        assert_eq!(open_on(&storage, disk.clone()).map(drop), refused);
+        assert!(disk.look(&storage).is_err());
     }
     // Somebody else made it, and only they may write above.
     fs::create_dir(&storage).unwrap();
@@ -291,8 +299,8 @@ fn sto_1_4_the_folder_is_made_only_where_the_one_above_can_be_flushed() {
 fn sto_1_4_a_start_that_is_refused_leaves_nothing_behind() {
     let scratch = Scratch::new();
     let disk = ForgetfulDisk::over(scratch.path(), Fault::NoLinks);
-    assert!(open_on(scratch.path(), disk).is_err());
-    assert_eq!(paths(scratch.path()), ["lock"]);
+    assert!(open_on(scratch.path(), disk.clone()).is_err());
+    assert_eq!(paths_on(&disk, scratch.path()), ["lock"]);
 }
 
 /// The empty folder that a cut leaves at the end of a deletion still has the name of the stream.
