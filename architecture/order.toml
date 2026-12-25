@@ -101,6 +101,34 @@ crate = "nucifraga-store"
 name = "toml"
 crate = "nucifraga"
 
+[[library]]
+name = "jiff"
+crate = "nucifraga"
+
+[[library]]
+name = "tracing-subscriber"
+crate = "nucifraga"
+
+[[library]]
+name = "axum"
+crate = "nucifraga-api"
+
+[[library]]
+name = "hyper"
+crate = "nucifraga-api"
+
+[[library]]
+name = "hyper-util"
+crate = "nucifraga-api"
+
+[[library]]
+name = "rustls"
+crate = "nucifraga-api"
+
+[[library]]
+name = "tokio-rustls"
+crate = "nucifraga-api"
+
 # What has to be trusted (ARC-2.5), in lines without tests. The total is always under `maximum`.
 
 [trusted]

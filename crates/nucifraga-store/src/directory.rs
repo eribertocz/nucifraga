@@ -2,6 +2,7 @@
 //! key.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
@@ -15,7 +16,7 @@ use crate::keyring::Keys;
 use crate::layout;
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{at, refused, unavailable};
+use crate::refusal::{at, is_full, refused, unavailable};
 use crate::room::{Need, Reserve};
 use crate::streams::{LastBatch, Pending, Streams};
 
@@ -27,7 +28,9 @@ pub struct Directory {
     pub(crate) key: InstallationKey,
     /// One thing is done at a time, so nobody sees a stream while it is deleted or while it is not yet on disk.
     pub(crate) state: Mutex<State>,
-    pub(crate) _lock: Lock,
+    pub(crate) lock: Lock,
+    /// Whether the lock was once not in its place. From then on another process may write here.
+    pub(crate) was_lost: AtomicBool,
 }
 
 pub(crate) struct State {
@@ -36,7 +39,41 @@ pub(crate) struct State {
     pub(crate) keys: Keys,
 }
 
+/// Why the storage cannot be written now.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CannotWrite {
+    /// There is no space left.
+    Full,
+    /// The disk refuses it.
+    Refused,
+    /// The lock is no longer in its place, so this storage may be of somebody else. It is so until it is opened again.
+    LockLost,
+}
+
 impl Directory {
+    /// Looks at whether the storage can be written now, with a file that it writes, flushes and deletes. It waits for
+    /// nobody who reads or writes, and does not use what is kept for the last acts. If the lock was once not in its place, it
+    /// cannot until it is opened again (STO-1.9).
+    ///
+    /// # Errors
+    ///
+    /// It cannot.
+    pub fn try_writing(&self) -> Result<(), CannotWrite> {
+        if self.lock.is_lost(&self.files) {
+            self.was_lost.store(true, Ordering::Relaxed);
+        }
+        if self.was_lost.load(Ordering::Relaxed) {
+            return Err(CannotWrite::LockLost);
+        }
+        self.files.try_writing().map_err(|failure| {
+            if is_full(&failure) {
+                CannotWrite::Full
+            } else {
+                CannotWrite::Refused
+            }
+        })
+    }
+
     /// The events that follow what is known, as they are stored: at least one if there are more, and none at the end of
     /// the stream.
     ///

@@ -20,6 +20,10 @@ pub enum Broken {
     },
     /// The contract of the report does not admit it.
     Report(Refusal),
+    /// There is already somebody who receives the log.
+    Log,
+    /// The system does not give what any program needs: threads, random bytes, signals or the date.
+    System,
 }
 
 impl From<Refusal> for Broken {
@@ -33,6 +37,8 @@ impl fmt::Display for Broken {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Catalog => formatter.write_str("texts"),
+            Self::Log => formatter.write_str("log"),
+            Self::System => formatter.write_str("system"),
             Self::NoText(key) => write!(formatter, "texts: {key}"),
             Self::NoValue { key, name } => write!(formatter, "texts: {key} {{{name}}}"),
             Self::Report(Refusal::NotJson) => formatter.write_str("report"),

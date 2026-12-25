@@ -5,6 +5,7 @@ use nucifraga_contracts::{Code, List, Shape, Text, Whole, Word};
 use nucifraga_ports::StoredPath;
 
 use crate::broken::Broken;
+use crate::commands::PROBE;
 use crate::texts::{Catalog, Value, shortened};
 
 /// The most errors, and the most notes, that a report admits.
@@ -59,6 +60,11 @@ impl Fault {
         }
     }
 
+    /// That something failed inside, which never should.
+    pub(crate) fn inside() -> Self {
+        Self::new(Code::ApiInternal, "in-a-command", "", Vec::new())
+    }
+
     /// The same error, of something inside the storage, whose path is never cut (TXT-1.5).
     #[must_use]
     pub fn of_stored(mut self, path: &StoredPath) -> Self {
@@ -66,8 +72,12 @@ impl Fault {
         self
     }
 
+    pub(crate) fn code(&self) -> Code {
+        self.code
+    }
+
     /// What happened with what did not, and what to do.
-    fn said(&self, catalog: &Catalog) -> Result<(String, String), Broken> {
+    pub(crate) fn said(&self, catalog: &Catalog) -> Result<(String, String), Broken> {
         let part = |part: &str| catalog.fill(&format!("{}.{part}", self.key), &self.values);
         let message = format!("{} {}", part("happened")?, part("not_done")?);
         Ok((message, part("next")?))
@@ -115,6 +125,16 @@ impl Faults {
     pub fn count(&self) -> usize {
         self.count
     }
+
+    /// The first ones, as many as are kept.
+    pub(crate) fn first(&self) -> &[Fault] {
+        &self.first
+    }
+
+    /// The code with which a command that found them ends: that of the first one.
+    pub(crate) fn exit(&self) -> u8 {
+        self.first.first().map_or(0, Fault::exit)
+    }
 }
 
 impl From<Fault> for Faults {
@@ -150,9 +170,29 @@ impl Answer {
         }
     }
 
-    /// The code with which the command ends: that of the first error.
+    /// The code with which the command ends: that of the first error. `probe` has only one for all of them (OPS-1.2).
     pub fn exit(&self) -> u8 {
-        self.faults.first.first().map_or(0, Fault::exit)
+        match self.faults.exit() {
+            0 => 0,
+            _ if self.command == PROBE && !self.is_badly_written() => 1,
+            exit => exit,
+        }
+    }
+
+    fn is_badly_written(&self) -> bool {
+        self.faults
+            .first
+            .iter()
+            .any(|fault| fault.code == Code::DelCommand)
+    }
+
+    /// The command that it is of.
+    pub(crate) fn command(&self) -> &'static str {
+        self.command
+    }
+
+    pub(crate) fn faults(&self) -> &Faults {
+        &self.faults
     }
 
     /// One `nucifraga.report`, in one line.

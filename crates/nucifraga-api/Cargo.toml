@@ -1,0 +1,31 @@
+[package]
+name = "nucifraga-api"
+description = "The door of HTTP: it translates and never decides"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# For the tests of other crates.
+doubles = []
+
+[dependencies]
+axum.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["service", "tokio"] }
+nucifraga-contracts = { path = "../nucifraga-contracts" }
+nucifraga-ports = { path = "../nucifraga-ports" }
+rustls = { workspace = true, features = ["aws-lc-rs", "std", "tls12"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-rustls = { workspace = true, features = ["aws-lc-rs", "tls12"] }
+tracing.workspace = true
+
+[dev-dependencies]
+nucifraga-ports = { path = "../nucifraga-ports", features = ["doubles"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

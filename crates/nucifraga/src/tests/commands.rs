@@ -22,7 +22,7 @@ fn report(arguments: &[&str]) -> Report {
 }
 
 const FORM: &str = "nucifraga check --config <file> [--json]";
-const COMMANDS: &str = "check, keys new, keys change";
+const COMMANDS: &str = "serve, check, probe, version, keys new, keys change";
 
 /// The versions of TXT-4.2, as the page writes them: names, then their version.
 fn later() -> Vec<(String, String)> {

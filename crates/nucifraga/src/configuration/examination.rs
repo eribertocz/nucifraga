@@ -23,16 +23,21 @@ pub(super) struct Examination {
 impl Examination {
     pub(super) fn whole(&mut self, table: &Table) {
         for key in KEYS {
-            let words = format!("admitted.{}", key.name);
-            match find(table, key.name) {
-                Some(value) => self.value(&words, key.name, key.admits, value),
-                None if is_missing(key, table) => {
-                    self.faults.push(faults::missing(key.name, &words));
-                }
-                None => {}
-            }
+            self.key(key, table);
         }
         self.unknown_keys("", table);
+    }
+
+    /// One key, whether or not it is there.
+    pub(super) fn key(&mut self, key: &Key, table: &Table) {
+        let words = format!("admitted.{}", key.name);
+        match find(table, key.name) {
+            Some(value) => self.value(&words, key.name, key.admits, value),
+            None if is_missing(key, table) => {
+                self.faults.push(faults::missing(key.name, &words));
+            }
+            None => {}
+        }
     }
 
     /// A value whose name is `at`. `words` is the key of the text that says what it admits.

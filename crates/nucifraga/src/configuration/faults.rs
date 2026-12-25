@@ -16,7 +16,7 @@ fn written(text: &str) -> Value {
     Value::Written(text.to_owned())
 }
 
-pub(super) fn unreadable(file: &Path) -> Fault {
+pub(crate) fn unreadable(file: &Path) -> Fault {
     let file = file.to_string_lossy();
     fault("unreadable", &file, vec![("file", written(&file))])
 }
@@ -54,8 +54,12 @@ pub(super) fn secret_as_a_value(at: &str) -> Fault {
     fault("secret-as-a-value", at, vec![("key", written(at))])
 }
 
-pub(super) fn secret_file(at: &str) -> Fault {
+pub(crate) fn secret_file(at: &str) -> Fault {
     fault("secret-file", at, vec![("key", written(at))])
+}
+
+pub(super) fn network_disk(at: &str) -> Fault {
+    fault("network-disk", at, vec![("key", written(at))])
 }
 
 /// `reason` is one of the texts `together.…`.

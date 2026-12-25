@@ -14,11 +14,23 @@ use crate::version::Version;
 /// What somebody asks for.
 #[derive(Debug)]
 pub enum Command {
+    /// `serve`.
+    Serve {
+        /// The file that comes after `--config`.
+        configuration: PathBuf,
+    },
     /// `check`.
     Check {
         /// The file that comes after `--config`.
         configuration: PathBuf,
     },
+    /// `probe`.
+    Probe {
+        /// The file that comes after `--config`.
+        configuration: PathBuf,
+    },
+    /// `version`.
+    Version,
     /// `keys new`.
     KeysNew {
         /// Where the files are made.
@@ -38,19 +50,27 @@ pub enum Command {
 /// What a report says of a command that is not in the list (OPS-1.3).
 pub const UNKNOWN: &str = "unknown";
 
+pub(crate) const SERVE: &str = "serve";
 const CHECK: &str = "check";
+pub(crate) const PROBE: &str = "probe";
+pub(crate) const VERSION: &str = "version";
 pub(crate) const KEYS_NEW: &str = "keys new";
 pub(crate) const KEYS_CHANGE: &str = "keys change";
 
 /// Those of this version, with what goes after each one.
-const KNOWN: [(&str, &str); 3] = [
-    (CHECK, "--config <file> [--json]"),
+const KNOWN: [(&str, &str); 6] = [
+    (SERVE, WITH_A_FILE),
+    (CHECK, WITH_A_FILE),
+    (PROBE, WITH_A_FILE),
+    (VERSION, "[--json]"),
     (KEYS_NEW, "<directory> [--json]"),
     (
         KEYS_CHANGE,
         "<new key file> [--with-damage] --config <file> [--json]",
     ),
 ];
+
+const WITH_A_FILE: &str = "--config <file> [--json]";
 
 const CONFIGURATION: &str = "--config";
 const REPORT: &str = "--json";
@@ -146,7 +166,10 @@ impl Written {
     /// Nothing, if this command needs something that is not there, or does not admit something that is.
     fn command(self, name: &str) -> Option<Command> {
         match (name, self.place, self.configuration, self.damage) {
+            (SERVE, None, Some(configuration), None) => Some(Command::Serve { configuration }),
             (CHECK, None, Some(configuration), None) => Some(Command::Check { configuration }),
+            (PROBE, None, Some(configuration), None) => Some(Command::Probe { configuration }),
+            (VERSION, None, None, None) => Some(Command::Version),
             (KEYS_NEW, Some(folder), None, None) => Some(Command::KeysNew { folder }),
             (KEYS_CHANGE, Some(file), Some(configuration), damage) => Some(Command::KeysChange {
                 configuration,

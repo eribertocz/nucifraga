@@ -98,7 +98,7 @@ fn sto_1_4_on_linux_and_macos_only_its_owner_reads_the_storage() {
 fn sto_1_4_a_file_system_without_hard_links_is_refused_at_the_start() {
     let scratch = Scratch::new();
     let disk = |fault| ForgetfulDisk::over(scratch.path(), fault);
-    let refused = Err(OpenFailure::Unavailable);
+    let refused = Err(OpenFailure::KindOfDisk);
     assert_eq!(
         open_on(scratch.path(), disk(Fault::NoLinks)).map(drop),
         refused

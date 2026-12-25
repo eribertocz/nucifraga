@@ -242,6 +242,9 @@ key-readable = "Others on this computer can read the file of {key}. Leave it onl
 [serve]
 ready = "Nucifraga {version} is ready at {address}."
 first = "This is a new installation."
+few-files = "The system lets Nucifraga open few files: it will attend {count} connections at once, and not {most}."
+lost-lock = "The folder of the storage was changed or moved while Nucifraga was using it. See that it is the right one, and start Nucifraga again."
+lost-lines = "Lines of the log that were lost because they could not be written: {count}."
 crowded = "The system lets nobody else connect: it may have no more files to open. Nucifraga keeps trying."
 stopped = "Nucifraga stopped in order."
 

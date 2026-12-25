@@ -63,6 +63,7 @@ fn eng_1_4_every_failure_of_opening_has_its_code() {
     for (failure, code) in [
         (OpenFailure::Locked, Code::StoLocked),
         (OpenFailure::Newer, Code::DelStateNewer),
+        (OpenFailure::KindOfDisk, Code::StoUnavailable),
         (damaged.into(), Code::StoDamaged),
         (StoreFailure::Unavailable.into(), Code::StoUnavailable),
     ] {

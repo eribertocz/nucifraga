@@ -242,6 +242,9 @@ key-readable = "Otros en este equipo pueden leer el archivo de {key}. Déjelo so
 [serve]
 ready = "Nucifraga {version} está listo en {address}."
 first = "Esta es una instalación nueva."
+few-files = "El sistema deja que Nucifraga abra pocos archivos: atenderá {count} conexiones a la vez, y no {most}."
+lost-lock = "La carpeta del almacenamiento se cambió o se movió mientras Nucifraga la usaba. Compruebe que es la correcta y vuelva a iniciar Nucifraga."
+lost-lines = "Líneas del registro que se perdieron porque no se pudieron escribir: {count}."
 crowded = "El sistema no deja conectar a nadie más: puede que no le queden archivos que abrir. Nucifraga lo sigue intentando."
 stopped = "Nucifraga se detuvo en orden."
 

@@ -9,13 +9,14 @@ mod files;
 mod forms;
 mod keys;
 mod kinds;
+mod listening;
 mod names;
 mod parts;
 
 use std::path::{Path, PathBuf};
 
 use nucifraga_contracts::Word;
-use nucifraga_store::InstallationKey;
+use nucifraga_store::{InstallationKey, is_of_the_network};
 use toml::Table;
 
 use crate::answer::{Fault, Faults, Note};
@@ -24,10 +25,12 @@ use crate::texts::{Language, Value};
 use crate::version::THIS;
 use examination::Examination;
 
+pub(crate) use faults::{secret_file, unreadable};
 pub use files::{Content, installation_key};
 pub use forms::{Address, Form};
 pub use keys::{Admits, KEYS, Key, Need};
-pub(crate) use names::{STORAGE_KEY, STORAGE_PATH};
+pub(crate) use listening::{CertificateContent, CertificateFiles, Listening};
+pub(crate) use names::{ADDRESS, LISTEN_PORT, STORAGE_KEY, STORAGE_PATH};
 pub use parts::{Admitted, Part, SECRET_FILE};
 
 /// What was found in a file of configuration.
@@ -41,6 +44,9 @@ pub struct Examined {
     table: Table,
 }
 
+/// Where the service listens, or what has to be corrected, and the language that the file asks for.
+pub(crate) type Found = (Result<Listening, Faults>, Option<Language>);
+
 /// The storage of a configuration, for whoever has to write in it.
 pub struct Storage {
     /// Where it is.
@@ -50,28 +56,69 @@ pub struct Storage {
 }
 
 impl Examined {
+    /// Where it listens, if the whole configuration is right.
+    ///
+    /// # Errors
+    ///
+    /// What has to be corrected.
+    pub(crate) fn listening(self) -> Result<Listening, Faults> {
+        match Listening::of(&self.table) {
+            Some(listening) if self.faults.count() == 0 => Ok(listening),
+            _ => Err(self.faults),
+        }
+    }
+
     /// The storage, if the whole configuration is right.
     ///
     /// # Errors
     ///
     /// What has to be corrected.
-    pub fn storage(self) -> Result<Storage, Faults> {
+    pub fn storage(&self) -> Result<Storage, Faults> {
         if self.faults.count() > 0 {
-            return Err(self.faults);
+            return Err(self.faults.clone());
         }
-        let place = |name: &str| find(&self.table, name)?.as_str().map(PathBuf::from);
-        let file = place(&format!("{STORAGE_KEY}.file"));
-        let key = file.and_then(|file| installation_key(&file));
-        match (place(STORAGE_PATH), key) {
+        let file = find(&self.table, &format!("{STORAGE_KEY}.file")).and_then(toml::Value::as_str);
+        let key = file.and_then(|file| installation_key(Path::new(file)));
+        match (storage_path(&self.table), key) {
             (Some(path), Some(key)) => Ok(Storage { path, key }),
             // It was there a moment ago.
-            _ => Err(faults::secret_file(STORAGE_KEY).into()),
+            _ => Err(secret_file(STORAGE_KEY).into()),
         }
     }
 }
 
+/// Reads only where the service of a configuration listens, and its language. It looks at no other file, so a storage that
+/// does not answer is not waited for; nor at the other keys, so a service that runs is found although somebody has just
+/// written badly one.
+///
+/// # Errors
+///
+/// What has to be corrected of those keys.
+pub(crate) fn find_service(file: &Path) -> Found {
+    let table = match read(file) {
+        Ok(table) => table,
+        Err(fault) => return (Err(fault.into()), None),
+    };
+    let listening = Listening::of(&table).ok_or_else(|| {
+        let mut examination = Examination::default();
+        for key in KEYS
+            .iter()
+            .filter(|key| Listening::KEYS.contains(&key.name))
+        {
+            examination.key(key, &table);
+        }
+        examination.faults
+    });
+    (listening, language(&table))
+}
+
 /// Reads a file of configuration and the secrets that it names. It changes nothing.
 pub fn examine(file: &Path) -> Examined {
+    examine_on(file, is_of_the_network)
+}
+
+/// The same, where this says which folders are on a disk of the network.
+pub(crate) fn examine_on(file: &Path, is_of_the_network: impl Fn(&Path) -> bool) -> Examined {
     let table = match read(file) {
         Ok(table) => table,
         Err(fault) => {
@@ -87,6 +134,15 @@ pub fn examine(file: &Path) -> Examined {
     examination.whole(&table);
     let mut faults = examination.faults;
     agreement::check(&table, &mut faults);
+    if storage_path(&table).is_some_and(|path| is_of_the_network(&path)) {
+        faults.push(faults::network_disk(STORAGE_PATH));
+    }
+    if faults.count() == 0 {
+        let read = CertificateFiles::of(&table).map(|files| files.read()?.certificate());
+        if let Some(Err(name)) = read {
+            faults.push(secret_file(name));
+        }
+    }
     let mut notes = notes(&table);
     notes.extend(examination.notes);
     Examined {
@@ -95,6 +151,12 @@ pub fn examine(file: &Path) -> Examined {
         notes,
         table,
     }
+}
+
+/// The folder of the storage, if it is a complete path.
+fn storage_path(table: &Table) -> Option<PathBuf> {
+    let path = Path::new(find(table, STORAGE_PATH)?.as_str()?);
+    path.is_absolute().then(|| path.to_owned())
 }
 
 fn read(file: &Path) -> Result<Table, Fault> {
