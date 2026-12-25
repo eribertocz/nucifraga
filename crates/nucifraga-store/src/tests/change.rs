@@ -759,6 +759,30 @@ fn fmt_5_4_what_was_never_whole_does_not_keep_the_key_of_before() {
     nothing_opens(scratch.path(), KEY, "changed");
 }
 
+/// It may be another name of a key of before, and the change would say that it ended with that key still there.
+#[test]
+fn fmt_5_4_what_was_never_whole_and_is_not_taken_away_stops_the_change() {
+    let scratch = before();
+    for key in ["keys/_/company-1829556000", "keys/ana/person-1798020000"] {
+        let disk = quick(scratch.path());
+        let whole = scratch.path().join("storage").join(key);
+        let unfinished = whole.with_file_name(".tmp-1");
+        disk.write(&unfinished, disk.read(&whole).unwrap());
+        let earlier = content_on(&disk, scratch.path());
+        disk.put(Fault::Unreadable(".tmp-1"));
+        let refused = ChangeFailure::Storage(OpenFailure::Unavailable);
+        let answer = change(scratch.path(), disk.clone(), NEW);
+        assert_eq!(answer, Err(refused), "{key}");
+        disk.put(Fault::None);
+        let later = content_on(&disk, scratch.path());
+        assert!(later == earlier, "{key}: nothing was written");
+        assert_eq!(change(scratch.path(), disk.clone(), NEW), Ok(()), "{key}");
+        assert!(disk.look(&unfinished).is_err(), "{key}");
+        everything_opens_on(&disk, scratch.path(), NEW, key);
+        nothing_opens_on(&disk, scratch.path(), KEY, key);
+    }
+}
+
 /// The product draws them, and the tests have others.
 #[test]
 fn fmt_5_1_with_the_random_bytes_of_the_system_everything_opens_too() {
