@@ -141,8 +141,9 @@ pub struct Base64url;
 
 impl Form for Base64url {
     fn admits(text: &str) -> bool {
-        let admitted = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
-        all(text, admitted) && is_exact(text)
+        let admitted = |one: u8| one.is_ascii_alphanumeric() | (one == b'-') | (one == b'_');
+        // Without stopping at the first wrong one, the compiler looks at many at once.
+        text.bytes().fold(true, |all, one| all & admitted(one)) && is_exact(text)
     }
 }
 

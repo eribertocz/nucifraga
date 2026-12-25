@@ -47,6 +47,19 @@ fn separate(at: usize, to: &mut String) {
 
 fn write_text(text: &str, to: &mut String) {
     to.push('"');
+    // Without stopping at the first one, the compiler looks at many at once.
+    let has_escapes = text.bytes().fold(false, |any, one| {
+        any | (one < b' ') | (one == b'"') | (one == b'\\')
+    });
+    if has_escapes {
+        write_escaped(text, to);
+    } else {
+        to.push_str(text);
+    }
+    to.push('"');
+}
+
+fn write_escaped(text: &str, to: &mut String) {
     for character in text.chars() {
         match character {
             '"' => to.push_str("\\\""),
@@ -60,5 +73,4 @@ fn write_text(text: &str, to: &mut String) {
             _ => to.push(character),
         }
     }
-    to.push('"');
 }
