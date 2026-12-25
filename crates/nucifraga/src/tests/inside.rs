@@ -128,6 +128,40 @@ fn sto_4_14_a_place_inside_another_is_refused_and_nothing_is_written() {
     );
 }
 
+/// A folder where there is only a key of the configuration: a restore would delete it, and a backup would be beside it.
+#[test]
+fn sto_4_14_a_place_that_holds_a_key_is_refused() {
+    let folder = linked();
+    fs::create_dir(folder.path("secret")).unwrap();
+    fs::copy(folder.path("audit.key"), folder.path("secret/audit.key")).unwrap();
+    folder.configured(&REQUIRED.replace(
+        "/etc/nucifraga/audit.key",
+        "/etc/nucifraga/secret/audit.key",
+    ));
+    let before = all(&folder);
+    for words in [
+        &["backup", "@secret"][..],
+        &["restore", "@secret"],
+        &["restore", "@copy", "--to", "@secret"],
+    ] {
+        let (exit, said) = run(&folder, words);
+        assert_eq!(exit, 2, "{words:?}: {said}");
+        assert!(said.contains(" is inside a folder that Nucifraga uses, or holds one."));
+        assert_eq!(all(&folder), before, "{words:?}");
+    }
+}
+
+/// Two keys may be the same file, and then there is nothing to change.
+#[test]
+fn fmt_5_4_the_key_that_is_in_use_changes_nothing() {
+    let folder = linked();
+    for path in ["@storage.key", "@audit.key"] {
+        fs::copy(folder.path("storage.key"), folder.path("audit.key")).unwrap();
+        let ended = run(&folder, &["keys", "change", path]);
+        assert_eq!(ended, (0, String::new()), "{path}");
+    }
+}
+
 #[test]
 fn sto_4_14_the_places_of_a_configuration_are_apart() {
     let folder = linked();

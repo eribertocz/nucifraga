@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use nucifraga_contracts::Code;
 use nucifraga_store::{
-    OpenFailure, Place, RestoreFailure, RestoreOrder, Restored, Resumed, keep, restore, undo,
+    Before, OpenFailure, Place, RestoreFailure, RestoreOrder, Restored, Resumed, keep, restore,
+    undo,
 };
 
 use crate::answer::{Answer, Fault, Faults, Note};
@@ -38,7 +39,7 @@ fn carry_out(
     let refused = |failure| refused(configuration, &storage.path, failure);
     match order {
         Order::From { source, kept } => {
-            apart(&[source], &places)?;
+            apart(&[source], places.all())?;
             let place = Place::Storage {
                 path: storage.path.clone(),
                 kept: *kept,
@@ -46,7 +47,7 @@ fn carry_out(
             bring(configuration, &storage, source, place)
         }
         Order::Apart { source, directory } => {
-            apart(&[source, directory], &places)?;
+            apart(&[source, directory], places.all())?;
             bring(
                 configuration,
                 &storage,
@@ -95,12 +96,24 @@ fn bring(
         at,
         damaged,
         is_resumed,
-        kept,
+        before,
     } = restored;
     let mut notes = already_damaged("restore.damaged", &damaged);
     notes.push(Note::new("restore.done", vec![("date", Value::Date(at))]));
-    if let Some(size) = kept {
-        notes.push(Note::new("restore.kept", what_is_kept(configuration, size)));
+    match before {
+        Before::Nothing => {}
+        Before::Bytes(size) => {
+            notes.push(Note::new(
+                "restore.kept",
+                what_is_kept(configuration, Some(size)),
+            ));
+        }
+        Before::Unknown => {
+            notes.push(Note::new(
+                "restore.kept-unknown",
+                what_is_kept(configuration, None),
+            ));
+        }
     }
     if let Some(directory) = &directory {
         let path = vec![("path", written(directory))];
@@ -132,22 +145,28 @@ fn refused(configuration: &Path, storage: &Path, failure: RestoreFailure) -> Fau
 }
 
 /// Of another directory, what the disk refuses is of what the person wrote.
-fn refused_apart(configuration: &Path, directory: &Path, failure: RestoreFailure) -> Faults {
+pub(crate) fn refused_apart(
+    configuration: &Path,
+    directory: &Path,
+    failure: RestoreFailure,
+) -> Faults {
     match failure {
         RestoreFailure::Full => of_argument(Code::StoUnavailable, "full", directory).into(),
         RestoreFailure::Storage(OpenFailure::Unavailable) => {
             of_argument(Code::StoUnavailable, "access", directory).into()
         }
+        // No start ends that one.
+        RestoreFailure::Storage(OpenFailure::RestoreHalfDone) => {
+            of_argument(Code::StoLocked, "restore-apart", directory).into()
+        }
         failure => refused(configuration, directory, failure),
     }
 }
 
-/// What fills the text that says that the state of before is still there.
-pub(crate) fn what_is_kept(configuration: &Path, size: u64) -> Vec<(&'static str, Value)> {
-    let mut values = vec![
-        ("path", Value::Whole(REPLACED.to_owned())),
-        ("size", Value::Size(size)),
-    ];
+/// What fills the text that says that the state of before is still there, with its size if it is known.
+pub(crate) fn what_is_kept(configuration: &Path, size: Option<u64>) -> Vec<(&'static str, Value)> {
+    let mut values = vec![("path", Value::Whole(REPLACED.to_owned()))];
+    values.extend(size.map(|size| ("size", Value::Size(size))));
     values.extend(ways_out(configuration));
     values
 }

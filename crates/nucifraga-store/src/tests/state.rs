@@ -65,6 +65,11 @@ impl Place {
         place
     }
 
+    /// Somebody else, who looks at the same disk.
+    pub(super) fn again_on_the_same_disk(&self) -> Self {
+        self.with(self.disk.clone())
+    }
+
     /// With the folder of the storage, for the locks, which are of the true system.
     pub(super) fn empty() -> Self {
         let scratch = Arc::new(Scratch::new());

@@ -47,7 +47,7 @@ pub use files::random_name;
 pub use key_files::new_key_files;
 pub use network::is_of_the_network;
 pub use open::{OpenFailure, Opened, Outside, Settings, Taken};
-pub use orders::{Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
+pub use orders::{Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
 pub use restore::{keep, restore, undo};
 pub use room::ReserveSize;
 pub use verify::{Verified, VerifyFailure, verify};

@@ -242,6 +242,16 @@ impl State {
         }
     }
 
+    /// Leaves on disk the names that a folder has now.
+    pub(super) fn flush_folder(&mut self, path: &Path) -> io::Result<()> {
+        self.find(path)?;
+        if let Some(names) = self.seen.get(path).cloned() {
+            self.flushed.insert(path.to_owned(), names);
+        }
+        self.settle_moves(path);
+        Ok(())
+    }
+
     /// The names of all that takes a place, and the files, each one once.
     pub(super) fn places_used(&self) -> usize {
         self.seen.len().saturating_add(self.files_used().len())

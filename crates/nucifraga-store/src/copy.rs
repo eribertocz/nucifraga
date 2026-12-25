@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind};
 
 use nucifraga_contracts::{Hash, Whole};
 
-use crate::files::{Files, STORAGE};
+use crate::files::{Files, STORAGE, found};
 
 /// What was written of a file.
 pub(crate) struct Written {
@@ -18,6 +18,8 @@ pub(crate) struct Copy {
     pub(crate) files: Files,
     written: BTreeMap<String, Written>,
     folders: BTreeSet<String>,
+    /// The files that go after all the others.
+    last: Vec<&'static str>,
 }
 
 impl Copy {
@@ -27,6 +29,7 @@ impl Copy {
             files,
             written: BTreeMap::new(),
             folders: BTreeSet::new(),
+            last: Vec::new(),
         }
     }
 
@@ -71,6 +74,17 @@ impl Copy {
         Ok(())
     }
 
+    /// Writes one of the files that go after all the others, whole or not at all, and leaves it on disk.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it.
+    pub(crate) fn put_last(&mut self, name: &'static str, content: &[u8]) -> io::Result<()> {
+        // Before, because it may be there although the disk refused it.
+        self.last.push(name);
+        self.files.replace(STORAGE, name, content)
+    }
+
     /// Whether it has something in this folder.
     pub(crate) fn has(&self, folder: &str) -> bool {
         self.folders.contains(folder)
@@ -111,17 +125,34 @@ impl Copy {
         self.files.disk.flush_folder(&self.files.at(STORAGE))
     }
 
-    /// Takes away all that it wrote, after a failure whose reason goes first.
-    pub(crate) fn undo(self) {
-        let paths = self.written.keys().chain(self.folders.iter().rev());
-        for (number, path) in paths.enumerate() {
-            let path = self.files.at(path);
-            let removed = if number < self.written.len() {
-                self.files.disk.remove(&path)
-            } else {
-                self.files.disk.remove_folder(&path)
-            };
-            removed.unwrap_or_default();
+    /// Takes away all that it wrote, and nothing else: all that it can, before telling what it could not.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses to take away something.
+    pub(crate) fn undo(self) -> io::Result<()> {
+        let Self {
+            files,
+            written,
+            folders,
+            last,
+        } = self;
+        let mut removed = Ok(());
+        for path in written
+            .into_keys()
+            .chain(last.into_iter().map(str::to_owned))
+        {
+            // One may not have come to be there.
+            let path = files.at(&path);
+            removed = removed.and(match found(files.disk.look(&path)) {
+                Ok(None) => Ok(()),
+                _ => files.disk.remove(&path),
+            });
         }
+        // First those that are inside others.
+        for folder in folders.iter().rev() {
+            removed = removed.and(files.disk.remove_folder(&files.at(folder)));
+        }
+        removed
     }
 }

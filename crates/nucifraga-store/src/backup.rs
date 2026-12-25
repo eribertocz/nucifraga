@@ -2,7 +2,7 @@
 //! STO-4.12, STO-4.15).
 
 use std::collections::BTreeSet;
-use std::io;
+use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 
 use nucifraga_contracts::{Shape, UtcInstant};
@@ -12,9 +12,10 @@ use crate::begin::{self, InstallationId};
 use crate::change::is_ours;
 use crate::cipher::InstallationKey;
 use crate::copy::Copy;
-use crate::files::{Files, STORAGE, found};
+use crate::deletion::is_gone;
+use crate::files::{Files, found};
 use crate::index::{Contents, ItsPath};
-use crate::layout::{self, CHANGING, COPYING, FORMAT, GONE, HASH_OF_INDEX, INDEX, INSTALLATION};
+use crate::layout::{self, CHANGING, COPYING, FORMAT, HASH_OF_INDEX, INDEX, INSTALLATION};
 use crate::lock::Lock;
 use crate::objects::{self, Held, Look, Object, Weight};
 use crate::refusal::{is_full, is_strange, unavailable};
@@ -42,7 +43,7 @@ pub struct Made {
     pub damaged: usize,
 }
 
-/// Why there is no backup. What had been written of it was deleted.
+/// Why there is no backup. What had been written of it was deleted, unless `Left` says something else.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum BackupFailure {
     /// The storage does not let itself be copied.
@@ -55,6 +56,8 @@ pub enum BackupFailure {
     Full,
     /// The destination is not written.
     Destination,
+    /// It was not made for this reason, and what had been written could not be deleted whole.
+    Left(Box<BackupFailure>),
 }
 
 /// Something that cannot be copied as it should be.
@@ -76,7 +79,10 @@ impl From<OpenFailure> for BackupFailure {
 
 impl From<StoreFailure> for BackupFailure {
     fn from(failure: StoreFailure) -> Self {
-        Self::Storage(failure.into())
+        match failure {
+            StoreFailure::Refused(path) => Self::Unfit(vec![Unfit::Refused(path)]),
+            failure => Self::Storage(failure.into()),
+        }
     }
 }
 
@@ -123,21 +129,28 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
         installation: None,
     };
     let made = backing.whole(&files, order.key, &at);
-    if made.is_err() {
-        // The reason goes first.
-        backing.copy.undo();
-        for name in [HASH_OF_INDEX, INDEX] {
-            destination
-                .disk
-                .remove(&destination.at(name))
-                .unwrap_or_default();
-        }
-        if is_made {
-            let removed = destination.disk.remove_folder(&destination.storage);
-            removed.unwrap_or_default();
-        }
+    made.map_err(|reason| {
+        let undone = backing.copy.undo();
+        let removed = undone.and_then(|()| {
+            if !is_made {
+                return Ok(());
+            }
+            match destination.disk.remove_folder(&destination.storage) {
+                // Somebody else has written there meanwhile, and that is not ours.
+                Err(full) if full.kind() == ErrorKind::DirectoryNotEmpty => Ok(()),
+                removed => removed,
+            }
+        });
+        told_with(reason, &removed)
+    })
+}
+
+/// The reason, and whether what had been written could not be deleted.
+fn told_with(reason: BackupFailure, removed: &io::Result<()>) -> BackupFailure {
+    match removed {
+        Ok(()) => reason,
+        Err(_) => BackupFailure::Left(Box::new(reason)),
     }
-    made
 }
 
 /// Whether nothing was left half done in the storage (STO-4.11, FMT-5.4).
@@ -158,15 +171,17 @@ fn make_destination(destination: &Files) -> Result<bool, BackupFailure> {
     if is_there && !is_empty(destination)? {
         return Err(BackupFailure::NotEmpty);
     }
-    let made = begin::make(destination);
-    if made.is_err() && !is_there {
-        // The reason goes first. It may not have been made.
-        destination
-            .disk
-            .remove_folder(&destination.storage)
-            .unwrap_or_default();
-    }
-    made?;
+    begin::make(destination).map_err(|reason| {
+        let removed = if is_there {
+            Ok(())
+        } else {
+            match found(destination.disk.look(&destination.storage)) {
+                Ok(None) => Ok(()),
+                _ => destination.disk.remove_folder(&destination.storage),
+            }
+        };
+        told_with(reason.into(), &removed)
+    })?;
     Ok(!is_there)
 }
 
@@ -306,9 +321,8 @@ impl Backing {
         let damaged = index.damaged.items().len();
         let index = index.to_json().canonical();
         let hash = line(&index);
-        let files = &self.copy.files;
-        files.replace(STORAGE, HASH_OF_INDEX, hash.as_bytes())?;
-        files.replace(STORAGE, INDEX, &index)?;
+        self.copy.put_last(HASH_OF_INDEX, hash.as_bytes())?;
+        self.copy.put_last(INDEX, &index)?;
         let written = self.copy.written().values();
         let of_index =
             [index.len(), hash.len()].map(|length| length.try_into().unwrap_or(u64::MAX));
@@ -321,14 +335,17 @@ impl Backing {
     /// only that of its blobs.
     fn is_over(&self, files: &Files, stream: &StreamName) -> io::Result<bool> {
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
-        let is_there = |folder: &str| match files.has_folder(folder) {
-            // Something else in its place is damage, and stays.
-            Err(failure) if is_strange(&failure) => Ok(true),
-            is_there => is_there,
+        // Something else in its place is damage, and stays.
+        let or_strange = |is_there: io::Result<bool>| match is_there {
+            Err(failure) if is_strange(&failure) => Ok(None),
+            is_there => is_there.map(Some),
         };
-        if is_there(&events)? {
-            return half_done::has(files, &format!("{events}/{GONE}"));
-        }
-        Ok(self.copy.has(&events) || !is_there(&blobs)?)
+        Ok(match or_strange(files.has_folder(&events))? {
+            None => false,
+            Some(true) => is_gone(files, stream)?,
+            Some(false) => {
+                self.copy.has(&events) || or_strange(files.has_folder(&blobs))? == Some(false)
+            }
+        })
     }
 }

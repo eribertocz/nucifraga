@@ -57,6 +57,12 @@ pub(crate) struct Places {
     pub(crate) keys: Vec<PathBuf>,
 }
 
+impl Places {
+    pub(crate) fn all(&self) -> impl Iterator<Item = &PathBuf> {
+        self.folders.iter().chain(&self.keys)
+    }
+}
+
 /// The storage of a configuration, for whoever has to write in it.
 pub struct Storage {
     /// Where it is.

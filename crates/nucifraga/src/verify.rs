@@ -35,21 +35,26 @@ pub(crate) fn does_not_serve(source: &Path, failure: VerifyFailure) -> Faults {
         VerifyFailure::Newer => Fault::new(Code::DelStateNewer, "", "", Vec::new()).into(),
         VerifyFailure::Unavailable => of_argument(Code::StoUnavailable, "access", source).into(),
         VerifyFailure::Damaged(paths) => {
-            let mut faults = Faults::default();
-            for path in paths.iter().take(MOST_TOLD) {
-                faults.push(damaged("in-a-backup", path));
-            }
-            if let Some(count) = left(&paths) {
-                faults.push(Fault::new(Code::StoDamaged, "more", "", count));
-            }
-            faults
+            first_ones(&paths, "more", |path| damaged("in-a-backup", path))
         }
     }
 }
 
-/// How many paths there are beyond those that are told, if there are more.
-fn left(paths: &[StoredPath]) -> Option<Vec<(&'static str, Value)>> {
-    let left = paths.len().saturating_sub(MOST_TOLD);
+/// The error of each one of these and, if there are too many, one with this text that says how many are left.
+pub(crate) fn first_ones<T>(all: &[T], more: &str, fault: impl Fn(&T) -> Fault) -> Faults {
+    let mut faults = Faults::default();
+    for one in all.iter().take(MOST_TOLD) {
+        faults.push(fault(one));
+    }
+    if let Some(count) = left(all) {
+        faults.push(Fault::new(Code::StoDamaged, more, "", count));
+    }
+    faults
+}
+
+/// How many there are beyond those that are told, if there are more.
+fn left<T>(all: &[T]) -> Option<Vec<(&'static str, Value)>> {
+    let left = all.len().saturating_sub(MOST_TOLD);
     (left > 0).then(|| vec![("count", Value::Whole(left.to_string()))])
 }
 

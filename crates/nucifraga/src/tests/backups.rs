@@ -228,7 +228,7 @@ fn sto_4_12_with_damage_each_command_says_what_was_damaged() {
     assert_eq!(
         refused.said,
         format!(
-            "NUC_STO_DAMAGED What had to be copied is damaged: {batch}. The backup was not made, and what had been written of it was deleted. The data was not touched. Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage.\n"
+            "NUC_STO_DAMAGED What had to be copied is damaged: {batch}. The backup was not made. The data was not touched. Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage.\n"
         )
     );
     assert!(!folder.path("copy").exists());
@@ -269,7 +269,7 @@ fn sto_4_12_with_damage_each_command_says_what_was_damaged() {
     assert_eq!(
         undone.said,
         format!(
-            "This key was already damaged, or did not open, before the restore: replaced/{key}. What it encrypts stays closed.\nWhat there was before the restore is back.\n"
+            "This key was already damaged, or did not open, before the restore: {key}. What it encrypts stays closed.\nWhat there was before the restore is back.\n"
         )
     );
 }
@@ -519,6 +519,22 @@ fn sto_4_2_of_many_things_the_first_990_are_said_and_how_many_are_left() {
     assert_eq!(report.exit_code.get(), 5);
 }
 
+/// The same of what cannot be copied, with another thing to do.
+#[test]
+fn sto_4_2_a_backup_tells_the_first_990_too_and_how_many_are_left() {
+    let folder = kept();
+    for number in 1..=1_001 {
+        folder.write(&format!("data/streams/mission/m1/{number:012}"), "half");
+    }
+    let report = report(&folder, &["backup", "@copy", "--config", "@nucifraga.toml"]);
+    let findings = report.findings.items();
+    assert_eq!(findings.len(), 991);
+    let last = findings[990].message.as_str();
+    assert!(last.starts_with("There are 11 more like these."), "{last}");
+    assert!(!last.contains("another backup"), "{last}");
+    assert_eq!(report.exit_code.get(), 5);
+}
+
 /// The orders that are offered are taken by a shell as they were meant, and fit in a report.
 #[cfg(unix)]
 #[test]
@@ -530,7 +546,7 @@ fn txt_1_2_the_orders_that_are_offered_are_ready_to_be_copied() {
         "/etc/of ana/it's $HOME `ls`.toml",
         "relative.toml",
     ] {
-        let values = what_is_kept(std::path::Path::new(name), 1);
+        let values = what_is_kept(std::path::Path::new(name), Some(1));
         let undo = values.iter().find(|(key, _)| *key == "undo").unwrap();
         let Value::Whole(order) = &undo.1 else {
             panic!("it is whole")
@@ -544,14 +560,62 @@ fn txt_1_2_the_orders_that_are_offered_are_ready_to_be_copied() {
         assert_eq!(said, format!("restore\n--undo\n--config\n{name}\n"));
     }
     let long = format!("/{}", "a b/".repeat(200));
-    let values = what_is_kept(std::path::Path::new(&long), u64::MAX);
+    let values = what_is_kept(std::path::Path::new(&long), Some(u64::MAX));
     for language in [Language::English, Language::Spanish] {
         let catalog = crate::texts::Catalog::of(language).unwrap();
-        let text = catalog.fill("restore.kept", &values).unwrap();
-        assert!(text.chars().count() <= 500);
+        for key in ["restore.kept", "restore.kept-unknown"] {
+            let text = catalog.fill(key, &values).unwrap();
+            assert!(text.chars().count() <= 500, "{key}");
+        }
         let next = catalog
             .fill("nuc_sto_locked.restored-before.next", &values)
             .unwrap();
         assert!(next.chars().count() <= 500);
     }
+}
+
+/// What a disk refuses, which no test can ask of a true one.
+#[test]
+fn ops_1_3_what_the_disk_refuses_has_its_text() {
+    use std::path::Path;
+
+    use nucifraga_store::{BackupFailure, OpenFailure, RestoreFailure, Unfit};
+
+    use super::super::backup::why;
+    use super::super::restore::refused_apart;
+    use crate::answer::Answer;
+    let [storage, place] = ["/data", "/copy"].map(Path::new);
+    let blobs = nucifraga_ports::StoredPath::ours("blobs/mission").unwrap();
+    let unfit = || BackupFailure::Unfit(vec![Unfit::Refused(blobs.clone())]);
+    let said = |(faults, notes)| {
+        let answer = Answer::new("backup", faults, notes);
+        let catalog = crate::texts::Catalog::of(Language::English).unwrap();
+        Ended {
+            said: answer.sentences(&catalog).unwrap(),
+            exit: answer.exit(),
+        }
+    };
+    let alone = said(why(storage, place, unfit()));
+    assert_eq!(alone.exit, 4);
+    let start = "NUC_STO_UNAVAILABLE This cannot be read: blobs/mission.";
+    assert!(alone.said.starts_with(start), "{}", alone.said);
+    let left = said(why(storage, place, BackupFailure::Left(Box::new(unfit()))));
+    assert_eq!(left.exit, 4);
+    assert!(left.said.contains(&alone.said), "{}", left.said);
+    assert!(
+        left.said.contains("/copy") && !alone.said.contains("/copy"),
+        "{}",
+        left.said
+    );
+    let half_done = RestoreFailure::Storage(OpenFailure::RestoreHalfDone);
+    let apart = said((
+        refused_apart(Path::new("a.toml"), place, half_done),
+        Vec::new(),
+    ));
+    let start = "NUC_STO_LOCKED A restore in /copy was left half done.";
+    assert!(
+        apart.exit == 4 && apart.said.starts_with(start),
+        "{}",
+        apart.said
+    );
 }

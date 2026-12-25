@@ -14,8 +14,9 @@ use super::state::{
 use super::while_used::Meanwhile;
 use crate::layout::path;
 use crate::{
-    ChangeFailure, Damage, Disk, Kept, KeyChange, OpenFailure, Place as Into, RestoreFailure,
-    RestoreOrder, Restored, Resumed, Undone, VerifyFailure, change_key, keep, restore, undo,
+    Before, ChangeFailure, Damage, Disk, Kept, KeyChange, OpenFailure, Place as Into,
+    RestoreFailure, RestoreOrder, Restored, Resumed, Undone, VerifyFailure, change_key, keep,
+    restore, undo,
 };
 
 const ANOTHER: u8 = 0x3c;
@@ -94,7 +95,7 @@ fn sto_4_10_what_was_copied_takes_its_place_and_what_there_was_is_kept_until_som
     assert!(place.state("storage") == copied && place.state("storage/replaced") == before);
     // With the file of somebody.
     let size = before.values().map(Vec::len).sum::<usize>() + 1;
-    assert_eq!(restored.kept, Some(size as u64));
+    assert_eq!(restored.before, Before::Bytes(size as u64));
     assert!(place.has("storage/replaced/of-somebody") && place.has("storage/lost+found/a"));
     everything_opens(&place.open_at(NEXT_YEAR), "restored");
     // Nothing deletes it by itself, and nothing goes on without a word about it.
@@ -176,11 +177,11 @@ fn sto_4_10_over_nothing_nothing_is_kept() {
                 },
             )
         };
-        assert_eq!(restored().unwrap().kept, None);
+        assert_eq!(restored().unwrap().before, Before::Nothing);
         assert!(place.state(folder) == place.state("backup"));
         assert!(!place.has(&format!("{folder}/replaced")));
         // Now there is something, and the next one keeps it as always.
-        assert!(restored().unwrap().kept.is_some());
+        assert!(matches!(restored().unwrap().before, Before::Bytes(_)));
         assert_eq!(restored(), Err(RestoreFailure::RestoredBefore));
     }
 }
@@ -444,7 +445,11 @@ fn sto_4_11_apart_the_directory_has_to_be_empty() {
         let before = paths_on(&place.disk, &place.at("apart"));
         let answer = place.restore_apart("apart");
         if admits {
-            assert_eq!(answer.map(|restored| restored.kept), Ok(None), "{holds}");
+            assert_eq!(
+                answer.map(|restored| restored.before),
+                Ok(Before::Nothing),
+                "{holds}"
+            );
             assert!(place.state("apart") == place.state("backup"));
             assert_eq!(place.restore_apart("apart"), Err(RestoreFailure::NotEmpty));
         } else {
@@ -562,6 +567,82 @@ fn sto_4_11_what_was_kept_and_does_not_serve_does_not_come_back() {
     }
 }
 
+/// The backup is in its place, and the disk does not say how much what there was takes.
+#[test]
+fn sto_4_10_a_restore_that_ended_is_never_told_as_failed_for_what_is_kept() {
+    for refused in ["storage/replaced/streams", "replaced/blobs/conversation"] {
+        let place = gone_on();
+        let good = place.state("backup");
+        place.disk.put(Fault::Denied(refused));
+        let restored = place.restore(Kept::Prevents);
+        place.disk.put(Fault::None);
+        assert_eq!(
+            restored.map(|it| it.before),
+            Ok(Before::Unknown),
+            "{refused}"
+        );
+        assert!(place.state("storage") == good, "{refused}");
+    }
+}
+
+/// It would be taken for the right key only after everything was changed.
+#[test]
+fn sto_4_10_a_key_that_does_not_open_and_that_the_backup_does_not_name_prevents_it() {
+    let place = gone_on();
+    let other = place.read("storage/keys/_/names");
+    place.write(&format!("storage/{PERSON}"), other);
+    let order = |destination| place.back_up_on(place.disk.clone(), KEY, destination, Damage::Stays);
+    assert!(order("other").is_ok());
+    let source = |name: &str| place.restore_as(KEY, name, place.storage());
+    let before = place.state("storage");
+    super::verify::changed(&place, "other", |index| {
+        index.damaged = nucifraga_contracts::DistinctList::new(Vec::new()).unwrap();
+    });
+    assert!(place.verify("other").is_ok());
+    let refused = RestoreFailure::Storage(OpenFailure::Key);
+    assert_eq!(source("other"), Err(refused));
+    assert!(place.state("storage") == before && !place.has("storage/restoring"));
+}
+
+/// Whoever repeats one that was cut is told the same as whoever was not cut.
+#[test]
+fn sto_4_10_an_undoing_that_was_cut_names_the_same_keys_when_it_is_repeated() {
+    let whole = gone_on();
+    whole.harm(&format!("storage/{PERSON}"));
+    drop(whole.restore(Kept::Prevents).unwrap());
+    let mut repeated = 0;
+    for calls in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::Cut(calls));
+        let is_done = place.undo().is_ok();
+        place.disk.put(Fault::None);
+        if is_done {
+            break;
+        }
+        match place.undo() {
+            Ok(undone) => {
+                assert_eq!(texts(&undone.closed), [PERSON], "{calls} calls");
+                repeated += usize::from(undone.is_resumed == Resumed::Restore);
+            }
+            refused => assert_eq!(refused, Err(RestoreFailure::NothingKept), "{calls} calls"),
+        }
+    }
+    assert!(repeated > 5, "{repeated}");
+}
+
+/// What cannot be taken away from what is kept is told at the start, and closes nothing else.
+#[test]
+fn sto_1_4_what_was_never_whole_in_what_is_kept_is_told_if_it_stays() {
+    let place = gone_on();
+    drop(place.restore(Kept::Prevents).unwrap());
+    place.write("storage/replaced/.tmp-1", "half");
+    place.write("storage/replaced/.tmp-2/a", "half");
+    let opened = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR).unwrap();
+    let told = StoreFailure::Damaged(path("replaced/.tmp-2"));
+    assert_eq!(opened.closed, [told]);
+    assert!(!place.has("storage/replaced/.tmp-1"));
+}
+
 /// It is what there was. Of the other keys, only those of the first level are looked at.
 #[test]
 fn sto_4_11_what_was_damaged_before_comes_back_as_it_was_and_is_told() {
@@ -572,7 +653,7 @@ fn sto_4_11_what_was_damaged_before_comes_back_as_it_was_and_is_told() {
     place.write(&format!("storage/{OLD_COMPANY}"), other);
     let before = place.state("storage");
     drop(place.restore(Kept::Prevents).unwrap());
-    let [old_company, person] = [OLD_COMPANY, PERSON].map(|name| format!("replaced/{name}"));
+    let [old_company, person] = [OLD_COMPANY, PERSON];
     assert_eq!(place.undo(), Ok(undone(vec![&old_company, &person])));
     assert!(place.state("storage") == before);
 }
@@ -710,7 +791,7 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
         let after_start = started.state("storage");
         // At the end there is only something to read.
         assert!(restored.is_err() || place.state("storage") == good);
-        assert!(!is_told || is_complete, "{calls} calls");
+        assert!(!is_told || place.has("storage/restoring"), "{calls} calls");
         half_done += usize::from(is_told);
         if is_complete || place.has("storage/replaced") {
             assert!(after_start == good, "{calls} calls");

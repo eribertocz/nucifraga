@@ -440,3 +440,33 @@ fn sto_4_11_what_says_that_it_is_complete_is_on_disk_before_anything_changes() {
         }
     }
 }
+
+/// A restore that fails once it was complete is deleted. `complete` goes first, and that is on disk before the rest goes: a cut
+/// would leave half a backup that says that it is whole.
+#[test]
+fn sto_4_10_what_is_deleted_after_a_failure_is_never_taken_for_a_whole_one() {
+    let three = Three::new([false; 3]);
+    let first = (0..).find(|calls| {
+        let disk = three.disk();
+        disk.put(Fault::Cut(*calls));
+        assert!(three.restore(&disk, NEW, Kept::Prevents).is_err());
+        disk.put(Fault::None);
+        disk.look(&three.at("storage/restoring/complete")).is_ok()
+    });
+    for cut in 0.. {
+        let disk = three.disk();
+        disk.put(Fault::OnceAndCut(first.unwrap(), cut));
+        let refused = three.restore(&disk, NEW, Kept::Prevents);
+        assert!(refused.is_err());
+        let was_cut = disk.fault() == Fault::Cut(0);
+        disk.put(Fault::None);
+        for left in Left::ALL {
+            let when = format!("{cut} calls, {left:?}");
+            three.whole(&disk.after_a_cut(left), &when);
+        }
+        if !was_cut {
+            assert!(cut > 10);
+            break;
+        }
+    }
+}

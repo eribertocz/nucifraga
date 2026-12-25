@@ -1,12 +1,14 @@
 //! A backup that is cut or whose disk fails, after each call (STO-4.1): there is a whole one, or none.
 
 use std::io::ErrorKind;
+use std::sync::{Arc, Mutex};
 
 use super::forgetful::{Fault, Left};
 use super::invented::paths_on;
 use super::owned::{SAID, written};
 use super::restore_model::State;
 use super::state::Place;
+use super::while_used::Meanwhile;
 use crate::{BackupFailure, Damage, Disk};
 use nucifraga_ports::Owner;
 
@@ -198,4 +200,64 @@ fn sto_4_12_a_backup_with_damage_that_cannot_be_written_leaves_nothing_of_it() {
         assert_eq!(made, Err(BackupFailure::Destination), "{calls} calls");
         assert!(!place.has("backup"), "{calls} calls");
     }
+}
+
+/// From some moment the disk lets nothing be written nor deleted.
+#[test]
+fn sto_4_1_what_a_backup_that_failed_could_not_delete_is_told() {
+    let whole_place = before();
+    let mut left = 0;
+    for calls in 0.. {
+        let place = whole_place.again();
+        let faulty = place.disk.clone();
+        let act = Box::new(move || faulty.put(Fault::ReadOnly));
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        let made = place.back_up_on(disk.clone(), super::invented::KEY, "backup", Damage::Stops);
+        if !disk.has_acted() {
+            assert!(made.is_ok());
+            break;
+        }
+        let is_told = matches!(&made, Err(BackupFailure::Left(_)));
+        left += usize::from(is_told);
+        assert!(
+            made.is_ok() || is_told == place.has("backup"),
+            "{calls} calls: {made:?}"
+        );
+    }
+    assert!(left > 20, "{left}");
+}
+
+/// Two may see the same folder empty. What one that ended well wrote there is never touched by the one that did not.
+#[test]
+fn sto_4_1_a_backup_that_fails_deletes_nothing_of_another_one() {
+    let whole_place = before();
+    let mut failed = 0;
+    for is_there in [false, true] {
+        for calls in 0.. {
+            let place = whole_place.again();
+            if is_there {
+                place.write("backup/lost+found/a", "");
+            }
+            let ended = Arc::new(Mutex::new(false));
+            let (other, other_ended) = (place.again_on_the_same_disk(), Arc::clone(&ended));
+            let act = Box::new(move || {
+                *other_ended.lock().unwrap() = other.back_up(Damage::Stops).is_ok();
+            });
+            let disk = Meanwhile::new(place.disk.clone(), calls, act);
+            let made =
+                place.back_up_on(disk.clone(), super::invented::KEY, "backup", Damage::Stops);
+            let has_ended = *ended.lock().unwrap();
+            let when = format!("{is_there}, {calls} calls: {made:?}");
+            assert!(made.is_ok() || disk.has_acted(), "{when}");
+            assert!(!matches!(made, Err(BackupFailure::Left(_))), "{when}");
+            if made.is_ok() || has_ended {
+                assert!(place.verify("backup").is_ok(), "{when}");
+            }
+            failed += usize::from(made.is_err() && has_ended);
+            if !disk.has_acted() {
+                break;
+            }
+        }
+    }
+    assert!(failed > 5, "{failed}");
 }

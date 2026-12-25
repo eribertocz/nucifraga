@@ -28,6 +28,9 @@ pub(super) enum Fault {
     Cut(usize),
     /// After so many calls one is refused, and the others are not.
     Once(usize, ErrorKind),
+    /// After so many calls one is refused, and so many after it the power is cut. If it was to flush a folder, it is on disk
+    /// all the same: that it was refused says nothing.
+    OnceAndCut(usize, usize),
     /// After so many calls of any kind one is refused, and the others are not.
     AnyOnce(usize),
     /// After so many looks at the disk one is refused, and the others are not.
@@ -44,6 +47,8 @@ pub(super) enum Fault {
     FullAtFlush(usize),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
+    /// A change of key is left half done when the lock of whoever copies is looked at.
+    ChangingAtCopying,
     /// Somebody else takes this name just before it is given to a file.
     TakenAtLink(&'static str),
     /// Somebody else makes `audit.key` when a folder that was already there is made.
@@ -211,6 +216,11 @@ impl ForgetfulDisk {
                 state.fault = Fault::None;
                 return Err(reason.into());
             }
+            Fault::OnceAndCut(0, cut) => {
+                state.fault = Fault::Cut(cut);
+                return Err(io::Error::other("the disk refuses"));
+            }
+            Fault::OnceAndCut(calls, cut) => Fault::OnceAndCut(calls.saturating_sub(1), cut),
             Fault::AnyOnce(0) => {
                 state.fault = Fault::None;
                 return Err(io::Error::other("the disk refuses"));
@@ -362,13 +372,10 @@ impl Disk for ForgetfulDisk {
     }
 
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.change(path)?;
-        state.find(path)?;
-        if let Some(names) = state.seen.get(path).cloned() {
-            state.flushed.insert(path.to_owned(), names);
+        if matches!(self.fault(), Fault::OnceAndCut(0, _)) {
+            self.state().flush_folder(path)?;
         }
-        state.settle_moves(path);
-        Ok(())
+        self.change(path)?.flush_folder(path)
     }
 
     fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
@@ -401,6 +408,9 @@ impl Disk for ForgetfulDisk {
             Fault::Denied(_) | Fault::Unreadable(_) => self.state(),
             _ => self.see(path)?,
         };
+        if state.fault == Fault::ChangingAtCopying && path.ends_with("copying") {
+            state.write(&path.with_file_name("changing"), b"half");
+        }
         if path.ends_with("lock") {
             if state.fault == Fault::NewerAtLock {
                 state.write(&path.with_file_name("format"), b"nucifraga 2\n");

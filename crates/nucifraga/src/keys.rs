@@ -69,7 +69,8 @@ fn change_storage(
     file: &Path,
     damage: Damage,
 ) -> Result<(), Faults> {
-    apart(&[file], places)?;
+    // Two keys may be the same file: then there is nothing to change.
+    apart(&[file], &places.folders)?;
     let not_a_key = || Faults::from(not_expected(file, "new-key-file"));
     let new = installation_key(file).ok_or_else(not_a_key)?;
     let change = KeyChange {

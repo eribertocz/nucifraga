@@ -151,6 +151,7 @@ files = [
     "crates/nucifraga-store/src/disk.rs",
     "crates/nucifraga-store/src/files.rs",
     "crates/nucifraga-store/src/half_done.rs",
+    "crates/nucifraga-store/src/index.rs",
     "crates/nucifraga-store/src/kept_keys.rs",
     "crates/nucifraga-store/src/key_files.rs",
     "crates/nucifraga-store/src/keyring.rs",

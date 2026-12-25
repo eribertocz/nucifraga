@@ -19,7 +19,7 @@ use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
 };
 use crate::lock::Lock;
-use crate::orders::{Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
+use crate::orders::{Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone};
 use crate::verify::{self, Checked};
 use crate::{OpenFailure, Outside, begin, keys};
 
@@ -58,7 +58,12 @@ pub fn restore(order: &RestoreOrder<'_>, outside: Outside) -> Result<Restored, R
         at: checked.index.at,
         damaged,
         is_resumed: resumed(ended.as_ref()),
-        kept: kept_room(&files)?,
+        before: match kept_room(&files) {
+            Ok(None) => Before::Nothing,
+            Ok(Some(bytes)) => Before::Bytes(bytes),
+            // The restore has ended: whoever was told that it failed would believe that there is what there was.
+            Err(_) => Before::Unknown,
+        },
     })
 }
 
@@ -80,7 +85,8 @@ pub fn undo(
         return match ended {
             // The one that was cut was this one.
             Some(ended) if ended.way == Way::Undo => Ok(Undone {
-                closed: Vec::new(),
+                // It has ended. If the disk refuses the keys now, the next start says so.
+                closed: keys::closed(&files, key).unwrap_or_default(),
                 is_resumed,
             }),
             _ => Err(RestoreFailure::NothingKept),
@@ -88,8 +94,6 @@ pub fn undo(
     }
     let replaced = files.elsewhere(files.at(REPLACED), FORMAT);
     let closed = serves(&replaced, key).or_else(|failure| Err(in_replaced(failure)?))?;
-    let closed: Result<_, _> = closed.iter().map(path_in_replaced).collect();
-    let closed = closed?;
     discard_unfinished(&files)?;
     bring_back(&files)?;
     Ok(Undone { closed, is_resumed })
@@ -193,12 +197,14 @@ fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<(
 }
 
 /// Deletes what was being brought, and gives what is told. The reason goes first. If what is left does not say that it is
-/// complete, nobody reads it, and the next order or the next start deletes it. If it still says so, they end the restore, and
-/// this is what is told: whoever was told only the reason would believe that there is what there was.
+/// complete, nobody reads it, and the next order or the next start deletes it. If it said so, they may end the restore, and this
+/// is what is told: whoever was told only the reason would believe that there is what there was.
 fn abandoned(files: &Files, reason: RestoreFailure) -> RestoreFailure {
     let complete = files.at(RESTORING).join(COMPLETE);
+    // Also if it seems to have gone: until that is on disk, a cut of the power may bring it back.
+    let was_complete = half_done::is_cut(files).is_ok_and(|is_cut| is_cut);
     let discarded = found(files.disk.remove(&complete)).and_then(|_| discard_unfinished(files));
-    if discarded.is_err() && half_done::is_cut(files).is_ok_and(|is_cut| is_cut) {
+    if discarded.is_err() && was_complete {
         return OpenFailure::RestoreHalfDone.into();
     }
     reason

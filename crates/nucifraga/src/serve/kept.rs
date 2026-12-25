@@ -30,9 +30,19 @@ impl Reminder {
             let size = Arc::clone(&size);
             match spawn_blocking(move || size()).await {
                 Ok(Ok(Some(size))) => {
-                    voice.note("restore.kept", &what_is_kept(&self.configuration, size));
+                    voice.note(
+                        "restore.kept",
+                        &what_is_kept(&self.configuration, Some(size)),
+                    );
                 }
-                Ok(Err(failure)) => voice.closed(&[failure], &self.storage),
+                Ok(Err(failure)) => {
+                    // What refuses is something that is there.
+                    if matches!(failure, StoreFailure::Refused(_)) {
+                        let values = what_is_kept(&self.configuration, None);
+                        voice.note("restore.kept-unknown", &values);
+                    }
+                    voice.closed(&[failure], &self.storage);
+                }
                 Ok(Ok(None)) | Err(_) => {}
             }
             sleep(EACH).await;

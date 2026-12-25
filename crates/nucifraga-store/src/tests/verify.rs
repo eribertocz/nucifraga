@@ -104,16 +104,16 @@ fn sto_4_2_one_file_more_is_found_and_named() {
 }
 
 /// Writes an index with its hash, as somebody who changes both.
-fn write_index(place: &Place, index: &[u8]) {
-    place.write("backup/backup.json", index);
+fn write_index(place: &Place, backup: &str, index: &[u8]) {
+    place.write(&format!("{backup}/backup.json"), index);
     let hash = format!("{}\n", Hash::of_bytes(index).as_str());
-    place.write("backup/backup.sha256", hash);
+    place.write(&format!("{backup}/backup.sha256"), hash);
 }
 
-fn changed(place: &Place, change: impl FnOnce(&mut Backup)) {
-    let mut index = place.index("backup");
+pub(super) fn changed(place: &Place, backup: &str, change: impl FnOnce(&mut Backup)) {
+    let mut index = place.index(backup);
     change(&mut index);
-    write_index(place, &index.to_json().canonical());
+    write_index(place, backup, &index.to_json().canonical());
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn sto_4_2_an_index_that_does_not_agree_with_the_files_is_told() {
     ];
     for (what, change, expected) in cases {
         let place = backed_up();
-        changed(&place, change);
+        changed(&place, "backup", change);
         if expected.is_empty() {
             let verified = place.verify("backup").unwrap();
             assert_eq!(texts(&verified.damaged), ["keys/ana/c1"]);
@@ -219,7 +219,7 @@ fn sto_4_2_an_index_with_another_form_is_told() {
         text.replacen("\"format\"", "\"FORMAT\"", 1),
     ] {
         assert_ne!(other, text);
-        write_index(&place, other.as_bytes());
+        write_index(&place, "backup", other.as_bytes());
         assert_eq!(named(&place), ["backup.json"], "{other}");
     }
 }
@@ -229,7 +229,7 @@ fn sto_4_2_an_index_with_another_form_is_told() {
 fn fmt_3_6_a_backup_of_a_later_version_is_told_as_such() {
     let place = backed_up();
     let index = br#"{"layout":"nucifraga 2","new":true}"#;
-    write_index(&place, index);
+    write_index(&place, "backup", index);
     assert_eq!(place.verify("backup"), Err(VerifyFailure::Newer));
     let place = backed_up();
     place.write("backup/format", "nucifraga 2\n");

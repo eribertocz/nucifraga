@@ -53,14 +53,25 @@ pub struct Restored {
     pub damaged: Vec<StoredPath>,
     /// Whether one that had been cut was ended first.
     pub is_resumed: Resumed,
-    /// How many bytes the state of before has, if it is kept.
-    pub kept: Option<u64>,
+    /// What is kept of the state of before.
+    pub before: Before,
+}
+
+/// What is kept of what there was before a restore. It never decides how one ended: that is known when this is looked at.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Before {
+    /// Nothing.
+    Nothing,
+    /// All of it, and it has so many bytes.
+    Bytes(u64),
+    /// The disk does not say how much it takes, nor always whether it is there.
+    Unknown,
 }
 
 /// What there was before a restore is back.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Undone {
-    /// The keys that were already damaged or did not open, with the path that they had while they were kept.
+    /// The keys that were already damaged or did not open.
     pub closed: Vec<StoredPath>,
     /// Whether one that had been cut was ended first.
     pub is_resumed: Resumed,

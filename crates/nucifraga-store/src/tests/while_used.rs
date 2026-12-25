@@ -11,7 +11,7 @@ use super::forgetful::ForgetfulDisk;
 use super::invented::KEY;
 use super::owned::{SAID, ana, contents, conversation, kept, open_as, talk, written};
 use super::state::{NEXT_YEAR, Place, state_on};
-use crate::{Created, Damage, Directory, Disk, Thing};
+use crate::{BackupFailure, Created, Damage, Directory, Disk, OpenFailure, Thing};
 
 pub(super) type Act = Box<dyn FnOnce() + Send>;
 
@@ -346,6 +346,31 @@ fn sto_4_15_what_is_damaged_or_goes_meanwhile_is_told_or_left_out() {
             if !disk.has_acted() {
                 break;
             }
+        }
+    }
+}
+
+/// A later version writes its number before anything else, and that is what is told.
+#[test]
+fn sto_4_1_a_later_version_that_begins_while_it_is_copied_is_told_as_such() {
+    let whole = before();
+    let mut newer = 0;
+    for calls in 0.. {
+        let place = whole.again();
+        let (disk, format) = (place.disk.clone(), place.at("storage/format"));
+        let act = Box::new(move || disk.write(&format, "nucifraga 2\n"));
+        let disk = Meanwhile::new(place.disk.clone(), calls, act);
+        let made = place.back_up_on(disk.clone(), KEY, "backup", Damage::Stops);
+        if made.is_err() {
+            assert!(!place.has("backup"));
+        } else {
+            assert!(place.verify("backup").is_ok());
+        }
+        newer += usize::from(made == Err(BackupFailure::Storage(OpenFailure::Newer)));
+        if !disk.has_acted() {
+            // Only between two looks at it is it something that is not known.
+            assert!(newer > calls / 2, "{newer} of {calls}");
+            break;
         }
     }
 }

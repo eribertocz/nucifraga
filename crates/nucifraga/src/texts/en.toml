@@ -140,14 +140,19 @@ happened = "There are {count} more like these."
 not_done = "They are not shown, so that the list is not too long."
 next = "Use another backup."
 
+[nuc_sto_damaged.more-backing-up]
+happened = "There are {count} more like these."
+not_done = "They are not shown, so that the list is not too long."
+next = "Solve first the ones that are shown."
+
 [nuc_sto_damaged.while-backing-up]
 happened = "What had to be copied is damaged: {path}."
-not_done = "The backup was not made, and what had been written of it was deleted. The data was not touched."
+not_done = "The backup was not made. The data was not touched."
 next = "Keep the earlier backups. To copy everything as it is, with a note of what is damaged, repeat it with --with-damage."
 
 [nuc_sto_damaged.backing-up-essential]
 happened = "A file without which no backup would serve is damaged: {path}."
-not_done = "The backup was not made, and what had been written of it was deleted. The data was not touched."
+not_done = "The backup was not made. The data was not touched."
 next = "Keep the earlier backups, and restore the last one that verifies."
 
 [nuc_sto_key]
@@ -180,6 +185,11 @@ happened = "A restore was left half done."
 not_done = "Nothing was touched."
 next = "Start Nucifraga, which finishes it, or repeat the restore with the same backup. Then try again."
 
+[nuc_sto_locked.restore-apart]
+happened = "A restore in {path} was left half done."
+not_done = "Nothing was touched."
+next = "Repeat the same order, or give another folder."
+
 [nuc_sto_nothing_kept]
 happened = "Nothing is kept from before a restore."
 not_done = "Nothing was touched."
@@ -210,6 +220,11 @@ happened = "The folder {path} cannot be read or written."
 not_done = "What was not confirmed as saved was not saved."
 next = "Check that the disk is connected and that the account of Nucifraga may write there."
 
+[nuc_sto_unavailable.backing-up]
+happened = "This cannot be read: {path}."
+not_done = "The backup was not made. The data was not touched."
+next = "Check the disk and its permissions, and try again."
+
 [nuc_sto_unavailable.full]
 happened = "There is no space left on the disk of {path}."
 not_done = "What was not confirmed as saved was not saved."
@@ -217,7 +232,7 @@ next = "Free space there. Do not delete anything inside that folder."
 
 [nuc_sto_unavailable.backup-full]
 happened = "There is no space for the backup in {path}."
-not_done = "It was not made, and what had been written of it was deleted."
+not_done = "The backup was not made."
 next = "Free space there or use another disk, and try again."
 
 [nuc_sto_unavailable.kind-of-disk]
@@ -272,6 +287,7 @@ keep = "Do not delete or replace the old file: the backups made with it need it.
 done = "The backup is complete: {path}, {size}."
 key = "It does not include storage.key. Keep that one apart."
 with-damage = "It was copied as it is, also what is damaged. Damaged items: {count}."
+left = "What is in {path} is no backup, and could not be deleted. You can delete it."
 
 [verify]
 ok = "The backup of {date} is complete and unaltered."
@@ -281,6 +297,7 @@ damaged = "This was already damaged when the backup was made: {path}."
 damaged = "This was already damaged in the backup: {path}. It stays closed."
 done = "The backup of {date} was restored. What was done after that date is not here."
 kept = "What there was before is kept in {path} and takes {size}. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}."
+kept-unknown = "What there was before is kept in {path}, and the disk does not say how much it takes. If the restore is not the right one, run: {undo}. If it is, this frees that space: {keep}."
 undone = "What there was before the restore is back."
 undone-damaged = "This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed."
 accepted = "The restored state stays, and the one before was deleted."

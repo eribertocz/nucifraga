@@ -6,17 +6,18 @@ use std::path::{Component, Path, PathBuf, absolute};
 use nucifraga_contracts::Code;
 
 use crate::answer::Faults;
-use crate::configuration::Places;
 use crate::storage::of_argument;
 
-/// Whether the places that a command was given are apart from each other and from those of the configuration.
+/// Whether the places that a command was given are apart from each other and from these of the configuration.
 ///
 /// # Errors
 ///
 /// One is inside another, or holds it.
-pub(crate) fn apart(given: &[&Path], places: &Places) -> Result<(), Faults> {
-    let known = places.folders.iter().chain(&places.keys);
-    let known: Vec<&Path> = known.map(PathBuf::as_path).collect();
+pub(crate) fn apart<'a>(
+    given: &[&Path],
+    known: impl IntoIterator<Item = &'a PathBuf>,
+) -> Result<(), Faults> {
+    let known: Vec<&Path> = known.into_iter().map(PathBuf::as_path).collect();
     let mut faults = Faults::default();
     for (number, place) in given.iter().enumerate() {
         let before = given.iter().take(number);

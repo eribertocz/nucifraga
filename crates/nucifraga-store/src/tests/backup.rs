@@ -421,8 +421,7 @@ fn sto_4_12_a_folder_that_the_disk_does_not_give_is_never_an_empty_one() {
         place.disk.put(Fault::Denied(name));
         let refused = place.back_up(Damage::Stops);
         assert!(
-            matches!(&refused, Err(BackupFailure::Unfit(unfit)) if *unfit == [Unfit::Refused(path(told))])
-                || refused == Err(BackupFailure::Storage(OpenFailure::Unavailable)),
+            matches!(&refused, Err(BackupFailure::Unfit(unfit)) if *unfit == [Unfit::Refused(path(told))]),
             "{name}: {refused:?}"
         );
         let stays = place.back_up(Damage::Stays);
@@ -536,4 +535,28 @@ fn sto_4_12_a_damaged_stream_whose_folder_is_not_given_keeps_the_place_of_the_ne
     let verified = place.verify("backup").unwrap();
     let next = "streams/conversation/c1/000000000005";
     assert_eq!(texts(&verified.damaged), [LAST, next]);
+}
+
+/// Somebody may have been changing the key until the copy has its lock.
+#[test]
+fn sto_4_1_the_storage_is_looked_at_again_once_it_is_locked() {
+    let place = Place::new();
+    place.disk.put(Fault::ChangingAtCopying);
+    let half_done = BackupFailure::Storage(OpenFailure::KeyHalfChanged);
+    assert_eq!(place.back_up(Damage::Stops), Err(half_done));
+    assert!(!place.has("backup"));
+}
+
+/// Of the keys of the company, one may be named by a blob and by no event.
+#[test]
+fn sto_4_12_a_key_that_only_a_blob_names_is_missed() {
+    let place = Place::empty();
+    super::owned::kept(&place.open_at(super::owned::TODAY), "c1", &Owner::Company);
+    written(&place.open_at(NEXT_YEAR), "c1", 0, &Owner::Company, SAID);
+    assert!(place.back_up(Damage::Stops).is_ok());
+    let key = place.at(&format!("storage/{OLD_COMPANY}"));
+    place.disk.remove(&key).unwrap();
+    let made = place.back_up_on(place.disk.clone(), KEY, "other", Damage::Stops);
+    let missing = vec![Unfit::Damaged(path(OLD_COMPANY))];
+    assert_eq!(made, Err(BackupFailure::Unfit(missing)));
 }
