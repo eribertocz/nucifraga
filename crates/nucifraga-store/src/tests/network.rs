@@ -1,5 +1,6 @@
 //! Which disks are of the network (STO-1.4).
 
+#[cfg(any(target_os = "linux", windows))]
 use std::path::Path;
 
 use super::invented::Scratch;
