@@ -1,0 +1,63 @@
+//! Why a storage does not open.
+
+use std::io;
+
+use nucifraga_contracts::Code;
+use nucifraga_ports::{StoreFailure, StoredPath};
+
+use crate::refusal::unavailable;
+
+/// Why the storage does not open.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OpenFailure {
+    /// Another process has it.
+    Locked,
+    /// A later version wrote it, and nothing of it was touched.
+    Newer,
+    /// This is damaged, or should be there and is not.
+    Damaged(StoredPath),
+    /// The installation key is not the one with which this was written.
+    Key,
+    /// It opens the others, and not this one, which is needed for everything new.
+    OneKey(StoredPath),
+    /// A change of the installation key was left half done, and the same change ends it (FMT-5.4).
+    KeyHalfChanged,
+    /// A restore was left half done, and the next start or the same order ends it (STO-4.11).
+    RestoreHalfDone,
+    /// The disk does not leave for certain that what a restore was bringing is no longer whole (STO-4.11).
+    Restoring,
+    /// The file system of the folder does not give two names to a file (STO-1.4).
+    KindOfDisk,
+    /// The folder cannot be made, read or written.
+    Unavailable,
+}
+
+impl OpenFailure {
+    /// The code with which it is told.
+    pub fn code(&self) -> Code {
+        match self {
+            Self::Locked | Self::RestoreHalfDone => Code::StoLocked,
+            Self::Newer => Code::DelStateNewer,
+            Self::Damaged(_) => Code::StoDamaged,
+            Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
+            Self::Restoring | Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
+        }
+    }
+}
+
+impl From<StoreFailure> for OpenFailure {
+    fn from(failure: StoreFailure) -> Self {
+        match failure {
+            StoreFailure::Damaged(path) => Self::Damaged(path),
+            StoreFailure::Unavailable | StoreFailure::Refused(_) | StoreFailure::TooLarge => {
+                Self::Unavailable
+            }
+        }
+    }
+}
+
+impl From<io::Error> for OpenFailure {
+    fn from(failure: io::Error) -> Self {
+        unavailable(failure).into()
+    }
+}

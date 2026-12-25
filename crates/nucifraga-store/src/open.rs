@@ -1,25 +1,26 @@
 //! How the storage is opened (STO-1.4, STO-4.13).
 
-use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use nucifraga_contracts::types::shared::StreamKind;
-use nucifraga_contracts::{Code, Identifier, Word};
-use nucifraga_ports::{Clock, Randomness, StoreFailure, StoredPath, StreamName};
+use nucifraga_contracts::{Identifier, Word};
+use nucifraga_ports::{Clock, Randomness, StoreFailure, StreamName};
 
 use crate::begin::{self, Format};
 use crate::cipher::InstallationKey;
-use crate::deletion::remove;
+use crate::deletion::{is_gone, remove, remove_unfinished};
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
+use crate::half_done;
 use crate::keyring::Keys;
-use crate::layout::{self, KEYS};
+use crate::layout::{self, COPYING, KEYS, LOCK, REPLACED, RESTORING};
 use crate::lock::Lock;
-use crate::refusal::{Refused, at, refused, unavailable};
+use crate::reading;
+use crate::refusal::{Refused, at, refused};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::streams::{Pending, Streams};
-use crate::{Directory, Disk};
+use crate::{Directory, Disk, OpenFailure};
 
 /// Which directory, and as whom it is written.
 pub struct Settings {
@@ -41,55 +42,6 @@ pub struct Outside {
     pub clock: Box<dyn Clock>,
     /// For the identifier of the installation and the names of what is not whole yet.
     pub randomness: Box<dyn Randomness>,
-}
-
-/// Why the storage does not open.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum OpenFailure {
-    /// Another process has it.
-    Locked,
-    /// A later version wrote it, and nothing of it was touched.
-    Newer,
-    /// This is damaged, or should be there and is not.
-    Damaged(StoredPath),
-    /// The installation key is not the one with which this was written.
-    Key,
-    /// A change of the installation key was left half done, and the same change ends it (FMT-5.4).
-    KeyHalfChanged,
-    /// The file system of the folder does not give two names to a file (STO-1.4).
-    KindOfDisk,
-    /// The folder cannot be made, read or written.
-    Unavailable,
-}
-
-impl OpenFailure {
-    /// The code with which it is told.
-    pub fn code(&self) -> Code {
-        match self {
-            Self::Locked => Code::StoLocked,
-            Self::Newer => Code::DelStateNewer,
-            Self::Damaged(_) => Code::StoDamaged,
-            Self::Key | Self::KeyHalfChanged => Code::StoKey,
-            Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
-        }
-    }
-}
-
-impl From<StoreFailure> for OpenFailure {
-    fn from(failure: StoreFailure) -> Self {
-        match failure {
-            StoreFailure::Damaged(path) => Self::Damaged(path),
-            StoreFailure::Unavailable | StoreFailure::Refused(_) | StoreFailure::TooLarge => {
-                Self::Unavailable
-            }
-        }
-    }
-}
-
-impl From<io::Error> for OpenFailure {
-    fn from(failure: io::Error) -> Self {
-        unavailable(failure).into()
-    }
 }
 
 /// A storage that is open.
@@ -121,13 +73,21 @@ impl Taken {
     pub fn take(settings: Settings, outside: Outside) -> Result<Self, OpenFailure> {
         let files = Files {
             storage: settings.path,
-            disk: outside.disk,
-            randomness: outside.randomness,
+            sign: LOCK,
+            disk: outside.disk.into(),
+            randomness: outside.randomness.into(),
         };
         begin::make(&files)?;
-        // Also before the lock, whose file is not made where a later version writes.
-        begin::format(&files)?;
-        let lock = Lock::take(&files)?;
+        // Also before the lock, whose file is not made where a later version writes. A restore that was cut may have
+        // left there the one of before.
+        if !half_done::is_cut(&files)? {
+            begin::format(&files)?;
+        }
+        let lock = Lock::take(&files, LOCK)?;
+        if half_done::is_cut(&files)? {
+            let _alone = Lock::take(&files, COPYING)?;
+            half_done::end(&files)?;
+        }
         let format = begin::format(&files)?;
         Ok(Self {
             files,
@@ -165,8 +125,7 @@ impl Taken {
             begin::check_keys(&files, &key)?;
         }
         let mut closed = Vec::new();
-        let unfinished = remove(&files, STORAGE, |name| name.starts_with(UNFINISHED));
-        tell(unfinished.map_err(|refused| refused.told()), &mut closed)?;
+        end_the_first_level(&files, &mut closed)?;
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let try_links = || files.try_links().map_err(at(STORAGE));
@@ -225,7 +184,7 @@ impl Directory {
                 state.streams.leave_pending(&stream, Pending::Tidying);
             }
             let ended = tidied.and_then(|()| {
-                let is_gone = self.is_gone(&stream);
+                let is_gone = is_gone(&self.files, &stream);
                 if is_gone.map_err(refused(&folder))? {
                     self.end_deletion(&mut state, &stream)
                 } else {
@@ -251,6 +210,19 @@ impl Directory {
         let tidied = state.reserve.write(&self.files, &now, Need::Upkeep, tidy);
         tidied.map_err(|refused| refused.told())
     }
+}
+
+/// Deletes what an earlier process left half done in the first level. What does not go is told.
+fn end_the_first_level(files: &Files, closed: &mut Vec<StoreFailure>) -> Result<(), OpenFailure> {
+    let unfinished = remove_unfinished(files);
+    tell(unfinished.map_err(|refused| refused.told()), closed)?;
+    let replaced = remove(files, REPLACED, |name| name.starts_with(UNFINISHED));
+    tell(replaced.map_err(|refused| refused.told()), closed)?;
+    // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
+    half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)?;
+    let restoring = half_done::discard_unfinished(files);
+    tell(restoring.map_err(refused(RESTORING)), closed)?;
+    Ok(())
 }
 
 /// Why what is written there has not its name.
@@ -284,15 +256,8 @@ fn streams(
 ) -> Result<Vec<StreamName>, StoreFailure> {
     let mut streams = Vec::new();
     for kind in StreamKind::ALL {
-        let folder = format!("{what}/{}", kind.word());
-        let names = files.names(&folder).map_err(refused(&folder));
-        let listed = names.map(|names| {
-            let ids = names
-                .into_iter()
-                .filter_map(|id| Identifier::as_it_came(id).ok());
-            streams.extend(ids.map(|id| StreamName { kind: *kind, id }));
-        });
-        tell(listed, closed)?;
+        let listed = reading::streams(files, what, *kind);
+        tell(listed.map(|listed| streams.extend(listed)), closed)?;
     }
     Ok(streams)
 }

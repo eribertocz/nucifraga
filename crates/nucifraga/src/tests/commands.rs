@@ -22,7 +22,8 @@ fn report(arguments: &[&str]) -> Report {
 }
 
 const FORM: &str = "nucifraga check --config <file> [--json]";
-const COMMANDS: &str = "serve, check, probe, version, keys new, keys change";
+const COMMANDS: &str =
+    "serve, check, probe, version, keys new, keys change, backup, verify-backup, restore";
 
 /// The versions of TXT-4.2, as the page writes them: names, then their version.
 fn later() -> Vec<(String, String)> {
@@ -220,5 +221,64 @@ fn del_2_3_the_commands_of_keys_that_are_badly_written_show_their_form() {
         );
         assert_eq!(ended.said, expected);
         assert_eq!(report(&words).command.as_str(), command);
+    }
+}
+
+#[test]
+fn del_2_3_the_commands_of_backups_that_are_badly_written_show_their_form() {
+    let backup = "nucifraga backup <destination> [--with-damage] --config <file> [--json]";
+    let verify = "nucifraga verify-backup <source> [--json]";
+    let restore = "nucifraga restore (<source> [--to <directory> | --again] | --undo | --keep) --config <file> [--json]";
+    let with_a_file = ["--config", "f"];
+    for (words, form) in [
+        (&["backup"][..], backup),
+        (&["backup", "a"], backup),
+        (&["backup", "--config", "f"], backup),
+        (&["backup", "a", "b", "--config", "f"], backup),
+        (&["backup", "a", "--again", "--config", "f"], backup),
+        (&["backup", "a", "--to", "b", "--config", "f"], backup),
+        (&["verify-backup"], verify),
+        (&["verify-backup", "a", "--config", "f"], verify),
+        (&["verify-backup", "a", "--with-damage"], verify),
+        (&["restore"], restore),
+        (&["restore", "a"], restore),
+        (&["restore", "--config", "f"], restore),
+        (&["restore", "a", "--undo", "--config", "f"], restore),
+        (&["restore", "a", "--keep", "--config", "f"], restore),
+        (&["restore", "a", "--to", "--config", "f"], restore),
+        (
+            &["restore", "a", "--to", "b", "--again", "--config", "f"],
+            restore,
+        ),
+        (&["restore", "--to", "b", "--config", "f"], restore),
+        (&["restore", "--undo", "--keep", "--config", "f"], restore),
+        (&["restore", "--undo", "--undo", "--config", "f"], restore),
+        (&["restore", "--again", "--config", "f"], restore),
+        (&["restore", "a", "--with-damage", "--config", "f"], restore),
+        (
+            &["keys", "new", "a", "--keep"],
+            "nucifraga keys new <directory> [--json]",
+        ),
+    ] {
+        let ended = run(words);
+        assert_eq!(ended.exit, 2, "{words:?}");
+        let end = format!("Write it like this: {form}.\n");
+        assert!(ended.said.ends_with(&end), "{words:?}: {}", ended.said);
+    }
+    // Those that are right go on, and find no file.
+    for words in [
+        &["backup", "a"][..],
+        &["backup", "a", "--with-damage"],
+        &["restore", "a"],
+        &["restore", "a", "--again"],
+        &["restore", "--again", "a"],
+        &["restore", "a", "--to", "b"],
+        &["restore", "--undo"],
+        &["restore", "--keep"],
+    ] {
+        let words = [words, &with_a_file].concat();
+        let ended = run(&words);
+        assert_eq!(ended.exit, 3, "{words:?}: {}", ended.said);
+        assert_eq!(report(&words).command.as_str(), words[0]);
     }
 }

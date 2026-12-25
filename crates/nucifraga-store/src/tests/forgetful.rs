@@ -5,13 +5,14 @@
 mod same;
 mod state;
 
+use std::ffi::OsString;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use self::state::{Names, State, Thing};
+use self::state::{Move, Names, State, Thing};
 use super::invented::{Scratch, next};
 use crate::{Created, Disk, SystemDisk, Thing as Looked};
 
@@ -27,6 +28,9 @@ pub(super) enum Fault {
     Cut(usize),
     /// After so many calls one is refused, and the others are not.
     Once(usize, ErrorKind),
+    /// After so many calls one is refused, and so many after it the power is cut. If it was to flush a folder, it is on disk
+    /// all the same: that it was refused says nothing.
+    OnceAndCut(usize, usize),
     /// After so many calls of any kind one is refused, and the others are not.
     AnyOnce(usize),
     /// After so many looks at the disk one is refused, and the others are not.
@@ -35,6 +39,8 @@ pub(super) enum Fault {
     NoLinks,
     /// Nobody may read, write nor flush what has this name.
     Denied(&'static str),
+    /// Nobody may list this folder nor reach what is inside.
+    Closed(&'static str),
     /// The part of the disk that has what has this name fails.
     Unreadable(&'static str),
     /// It is read, and nobody writes in it.
@@ -43,6 +49,8 @@ pub(super) enum Fault {
     FullAtFlush(usize),
     /// A later version writes its number when the lock is looked at.
     NewerAtLock,
+    /// Somebody else makes a file with this name when the lock of whoever copies is looked at.
+    MadeAtCopying(&'static str),
     /// Somebody else takes this name just before it is given to a file.
     TakenAtLink(&'static str),
     /// Somebody else makes `audit.key` when a folder that was already there is made.
@@ -68,6 +76,18 @@ impl Left {
         Self::Some(1),
         Self::Some(2),
     ];
+
+    /// How many of the moves that were not flushed were done. The system does them in their order.
+    fn takes_moves(self, moves: &[Move]) -> usize {
+        match self {
+            Self::Nothing => 0,
+            Self::Names | Self::Everything => moves.len(),
+            Self::Some(_) => {
+                let taken = moves.iter().take_while(|one| self.takes_name(&one.to));
+                taken.count()
+            }
+        }
+    }
 
     fn takes_name(self, path: &Path) -> bool {
         match self {
@@ -108,6 +128,11 @@ impl ForgetfulDisk {
         self.state().fault = fault;
     }
 
+    /// What is still to go wrong.
+    pub(super) fn fault(&self) -> Fault {
+        self.state().fault
+    }
+
     /// From now on it has only this space left.
     pub(super) fn leave_space(&self, bytes: usize) {
         let mut state = self.state();
@@ -144,8 +169,15 @@ impl ForgetfulDisk {
             fs::remove_file(state.root.join(lock)).unwrap_or_default();
         }
         let mut cut = State::new(&state.root, Fault::None);
-        state.leave(&state.root, left, &mut cut);
+        let left_by_moves = (!state.moves.is_empty()).then(|| state.with_moves(left));
+        let whole = left_by_moves.as_ref().unwrap_or(&state);
+        whole.leave(&state.root, left, &mut cut);
         Self(Arc::new(Mutex::new(cut)))
+    }
+
+    /// The same disk after its process was killed: what was not flushed is still seen, and is still not on disk.
+    pub(super) fn after_being_killed(&self) -> Self {
+        Self(Arc::new(Mutex::new(self.state().as_it_is())))
     }
 
     /// A true folder with what this one shows.
@@ -186,6 +218,11 @@ impl ForgetfulDisk {
                 state.fault = Fault::None;
                 return Err(reason.into());
             }
+            Fault::OnceAndCut(0, cut) => {
+                state.fault = Fault::Cut(cut);
+                return Err(io::Error::other("the disk refuses"));
+            }
+            Fault::OnceAndCut(calls, cut) => Fault::OnceAndCut(calls.saturating_sub(1), cut),
             Fault::AnyOnce(0) => {
                 state.fault = Fault::None;
                 return Err(io::Error::other("the disk refuses"));
@@ -280,6 +317,15 @@ impl Disk for ForgetfulDisk {
         Ok(())
     }
 
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let mut state = self.change(from)?;
+        state.find(from)?;
+        state.is_free(to)?;
+        state.carry(from, to);
+        state.moves.push(Move::new(from, to));
+        Ok(())
+    }
+
     fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
         let mut state = self.change(to)?;
         if state.fault == Fault::NoLinks {
@@ -328,18 +374,15 @@ impl Disk for ForgetfulDisk {
     }
 
     fn flush_folder(&self, path: &Path) -> io::Result<()> {
-        let mut state = self.change(path)?;
-        state.find(path)?;
-        if let Some(names) = state.seen.get(path).cloned() {
-            state.flushed.insert(path.to_owned(), names);
+        if matches!(self.fault(), Fault::OnceAndCut(0, _)) {
+            self.state().flush_folder(path)?;
         }
-        Ok(())
+        self.change(path)?.flush_folder(path)
     }
 
-    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
         let state = self.see(path)?;
-        let names = state.folder(path)?.keys().cloned();
-        Ok(names.filter_map(|name| name.into_string().ok()).collect())
+        Ok(state.folder(path)?.keys().cloned().collect())
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
@@ -365,8 +408,15 @@ impl Disk for ForgetfulDisk {
         // Without permission for a thing, what it is can still be seen.
         let mut state = match fault {
             Fault::Denied(_) | Fault::Unreadable(_) => self.state(),
+            // That it is there, whoever reaches the one above sees it.
+            Fault::Closed(name) if path.ends_with(name) => self.state(),
             _ => self.see(path)?,
         };
+        if let Fault::MadeAtCopying(name) = state.fault
+            && path.ends_with("copying")
+        {
+            state.write(&path.with_file_name(name), b"of somebody");
+        }
         if path.ends_with("lock") {
             if state.fault == Fault::NewerAtLock {
                 state.write(&path.with_file_name("format"), b"nucifraga 2\n");

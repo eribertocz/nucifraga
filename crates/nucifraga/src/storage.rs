@@ -5,7 +5,7 @@ use std::path::Path;
 use nucifraga_contracts::{Code, Identifier};
 use nucifraga_ports::StoredPath;
 use nucifraga_store::{
-    OpenFailure, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness, Taken,
+    OpenFailure, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness, Taken, shown_name,
 };
 
 use crate::answer::Fault;
@@ -27,20 +27,13 @@ const RESERVE: ReserveSize = ReserveSize {
 ///
 /// It does not let itself be taken.
 pub(crate) fn take(storage: Storage, replica: Identifier) -> Result<Taken, Fault> {
-    let clock = SystemClock::new();
-    let clock = clock.ok_or_else(|| unavailable("access", &storage.path))?;
     let settings = Settings {
         path: storage.path.clone(),
         replica,
         key: storage.key,
         reserve: RESERVE,
     };
-    let outside = Outside {
-        disk: Box::new(SystemDisk),
-        clock: Box::new(clock),
-        randomness: Box::new(SystemRandomness),
-    };
-    Taken::take(settings, outside).map_err(|failure| not_open(&storage.path, failure))
+    Taken::take(settings, outside()?).map_err(|failure| not_open(&storage.path, failure))
 }
 
 /// Why a storage does not open.
@@ -52,7 +45,15 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         OpenFailure::Damaged(path) if path.as_str() == "format" => damaged("folder", &path),
         OpenFailure::Damaged(path) => damaged("item", &path),
         OpenFailure::Key => of_key(""),
+        OpenFailure::OneKey(path) => {
+            let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
+            Fault::new(Code::StoKey, "one-key", "", values).of_stored(&path)
+        }
+        OpenFailure::RestoreHalfDone => {
+            Fault::new(Code::StoLocked, "restore", STORAGE_PATH, Vec::new())
+        }
         OpenFailure::KeyHalfChanged => of_key("half-changed"),
+        OpenFailure::Restoring => unavailable("access", Path::new("restoring")),
         OpenFailure::KindOfDisk => unavailable("kind-of-disk", storage),
         OpenFailure::Unavailable => unavailable("access", storage),
     }
@@ -67,12 +68,44 @@ pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
     Fault::new(Code::StoDamaged, case, "", values).of_stored(path)
 }
 
+/// The disk of the storage refuses something.
 pub(crate) fn unavailable(case: &str, storage: &Path) -> Fault {
-    let path = Value::Written(storage.to_string_lossy().into_owned());
+    let path = vec![("path", written(storage))];
+    Fault::new(Code::StoUnavailable, case, STORAGE_PATH, path)
+}
+
+/// That of a folder that somebody gives refuses something, or this code speaks of that folder.
+pub(crate) fn of_argument(code: Code, case: &str, path: &Path) -> Fault {
+    let values = vec![("path", written(path))];
+    Fault::new(code, case, &shown_name(path.as_os_str()), values)
+}
+
+pub(crate) fn written(path: &Path) -> Value {
+    Value::Written(shown_name(path.as_os_str()))
+}
+
+/// A file or a folder that is not what the command expects. `argument` is the key of the text that says it.
+pub(crate) fn not_expected(path: &Path, argument: &str) -> Fault {
+    let admitted = Value::Text(format!("argument.{argument}"));
+    let values = vec![("path", written(path)), ("admitted", admitted)];
     Fault::new(
-        Code::StoUnavailable,
-        case,
-        STORAGE_PATH,
-        vec![("path", path)],
+        Code::DelCommand,
+        "file",
+        &shown_name(path.as_os_str()),
+        values,
     )
+}
+
+/// What a command asks of the outside.
+///
+/// # Errors
+///
+/// The clock of the computer is not one.
+pub(crate) fn outside() -> Result<Outside, Fault> {
+    let clock = SystemClock::new().ok_or_else(Fault::inside)?;
+    Ok(Outside {
+        disk: Box::new(SystemDisk),
+        clock: Box::new(clock),
+        randomness: Box::new(SystemRandomness),
+    })
 }

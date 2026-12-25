@@ -383,13 +383,14 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
             ("linux", Some("needs.text.outputs.builds == 'true'")),
             ("platforms", None),
             ("power", None),
+            ("travel", None),
             ("ci", Some("always() && github.event.action != 'closed'")),
         ]
     );
     let [step] = decides.get("steps").unwrap().items() else {
         panic!("it has one step")
     };
-    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS $POWER\" in\n\"success success true success success success\") ;;\n\"success success false skipped skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
+    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS $POWER $TRAVEL\" in\n\"success success true success success success success\") ;;\n\"success success false skipped skipped skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
     assert_eq!(
         step.get("run").and_then(Node::text).map(str::trim),
         Some(command.trim())
@@ -404,6 +405,7 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
             ("LINUX", "${{ needs.linux.result }}"),
             ("PLATFORMS", "${{ needs.platforms.result }}"),
             ("POWER", "${{ needs.power.result }}"),
+            ("TRAVEL", "${{ needs.travel.result }}"),
         ]
     );
     let change = read(
@@ -425,6 +427,7 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
 fn cin_1_6_every_machine_runs_each_of_its_checks() {
     const DENY: &str = "cargo install --locked cargo-deny@0.22.3";
     const PLATFORM: &str = "cargo xtask check lints tests libraries";
+    const TRAVEL: &str = "cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel ../../own ../../target/debug/nucifraga";
     const POWER: [&str; 2] = [
         "cargo bench --locked --package nucifraga-store --bench power",
         "cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings",
@@ -473,12 +476,13 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
                     "cargo xtask check lints versions advisories",
                     "cargo xtask check tests libraries",
                     "cargo xtask check measures",
+                    TRAVEL,
                 ])
             ),
-            ("ubuntu-24.04-arm", with_power(&[DENY, PLATFORM])),
-            ("macos-15", with_power(&[PLATFORM])),
-            ("macos-15-intel", with_power(&[PLATFORM])),
-            ("windows-2025", with_power(&[PLATFORM])),
+            ("ubuntu-24.04-arm", with_power(&[DENY, PLATFORM, TRAVEL])),
+            ("macos-15", with_power(&[PLATFORM, TRAVEL])),
+            ("macos-15-intel", with_power(&[PLATFORM, TRAVEL])),
+            ("windows-2025", with_power(&[PLATFORM, TRAVEL])),
         ])
     );
 }

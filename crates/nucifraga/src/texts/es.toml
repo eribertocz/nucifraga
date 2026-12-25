@@ -140,14 +140,19 @@ happened = "Hay {count} más como estos."
 not_done = "No se muestran para no alargar la lista."
 next = "Use otra copia de seguridad."
 
+[nuc_sto_damaged.more-backing-up]
+happened = "Hay {count} más como estos."
+not_done = "No se muestran para no alargar la lista."
+next = "Conserve las copias anteriores. Resuelva primero los que se muestran, e inténtelo de nuevo."
+
 [nuc_sto_damaged.while-backing-up]
 happened = "Lo que había que copiar está dañado: {path}."
-not_done = "No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron."
+not_done = "No se hizo la copia. Los datos no se tocaron."
 next = "Conserve las copias anteriores. Para copiarlo todo como está, con lo dañado anotado, repítalo con --with-damage."
 
 [nuc_sto_damaged.backing-up-essential]
 happened = "Está dañado un archivo sin el que ninguna copia serviría: {path}."
-not_done = "No se hizo la copia, y se borró lo que se había escrito de ella. Los datos no se tocaron."
+not_done = "No se hizo la copia. Los datos no se tocaron."
 next = "Conserve las copias anteriores, y restaure la última que pase la verificación."
 
 [nuc_sto_key]
@@ -164,6 +169,11 @@ next = "Deje storage.key como estaba y ejecute otra vez nucifraga keys change co
 happened = "Otro cambio de clave quedó a medias, con otro archivo nuevo."
 not_done = "No se tocó nada."
 next = "Termine primero ese, con el archivo que se usó entonces."
+
+[nuc_sto_key.one-key]
+happened = "Lo demás se abre con storage.key, pero no esta clave, que hace falta para todo lo nuevo: {path}."
+not_done = "No se tocó nada."
+next = "Con Nucifraga detenido, vuelva a poner el archivo de esa clave desde una copia de seguridad hecha con esta misma storage.key."
 
 [nuc_sto_damaged.key]
 happened = "Una clave está dañada: {path}."
@@ -205,6 +215,11 @@ happened = "No se puede leer o escribir en la carpeta {path}."
 not_done = "Lo que no se confirmó como guardado no se guardó."
 next = "Compruebe que el disco está conectado y que la cuenta de Nucifraga puede escribir ahí."
 
+[nuc_sto_unavailable.backing-up]
+happened = "Lo que había que copiar no se puede leer: {path}."
+not_done = "No se hizo la copia. Los datos no se tocaron."
+next = "Compruebe que el disco está conectado y que esta cuenta puede leerlo, e inténtelo de nuevo. Si ya no se puede leer, --with-damage copia lo demás y lo anota."
+
 [nuc_sto_unavailable.full]
 happened = "No queda espacio en el disco de {path}."
 not_done = "Lo que no se confirmó como guardado no se guardó."
@@ -212,8 +227,23 @@ next = "Libere espacio en ese disco. No borre nada dentro de esa carpeta."
 
 [nuc_sto_unavailable.backup-full]
 happened = "No hay espacio para la copia de seguridad en {path}."
-not_done = "No se hizo, y se borró lo que se había escrito de ella."
+not_done = "No se hizo la copia. Los datos no se tocaron."
 next = "Libere espacio ahí o use otro disco, e inténtelo de nuevo."
+
+[nuc_sto_unavailable.restore-cut]
+happened = "El disco de {path} rechazó algo, y la restauración quedó a medias."
+not_done = "No se terminó. Lo que se estaba poniendo en su lugar está completo."
+next = "Compruebe el disco, y que nada dentro de esa carpeta esté abierto o montado. Después inicie Nucifraga, que la termina, o repita la misma orden. No borre nada ahí."
+
+[nuc_sto_unavailable.backing-up-essential]
+happened = "No se puede leer algo sin lo que ninguna copia serviría: {path}."
+not_done = "No se hizo la copia. Los datos no se tocaron."
+next = "Conserve las copias anteriores. Compruebe que el disco está conectado y que esta cuenta puede leerlo, e inténtelo de nuevo."
+
+[nuc_sto_unavailable.restore-cut-apart]
+happened = "El disco de {path} rechazó algo, y la restauración quedó a medias ahí."
+not_done = "Lo que hay en esa carpeta todavía no sirve. Los datos en uso no se tocaron."
+next = "Compruebe el disco y repita la misma orden, que la termina, o indique otra carpeta."
 
 [nuc_sto_unavailable.kind-of-disk]
 happened = "El formato del disco de {path} no sirve para los datos de Nucifraga."
@@ -267,6 +297,8 @@ keep = "No borre ni reemplace el archivo anterior: las copias de seguridad hecha
 done = "La copia de seguridad está completa: {path}, {size}."
 key = "No incluye storage.key. Guárdela aparte."
 with-damage = "Se copió como está, también lo dañado. Elementos dañados: {count}."
+left = "No se pudo borrar parte de lo que se había escrito: {path}. Antes de borrarlo a mano, compruebe el destino con nucifraga verify-backup: puede tener una copia buena."
+not-copied = "Esto no es de Nucifraga y no se copió: {path}."
 
 [verify]
 ok = "La copia de seguridad del {date} está completa y sin alteraciones."
@@ -276,7 +308,9 @@ damaged = "Esto ya estaba dañado cuando se hizo la copia: {path}."
 damaged = "Esto ya estaba dañado en la copia: {path}. Queda cerrado."
 done = "Se restauró la copia de seguridad del {date}. Lo que se hizo después de esa fecha no está aquí."
 kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaurado no es lo correcto, ejecute: {undo}. Si lo es, esto libera ese espacio: {keep}."
+kept-unknown = "Lo que había antes se conserva en {path}, pero el disco no deja leerlo todo. Compruebe primero el disco. Para volver atrás: {undo}. Solo si lo restaurado es correcto: {keep}, que borra para siempre lo que había."
 undone = "Volvió lo que había antes de la restauración."
+undone-damaged = "Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado."
 accepted = "Queda lo restaurado, y se borró lo anterior."
 apart = "Se restauró aparte, en {path}. Los datos en uso no se tocaron."
 resumed = "Primero se terminó una restauración que había quedado a medias."

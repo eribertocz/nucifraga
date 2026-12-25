@@ -145,7 +145,7 @@ fn is_opened_by(object: &[u8], path: &str, byte: u8) -> bool {
     }
 }
 
-/// All the files that are not of the reserve, with what they hold.
+/// All the files that are not of the reserve nor the one whose lock is taken, with what they hold.
 fn content_of(folder: &Path) -> BTreeMap<String, Vec<u8>> {
     content_on(&SystemDisk, folder)
 }
@@ -153,7 +153,7 @@ fn content_of(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 fn content_on(disk: &dyn Disk, folder: &Path) -> BTreeMap<String, Vec<u8>> {
     let storage = folder.join("storage");
     let files = paths_on(disk, &storage).into_iter();
-    let files = files.filter(|path| !path.starts_with("reserve/"));
+    let files = files.filter(|path| !path.starts_with("reserve/") && path != "copying");
     files
         .map(|path| (path.clone(), disk.read(&storage.join(path)).unwrap()))
         .collect()
@@ -512,6 +512,24 @@ fn fmt_5_4_a_damaged_changing_never_prevents_ending_the_change() {
         assert!(disk.look(&changing).is_err());
         everything_opens_on(&disk, scratch.path(), NEW, "ended");
     }
+}
+
+/// The installation key is the right one, and only the key with which everything new is written is of another place.
+#[test]
+fn fmt_5_4_the_key_in_use_of_the_company_that_alone_does_not_open_is_named() {
+    let scratch = before();
+    let keys = scratch.path().join("storage/keys/_");
+    fs::copy(keys.join("names"), keys.join("company-1829556000")).unwrap();
+    let earlier = content_of(scratch.path());
+    for damage in [Damage::Stops, Damage::Stays] {
+        let answer = change_from(scratch.path(), SystemDisk, [KEY, NEW], damage);
+        let one = OpenFailure::OneKey(path("keys/_/company-1829556000"));
+        assert_eq!(answer, Err(ChangeFailure::Storage(one)));
+        // With another installation key none opens, and it is the one that is wrong.
+        let answer = change_from(scratch.path(), SystemDisk, [ANOTHER, NEW], damage);
+        assert_eq!(answer, Err(ChangeFailure::Storage(OpenFailure::Key)));
+    }
+    assert!(content_of(scratch.path()) == earlier);
 }
 
 /// The start refuses them too, and nothing would open after the change.

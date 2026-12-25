@@ -11,6 +11,7 @@ use nucifraga_ports::{Appended, Clock, Known, StoreFailure, StreamName};
 
 use crate::batch::End;
 use crate::cipher::InstallationKey;
+use crate::deletion::is_gone;
 use crate::files::{Files, Placed};
 use crate::keyring::Keys;
 use crate::layout;
@@ -234,7 +235,7 @@ impl Directory {
             return Ok(None);
         }
         self.files.settle(&folder).map_err(&refused)?;
-        if self.is_gone(stream).map_err(&refused)? {
+        if is_gone(&self.files, stream).map_err(&refused)? {
             return self.end_deletion(state, stream).map(|()| None);
         }
         let end = reading::end(&self.files, stream);

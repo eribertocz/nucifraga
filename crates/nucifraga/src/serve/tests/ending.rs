@@ -86,7 +86,12 @@ fn ops_1_2_a_stop_while_it_prepares_is_heard() {
         replica: Identifier::ours("r1").unwrap(),
     };
     let runtime = Runtime::new().unwrap();
-    let ended = runtime.block_on(service.run(examine(&file), &mut Asked(true), &mut Asked(false)));
+    let ended = runtime.block_on(service.run(
+        file.clone(),
+        examine(&file),
+        &mut Asked(true),
+        &mut Asked(false),
+    ));
     // It waits for what was left behind.
     drop(runtime);
     assert_eq!(ended, Ok(()));

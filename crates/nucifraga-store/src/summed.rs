@@ -5,10 +5,14 @@ use nucifraga_contracts::Hash;
 /// The 64 digits and their line feed.
 pub(crate) const LENGTH_OF_LINE: usize = 65;
 
+/// The line that proves a content.
+pub(crate) fn line(content: &[u8]) -> String {
+    format!("{}\n", Hash::of_bytes(content).as_str())
+}
+
 /// The content with its line before it.
 pub(crate) fn summed(content: &[u8]) -> Vec<u8> {
-    let line = format!("{}\n", Hash::of_bytes(content).as_str());
-    [line.as_bytes(), content].concat()
+    [line(content).as_bytes(), content].concat()
 }
 
 /// The content of an object. Nothing, if its line does not match.

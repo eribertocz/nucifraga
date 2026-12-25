@@ -6,6 +6,7 @@ mod service {
     mod encrypted;
     mod ending;
     mod process;
+    mod restored;
     #[cfg(target_os = "linux")]
     mod watched;
 }

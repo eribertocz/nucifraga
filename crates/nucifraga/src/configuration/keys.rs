@@ -119,13 +119,13 @@ pub const KEYS: &[Key] = &[
         Admits::Secret(Content::Key),
     ),
     key(
-        "audit.signing_key",
+        names::SIGNING_KEY,
         Version(0, 2),
         Need::Always,
         Admits::Secret(Content::Key),
     ),
     key(
-        "audit.previous_signing_key",
+        names::PREVIOUS_SIGNING_KEY,
         Version(0, 2),
         Need::Never,
         Admits::Secret(Content::Key),

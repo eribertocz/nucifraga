@@ -3,6 +3,8 @@
 use nucifraga_contracts::{Hash, Identifier, Text, Word, form};
 use nucifraga_ports::{EventNumber, StoreFailure, StoredPath, StreamName};
 
+use crate::shown_path::shown_path;
+
 pub(crate) const FORMAT: &str = "format";
 pub(crate) const INSTALLATION: &str = "installation";
 pub(crate) const LOCK: &str = "lock";
@@ -17,6 +19,23 @@ pub(crate) const KEYS_OF_NOBODY: &str = "keys/_";
 pub(crate) const NAMES: &str = "names";
 /// While the installation key changes (FMT-5.4).
 pub(crate) const CHANGING: &str = "changing";
+/// Whoever makes a backup shares it, and whoever changes what a backup would copy has it alone (STO-4.1).
+pub(crate) const COPYING: &str = "copying";
+/// Only in a backup: its index, which is written last (STO-4.1).
+pub(crate) const INDEX: &str = "backup.json";
+/// Only in a backup: the hash of its index (STO-4.2).
+pub(crate) const HASH_OF_INDEX: &str = "backup.sha256";
+/// Folders of a restore: what comes in, until all of it is there, and what there was before (STO-4.10).
+pub(crate) const RESTORING: &str = "restoring";
+pub(crate) const REPLACED: &str = "replaced";
+/// In one of those two: how the restore that is half done ends.
+pub(crate) const COMPLETE: &str = "complete";
+/// Where the commands reach a service that runs (STO-1.8).
+pub(crate) const SOCKET: &str = "socket";
+/// What a system puts in the first level of a disk. Nobody opens it.
+pub(crate) const OF_THE_SYSTEM: &str = "lost+found";
+/// Signs of life of each replica.
+pub(crate) const MARKS: &str = "marks";
 /// In the folder of a stream: it is being deleted.
 pub(crate) const GONE: &str = "gone";
 
@@ -64,6 +83,17 @@ pub(crate) fn keys(owner: &Identifier) -> String {
     format!("{KEYS}/{}", owner.as_str())
 }
 
+/// Whether a key opens another system, so that no backup holds it (STO-4.1).
+pub(crate) fn is_never_copied(key: &KeyPath) -> bool {
+    let (folder, name) = place_of_key(key);
+    let start = if folder == KEYS_OF_NOBODY {
+        "secrets-"
+    } else {
+        "grant-"
+    };
+    name.starts_with(start)
+}
+
 /// The key with this name in a folder of keys. Nothing, if it is not the name of one.
 pub(crate) fn key(folder: &str, name: &str) -> Option<KeyPath> {
     KeyPath::as_it_came(format!("{folder}/{name}")).ok()
@@ -107,8 +137,7 @@ pub(crate) fn damaged(path: &str) -> StoreFailure {
 
 /// A failure of what has this path.
 pub(crate) fn of_path(path: &str, failure: fn(StoredPath) -> StoreFailure) -> StoreFailure {
-    // No path of this layout is longer than what a report admits.
-    StoredPath::ours(path).map_or(StoreFailure::Unavailable, failure)
+    shown_path(path).map_or(StoreFailure::Unavailable, failure)
 }
 
 #[cfg(test)]

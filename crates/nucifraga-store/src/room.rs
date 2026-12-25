@@ -9,6 +9,7 @@ use crate::disk::Thing;
 use crate::files::{Files, UNFINISHED, found};
 use crate::layout::RESERVE;
 use crate::refusal::{Refused, at};
+use crate::shown_path::shown_name;
 
 /// Between two times that it is made again because something else has to be written.
 const SECONDS_BETWEEN_TIMES: i64 = 10;
@@ -169,11 +170,12 @@ impl Reserve {
             return tell(folder.map_err(at(RESERVE)), told);
         }
         let known: Vec<String> = self.pieces().map(|(name, _)| name).collect();
-        let names = files.names(RESERVE).map_err(at(RESERVE));
+        let names = files.true_names(RESERVE).map_err(at(RESERVE));
         for name in names.iter().flatten() {
-            if !known.contains(name) {
-                let path = format!("{RESERVE}/{name}");
-                let removed = files.remove(&files.at(&path));
+            let shown = shown_name(name);
+            if !known.contains(&shown) {
+                let path = format!("{RESERVE}/{shown}");
+                let removed = files.remove(&files.at(RESERVE).join(name));
                 tell(removed.map_err(at(&path)), told)?;
             }
         }

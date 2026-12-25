@@ -3,8 +3,8 @@
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use nucifraga_contracts::UtcInstant;
-use nucifraga_ports::StoreFailure;
+use nucifraga_contracts::{Text, UtcInstant, form};
+use nucifraga_ports::{StoreFailure, StoredPath};
 use uuid::Builder;
 
 use crate::OpenFailure;
@@ -13,8 +13,8 @@ use crate::deletion::remove;
 use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, second_of};
 use crate::layout::{
-    self, CHANGING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES, RESERVE,
-    Series, damaged,
+    self, CHANGING, COPYING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES,
+    OF_THE_SYSTEM, RESERVE, Series, damaged,
 };
 use crate::refusal::{is_strange, refused};
 use crate::summed::{content, summed};
@@ -23,11 +23,13 @@ use crate::summed::{content, summed};
 const LAYOUT: u64 = 1;
 
 /// What the first level may hold before the storage begins, besides what was never whole.
-const BEFORE_THE_BEGINNING: [&str; 6] =
-    [LOCK, RESERVE, INSTALLATION, KEYS, "copying", "lost+found"];
+const BEFORE_THE_BEGINNING: [&str; 6] = [LOCK, RESERVE, INSTALLATION, KEYS, COPYING, OF_THE_SYSTEM];
 
 /// More than what `format` and `installation` have.
 const BYTES_OF_A_FIRST_FILE: usize = 1000;
+
+/// What names an installation, as the index of a backup writes it.
+pub(crate) type InstallationId = Text<form::Uuid, 0, 200>;
 
 /// Whether the storage has already begun.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -92,19 +94,35 @@ pub(crate) fn format(files: &Files) -> Result<Format, OpenFailure> {
     let Some(content) = read.map_err(first_level(FORMAT))? else {
         return Ok(Format::Missing);
     };
-    let version = std::str::from_utf8(&content).ok().and_then(version);
-    match version {
+    match version(&content) {
         Some(LAYOUT) => Ok(Format::Ours),
         Some(newer) if newer > LAYOUT => Err(OpenFailure::Newer),
         _ => Err(damaged(FORMAT).into()),
     }
 }
 
+/// Whether the layout of something is of a later version. It is written as in `format`, without its line feed.
+pub(crate) fn is_newer(layout: &str) -> bool {
+    version(format!("{layout}\n").as_bytes()).is_some_and(|version| version > LAYOUT)
+}
+
+/// Whether `format` says the version of this program.
+pub(crate) fn is_ours(format: &[u8]) -> bool {
+    version(format) == Some(LAYOUT)
+}
+
 /// The number of `nucifraga <n>` and a line feed, written in its only way.
-fn version(content: &str) -> Option<u64> {
+fn version(content: &[u8]) -> Option<u64> {
+    let content = std::str::from_utf8(content).ok()?;
     let version = content.strip_prefix("nucifraga ")?.strip_suffix('\n')?;
     let number: u64 = version.parse().ok()?;
     (number.to_string() == version).then_some(number)
+}
+
+/// The identifier that `installation` holds. Nothing, if it is damaged.
+pub(crate) fn identifier(object: &[u8]) -> Option<InstallationId> {
+    let line = std::str::from_utf8(content(object)?).ok()?;
+    InstallationId::as_it_came(line.strip_suffix('\n')?.to_owned()).ok()
 }
 
 /// Looks at whether the storage that began still has its identifier.
@@ -115,7 +133,7 @@ fn version(content: &str) -> Option<u64> {
 pub(crate) fn check_installation(files: &Files) -> Result<(), OpenFailure> {
     let read = files.read(STORAGE, INSTALLATION, BYTES_OF_A_FIRST_FILE);
     let read = read.map_err(first_level(INSTALLATION))?;
-    if read.is_some_and(|object| content(&object).is_some()) {
+    if read.is_some_and(|object| identifier(&object).is_some()) {
         Ok(())
     } else {
         Err(damaged(INSTALLATION).into())
@@ -132,16 +150,42 @@ pub(crate) fn check_keys(files: &Files, key: &InstallationKey) -> Result<(), Ope
     if changing.map_err(first_level(CHANGING))?.is_some() {
         return Err(OpenFailure::KeyHalfChanged);
     }
+    check_essential_keys(files, key)?;
     let names = files
         .names(KEYS_OF_NOBODY)
         .map_err(refused(KEYS_OF_NOBODY))?;
     let secrets = names.iter().filter(|name| name.starts_with("secrets-"));
-    let needed = essential(&names).into_iter().chain(secrets.cloned());
-    for path in needed.filter_map(|name| layout::key(KEYS_OF_NOBODY, &name)) {
+    for path in secrets.filter_map(|name| layout::key(KEYS_OF_NOBODY, name)) {
         let wrapped = first_level_key(files, &path)?;
         wrapped.open(&path, &key.0).ok_or(OpenFailure::Key)?;
     }
     Ok(())
+}
+
+/// The same, only of `names` and of the key in use of the company.
+///
+/// # Errors
+///
+/// One is damaged, or does not open. If both are, `names` goes first: then it is not the right installation key.
+pub(crate) fn check_essential_keys(
+    files: &Files,
+    key: &InstallationKey,
+) -> Result<(), OpenFailure> {
+    let names = files
+        .names(KEYS_OF_NOBODY)
+        .map_err(refused(KEYS_OF_NOBODY))?;
+    let path = |name: &String| layout::key(KEYS_OF_NOBODY, name).ok_or(OpenFailure::Unavailable);
+    let [names, company] = &essential(&names);
+    let [names, company] = [path(names)?, path(company)?];
+    let opens = |path| Ok::<_, OpenFailure>(first_level_key(files, path)?.open(path, &key.0));
+    opens(&names)?.ok_or(OpenFailure::Key)?;
+    opens(&company)?.ok_or_else(|| one_key(&company))?;
+    Ok(())
+}
+
+/// That only this key, without which nothing works, does not open.
+pub(crate) fn one_key(path: &KeyPath) -> OpenFailure {
+    StoredPath::ours(path.as_str()).map_or(OpenFailure::Key, OpenFailure::OneKey)
 }
 
 /// A key without which nothing works, as it is stored.

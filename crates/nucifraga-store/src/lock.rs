@@ -1,6 +1,7 @@
-//! One replica in a directory: whoever has the lock of the system on the file `lock` (STO-1.9).
+//! The locks of the system: on the file `lock`, one replica in a directory (STO-1.9); on `copying`, whoever makes a backup and
+//! whoever changes what it would copy (STO-4.1).
 
-use std::fs::{File, OpenOptions};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::io::ErrorKind;
 
 use crate::OpenFailure;
@@ -34,22 +35,41 @@ impl Lock {
         }
     }
 
+    /// The one of the file with this name, for nobody else.
+    ///
     /// # Errors
     ///
     /// Another one has it, or the disk refuses the file.
-    pub(crate) fn take(files: &Files) -> Result<Self, OpenFailure> {
-        let path = files.at(LOCK);
+    pub(crate) fn take(files: &Files, name: &str) -> Result<Self, OpenFailure> {
+        Self::of(files, name, File::try_lock)
+    }
+
+    /// The same, with whoever else shares it.
+    ///
+    /// # Errors
+    ///
+    /// Somebody has it alone, or the disk refuses the file.
+    pub(crate) fn share(files: &Files, name: &str) -> Result<Self, OpenFailure> {
+        Self::of(files, name, File::try_lock_shared)
+    }
+
+    fn of(
+        files: &Files,
+        name: &str,
+        lock: fn(&File) -> Result<(), TryLockError>,
+    ) -> Result<Self, OpenFailure> {
+        let path = files.at(name);
         // A pipe would be waited for.
         if !matches!(
             found(files.disk.look(&path))?,
             None | Some(Thing::File { .. })
         ) {
-            return Err(damaged(LOCK).into());
+            return Err(damaged(name).into());
         }
         let mut options = OpenOptions::new();
         let opened = only_ours(options.write(true).create(true).truncate(false));
         let opened = system::kept(opened).open(path);
-        let locked = opened.and_then(|file| Ok(file.try_lock().map(|()| file)?));
+        let locked = opened.and_then(|file| Ok(lock(&file).map(|()| file)?));
         match locked {
             Ok(file) => Ok(Self { file }),
             Err(held) if held.kind() == ErrorKind::WouldBlock => Err(OpenFailure::Locked),

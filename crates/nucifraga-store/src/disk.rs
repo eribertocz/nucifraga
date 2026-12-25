@@ -46,6 +46,13 @@ pub trait Disk: Send + Sync {
     /// The system refuses it, and the other one stays.
     fn replace(&self, from: &Path, to: &Path) -> io::Result<()>;
 
+    /// Takes a file or a whole folder to another place, where there is nothing. After a cut it is in one of the two.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it, and it stays where it was.
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()>;
+
     /// Takes away the name of a file.
     ///
     /// # Errors
@@ -74,12 +81,13 @@ pub trait Disk: Send + Sync {
     /// The system refuses it.
     fn flush_folder(&self, path: &Path) -> io::Result<()>;
 
-    /// What a folder holds, in the order of the names. One that is not text is of nobody here, and is not given.
+    /// What a folder holds, in the order of the names. One that is not text is given too: it is of nobody here, but it is
+    /// there.
     ///
     /// # Errors
     ///
     /// The system refuses it: with `NotFound`, there is no such folder.
-    fn names(&self, path: &Path) -> io::Result<Vec<String>>;
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>>;
 
     /// What a file holds.
     ///
@@ -163,6 +171,10 @@ impl Disk for SystemDisk {
         fs::rename(from, to)
     }
 
+    fn move_to(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
     fn remove(&self, path: &Path) -> io::Result<()> {
         fs::remove_file(path)
     }
@@ -179,11 +191,10 @@ impl Disk for SystemDisk {
         system::open_to_flush(path)?.sync_all()
     }
 
-    fn names(&self, path: &Path) -> io::Result<Vec<String>> {
+    fn names(&self, path: &Path) -> io::Result<Vec<OsString>> {
         let entries = fs::read_dir(path)?.map(|entry| entry.map(|entry| entry.file_name()));
-        let names: Vec<OsString> = entries.collect::<io::Result<_>>()?;
-        let names = names.into_iter().filter_map(|name| name.into_string().ok());
-        Ok(BTreeSet::from_iter(names).into_iter().collect())
+        let names: BTreeSet<OsString> = entries.collect::<io::Result<_>>()?;
+        Ok(names.into_iter().collect())
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
