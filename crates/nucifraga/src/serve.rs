@@ -245,7 +245,6 @@ async fn prepare(
 /// Does something until somebody asks to stop. Then there is nothing.
 async fn until<T>(stop: &mut Stop, work: impl Future<Output = T>) -> Option<T> {
     tokio::select! {
-        biased;
         () = stop.wait() => None,
         done = work => Some(done),
     }
