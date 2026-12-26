@@ -64,12 +64,43 @@ sudo install -d -m 750 -o root -g nucifraga /etc/nucifraga
 sudo install -d -m 700 -o nucifraga -g nucifraga /var/lib/nucifraga
 ```
 
-**macOS.** Sirven las mismas órdenes, con los lugares de su columna, salvo la que crea la cuenta: créela en Ajustes del Sistema, o
-use la suya si solo usted usa el equipo. Si macOS dice que no puede comprobar el programa, y usted sí lo comprobó en el primer
-paso, esto lo deja iniciar: `sudo xattr -d com.apple.quarantine /usr/local/bin/nucifraga`.
+**macOS.** Lo mismo, con una cuenta que empieza por `_`, como las del sistema. Si `dscl . -list /Users UniqueID` muestra que alguien ya
+tiene el número 390, use en los tres lugares otro que esté libre, menor que 500. En Intel, el archivo es el de `macos-x86-64`.
 
-**Windows.** Descomprima el archivo y copie `nucifraga.exe` a su lugar. Las órdenes de esta página son las mismas en PowerShell, sin
-`sudo` y con los lugares de su columna.
+```sh
+mkdir unpacked
+tar -xzf nucifraga-0.1.0-macos-arm64.tar.gz -C unpacked
+sudo install -d /usr/local/bin
+sudo install -m 755 unpacked/nucifraga /usr/local/bin/nucifraga
+sudo dscl . -create /Groups/_nucifraga PrimaryGroupID 390
+sudo dscl . -create /Users/_nucifraga UniqueID 390
+sudo dscl . -create /Users/_nucifraga PrimaryGroupID 390
+sudo dscl . -create /Users/_nucifraga UserShell /usr/bin/false
+sudo dscl . -create /Users/_nucifraga NFSHomeDirectory /var/empty
+sudo install -d -m 750 -o root -g _nucifraga /usr/local/etc/nucifraga
+sudo install -d /usr/local/var/lib /usr/local/var/log
+sudo install -d -m 700 -o _nucifraga -g _nucifraga /usr/local/var/lib/nucifraga
+```
+
+Si macOS dice que no puede comprobar el programa, y usted sí lo comprobó en el primer paso, esto lo deja iniciar:
+`sudo xattr -d com.apple.quarantine /usr/local/bin/nucifraga`.
+
+**En el resto de la guía, en macOS,** escriba `_nucifraga` donde las órdenes dicen `-o nucifraga`, `-g nucifraga`, `-u nucifraga` o
+`nucifraga:nucifraga`, y los lugares de su columna.
+
+**Windows.** En PowerShell como administrador, con la cuenta que lo usará. La cuarta orden deja la carpeta de las claves y de los datos solo
+para esa cuenta y los administradores. La última le da al programa su nombre corto en esa ventana:
+
+```powershell
+Expand-Archive nucifraga-0.1.0-windows-x86-64.zip unpacked
+New-Item -ItemType Directory 'C:\Program Files\Nucifraga', 'C:\ProgramData\Nucifraga'
+Copy-Item unpacked\nucifraga.exe 'C:\Program Files\Nucifraga'
+icacls 'C:\ProgramData\Nucifraga' /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F'
+Set-Alias nucifraga 'C:\Program Files\Nucifraga\nucifraga.exe'
+```
+
+**En el resto de la guía, en Windows,** las órdenes son las mismas sin `sudo -u nucifraga` ni `sudo`, con los lugares de su columna. Las que
+empiezan por `install` o `chown` no hacen falta.
 
 `nucifraga version` responde `nucifraga 0.1.0`.
 
@@ -93,7 +124,7 @@ abrir su carpeta.
 
 ## 4. Escribir su configuración
 
-En `/etc/nucifraga/nucifraga.toml`:
+Solo el administrador escribe en esa carpeta. `sudoedit /etc/nucifraga/nucifraga.toml` abre el archivo, que tiene que decir:
 
 ```toml
 language = "es"
@@ -119,25 +150,26 @@ La última parte es el proveedor de identidad de su empresa. Hay que escribirla,
 usarse en la 0.3. Si todavía no lo tiene, deje esos valores y escriba cualquier cosa en el archivo del secreto:
 
 ```sh
-echo "later" | sudo install -m 600 -o nucifraga -g nucifraga /dev/stdin /etc/nucifraga/client.secret
+sudo sh -c 'umask 077; echo later > /etc/nucifraga/client.secret'
+sudo chown nucifraga:nucifraga /etc/nucifraga/client.secret
 ```
 
-En Windows, escriba cada ruta entre comillas simples: `'C:\ProgramData\Nucifraga\data'`. Todas las claves están en
+En Windows, `Set-Content 'C:\ProgramData\Nucifraga\client.secret' later`, y escriba cada ruta entre comillas simples: `'C:\ProgramData\Nucifraga\data'`. Todas las claves están en
 [la referencia](../../spec/reference/configuration.md), en inglés.
 
 **Para que otros equipos lleguen a él,** necesita un certificado. Sin uno solo escucha en el propio equipo:
 
 ```toml
 [server]
-address = "https://nucifraga.example.com"
+address = "https://nucifraga.example.com:47403"
 listen_address = "0.0.0.0"
-listen_port = 443
+listen_port = 47403
 tls_certificate = "/etc/nucifraga/tls.crt"
 tls_key = "/etc/nucifraga/tls.key"
 ```
 
-En Linux, solo el administrador puede escuchar en un puerto menor que 1024: use otro, como 47403, o póngalo detrás del proxy de su
-empresa. Cuando se renueve el certificado, reemplace sus archivos: se usa en un minuto, sin detener nada.
+En Linux, solo el administrador puede escuchar en un puerto menor que 1024, como el 443. Si las personas tienen que llegar a él sin
+escribir un puerto, póngalo detrás del proxy de su empresa. Cuando se renueve el certificado, reemplace sus archivos: se usa en un minuto, sin detener nada.
 
 ## 5. Revisarlo e iniciarlo
 
@@ -160,13 +192,15 @@ sudo -u nucifraga nucifraga probe --config /etc/nucifraga/nucifraga.toml
 ```sh
 sudo install -m 644 unpacked/nucifraga.service /etc/systemd/system/nucifraga.service
 sudo systemctl enable --now nucifraga
-journalctl -u nucifraga
+sudo journalctl -u nucifraga
 ```
 
-**macOS,** con el archivo `nucifraga.plist`. Usa la cuenta `_nucifraga`: escriba la suya en él si no creó esa.
+Sin `sudo`, puede que `journalctl` no muestre nada.
+
+**macOS,** con el archivo `nucifraga.plist`. Usa la cuenta y el grupo `_nucifraga`, los del segundo paso.
 
 ```sh
-sudo install -d -o _nucifraga /usr/local/var/log/nucifraga
+sudo install -d -m 750 -o _nucifraga -g _nucifraga /usr/local/var/log/nucifraga
 sudo install -m 644 unpacked/nucifraga.plist /Library/LaunchDaemons/nucifraga.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
 ```
@@ -203,12 +237,13 @@ image=ghcr.io/eribertocz/nucifraga:0.1.0
 
 sudo install -d -o 65532 -g 65532 /etc/nucifraga
 docker run --rm --volume /etc/nucifraga:/etc/nucifraga $image keys new /etc/nucifraga/keys
-echo "later" | sudo install -m 600 -o 65532 -g 65532 /dev/stdin /etc/nucifraga/client.secret
+sudo sh -c 'umask 077; echo later > /etc/nucifraga/client.secret'
+sudo chown 65532:65532 /etc/nucifraga/client.secret
 ```
 
 `docker pull ghcr.io/eribertocz/nucifraga:0.1.0` trae la misma imagen del registro, en lugar de la primera orden.
 
-Escriba `/etc/nucifraga/nucifraga.toml` como arriba. Para que llegue a él algo de fuera del contenedor, necesita un certificado y
+Escriba `/etc/nucifraga/nucifraga.toml` como arriba, con `sudoedit`. Para que llegue a él algo de fuera del contenedor, necesita un certificado y
 `listen_address = "0.0.0.0"`.
 
 ```sh

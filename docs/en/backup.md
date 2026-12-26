@@ -9,12 +9,13 @@ The orders of this page are written for Linux. In a container they are at [the e
 With Nucifraga running or stopped:
 
 ```sh
+sudo install -d -o nucifraga -g nucifraga /mnt/backups
 sudo -u nucifraga nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
 sudo -u nucifraga nucifraga verify-backup /mnt/backups/2027-01-15
 ```
 
-The folder has to be empty or not to exist, and the account of Nucifraga has to be able to write in the one that holds it. It
-may be on a disk of the network.
+The first order is only for the first time: the account of Nucifraga has to be able to write in the folder that holds the backups,
+which may be on a disk of the network. That of each backup has to be empty or not to exist, and only that account can read it.
 
 - **The backup is encrypted, and does not have `storage.key`.** Keep that key apart: without it, no backup serves.
 - **If something was damaged,** it says what, makes no backup, and says how to go on: [When something fails](problems.md).
@@ -72,9 +73,10 @@ You need only the backup and the `storage.key` with which it was made. It may ha
 
    The new `audit.key` serves: the old one is not needed.
 3. Write the configuration, as in the fourth step.
-4. Restore it, and start:
+4. Copy the backup to this computer, give it to the account of Nucifraga, restore it, and start:
 
    ```sh
+   sudo chown -R nucifraga:nucifraga /mnt/backups/2027-01-15
    sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
    sudo -u nucifraga nucifraga serve --config /etc/nucifraga/nucifraga.toml
    ```
@@ -90,8 +92,8 @@ that with a small file, and not how many megabytes it writes in a second.
 | macOS on Intel, a machine of our tests | 2.0 ms | 46 minutes, estimated | not measured | not measured |
 | Windows, a virtual disk of our tests | 3.6 ms | 108 minutes, estimated | not measured | 114 minutes, estimated |
 
-The first row was measured once with this version, on 4 processors that were doing other work too, and its disk does not wait for a
-power cut as a common one does. The others are estimates from fewer files. With a disk of 0.6 ms or less, the aim is 30 minutes for
+The first row was measured with this version, once, on a virtual server with 4 processors that was doing other work too. The order
+below gave from 0.16 to 0.18 ms there. Its disk does not protect itself from a power cut as a common one does, so it is faster. The others are estimates from fewer files. With a disk of 0.6 ms or less, the aim is 30 minutes for
 that backup and 60 for that restore.
 
 **To measure yours,** in the folder of the data or in that of the backups, on Linux and macOS. It writes 1,000 small files one by

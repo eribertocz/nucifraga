@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use super::Release;
+use super::registry::{Run, check_unused};
 use super::sheet::WORKFLOW;
 use crate::checks::Context;
 use crate::finding::Finding;
@@ -51,6 +52,7 @@ pub(super) fn check_conditions(
     context: &Context,
     release: &Release,
     tag: &str,
+    run: Run<'_>,
 ) -> Result<Vec<Finding>, Problem> {
     let mut findings: Vec<Finding> = check_tag(tag).into_iter().collect();
     let Release {
@@ -68,6 +70,7 @@ pub(super) fn check_conditions(
         findings.push(Finding::new(RULE, commit, "it is not of the main branch"));
     }
     findings.extend(of_the_host(context, commit, tag)?);
+    findings.extend(check_unused(&release.image(), run)?);
     if notes(&context.repository.read(CHANGES)?, version).is_none() {
         let reason = format!("it has no `## {version}` with what changes");
         findings.push(Finding::new(RULE, CHANGES, reason));

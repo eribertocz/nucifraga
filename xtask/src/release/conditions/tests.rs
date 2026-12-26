@@ -2,6 +2,7 @@ use super::{check_conditions, notes, supported};
 use crate::checks::tests::context;
 use crate::checks::{Context, Place};
 use crate::problem::Problem;
+use crate::process::Ended;
 use crate::release::Release;
 use crate::repository::Repository;
 use crate::tests::invented::{Invented, assert_one, told};
@@ -27,7 +28,8 @@ type Ask = fn(&str) -> Result<String, Problem>;
 
 const PASSED: &str = r#"[{"conclusion": "success"}]"#;
 
-/// The answer of a host in which everything passed, except the part whose address has these words.
+/// The answer of a host in which everything passed, except the part whose address has these words. It answers only about one
+/// commit, and only about a rehearsal of the main branch.
 fn answer(address: &str, fails: &str, instead: &str) -> Result<String, Problem> {
     let runs = if !fails.is_empty() && address.contains(fails) {
         instead
@@ -36,12 +38,29 @@ fn answer(address: &str, fails: &str, instead: &str) -> Result<String, Problem> 
     } else {
         PASSED
     };
-    Ok(match address {
-        _ if address.contains("/check-runs?") => format!("{{\"check_runs\": {runs}}}"),
-        _ if address.contains("/release.yml/runs?") => format!("{{\"workflow_runs\": {runs}}}"),
-        _ if address.starts_with("repos/invented/invented/releases") => runs.to_owned(),
-        _ => return Err(Problem::new(address, "nobody asks for it")),
-    })
+    let between = |begins: &str, ends: &str| {
+        let middle = address
+            .strip_prefix(begins)
+            .and_then(|rest| rest.strip_suffix(ends));
+        middle
+            .is_some_and(|one| one.len() == 40 && one.chars().all(|sign| sign.is_ascii_hexdigit()))
+    };
+    let host = "repos/invented/invented";
+    if between(
+        &format!("{host}/commits/"),
+        "/check-runs?check_name=ci&filter=latest",
+    ) {
+        Ok(format!("{{\"check_runs\": {runs}}}"))
+    } else if between(
+        &format!("{host}/actions/workflows/release.yml/runs?head_sha="),
+        "&branch=main&event=push",
+    ) {
+        Ok(format!("{{\"workflow_runs\": {runs}}}"))
+    } else if address.starts_with(&format!("{host}/releases")) {
+        Ok(runs.to_owned())
+    } else {
+        Err(Problem::new(address, "nobody asks for it"))
+    }
 }
 
 /// What is missing to publish a tag.
@@ -55,7 +74,16 @@ fn missing(
         ..context(Repository::new(invented.repository.root()), Place::Ci)
     };
     let release = Release::read(&context.repository)?;
-    check_conditions(&context, &release, tag)
+    check_conditions(&context, &release, tag, &mut |_| Ok(absent()))
+}
+
+/// A registry that does not have the image.
+fn absent() -> Ended {
+    Ended {
+        success: false,
+        output: String::new(),
+        errors: "manifest unknown".to_owned(),
+    }
 }
 
 fn all_passed(address: &str) -> Result<String, Problem> {
@@ -113,6 +141,24 @@ fn cin_2_1_without_its_checks_or_its_rehearsal_it_is_not_published() {
 fn cin_2_1_a_host_that_does_not_answer_is_not_taken_as_good() {
     let silent = |address: &str| Err(Problem::new(address, "no answer"));
     assert!(missing(&ready(), "v0.1.0", silent).is_err());
+}
+
+#[test]
+fn cin_2_2_a_version_whose_image_exists_is_refused_before_building() {
+    let invented = ready();
+    let context = Context {
+        ask: all_passed,
+        ..context(Repository::new(invented.repository.root()), Place::Ci)
+    };
+    let release = Release::read(&context.repository).unwrap();
+    let mut has_it = |_: &mut std::process::Command| {
+        Ok(Ended {
+            success: true,
+            ..absent()
+        })
+    };
+    let found = check_conditions(&context, &release, "v0.1.0", &mut has_it).unwrap();
+    assert_one(&found, &["ghcr.io/invented/invented:0.1.0", "CIN-2.2"]);
 }
 
 #[test]

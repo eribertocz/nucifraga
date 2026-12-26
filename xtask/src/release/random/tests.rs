@@ -27,7 +27,7 @@ fn said_of(answer: &'static [u8]) -> Result<u64, String> {
         }
     });
     let ends = moment();
-    send_until(door, ends, 1).map_err(|problem| problem.to_string())
+    send_until(door, ends, 1, 2).map_err(|problem| problem.to_string())
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn thr_4_5_a_door_that_nobody_opens_is_not_taken_as_good() {
         .local_addr()
         .unwrap();
     let ends = moment();
-    assert!(send_until(door, ends, 1).is_err());
+    assert!(send_until(door, ends, 1, 2).is_err());
 }
 
 #[test]

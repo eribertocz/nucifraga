@@ -97,10 +97,7 @@ pub(super) fn send(
     let door = SocketAddr::from(([127, 0, 0, 1], installation.port()));
     let sent = std::thread::scope(|threads| {
         let each: Vec<_> = (0..AT_ONCE)
-            .map(|number| {
-                let seed = seed.wrapping_mul(AT_ONCE).wrapping_add(number);
-                threads.spawn(move || send_until(door, ends, seed))
-            })
+            .map(|number| threads.spawn(move || send_until(door, ends, seed, number)))
             .collect();
         let sent = each.into_iter().map(|one| {
             let ended = one.join();
@@ -113,8 +110,9 @@ pub(super) fn send(
     Ok(sent)
 }
 
-fn send_until(door: SocketAddr, ends: Instant, seed: u64) -> Result<u64, Problem> {
-    let mut numbers = Numbers(seed);
+/// `seed` is that of the command, which gives the same cases again, and `number` that of the connection among those at once.
+fn send_until(door: SocketAddr, ends: Instant, seed: u64, number: u64) -> Result<u64, Problem> {
+    let mut numbers = Numbers(seed.wrapping_mul(AT_ONCE).wrapping_add(number));
     let mut sent: u64 = 0;
     while Instant::now() < ends {
         let case = numbers.case();

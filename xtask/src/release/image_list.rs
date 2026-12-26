@@ -10,6 +10,7 @@ use super::Release;
 use super::files::{empty, problem, read, write};
 use super::image::{INDEX, blobs, finish, keep};
 use super::platforms::{PLATFORMS, System};
+use super::sheet;
 use crate::problem::Problem;
 use crate::process;
 
@@ -27,6 +28,7 @@ pub(super) fn join(release: &Release, from: &Path, to: &Path) -> Result<(), Prob
             manifests.push(manifest(&to.join("index.json"))?);
         }
     }
+    as_in_the_sheet(&manifests, &from.join(sheet::name(&release.version)))?;
     let list = json!({ "schemaVersion": 2, "mediaType": INDEX, "manifests": manifests });
     let written = to.join("list.json");
     write(&written, list.to_string())?;
@@ -38,6 +40,22 @@ pub(super) fn join(release: &Release, from: &Path, to: &Path) -> Result<(), Prob
         "annotations": { "org.opencontainers.image.ref.name": release.version },
     });
     finish(to, listed)
+}
+
+/// Whoever installs believes the sheet, so what is sent has the images that it says and no other.
+fn as_in_the_sheet(manifests: &[Value], path: &Path) -> Result<(), Problem> {
+    let sheet: Value =
+        serde_json::from_slice(&read(path)?).map_err(|error| problem(path, error))?;
+    let files = sheet::at(&sheet, "/files").as_array();
+    let files = files.map_or(&[][..], Vec::as_slice).iter();
+    let expected: Vec<&Value> = files.filter_map(|file| file.get("image_digest")).collect();
+    let digests: Vec<&Value> = manifests
+        .iter()
+        .filter_map(|one| one.get("digest"))
+        .collect();
+    (expected == digests)
+        .then_some(())
+        .ok_or_else(|| problem(path, "it does not have the images that are sent"))
 }
 
 /// The only image of an index, without the names that it had alone.

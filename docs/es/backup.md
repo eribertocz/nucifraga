@@ -10,12 +10,13 @@ Las órdenes de esta página están escritas para Linux. En un contenedor son la
 Con Nucifraga iniciado o detenido:
 
 ```sh
+sudo install -d -o nucifraga -g nucifraga /mnt/backups
 sudo -u nucifraga nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
 sudo -u nucifraga nucifraga verify-backup /mnt/backups/2027-01-15
 ```
 
-La carpeta tiene que estar vacía o no existir, y la cuenta de Nucifraga tiene que poder escribir en la que la contiene. Puede estar en un
-disco de red.
+La primera orden es solo para la primera vez: la cuenta de Nucifraga tiene que poder escribir en la carpeta que contiene las copias, que
+puede estar en un disco de red. La de cada copia tiene que estar vacía o no existir, y solo esa cuenta puede leerla.
 
 - **La copia está cifrada, y no lleva `storage.key`.** Guarde esa clave aparte: sin ella no sirve ninguna copia.
 - **Si algo estaba dañado,** dice qué, no hace la copia, y dice cómo seguir: [Cuando algo falla](problems.md).
@@ -73,9 +74,10 @@ Solo necesita la copia y la `storage.key` con la que se hizo. Puede tener otro s
 
    La `audit.key` nueva sirve: la anterior no hace falta.
 3. Escriba la configuración, como en el cuarto paso.
-4. Restáurela, e inicie:
+4. Lleve la copia a este equipo, désela a la cuenta de Nucifraga, restáurela, e inicie:
 
    ```sh
+   sudo chown -R nucifraga:nucifraga /mnt/backups/2027-01-15
    sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
    sudo -u nucifraga nucifraga serve --config /etc/nucifraga/nucifraga.toml
    ```
@@ -91,8 +93,8 @@ hacer eso con un archivo pequeño, y no cuántos megabytes escribe en un segundo
 | macOS en Intel, una máquina de nuestras pruebas | 2,0 ms | 46 minutos, estimado | sin medir | sin medir |
 | Windows, un disco virtual de nuestras pruebas | 3,6 ms | 108 minutos, estimado | sin medir | 114 minutos, estimado |
 
-La primera fila se midió una vez con esta versión, en 4 procesadores que hacían también otro trabajo, y su disco no se asegura contra un
-corte de luz como uno común. Las otras son estimaciones a partir de menos archivos. Con un disco de 0,6 ms o menos, el objetivo es de 30
+La primera fila se midió con esta versión, una vez, en un servidor virtual de 4 procesadores que hacía también otro trabajo. La orden de
+más abajo dio ahí de 0,16 a 0,18 ms. Su disco no se protege de un corte de luz como uno común, y por eso es más rápido. Las otras son estimaciones a partir de menos archivos. Con un disco de 0,6 ms o menos, el objetivo es de 30
 minutos para esa copia y de 60 para esa restauración.
 
 **Para medir el suyo,** en la carpeta de los datos o en la de las copias, en Linux y macOS. Escribe 1.000 archivos pequeños uno por uno,

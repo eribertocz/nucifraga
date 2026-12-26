@@ -28,9 +28,26 @@ On Linux:
 
 ```sh
 sudo rm /etc/systemd/system/nucifraga.service /usr/local/bin/nucifraga
+sudo rm -f /usr/local/bin/nucifraga-previous
 sudo rm -r /var/lib/nucifraga /etc/nucifraga
 sudo systemctl daemon-reload
 sudo userdel nucifraga
+```
+
+On macOS:
+
+```sh
+sudo rm /Library/LaunchDaemons/nucifraga.plist /usr/local/bin/nucifraga
+sudo rm -f /usr/local/bin/nucifraga-previous
+sudo rm -r /usr/local/var/lib/nucifraga /usr/local/etc/nucifraga /usr/local/var/log/nucifraga
+sudo dscl . -delete /Users/_nucifraga
+sudo dscl . -delete /Groups/_nucifraga
+```
+
+On Windows, in PowerShell as administrator:
+
+```powershell
+Remove-Item -Recurse 'C:\Program Files\Nucifraga', 'C:\ProgramData\Nucifraga'
 ```
 
 If you copied it each night, delete also `/etc/cron.d/nucifraga`.

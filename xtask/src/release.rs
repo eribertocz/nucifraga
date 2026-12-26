@@ -18,6 +18,7 @@ mod journey;
 mod licenses;
 mod platforms;
 mod random;
+mod registry;
 mod sending;
 mod sheet;
 
@@ -40,6 +41,7 @@ const PAPERS: [&str; 2] = ["LICENSE", "NOTICES"];
 
 pub(crate) const HELP: &str = "\
 cargo xtask release ready <tag>              whether this tag may be published
+cargo xtask release registry                 what the registry says of the image of this version
 cargo xtask release build <build>            builds the program of this system in a folder
 cargo xtask release compare <build> <other>  whether both are the same program; written in the first
 cargo xtask release try <build> <folder>     installs it, copies it, upgrades it and brings it back
@@ -110,7 +112,12 @@ pub(crate) fn run(
 ) -> Result<Vec<Finding>, Problem> {
     let repository = &context.repository;
     match words {
-        ["ready", tag] => conditions::check_conditions(context, &Release::read(repository)?, tag),
+        ["ready", tag] => conditions::check_conditions(
+            context,
+            &Release::read(repository)?,
+            tag,
+            &mut process::run,
+        ),
         ["check", checker, folder, signed @ ("signed" | "unsigned")] => {
             let signed = match *signed {
                 "signed" => Signed::Yes,
@@ -121,29 +128,50 @@ pub(crate) fn run(
         }
         ["send", folder, images] => {
             let release = Release::read(repository)?;
-            sending::send(context, &release, Path::new(folder), Path::new(images))
+            let (folder, images) = (Path::new(folder), Path::new(images));
+            sending::send(context, &release, folder, images, &mut process::run, screen)
         }
+        ["registry"] => {
+            // Only to see how it answers before there is a tag: a rehearsal stops for nothing of this.
+            let release = Release::read(repository)?;
+            let said = match registry::check_unused(&release.image(), &mut process::run) {
+                Ok(None) => format!("{}: it does not exist", release.image()),
+                Ok(Some(finding)) => finding.to_string(),
+                Err(problem) => problem.to_string(),
+            };
+            writeln!(screen, "{said}")
+                .map(nothing)
+                .map_err(|error| Problem::new("the screen", error))
+        }
+        _ => with_the_files(words, context, screen).map(nothing),
+    }
+}
+
+/// The commands that make the files of the version, or look at them.
+fn with_the_files(
+    words: &[&str],
+    context: &Context,
+    screen: &mut impl Write,
+) -> Result<(), Problem> {
+    let repository = &context.repository;
+    match words {
         ["assemble", builds, folder] => {
             let work = repository.root().join("target").join("release-work");
             let (builds, folder) = (Path::new(builds), Path::new(folder));
             let release = Release::read(repository)?;
-            assembly::assemble(repository, &release, builds, &work, folder).map(nothing)
+            assembly::assemble(repository, &release, builds, &work, folder)
         }
         ["signed", folder] => {
             let names = assembly::signed(Path::new(folder))?;
             let names = serde_json::json!(names);
-            writeln!(screen, "files={names}")
-                .map(nothing)
-                .map_err(|error| Problem::new("the screen", error))
+            writeln!(screen, "files={names}").map_err(|error| Problem::new("the screen", error))
         }
         ["images", folder, to] => {
             let release = Release::read(repository)?;
-            image_list::join(&release, Path::new(folder), Path::new(to)).map(nothing)
+            image_list::join(&release, Path::new(folder), Path::new(to))
         }
-        ["contain", folder] => {
-            container::try_image(&Release::read(repository)?, Path::new(folder)).map(nothing)
-        }
-        _ => with_a_build(words, context, screen).map(nothing),
+        ["contain", folder] => container::try_image(&Release::read(repository)?, Path::new(folder)),
+        _ => with_a_build(words, context, screen),
     }
 }
 

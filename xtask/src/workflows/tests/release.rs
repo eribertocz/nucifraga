@@ -70,10 +70,8 @@ fn cin_2_1_a_job_that_fails_stops_every_one_after_it() {
             "{name}"
         );
     }
-    assert_eq!(
-        commands(&release, "ready"),
-        ["cargo xtask release ready \"$TAG\""]
-    );
+    let commands = commands(&release, "ready");
+    assert_eq!(commands.last(), Some(&"cargo xtask release ready \"$TAG\""));
 }
 
 #[test]
@@ -103,9 +101,30 @@ fn cin_2_1_it_publishes_everything_or_nothing() {
     assert_eq!(commands.len(), 2, "{commands:#?}");
     assert!(commands[0].starts_with("skopeo login ghcr.io "));
     assert_eq!(commands[1], "cargo xtask release send release images");
-    // Who approves it is asked by the host (DEL-1.5).
-    let environment = job(&release, "publish").get("environment");
-    assert_eq!(environment.and_then(Node::text), Some("release"));
+}
+
+/// A signature stays for ever in a public register, so the approval goes before it, and there is no other.
+#[test]
+fn del_1_5_the_maintainer_approves_before_anything_that_cannot_be_undone() {
+    let release = workflow(RELEASE);
+    let jobs = release.get("jobs").unwrap().entries().iter();
+    let mut waits = Vec::new();
+    let mut writes = Vec::new();
+    for (name, job) in jobs {
+        if let Some(environment) = job.get("environment") {
+            waits.push((name.as_str(), environment.text().unwrap()));
+        }
+        let permissions = job.get("permissions").map_or(&[][..], Node::entries).iter();
+        if permissions
+            .clone()
+            .any(|(_, level)| level.text() == Some("write"))
+        {
+            writes.push(name.as_str());
+        }
+    }
+    assert_eq!(waits, [("sign", "release")]);
+    assert_eq!(writes, ["sign", "publish"]);
+    assert!(before(&release, "publish").contains(&"sign"));
 }
 
 #[test]

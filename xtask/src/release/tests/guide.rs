@@ -80,6 +80,19 @@ fn del_5_1_the_guide_takes_away_each_thing_that_it_put() {
 }
 
 #[test]
+fn del_3_2_the_guide_says_how_to_upgrade_and_to_go_back_on_each_system() {
+    for page in both("upgrade.md") {
+        let parts: Vec<&str> = page.split("\n## ").collect();
+        for (part, order) in [(parts[0], " check --config "), (parts[1], " restore ")] {
+            // Linux, macOS, Windows and a container.
+            let orders = orders(part);
+            assert_eq!(orders.len(), 4, "{part}");
+            assert!(orders.iter().all(|one| one.contains(order)), "{orders:#?}");
+        }
+    }
+}
+
+#[test]
 fn del_3_4_the_guide_says_how_a_version_is_withdrawn() {
     for page in both("upgrade.md") {
         for place in ["/nucifraga/releases)", "/nucifraga/security/advisories)"] {

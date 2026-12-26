@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::process;
 use crate::release::files::{empty, names, read, sha256};
 use crate::release::platforms::{PLATFORMS, System};
-use crate::release::{Release, assembly, comparison, components, sheet};
+use crate::release::{Release, assembly, comparison, components, image_list, sheet};
 use crate::repository::Repository;
 use crate::tests::invented::this_repository;
 
@@ -286,6 +286,40 @@ fn del_1_3_the_image_has_nothing_but_the_program_and_its_papers() {
     let papers = ["LICENSE", "NOTICES"].map(|name| format!("usr/share/doc/nucifraga/{name}"));
     assert_eq!(files[0], "usr/local/bin/nucifraga");
     assert_eq!(files[1..], papers);
+}
+
+#[test]
+fn del_4_6_the_images_that_are_sent_are_those_of_the_sheet() {
+    let packed = Packed::new("list");
+    let to = packed.root.join("images");
+    image_list::join(&version(), &packed.release, &to).unwrap();
+    let json = |path: &Path| -> Value { serde_json::from_slice(&read(path).unwrap()).unwrap() };
+    let digest = |value: &Value| value["digest"].as_str().unwrap().to_owned();
+    let index = json(&to.join("index.json"));
+    let list = digest(&index["manifests"][0]).replace("sha256:", "blobs/sha256/");
+    let list = json(&to.join(list));
+    let sent: Vec<(String, Value)> = list["manifests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| (digest(one), one["platform"]["architecture"].clone()))
+        .collect();
+    let sheet = packed.sheet();
+    let files = sheet["files"].as_array().unwrap().iter();
+    let said: Vec<&str> = files
+        .filter_map(|file| file["image_digest"].as_str())
+        .collect();
+    assert_eq!(said.len(), 2);
+    let expected = [
+        (said[0].to_owned(), "arm64".into()),
+        (said[1].to_owned(), "amd64".into()),
+    ];
+    assert_eq!(sent, expected);
+    // A sheet of other images is noticed.
+    let path = packed.release.join(sheet::name("0.1.0"));
+    let other = fs::read_to_string(&path).unwrap().replace(said[1], said[0]);
+    fs::write(&path, other).unwrap();
+    assert!(image_list::join(&version(), &packed.release, &to).is_err());
 }
 
 #[test]
