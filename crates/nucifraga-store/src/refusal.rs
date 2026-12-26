@@ -2,9 +2,10 @@
 
 use std::io::{self, ErrorKind};
 
-use nucifraga_ports::StoreFailure;
+use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::layout::{damaged, of_path};
+use crate::shown_path::shown_path;
 
 /// What the disk refuses, with the path of what it refuses.
 #[derive(Debug)]
@@ -21,7 +22,18 @@ pub(crate) fn at(path: &str) -> impl Fn(io::Error) -> Refused {
     }
 }
 
+impl From<Refused> for io::Error {
+    fn from(refused: Refused) -> Self {
+        refused.failure
+    }
+}
+
 impl Refused {
+    /// Its path. Nothing, if it is the storage itself.
+    pub(crate) fn path(&self) -> Option<StoredPath> {
+        shown_path(&self.path).filter(|path| !path.as_str().is_empty())
+    }
+
     /// Whether it is for lack of room, which the reserve can give.
     pub(crate) fn is_full(&self) -> bool {
         is_full(&self.failure)

@@ -1,9 +1,10 @@
 //! What each order of `restore` admits and what it leaves (STO-4.10, STO-4.11).
 
+use std::path::Path;
 use std::path::PathBuf;
 
 use nucifraga_contracts::{Hash, UtcInstant};
-use nucifraga_ports::{Owner, Store, StoreFailure};
+use nucifraga_ports::{Owner, Store, StoreFailure, StoredPath};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{KEY, key, names_on, paths_on};
@@ -812,7 +813,7 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
             break;
         }
         place.disk.put(Fault::None);
-        let is_told = restored == Err(RestoreFailure::Cut);
+        let is_told = matches!(restored, Err(RestoreFailure::Cut(_)));
         let is_complete = place.has("storage/restoring/complete");
         let started = place.again();
         drop(started.open_at(NEXT_YEAR));
@@ -864,6 +865,17 @@ fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
     }
 }
 
+/// What is told is the path that the disk refused, inside the folder, or the entry of the first level that holds it.
+fn is_what_was_refused(folder: &Path, refused: &Path, told: Option<&StoredPath>, when: &str) {
+    let refused = refused.strip_prefix(folder).unwrap();
+    let is_right = match told {
+        // The folder itself.
+        None => refused == Path::new(""),
+        Some(told) => refused.starts_with(told.as_str()),
+    };
+    assert!(is_right, "{when}: {}", refused.display());
+}
+
 /// Whatever fails while `complete` is there, the next start ends it, and with some orders that deletes the state of now.
 #[test]
 fn sto_4_11_what_fails_with_a_restore_half_done_is_told_as_such() {
@@ -903,9 +915,14 @@ fn sto_4_11_what_fails_with_a_restore_half_done_is_told_as_such() {
                     .iter()
                     .any(|name| place.has(&format!("{folder}/{name}")));
                 let when = format!("order {number}, {calls} calls: {done:?}");
-                assert!(!is_cut || done == Err(RestoreFailure::Cut), "{when}");
-                if done == Err(RestoreFailure::Cut) {
+                assert!(
+                    !is_cut || matches!(done, Err(RestoreFailure::Cut(_))),
+                    "{when}"
+                );
+                if let Err(RestoreFailure::Cut(inside)) = &done {
                     told += 1;
+                    let refused = place.disk.refused().unwrap();
+                    is_what_was_refused(&place.at(folder), &refused, inside.as_ref(), &when);
                     assert!(
                         place.has(&format!("{folder}/restoring")) || is_cut,
                         "{when}"

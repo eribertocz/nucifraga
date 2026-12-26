@@ -180,6 +180,11 @@ happened = "Una clave está dañada: {path}."
 not_done = "No se cambió ninguna clave."
 next = "Restaure la última copia de seguridad que pase la verificación. Para cambiar las demás y dejar esta como está, repítalo con --with-damage."
 
+[nuc_sto_damaged.more-key]
+happened = "Hay {count} más como estas."
+not_done = "No se muestran para no alargar la lista."
+next = "Restaure la última copia de seguridad que pase la verificación. Para cambiar las demás y dejar estas como están, repítalo con --with-damage."
+
 [nuc_sto_locked.restore]
 happened = "Una restauración quedó a medias."
 not_done = "No se tocó nada."
@@ -231,7 +236,7 @@ not_done = "No se hizo la copia. Los datos no se tocaron."
 next = "Libere espacio ahí o use otro disco, e inténtelo de nuevo."
 
 [nuc_sto_unavailable.restore-cut]
-happened = "El disco de {path} rechazó algo, y la restauración quedó a medias."
+happened = "El disco de {path} rechazó {inside}, y la restauración quedó a medias."
 not_done = "No se terminó. Lo que se estaba poniendo en su lugar está completo."
 next = "Compruebe el disco, y que nada dentro de esa carpeta esté abierto o montado. Después inicie Nucifraga, que la termina, o repita la misma orden. No borre nada ahí."
 
@@ -241,7 +246,7 @@ not_done = "No se hizo la copia. Los datos no se tocaron."
 next = "Conserve las copias anteriores. Compruebe que el disco está conectado y que esta cuenta puede leerlo, e inténtelo de nuevo."
 
 [nuc_sto_unavailable.restore-cut-apart]
-happened = "El disco de {path} rechazó algo, y la restauración quedó a medias ahí."
+happened = "El disco de {path} rechazó {inside}, y la restauración quedó a medias ahí."
 not_done = "Lo que hay en esa carpeta todavía no sirve. Los datos en uso no se tocaron."
 next = "Compruebe el disco y repita la misma orden, que la termina, o indique otra carpeta."
 
@@ -249,6 +254,36 @@ next = "Compruebe el disco y repita la misma orden, que la termina, o indique ot
 happened = "El formato del disco de {path} no sirve para los datos de Nucifraga."
 not_done = "No se inició ni se tocó nada."
 next = "Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exFAT y FAT32, no sirven."
+
+[nuc_sto_unavailable.not-restored]
+happened = "El disco de {path} rechazó {inside}, y no se restauró nada."
+not_done = "No se tocó lo que hay ahora."
+next = "Compruebe el disco, y repita la misma orden antes de iniciar Nucifraga."
+
+[nuc_sto_unavailable.not-restored-apart]
+happened = "El disco de {path} rechazó {inside}, y ahí no se restauró nada."
+not_done = "Lo que hay en esa carpeta no sirve. Los datos en uso no se tocaron."
+next = "Compruebe el disco y repita la misma orden, o indique otra carpeta."
+
+[nuc_sto_unavailable.not-certain]
+happened = "El disco de {path} rechazó {inside}. Todo está en su lugar, pero no es seguro que siguiera así tras un corte de luz."
+not_done = "No se confirmó el último paso."
+next = "Compruebe el disco, e inicie Nucifraga, que lo termina. No repita la orden."
+
+[nuc_sto_unavailable.not-certain-apart]
+happened = "El disco de {path} rechazó {inside}. Todo se restauró ahí, pero no es seguro que siguiera así tras un corte de luz."
+not_done = "No se confirmó el último paso. Los datos en uso no se tocaron."
+next = "Compruebe el disco, y restaure de nuevo en otra carpeta."
+
+[nuc_sto_unavailable.not-begun]
+happened = "El disco de {path} rechazó {inside}. Se terminó una restauración anterior, y lo que se pidió ahora no empezó."
+not_done = "Lo que hay ahora es lo que dejó esa restauración anterior."
+next = "Compruebe el disco y repita la misma orden."
+
+[nuc_sto_unavailable.not-accepted]
+happened = "El disco de {path} rechazó {inside}. No es seguro que se borrara lo que había antes."
+not_done = "Lo restaurado está entero y no se tocó."
+next = "Compruebe el disco y repita la misma orden. Si dice que no se conserva nada, se borró."
 
 [together]
 tls = "Indique el certificado y su clave, o ninguno de los dos."
@@ -311,9 +346,10 @@ kept = "Lo que había antes se conserva en {path} y ocupa {size}. Si lo restaura
 kept-unknown = "Lo que había antes se conserva en {path}, pero el disco no deja leerlo todo. Compruebe primero el disco. Para volver atrás: {undo}. Solo si lo restaurado es correcto: {keep}, que borra para siempre lo que había."
 undone = "Volvió lo que había antes de la restauración."
 undone-damaged = "Esta clave ya estaba dañada, o no se abría, antes de la restauración: {path}. Lo que cifra queda cerrado."
-accepted = "Queda lo restaurado, y se borró lo anterior."
+accepted = "Queda lo restaurado, y ya no se puede volver a lo anterior."
 apart = "Se restauró aparte, en {path}. Los datos en uso no se tocaron."
 resumed = "Primero se terminó una restauración que había quedado a medias."
+left = "El disco de {path} no dejó borrar {inside}, que ya no hace falta. Nucifraga lo borra la próxima vez que se inicie con esa carpeta."
 
 [notes]
 more = "Hay {count} más como estos."

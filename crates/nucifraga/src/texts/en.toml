@@ -180,6 +180,11 @@ happened = "A key is damaged: {path}."
 not_done = "No key was changed."
 next = "Restore the last backup that verifies. To change the others and leave this one as it is, repeat it with --with-damage."
 
+[nuc_sto_damaged.more-key]
+happened = "There are {count} more like these."
+not_done = "They are not shown, so that the list is not too long."
+next = "Restore the last backup that verifies. To change the others and leave these as they are, repeat it with --with-damage."
+
 [nuc_sto_locked.restore]
 happened = "A restore was left half done."
 not_done = "Nothing was touched."
@@ -231,7 +236,7 @@ not_done = "The backup was not made. The data was not touched."
 next = "Free space there or use another disk, and try again."
 
 [nuc_sto_unavailable.restore-cut]
-happened = "The disk of {path} refused something, and the restore was left half done."
+happened = "The disk of {path} refused {inside}, and the restore was left half done."
 not_done = "It was not finished. What was being put in place is complete."
 next = "Check the disk, and that nothing inside that folder is open or mounted. Then start Nucifraga, which finishes it, or repeat the same order. Do not delete anything there."
 
@@ -241,7 +246,7 @@ not_done = "The backup was not made. The data was not touched."
 next = "Keep the earlier backups. Check that the disk is connected and that this account may read it, and try again."
 
 [nuc_sto_unavailable.restore-cut-apart]
-happened = "The disk of {path} refused something, and the restore was left half done there."
+happened = "The disk of {path} refused {inside}, and the restore was left half done there."
 not_done = "What is in that folder does not serve yet. The data in use was not touched."
 next = "Check the disk and repeat the same order, which finishes it, or give another folder."
 
@@ -249,6 +254,36 @@ next = "Check the disk and repeat the same order, which finishes it, or give ano
 happened = "The format of the disk of {path} does not serve for the data of Nucifraga."
 not_done = "Nothing was started or touched."
 next = "Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT and FAT32, do not serve."
+
+[nuc_sto_unavailable.not-restored]
+happened = "The disk of {path} refused {inside}, and nothing was restored."
+not_done = "What is in place now was not touched."
+next = "Check the disk, and repeat the same order before starting Nucifraga."
+
+[nuc_sto_unavailable.not-restored-apart]
+happened = "The disk of {path} refused {inside}, and nothing was restored there."
+not_done = "What is in that folder does not serve. The data in use was not touched."
+next = "Check the disk and repeat the same order, or give another folder."
+
+[nuc_sto_unavailable.not-certain]
+happened = "The disk of {path} refused {inside}. All is in its place, but it is not certain that a power cut would leave it so."
+not_done = "The last step was not confirmed."
+next = "Check the disk, and start Nucifraga, which finishes it. Do not repeat the order."
+
+[nuc_sto_unavailable.not-certain-apart]
+happened = "The disk of {path} refused {inside}. All was restored there, but it is not certain that a power cut would leave it so."
+not_done = "The last step was not confirmed. The data in use was not touched."
+next = "Check the disk, and restore again in another folder."
+
+[nuc_sto_unavailable.not-begun]
+happened = "The disk of {path} refused {inside}. An earlier restore was finished, and what was asked now did not begin."
+not_done = "What is in place now is what that earlier restore left."
+next = "Check the disk and repeat the same order."
+
+[nuc_sto_unavailable.not-accepted]
+happened = "The disk of {path} refused {inside}. It is not certain that what there was before was deleted."
+not_done = "What was restored is whole and was not touched."
+next = "Check the disk and repeat the same order. If it says that nothing is kept, it was deleted."
 
 [together]
 tls = "Give both the certificate and its key, or neither."
@@ -311,9 +346,10 @@ kept = "What there was before is kept in {path} and takes {size}. If the restore
 kept-unknown = "What there was before is kept in {path}, but the disk does not let all of it be read. Check the disk first. To go back: {undo}. Only if what was restored is right: {keep}, which deletes what there was for ever."
 undone = "What there was before the restore is back."
 undone-damaged = "This key was already damaged, or did not open, before the restore: {path}. What it encrypts stays closed."
-accepted = "The restored state stays, and the one before was deleted."
+accepted = "The restored state stays, and there is no way back to the one before."
 apart = "It was restored apart, in {path}. The data in use was not touched."
 resumed = "A restore that had been cut was finished first."
+left = "The disk of {path} did not let {inside} be deleted, which is no longer needed. Nucifraga deletes it the next time it starts with that folder."
 
 [notes]
 more = "There are {count} more like these."

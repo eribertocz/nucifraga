@@ -8,7 +8,7 @@ use nucifraga_contracts::UtcInstant;
 use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::cipher::InstallationKey;
-use crate::refusal::{is_full, unavailable};
+use crate::refusal::{Refused, is_full, unavailable};
 use crate::{Damage, OpenFailure};
 
 /// What is copied, and where.
@@ -218,8 +218,9 @@ pub enum RestoreFailure {
     NotEmpty,
     /// There is no room.
     Full,
-    /// The disk failed, and it was left half done: the same order or the next start ends it.
-    Cut,
+    /// The disk refused this, inside the storage, and it was left half done: the same order or the next start ends it. Without
+    /// a path, it is the folder of the storage itself.
+    Cut(Option<StoredPath>),
 }
 
 impl From<VerifyFailure> for RestoreFailure {
@@ -237,6 +238,12 @@ impl From<OpenFailure> for RestoreFailure {
 impl From<StoreFailure> for RestoreFailure {
     fn from(failure: StoreFailure) -> Self {
         Self::Storage(failure.into())
+    }
+}
+
+impl From<Refused> for RestoreFailure {
+    fn from(refused: Refused) -> Self {
+        io::Error::from(refused).into()
     }
 }
 

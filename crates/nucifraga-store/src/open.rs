@@ -19,7 +19,7 @@ use crate::keyring::Keys;
 use crate::layout::{self, BLOBS, COPYING, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{Refused, at, is_full, refused, unavailable};
+use crate::refusal::{Refused, at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::shown_path::shown_name;
 use crate::streams::Streams;
@@ -294,14 +294,14 @@ fn set_unfinished_aside(
     if half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)? {
         let unfinished = files.unfinished_name().map_err(unavailable)?;
         let restoring = half_done::set_aside(files, RESTORING, &unfinished);
-        let restoring = restoring.or_else(|failure| {
-            if is_full(&failure) {
+        let restoring = restoring.or_else(|refused| {
+            if refused.is_full() {
                 // Not even for another name. It goes from where it is.
                 return half_done::discard_unfinished(files);
             }
-            Err(failure)
+            Err(refused)
         });
-        tell(restoring.map_err(refused(RESTORING)), closed)?;
+        tell(restoring.map_err(|refused| refused.told()), closed)?;
     }
     let mut unfinished = files.true_names(STORAGE).map_err(unavailable)?;
     unfinished.retain(|name| shown_name(name).starts_with(UNFINISHED));

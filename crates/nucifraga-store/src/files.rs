@@ -9,6 +9,7 @@ use nucifraga_ports::{NoRandomness, Randomness};
 
 use crate::Disk;
 use crate::disk::Thing;
+use crate::refusal::{Refused, at};
 use crate::shown_path::shown_name;
 
 /// How the name of a file begins until it is whole. No reader looks at one of these.
@@ -231,6 +232,15 @@ impl Files {
             }
         }
         Ok(())
+    }
+
+    /// Leaves on disk the names of the first level.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it.
+    pub(crate) fn flush_storage(&self) -> Result<(), Refused> {
+        self.disk.flush_folder(&self.storage).map_err(at(STORAGE))
     }
 
     /// Takes away the name of a file.

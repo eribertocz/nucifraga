@@ -11,6 +11,8 @@ use crate::Created;
 
 pub(super) struct State {
     pub(super) fault: Fault,
+    /// What it refused with `Once`.
+    pub(super) refused: Option<PathBuf>,
     /// How many bytes its files may have together, if there is a limit.
     pub(super) space: Option<usize>,
     /// How many files and folders it may have, if there is a limit.
@@ -74,6 +76,7 @@ impl State {
             fault,
             space: None,
             places: None,
+            refused: None,
             full: ErrorKind::StorageFull,
             read: 0,
             root: root.to_owned(),
