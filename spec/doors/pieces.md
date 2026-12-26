@@ -85,8 +85,14 @@ State the screens of Nucifraga, where they live and how they behave.
 - **The bird:** the nutcracker breaks the shell to reach the seed. It also looks like an attentive eye.
 - **Plum:** thought and judgement. It is not the plumage of the bird, which is brown or grey.
 
-Its files are in [`logo/`](logo/), as the maintainer gave them on 2026-12-26. The letters of the name are outlines, so no
-typeface travels with them.
+Its files are in [`logo/`](logo/), as the maintainer gave them on 2026-12-26. The letters of the name are outlines (Space
+Grotesk 600), so no typeface travels with them.
+
+| Part | On a light ground | On a dark ground |
+|---|---|---|
+| Bubble and name | `#201822` | `#F6F2F6` |
+| Core | `#B830B8` | `#E983E7` |
+| Ground of the icon | `#4D134D` | `#4D134D` |
 
 | Where | File |
 |---|---|
@@ -104,7 +110,7 @@ typeface travels with them.
 - **PCE-7.2.** **The colour of the logo and that of the pages are of one family, with different uses.** Plum is for the logo, buttons, links and focus, and only in the frame of PCE-8. It never says a state, and no chart takes it. The tone of the core is not used for small text on a light ground: `action` is.
 - **PCE-7.3.** **Inside a host**, the menu shows it in one ink, with the colour that the host gives to its icons. The side panel shows `nucifraga-icon.svg` in its own colours, to say who answers. If the company has put its own brand in the host, the panel uses one ink too.
 - **PCE-7.4.** The name is always beside it as text or, where it does not fit, is its accessible name: "Nucifraga". Beside the name, a screen reader does not read it twice. In high contrast and forced colours, one ink is used. The files of one ink take the colour of the text only when they are inside the page, not in an `<img>`.
-- **PCE-7.5.** **It moves only where there is nothing to show yet**, never beside an answer nor as an ornament. For whoever asked for less movement it is still: inside the page, the file does it by itself; in an `<img>`, the page chooses `nucifraga-mark.svg` with `prefers-reduced-motion`.
+- **PCE-7.5.** **It moves only where there is nothing to show yet**, never beside an answer nor as an ornament. In 3.6 seconds the bubble appears, the core looks to both sides without colour, returns to the centre and takes the plum. For whoever asked for less movement it is still: inside the page, the file does it by itself; in an `<img>`, the page chooses `nucifraga-mark.svg` with `prefers-reduced-motion`.
 
 ## PCE-8 The colours of the own pages
 
@@ -135,7 +141,26 @@ typeface travels with them.
   - Grey: 0 `#FBF9FC` 100 `#F6F2F6` 200 `#E6E1E8` 300 `#CFC8D1` 400 `#AAA1AD` 500 `#877C89` 600 `#645967` 700 `#3E3440` 800 `#2C232E` 900 `#201822` 950 `#120C13`.
 
   `action-hover`, `information`, `logo-bubble` and `logo-core` are not names of Ceyx: only the own frame uses them, and no piece asks for them. A piece that asks for a name of Ceyx of a colour that is not in the table gets the one that this rule gives, written in the table first.
-- **PCE-8.3.** **Contrast.** Each pair that is drawn together has at least 4.5 in text and 3 in what is not text; in high contrast, text and actions have 7. A check computes it (WCAG 2.2). A state always has its icon and its word too.
+- **PCE-8.3.** **Contrast.** Each pair that is drawn together has at least 4.5 in text and 3 in what is not text; in high contrast, text and actions have 7. A check computes it (WCAG 2.2). A state always has its icon and its word too. In the normal themes:
+
+  | Pair | Light | Dark | At least |
+  |---|---|---|---|
+  | Core / ground | 4.83 | 8.15 | 3 |
+  | Core / panel | 5.06 | 7.30 | 3 |
+  | Bubble / ground of the icon | 12.50 | 12.50 | 4.5 |
+  | Core / ground of the icon | 5.85 | 5.85 | 3 |
+  | Text / ground | 16.51 | 17.42 | 4.5 |
+  | Second text / panel | 6.63 | 6.92 | 4.5 |
+  | Link / ground | 6.38 | 8.15 | 4.5 |
+  | Link / panel | 6.68 | 7.30 | 4.5 |
+  | Text of a button / button | 6.68 | 6.87 | 4.5 |
+  | Text of a button / button under the pointer | 9.22 | 9.18 | 4.5 |
+  | Link / selection | 6.17 | 6.87 | 4.5 |
+  | Edge of a field / panel | 3.98 | 4.34 | 3 |
+  | Right / panel | 5.02 | 9.92 | 4.5 |
+  | Warning / panel | 5.02 | 10.35 | 4.5 |
+  | Error / panel | 5.62 | 6.25 | 4.5 |
+  | Information / panel | 5.93 | 8.07 | 4.5 |
 
 ## Codes
 
