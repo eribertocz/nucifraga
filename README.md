@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="spec/doors/logo/logo-dark.svg">
-  <img src="spec/doors/logo/logo.svg" alt="An N whose tip holds a seed" width="300">
+  <source media="(prefers-color-scheme: dark)" srcset="spec/doors/logo/nucifraga-logo-dark.svg">
+  <img src="spec/doors/logo/nucifraga-logo.svg" alt="Nucifraga" width="300">
 </picture>
 
 # Nucifraga
