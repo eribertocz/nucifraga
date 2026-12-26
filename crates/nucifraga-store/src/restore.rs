@@ -11,7 +11,7 @@ use crate::cipher::InstallationKey;
 use crate::copy::Copy;
 use crate::deletion::remove_unfinished;
 use crate::files::{Files, STORAGE, found};
-use crate::half_done::{self, Complete, Way, discard, discard_unfinished, has, is_kept};
+use crate::half_done::{self, Complete, Unended, Way, discard, discard_unfinished, has, is_kept};
 use crate::kept_room::kept_room;
 use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
@@ -20,6 +20,7 @@ use crate::lock::Lock;
 use crate::orders::{
     Before, Kept, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone, VerifyFailure,
 };
+use crate::refusal::at;
 use crate::verify::{self, Checked};
 use crate::{OpenFailure, Outside, begin, keys};
 
@@ -46,13 +47,13 @@ pub fn restore(order: &RestoreOrder<'_>, outside: Outside) -> Result<Restored, R
     if is_apart {
         admits_apart(&files)?;
     }
-    let ended = or_cut(&files, half_done::end(&files))?;
+    let ended = end(&files)?;
     let hash = Hash::of_bytes(&checked.bytes[0]);
     let is_done = |ended: &Complete| ended.backup.as_ref() == Some(&hash);
     if !ended.as_ref().is_some_and(is_done) {
         let way = way(&files, &order.place)?;
         bring(&files, &source, &checked, way)?;
-        or_cut(&files, half_done::end(&files))?;
+        end(&files)?;
     }
     Ok(Restored {
         at: checked.index.at,
@@ -79,7 +80,7 @@ pub fn undo(
 ) -> Result<Undone, RestoreFailure> {
     let files = files(storage, outside);
     let _locks = locks_of_storage(&files)?;
-    let ended = or_cut(&files, half_done::end(&files))?;
+    let ended = end(&files)?;
     let is_resumed = resumed(ended.as_ref());
     if !is_kept(&files)? {
         return match ended {
@@ -95,8 +96,11 @@ pub fn undo(
     let replaced = files.elsewhere(files.at(REPLACED), FORMAT);
     let closed = serves(&replaced, key).or_else(|failure| Err(in_replaced(failure)?))?;
     discard_unfinished(&files)?;
-    or_cut(&files, half_done::say_that_it_comes_back(&files))?;
-    or_cut(&files, half_done::end(&files))?;
+    half_done::say_that_it_comes_back(&files).map_err(|failure| {
+        // If it says so already, what is left is to confirm it.
+        or_cut(&files, failure.into(), StoredPath::ours(REPLACED).ok())
+    })?;
+    end(&files)?;
     Ok(Undone { closed, is_resumed })
 }
 
@@ -108,7 +112,7 @@ pub fn undo(
 pub fn keep(storage: PathBuf, outside: Outside) -> Result<Resumed, RestoreFailure> {
     let files = files(storage, outside);
     let _locks = locks_of_storage(&files)?;
-    let ended = or_cut(&files, half_done::end(&files))?;
+    let ended = end(&files)?;
     if !is_kept(&files)? {
         return Err(RestoreFailure::NothingKept);
     }
@@ -116,23 +120,26 @@ pub fn keep(storage: PathBuf, outside: Outside) -> Result<Resumed, RestoreFailur
     Ok(resumed(ended.as_ref()))
 }
 
-/// What a step of a restore answered. If the disk failed and `complete` is there, the next start ends what the step was doing,
-/// and that is what is told: whoever was told only that it failed would believe that there is what there was.
-fn or_cut<T>(
-    files: &Files,
-    answer: Result<T, impl Into<RestoreFailure>>,
-) -> Result<T, RestoreFailure> {
-    answer.map_err(|failure| {
-        let failure = failure.into();
-        let is_of_the_disk =
-            [RestoreFailure::Full, OpenFailure::Unavailable.into()].contains(&failure);
-        // If not even that can be looked at, nobody knows it.
-        if is_of_the_disk && half_done::is_cut(files).unwrap_or(true) {
-            RestoreFailure::Cut
-        } else {
-            failure
+/// Ends a restore that was cut, if there is one, and says which one it was.
+fn end(files: &Files) -> Result<Option<Complete>, RestoreFailure> {
+    half_done::end(files).map_err(|unended| match unended {
+        Unended::Refused(refused) => {
+            let inside = refused.path();
+            or_cut(files, OpenFailure::Unavailable.into(), inside)
         }
+        damaged => OpenFailure::from(damaged).into(),
     })
+}
+
+/// What is told when the disk refuses `inside` in a step of a restore. If `complete` is there, the next start ends what the step
+/// was doing, and that is what is told: whoever was told only that it failed would believe that there is what there was.
+fn or_cut(files: &Files, failure: RestoreFailure, inside: Option<StoredPath>) -> RestoreFailure {
+    // If not even that can be looked at, nobody knows it.
+    if half_done::is_cut(files).unwrap_or(true) {
+        RestoreFailure::Cut(inside)
+    } else {
+        failure
+    }
 }
 
 fn files(storage: PathBuf, outside: Outside) -> Files {
@@ -224,11 +231,12 @@ fn abandoned(files: &Files, reason: RestoreFailure) -> RestoreFailure {
     let complete = files.at(RESTORING).join(COMPLETE);
     // Also if it seems to have gone: until that is on disk, a cut of the power may bring it back.
     let was_complete = half_done::is_cut(files).is_ok_and(|is_cut| is_cut);
-    let discarded = found(files.disk.remove(&complete)).and_then(|_| discard_unfinished(files));
-    if discarded.is_err() && was_complete {
-        return RestoreFailure::Cut;
+    let path = format!("{RESTORING}/{COMPLETE}");
+    let discarded = found(files.disk.remove(&complete)).map_err(at(&path));
+    match discarded.and_then(|_| discard_unfinished(files)) {
+        Err(refused) if was_complete => RestoreFailure::Cut(refused.path()),
+        _ => reason,
     }
-    reason
 }
 
 /// Each file is compared again with the index, because it is another reading.

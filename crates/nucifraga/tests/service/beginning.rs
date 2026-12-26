@@ -174,6 +174,31 @@ fn sto_4_13_what_stays_closed_is_told_before_it_is_ready() {
     service.stop_in_order();
 }
 
+/// Something strange in a stream, which nobody looks at until it is ready.
+#[test]
+fn sto_4_13_what_was_left_half_done_in_a_stream_is_told_in_the_log_and_goes() {
+    let folder = Folder::new();
+    folder.start().stop_in_order();
+    let mission = folder.data().join("streams").join("mission");
+    std::fs::create_dir_all(mission.join("m1").join(".tmp-00")).unwrap();
+    std::fs::create_dir(mission.join("m2")).unwrap();
+    std::fs::write(mission.join("m2").join(".tmp-00"), "half").unwrap();
+    let (mut service, mut lines) = folder.start_and_hear();
+    wait_until("what was half done is ended", || {
+        !mission.join("m2").exists()
+    });
+    assert!(mission.join("m1").exists());
+    service.stop();
+    let (exit, last) = service.end();
+    assert_eq!(exit, Some(0));
+    lines.extend(last);
+    let told = lines
+        .iter()
+        .filter(|line| line.message().contains("streams/mission/m1"));
+    let codes: Vec<_> = told.map(|line| line.code()).collect();
+    assert_eq!(codes, [Some("NUC_STO_DAMAGED")]);
+}
+
 /// Neither the storage nor its key are looked at, nor any other key: the disk where they are may not answer.
 #[test]
 fn ops_1_2_probe_needs_only_where_the_service_listens() {

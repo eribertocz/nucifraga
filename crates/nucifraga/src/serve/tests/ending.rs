@@ -9,18 +9,19 @@ use std::time::Duration;
 
 use nucifraga_api::Phase;
 use nucifraga_contracts::Identifier;
-use nucifraga_store::OpenFailure;
+use nucifraga_store::{OpenFailure, Opened};
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
-use tokio::task::spawn_blocking;
+use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{Instant, advance};
 
+use super::heard::Heard;
 use crate::configuration::examine;
 use crate::serve::readiness::StorageTrials;
 use crate::serve::signals::Asks;
 use crate::serve::voice::Voice;
 use crate::serve::wording::Wording;
-use crate::serve::{Running, Service, begin_log};
+use crate::serve::{Running, Service, begin_log, end_half_done};
 use crate::tests::folder::{Folder, with};
 use crate::texts::Language;
 
@@ -41,23 +42,17 @@ fn voice() -> Arc<Voice> {
 
 #[tokio::test(start_paused = true)]
 async fn ops_1_2_an_opening_that_hangs_has_five_seconds_to_end() {
-    let trials = StorageTrials::new(voice(), Path::new("/data"), "https://a.b");
     let (release, released) = sync_channel::<()>(1);
     let has_ended = Arc::new(AtomicBool::new(false));
     let ends = Arc::clone(&has_ended);
-    let running = Running {
-        trials: Arc::new(trials),
-        end: watch::Sender::new(Phase::Serving),
-        door: tokio::spawn(async {}),
-        opening: spawn_blocking(move || {
-            // Whoever waits for it sees that it ended, and does not hang.
-            released
-                .recv_timeout(Duration::from_secs(20))
-                .unwrap_or_default();
-            ends.store(true, Ordering::Relaxed);
-            Err(OpenFailure::Unavailable)
-        }),
-    };
+    let running = running(spawn_blocking(move || {
+        // Whoever waits for it sees that it ended, and does not hang.
+        released
+            .recv_timeout(Duration::from_secs(20))
+            .unwrap_or_default();
+        ends.store(true, Ordering::Relaxed);
+        Err(OpenFailure::Unavailable)
+    }));
     let since = Instant::now();
     // While a thread works, the clock goes on only if somebody moves it.
     let moves = async {
@@ -73,6 +68,80 @@ async fn ops_1_2_an_opening_that_hangs_has_five_seconds_to_end() {
     let waited = since.elapsed().as_millis();
     assert!((5_000..6_000).contains(&waited), "{waited}");
     drop(release);
+}
+
+fn running(opening: JoinHandle<Result<Opened, OpenFailure>>) -> Running {
+    let trials = StorageTrials::new(voice(), Path::new("/data"), "https://a.b");
+    Running {
+        trials: Arc::new(trials),
+        end: watch::Sender::new(Phase::Serving),
+        door: tokio::spawn(async {}),
+        opening,
+        tidying: None,
+    }
+}
+
+/// It would take as long as what is left to end.
+#[tokio::test]
+async fn sto_4_13_what_was_left_half_done_does_not_hold_the_stop() {
+    let folder = Folder::new();
+    let file = folder.configured(&with("server", "listen_port = 1"));
+    let open = || {
+        let replica = Identifier::ours("r1").unwrap();
+        let storage = examine(&file).storage().unwrap();
+        crate::storage::take(storage, replica).unwrap().open()
+    };
+    drop(open().unwrap());
+    let left = folder.path("data/streams/mission/m1/.tmp-00");
+    std::fs::create_dir_all(left.parent().unwrap()).unwrap();
+    std::fs::write(&left, "half").unwrap();
+    let directory = Arc::new(open().unwrap().directory);
+    let running = running(spawn_blocking(|| Err(OpenFailure::Unavailable)));
+    let tidy = || running.tidy(Arc::clone(&directory), voice(), &folder.path("data"));
+    running.end.send_replace(Phase::Ending);
+    tidy().await.unwrap();
+    assert!(left.exists());
+    running.end.send_replace(Phase::Serving);
+    tidy().await.unwrap();
+    assert!(!left.exists());
+}
+
+/// With permissions changed by mistake, there may be a million.
+#[test]
+fn sto_4_13_what_stays_closed_in_the_streams_has_a_limit_and_its_count() {
+    let folder = Folder::new();
+    let file = folder.configured(&with("server", "listen_port = 1"));
+    let replica = Identifier::ours("r1").unwrap();
+    let storage = crate::storage::take(examine(&file).storage().unwrap(), replica);
+    let directory = storage.unwrap().open().unwrap().directory;
+    for number in 0..1_003 {
+        let strange = format!("data/streams/mission/m{number}/.tmp-00/x");
+        std::fs::create_dir_all(folder.path(&strange)).unwrap();
+    }
+    let heard = Heard::begin();
+    end_half_done(&directory, &|| false, &voice(), &folder.path("data"));
+    let lines = heard.lines();
+    assert_eq!(lines.len(), 1_001);
+    assert!(
+        lines[0].contains("streams/mission/m0/.tmp-00"),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[1_000].contains("There are 3 more like these."));
+}
+
+/// So that nobody uses the storage once the service has ended.
+#[tokio::test]
+async fn sto_4_13_the_end_waits_for_what_is_being_ended_in_a_stream() {
+    let mut running = running(spawn_blocking(|| Err(OpenFailure::Unavailable)));
+    let has_ended = Arc::new(AtomicBool::new(false));
+    let ends = Arc::clone(&has_ended);
+    running.tidying = Some(spawn_blocking(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        ends.store(true, Ordering::Relaxed);
+    }));
+    running.end().await;
+    assert!(has_ended.load(Ordering::Relaxed));
 }
 
 /// Somebody has already asked when it begins: it does not go on to open the storage.

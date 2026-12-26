@@ -13,6 +13,7 @@ fn values() -> Vec<(&'static str, Value)> {
         ("key", long()),
         ("other", long()),
         ("path", long()),
+        ("inside", long()),
         ("file", long()),
         ("command", long()),
         ("near", short("storage.path")),

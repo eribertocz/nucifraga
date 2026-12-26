@@ -61,7 +61,7 @@ crates = [\"nucifraga-kernel\"]
 maximum = 12000
 [marked]
 files = []
-maximum = 6000
+maximum = 6500
 [two_reviews]
 crates = [\"nucifraga-store\"]
 libraries = [\"aws-lc-rs\"]

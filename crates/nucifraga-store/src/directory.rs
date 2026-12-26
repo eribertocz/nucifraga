@@ -1,6 +1,7 @@
 //! Streams and blobs in a directory, as they are stored: whoever calls has the lock, and has already closed them with their
 //! key.
 
+use std::ffi::OsString;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -19,7 +20,7 @@ use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{at, is_full, refused, unavailable};
 use crate::room::{Need, Reserve};
-use crate::streams::{LastBatch, Pending, Streams};
+use crate::streams::{LastBatch, Streams};
 
 /// The storage of one replica, whose it is until it is dropped.
 pub struct Directory {
@@ -36,6 +37,8 @@ pub struct Directory {
 
 pub(crate) struct State {
     pub(crate) reserve: Reserve,
+    /// What the start found unfinished in the first level. What is begun from then on is not here.
+    pub(crate) unfinished: Vec<OsString>,
     pub(crate) streams: Streams,
     pub(crate) keys: Keys,
 }
@@ -53,17 +56,14 @@ pub enum CannotWrite {
 
 impl Directory {
     /// Looks at whether the storage can be written now, with a file that it writes, flushes and deletes. It waits for
-    /// nobody who reads or writes, and does not use what is kept for the last acts. If the lock was once not in its place, it
-    /// cannot until it is opened again (STO-1.9).
+    /// nobody who reads or writes, and does not use what is kept for the last acts. If the lock was once not in its place,
+    /// it cannot until it is opened again (STO-1.9).
     ///
     /// # Errors
     ///
     /// It cannot.
     pub fn try_writing(&self) -> Result<(), CannotWrite> {
-        if self.lock.is_lost(&self.files) {
-            self.was_lost.store(true, Ordering::Relaxed);
-        }
-        if self.was_lost.load(Ordering::Relaxed) {
+        if self.is_lost() {
             return Err(CannotWrite::LockLost);
         }
         self.files.try_writing().map_err(|failure| {
@@ -73,6 +73,14 @@ impl Directory {
                 CannotWrite::Refused
             }
         })
+    }
+
+    /// Whether the lock is not in its place, or once was not.
+    pub(crate) fn is_lost(&self) -> bool {
+        if self.lock.is_lost(&self.files) {
+            self.was_lost.store(true, Ordering::Relaxed);
+        }
+        self.was_lost.load(Ordering::Relaxed)
     }
 
     /// The events that follow what is known, as they are stored: at least one if there are more, and none at the end of
@@ -94,7 +102,7 @@ impl Directory {
         reading::events(&self.files, stream, after).map_err(|unread| {
             // Nobody writes there while this is refused.
             let streams = &mut state.streams;
-            streams.leave_pending(stream, Pending::Reading(after));
+            streams.leave_pending(stream).reading = Some(after);
             streams.unread(stream, unread)
         })
     }
@@ -210,13 +218,15 @@ impl Directory {
 
     /// Does what the disk refused before, if there is something.
     fn try_again(&self, state: &mut State, stream: &StreamName) -> Result<(), StoreFailure> {
-        match state.streams.pending(stream) {
-            None => return Ok(()),
-            Some(Pending::Reading(after)) => {
-                let read = reading::events(&self.files, stream, after).map(drop);
-                read.map_err(|unread| state.streams.unread(stream, unread))?;
-            }
-            Some(Pending::Tidying) => self.tidy(state, &layout::stream(stream))?,
+        let Some(pending) = state.streams.pending(stream) else {
+            return Ok(());
+        };
+        if pending.tidying {
+            self.tidy(state, &layout::stream(stream))?;
+        }
+        if let Some(after) = pending.reading {
+            let read = reading::events(&self.files, stream, after).map(drop);
+            read.map_err(|unread| state.streams.unread(stream, unread))?;
         }
         state.streams.no_longer_pending(stream);
         Ok(())

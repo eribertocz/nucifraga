@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use nucifraga_contracts::Code;
+use nucifraga_ports::StoredPath;
 use nucifraga_store::{
     Before, OpenFailure, Place, RestoreFailure, RestoreOrder, Restored, Resumed, keep, restore,
     shown_name, undo,
@@ -139,7 +140,9 @@ pub(crate) fn refused(configuration: &Path, storage: &Path, failure: RestoreFail
         RestoreFailure::NothingKept => of_storage(Code::StoNothingKept, "", Vec::new()),
         RestoreFailure::NotEmpty => of_argument(Code::StoNotEmpty, "folder", storage),
         RestoreFailure::Full => unavailable("full", storage),
-        RestoreFailure::Cut => unavailable("restore-cut", storage),
+        RestoreFailure::Cut(inside) => {
+            of_storage(Code::StoUnavailable, "restore-cut", cut(storage, inside))
+        }
     };
     fault.into()
 }
@@ -152,14 +155,23 @@ pub(crate) fn refused_apart(
 ) -> Faults {
     match failure {
         RestoreFailure::Full => of_argument(Code::StoUnavailable, "full", directory).into(),
-        RestoreFailure::Cut => {
-            of_argument(Code::StoUnavailable, "restore-cut-apart", directory).into()
+        RestoreFailure::Cut(inside) => {
+            let about = shown_name(directory.as_os_str());
+            let values = cut(directory, inside);
+            Fault::new(Code::StoUnavailable, "restore-cut-apart", &about, values).into()
         }
         RestoreFailure::Storage(OpenFailure::Unavailable) => {
             of_argument(Code::StoUnavailable, "access", directory).into()
         }
         failure => refused(configuration, directory, failure),
     }
+}
+
+/// What fills the text of a restore that was left half done. Without a path inside, what was refused is the folder itself.
+fn cut(folder: &Path, inside: Option<StoredPath>) -> Vec<(&'static str, Value)> {
+    let inside = inside.map(|inside| Value::Written(inside.as_str().to_owned()));
+    let inside = inside.unwrap_or_else(|| written(folder));
+    vec![("path", written(folder)), ("inside", inside)]
 }
 
 /// What fills the text that says that the state of before is still there, with its size if it is known.

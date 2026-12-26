@@ -74,10 +74,7 @@ impl Found<'_> {
         let mut names = self.files.names(folder).unwrap_or_default();
         names.retain(|name| !name.starts_with(UNFINISHED));
         let (ours, others): (Vec<_>, Vec<_>) = names.into_iter().partition(|name| is_ours(name));
-        let others = others.into_iter().map(|name| match folder {
-            STORAGE => name,
-            folder => format!("{folder}/{name}"),
-        });
+        let others = others.iter().map(|name| layout::inside(folder, name));
         self.paths
             .extend(others.filter_map(|path| shown_path(&path)));
         ours

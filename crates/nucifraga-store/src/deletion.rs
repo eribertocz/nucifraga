@@ -1,6 +1,6 @@
 //! How a stream is deleted, so that nobody ever sees half of it (FMT-3.4).
 
-use std::io;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use nucifraga_ports::{StoreFailure, StreamName};
@@ -71,14 +71,35 @@ impl Directory {
     fn delete_what_it_held(&self, stream: &StreamName) -> Result<(), Refused> {
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
         self.files.settle(&events).map_err(at(&events))?;
-        let blobs_removed = remove(&self.files, &blobs, |_| true)
+        let blobs_removed = self
+            .remove(&blobs, |_| true)
             .and_then(|()| self.files.remove_folder(&blobs).map_err(at(&blobs)));
         let folder = self.files.at(&events);
-        let events_removed = remove(&self.files, &events, |name| name != GONE)
+        let events_removed = self
+            .remove(&events, |name| name != GONE)
             .and_then(|()| self.files.disk.flush_folder(&folder).map_err(at(&events)));
         first_to_tell(blobs_removed.err(), events_removed.err())?;
-        remove(&self.files, &events, |_| true)?;
+        self.remove(&events, |_| true)?;
         self.files.remove_folder(&events).map_err(at(&events))
+    }
+
+    /// The same as the function, but it takes nothing more away once the storage is no longer in its place: what has these
+    /// names then is of another one (STO-1.9).
+    ///
+    /// # Errors
+    ///
+    /// Those of the function.
+    pub(crate) fn remove(
+        &self,
+        folder: &str,
+        is_one: impl Fn(&str) -> bool,
+    ) -> Result<(), Refused> {
+        remove_each(&self.files, folder, is_one, |path| {
+            if self.is_lost() {
+                return Err(ErrorKind::NotFound.into());
+            }
+            self.files.remove(path)
+        })
     }
 }
 
@@ -98,22 +119,25 @@ pub(crate) fn remove(
     folder: &str,
     is_one: impl Fn(&str) -> bool,
 ) -> Result<(), Refused> {
+    remove_each(files, folder, is_one, |path| files.remove(path))
+}
+
+/// The same, as `take` takes each one away.
+fn remove_each(
+    files: &Files,
+    folder: &str,
+    is_one: impl Fn(&str) -> bool,
+    take: impl Fn(&Path) -> io::Result<()>,
+) -> Result<(), Refused> {
     let names = files.true_names(folder).map_err(at(folder))?;
     let mut kept = None;
     for name in names {
         let shown = shown_name(&name);
-        if !is_one(&shown) {
-            continue;
+        if is_one(&shown) {
+            let taken = take(&files.at(folder).join(name));
+            let taken = taken.map_err(at(&layout::inside(folder, &shown)));
+            kept = first_to_tell(kept, taken.err()).err();
         }
-        let path = if folder.is_empty() {
-            shown
-        } else {
-            format!("{folder}/{shown}")
-        };
-        let removed = files
-            .remove(&files.at(folder).join(name))
-            .map_err(at(&path));
-        kept = first_to_tell(kept, removed.err()).err();
     }
     kept.map_or(Ok(()), Err)
 }
@@ -124,11 +148,27 @@ pub(crate) fn remove(
 ///
 /// The disk refuses it. Part of it may have gone.
 pub(crate) fn remove_whole(disk: &dyn Disk, path: &Path) -> io::Result<()> {
+    remove_until(&|| false, disk, path)
+}
+
+/// The same, which may take long, unless whoever called is ending: then it is `Interrupted`.
+///
+/// # Errors
+///
+/// Those of `remove_whole`.
+pub(crate) fn remove_until(
+    is_ending: &dyn Fn() -> bool,
+    disk: &dyn Disk,
+    path: &Path,
+) -> io::Result<()> {
+    if is_ending() {
+        return Err(ErrorKind::Interrupted.into());
+    }
     match found(disk.look(path))? {
         None => Ok(()),
         Some(Thing::Folder) => {
             for name in disk.names(path)? {
-                remove_whole(disk, &path.join(name))?;
+                remove_until(is_ending, disk, &path.join(name))?;
             }
             disk.remove_folder(path)
         }
@@ -142,17 +182,10 @@ pub(crate) fn remove_whole(disk: &dyn Disk, path: &Path) -> io::Result<()> {
 ///
 /// The disk refuses one.
 pub(crate) fn remove_unfinished(files: &Files) -> Result<(), Refused> {
-    let names = files.true_names(STORAGE).map_err(at(STORAGE))?;
-    let mut kept = None;
-    for name in names {
-        let shown = shown_name(&name);
-        if !shown.starts_with(UNFINISHED) {
-            continue;
-        }
-        let removed = remove_whole(&*files.disk, &files.storage.join(name)).map_err(at(&shown));
-        kept = first_to_tell(kept, removed.err()).err();
-    }
-    kept.map_or(Ok(()), Err)
+    let is_one = |name: &str| name.starts_with(UNFINISHED);
+    remove_each(files, STORAGE, is_one, |path| {
+        remove_whole(&*files.disk, path)
+    })
 }
 
 /// Of two refusals, that there is no room goes first, because the reserve can give it, and then the first one.

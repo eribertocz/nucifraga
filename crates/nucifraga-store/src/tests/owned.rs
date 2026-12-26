@@ -10,7 +10,7 @@ use nucifraga_ports::{
     StoreFailure, StreamName,
 };
 
-use super::invented::{Chance, KEY, RESERVE, events, instant, key, known};
+use super::invented::{Chance, KEY, RESERVE, and_tidied, events, instant, key, known};
 use crate::{Directory, Disk, OpenFailure, Opened, Outside, Settings};
 
 /// Texts that nobody writes in clear.
@@ -34,7 +34,7 @@ pub(super) fn conversation(id: &str) -> StreamName {
     }
 }
 
-/// Opens it with an installation key, at an instant.
+/// Opens it with an installation key, at an instant, and ends what was left half done in its streams.
 pub(super) fn open_as(
     path: &Path,
     disk: impl Disk + 'static,
@@ -52,7 +52,7 @@ pub(super) fn open_as(
         clock: Box::new(FixedClock::at(instant(now))),
         randomness: Box::new(Chance),
     };
-    Directory::open(settings, outside)
+    and_tidied(Directory::open(settings, outside)?)
 }
 
 pub(super) const TODAY: &str = "2026-12-23T10:00:00.000Z";

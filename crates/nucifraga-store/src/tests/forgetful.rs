@@ -128,6 +128,11 @@ impl ForgetfulDisk {
         self.state().fault = fault;
     }
 
+    /// The path of the call that was refused `Once`. Of a move, the one that it had.
+    pub(super) fn refused(&self) -> Option<PathBuf> {
+        self.state().refused.clone()
+    }
+
     /// What is still to go wrong.
     pub(super) fn fault(&self) -> Fault {
         self.state().fault
@@ -143,6 +148,13 @@ impl ForgetfulDisk {
     pub(super) fn leave_places(&self, places: usize) {
         let mut state = self.state();
         state.places = Some(state.places_used().saturating_add(places));
+    }
+
+    /// How many files and folders more there is room for, if it has a limit.
+    pub(super) fn places_left(&self) -> Option<usize> {
+        let state = self.state();
+        let places = state.places?;
+        Some(places.saturating_sub(state.places_used()))
     }
 
     /// From now on, this is what it says when it is full.
@@ -216,6 +228,7 @@ impl ForgetfulDisk {
             Fault::Cut(0) => return Err(io::Error::other("the power was cut")),
             Fault::Once(0, reason) => {
                 state.fault = Fault::None;
+                state.refused = Some(path.to_owned());
                 return Err(reason.into());
             }
             Fault::OnceAndCut(0, cut) => {

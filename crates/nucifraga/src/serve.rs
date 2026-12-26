@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use nucifraga_api::{Door, MOST_CONNECTIONS, Phase, serve as serve_door};
 use nucifraga_contracts::{Code, Identifier};
-use nucifraga_store::{OpenFailure, Opened, SystemRandomness, Taken, random_name};
+use nucifraga_store::{Directory, OpenFailure, Opened, SystemRandomness, Taken, random_name};
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 use tokio::sync::watch;
@@ -41,7 +41,7 @@ use queue::Queue;
 use readiness::StorageTrials;
 use renewal::Renewal;
 use signals::{Asks, Reload, Stop};
-use voice::{Voice, tell_broken};
+use voice::{Voice, of_closed, tell_broken};
 use wording::Wording;
 
 /// What an opening of the storage that a stop finds half done has to end. If it does not, the next start goes on from there.
@@ -166,6 +166,8 @@ struct Running {
     end: watch::Sender<Phase>,
     door: JoinHandle<()>,
     opening: JoinHandle<Result<Opened, OpenFailure>>,
+    /// What ends what an earlier process left half done in the streams, once the storage is open.
+    tidying: Option<JoinHandle<()>>,
 }
 
 impl Service {
@@ -239,6 +241,7 @@ impl Service {
             end,
             door: tokio::spawn(serve_door(listener, door, ending)),
             opening: spawn_blocking(move || storage.open()),
+            tidying: None,
         };
         (running, renewal)
     }
@@ -251,14 +254,24 @@ impl Running {
     /// # Errors
     ///
     /// It does not open.
-    async fn open(&mut self, voice: &Voice, path: &Path) -> Result<Size, Fault> {
+    async fn open(&mut self, voice: &Arc<Voice>, path: &Path) -> Result<Size, Fault> {
         let opened = (&mut self.opening).await.map_err(|_| Fault::inside())?;
         let opened = opened.map_err(|failure| storage::not_open(path, failure))?;
         voice.closed(&opened.closed, path);
         let directory = Arc::new(opened.directory);
         let tried = Arc::clone(&directory);
         self.trials.open(Arc::new(move || tried.try_writing()));
+        self.tidying = Some(self.tidy(Arc::clone(&directory), Arc::clone(voice), path));
         Ok(Arc::new(move || directory.kept()))
+    }
+
+    /// Beside whoever is served, until it ends or the service does (STO-4.13).
+    fn tidy(&self, directory: Arc<Directory>, voice: Arc<Voice>, path: &Path) -> JoinHandle<()> {
+        let (ending, path) = (self.end.subscribe(), path.to_owned());
+        spawn_blocking(move || {
+            let is_ending = || *ending.borrow() == Phase::Ending;
+            end_half_done(&directory, &is_ending, &voice, &path);
+        })
     }
 
     /// Nobody is told that it is ready from here on. The requests that are open are answered, and the storage is let go.
@@ -266,9 +279,26 @@ impl Running {
         self.trials.close();
         self.end.send_replace(Phase::Ending);
         rest_of(&mut self.door).await;
-        let opening = timeout(LONGEST_OPENING, rest_of(&mut self.opening)).await;
-        opening.unwrap_or_default();
+        let of_storage = async {
+            rest_of(&mut self.opening).await;
+            if let Some(tidying) = &mut self.tidying {
+                rest_of(tidying).await;
+            }
+        };
+        timeout(LONGEST_OPENING, of_storage)
+            .await
+            .unwrap_or_default();
     }
+}
+
+/// Ends what was left half done, and then says what stays closed, all together: so the first ones are said, and how many more
+/// there are.
+fn end_half_done(directory: &Directory, is_ending: &dyn Fn() -> bool, voice: &Voice, path: &Path) {
+    let mut faults = Faults::default();
+    directory.end_half_done(is_ending, &mut |failure| {
+        faults.push(of_closed(&failure, path));
+    });
+    voice.faults(&faults);
 }
 
 /// Reads the certificate, takes the storage and listens, in this order: a second service on the same storage has to say that,

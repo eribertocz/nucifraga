@@ -163,7 +163,7 @@ fn sto_4_10_a_backup_is_made_checked_restored_undone_and_accepted() {
         (accepted.exit, accepted.said.as_str()),
         (
             0,
-            "The restored state stays, and the one before was deleted.\n"
+            "The restored state stays, and there is no way back to the one before.\n"
         )
     );
     assert!(!folder.path("data/replaced").exists());
@@ -614,12 +614,26 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
         left.said
     );
     let file = Path::new("a.toml");
-    let cut = said((refused_apart(file, place, RestoreFailure::Cut), Vec::new()));
-    let start = "NUC_STO_UNAVAILABLE The disk of /copy refused something, and the restore was left half done there.";
+    let half_done = || RestoreFailure::Cut(Some(blobs.clone()));
+    let cut = said((refused_apart(file, place, half_done()), Vec::new()));
+    let start = "NUC_STO_UNAVAILABLE The disk of /copy refused blobs/mission, and the restore was left half done there.";
     assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
-    let cut = said((refused(file, storage, RestoreFailure::Cut), Vec::new()));
-    let start = "NUC_STO_UNAVAILABLE The disk of /data refused something, and the restore was left half done.";
+    let cut = said((refused(file, storage, half_done()), Vec::new()));
+    let start = "NUC_STO_UNAVAILABLE The disk of /data refused blobs/mission, and the restore was left half done.";
     assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
+    // The folder itself, as it was written; and one inside is cut like any other value (TXT-1.5).
+    let cut = said((
+        refused(file, storage, RestoreFailure::Cut(None)),
+        Vec::new(),
+    ));
+    let start =
+        "NUC_STO_UNAVAILABLE The disk of /data refused /data, and the restore was left half done.";
+    assert!(cut.said.starts_with(start), "{}", cut.said);
+    let long = nucifraga_ports::StoredPath::ours(&format!("blobs/{}", "a".repeat(200)));
+    let long = RestoreFailure::Cut(Some(long.unwrap()));
+    let cut = said((refused(file, storage, long), Vec::new()));
+    let shown = format!("refused blobs/{}…{}, and", "a".repeat(54), "a".repeat(39));
+    assert!(cut.said.contains(&shown), "{}", cut.said);
     let restoring = RestoreFailure::Storage(OpenFailure::Restoring);
     let restoring = said((refused(file, storage, restoring), Vec::new()));
     let start = "NUC_STO_UNAVAILABLE The folder restoring cannot be read or written.";

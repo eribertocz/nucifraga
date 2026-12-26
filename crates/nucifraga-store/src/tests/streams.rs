@@ -5,7 +5,7 @@ use nucifraga_ports::{Known, StoreFailure};
 use super::invented::stream;
 use crate::layout::path;
 use crate::reading::Unread;
-use crate::streams::{Pending, REMEMBERED, Streams};
+use crate::streams::{REMEMBERED, Streams};
 
 #[test]
 fn eng_1_6_it_remembers_only_so_many_streams_and_never_forgets_a_damaged_one() {
@@ -13,7 +13,7 @@ fn eng_1_6_it_remembers_only_so_many_streams_and_never_forgets_a_damaged_one() {
     let damaged = StoreFailure::Damaged(path("streams/mission/bad"));
     let told = streams.unread(&stream("bad"), Unread::Wrong(damaged.clone()));
     assert_eq!(told, damaged);
-    streams.leave_pending(&stream("refused"), Pending::Reading(Known::Nothing));
+    streams.leave_pending(&stream("refused")).reading = Some(Known::Nothing);
     for number in 0..REMEMBERED {
         let stream = stream(&format!("m{number}"));
         streams.remember(&stream, None);

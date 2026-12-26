@@ -1,9 +1,10 @@
 //! What each order of `restore` admits and what it leaves (STO-4.10, STO-4.11).
 
+use std::path::Path;
 use std::path::PathBuf;
 
 use nucifraga_contracts::{Hash, UtcInstant};
-use nucifraga_ports::{Owner, Store, StoreFailure};
+use nucifraga_ports::{Owner, Store, StoreFailure, StoredPath};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{KEY, key, names_on, paths_on};
@@ -796,6 +797,7 @@ fn sto_4_10_a_restore_that_fails_before_it_is_complete_leaves_nothing_of_it() {
 fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_goes_on_is_told() {
     let whole = gone_on();
     let [mut unfinished, mut half_done] = [0, 0];
+    let mut told_before_any_move = Vec::new();
     for calls in 0.. {
         let place = whole.again();
         let [before, good] = ["storage", "backup"].map(|folder| place.state(folder));
@@ -812,7 +814,12 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
             break;
         }
         place.disk.put(Fault::None);
-        let is_told = restored == Err(RestoreFailure::Cut);
+        let is_told = matches!(restored, Err(RestoreFailure::Cut(_)));
+        if let Err(RestoreFailure::Cut(Some(inside))) = &restored
+            && place.state("storage") == before
+        {
+            told_before_any_move.push(inside.as_str().to_owned());
+        }
         let is_complete = place.has("storage/restoring/complete");
         let started = place.again();
         drop(started.open_at(NEXT_YEAR));
@@ -838,6 +845,12 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
         unfinished > 10 && half_done > 0,
         "{unfinished}, {half_done}"
     );
+    // It said that it was complete, and that could not be taken back.
+    let of_complete = "restoring/complete".to_owned();
+    assert!(
+        told_before_any_move.contains(&of_complete),
+        "{told_before_any_move:?}"
+    );
 }
 
 /// What it does not give is never taken for something else.
@@ -862,6 +875,44 @@ fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
             break;
         }
     }
+}
+
+/// If not even whether it goes on can be looked at, it is told as if it did: nobody may believe that there is what there was.
+#[test]
+fn sto_4_11_with_a_disk_that_no_longer_answers_a_restore_is_told_as_half_done() {
+    let whole = gone_on();
+    let mut told = 0;
+    for calls in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::Cut(calls));
+        let restored = place.restore(Kept::Prevents);
+        let has_failed = place.disk.failed();
+        place.disk.put(Fault::None);
+        if matches!(restored, Err(RestoreFailure::Cut(_))) {
+            told += 1;
+        } else if restored.is_err() {
+            // Nothing had been moved yet.
+            assert!(
+                place.state("storage") == whole.state("storage"),
+                "{calls} calls"
+            );
+        }
+        if !has_failed {
+            break;
+        }
+    }
+    assert!(told > 5, "{told}");
+}
+
+/// What is told is the path that the disk refused, inside the folder, or the entry of the first level that holds it.
+fn is_what_was_refused(folder: &Path, refused: &Path, told: Option<&StoredPath>, when: &str) {
+    let refused = refused.strip_prefix(folder).unwrap();
+    let is_right = match told {
+        // The folder itself.
+        None => refused == Path::new(""),
+        Some(told) => refused.starts_with(told.as_str()),
+    };
+    assert!(is_right, "{when}: {}", refused.display());
 }
 
 /// Whatever fails while `complete` is there, the next start ends it, and with some orders that deletes the state of now.
@@ -903,9 +954,14 @@ fn sto_4_11_what_fails_with_a_restore_half_done_is_told_as_such() {
                     .iter()
                     .any(|name| place.has(&format!("{folder}/{name}")));
                 let when = format!("order {number}, {calls} calls: {done:?}");
-                assert!(!is_cut || done == Err(RestoreFailure::Cut), "{when}");
-                if done == Err(RestoreFailure::Cut) {
+                assert!(
+                    !is_cut || matches!(done, Err(RestoreFailure::Cut(_))),
+                    "{when}"
+                );
+                if let Err(RestoreFailure::Cut(inside)) = &done {
                     told += 1;
+                    let refused = place.disk.refused().unwrap();
+                    is_what_was_refused(&place.at(folder), &refused, inside.as_ref(), &when);
                     assert!(
                         place.has(&format!("{folder}/restoring")) || is_cut,
                         "{when}"
@@ -1021,16 +1077,22 @@ fn sto_4_10_no_entry_of_the_first_level_is_lost_whatever_its_name() {
 #[test]
 fn sto_4_11_it_does_not_start_while_complete_may_come_back() {
     let place = gone_on();
-    place.write("storage/restoring/format", "half");
+    place.write("storage/restoring/half", "half");
     let open = || open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
     place.disk.put(Fault::Denied("storage/restoring"));
     assert_eq!(open().map(drop).err(), Some(OpenFailure::Restoring));
-    place.disk.put(Fault::Denied("restoring/format"));
-    let told = StoreFailure::Refused(path("restoring"));
-    assert_eq!(open().map(|opened| opened.closed), Ok(vec![told]));
+    // It has another name before it is deleted.
+    place.disk.put(Fault::Denied("half"));
+    let told = open().unwrap().closed;
+    assert!(
+        matches!(&told[..], [StoreFailure::Refused(path)] if path.as_str().starts_with(".tmp-")),
+        "{told:?}"
+    );
     place.disk.put(Fault::None);
     drop(place.open_at(NEXT_YEAR));
-    assert!(!place.has("storage/restoring"));
+    let state = place.state("storage");
+    let is_left = |path: &String| path.contains(".tmp-") || path.starts_with("restoring");
+    assert!(!state.keys().any(is_left));
 }
 
 type Order = fn(&Place) -> Result<(), RestoreFailure>;
