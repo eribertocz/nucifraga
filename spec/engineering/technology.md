@@ -54,6 +54,7 @@ Only for tests: proptest 1.12.0, jsonschema 0.66.0, loom 0.7.3.
 - **TEC-3.3.** **Local model.** Nucifraga does not include or start one. The administrator points it at a server of the company.
 - **TEC-3.4.** **Storage:** a directory (STO-1). An S3-compatible store only for the outside copy (FMT-4.5) and, after 1.0, for the storage (ARC-3.2).
 - **TEC-3.5.** **Search in memory and map:** exact words and synonyms of the model, with the index in memory. Vectors only when an exam shows that they find what this does not.
+- **TEC-3.6.** **Tools of the release.** Only these, besides what the machines of the CI already have, and none is inside the program: `musl-tools` (its library, musl, MIT, is linked in the program of Linux); the action `actions/attest-build-provenance` (MIT), which signs with the identity of the workflow; `skopeo` (Apache-2.0), which sends the image; and the published `ornis-delivery`, which checks C6. The action is fixed by its commit, and `ornis-delivery` by the SHA-256 of its file.
 
 ## TEC-4 Dependencies
 
