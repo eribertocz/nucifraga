@@ -63,10 +63,7 @@ impl Directory {
     ///
     /// It cannot.
     pub fn try_writing(&self) -> Result<(), CannotWrite> {
-        if self.lock.is_lost(&self.files) {
-            self.was_lost.store(true, Ordering::Relaxed);
-        }
-        if self.was_lost.load(Ordering::Relaxed) {
+        if self.is_lost() {
             return Err(CannotWrite::LockLost);
         }
         self.files.try_writing().map_err(|failure| {
@@ -76,6 +73,14 @@ impl Directory {
                 CannotWrite::Refused
             }
         })
+    }
+
+    /// Whether the lock is not in its place, or once was not.
+    pub(crate) fn is_lost(&self) -> bool {
+        if self.lock.is_lost(&self.files) {
+            self.was_lost.store(true, Ordering::Relaxed);
+        }
+        self.was_lost.load(Ordering::Relaxed)
     }
 
     /// The events that follow what is known, as they are stored: at least one if there are more, and none at the end of

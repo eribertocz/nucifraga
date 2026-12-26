@@ -1,7 +1,7 @@
 //! How the storage is opened (STO-1.4, STO-4.13).
 
 use std::ffi::OsString;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -189,8 +189,13 @@ impl Directory {
     /// stays closed, and what is told as `Unavailable` is of the whole storage: then it goes no further, nor when whoever
     /// called is ending.
     pub fn end_half_done(&self, is_ending: &dyn Fn() -> bool, tell: &mut dyn FnMut(StoreFailure)) {
+        // What is in the place of a storage that was moved is not ours, and whoever asks for this one is told (STO-1.9).
+        let is_ending = &|| is_ending() || self.is_lost();
         // If it is the whole disk that refuses, it is not of each thing. It gives whether there is more to look at.
         let mut goes_on = |failure| {
+            if self.is_lost() {
+                return false;
+            }
             let is_there = self.files.is_there().is_ok() && failure != StoreFailure::Unavailable;
             tell(if is_there {
                 failure
@@ -199,22 +204,7 @@ impl Directory {
             });
             is_there
         };
-        let unfinished = std::mem::take(&mut self.state().unfinished);
-        let has_unfinished = !unfinished.is_empty();
-        for name in unfinished {
-            let place = self.files.storage.join(&name);
-            let removed = remove_until(is_ending, &*self.files.disk, &place);
-            if matches!(&removed, Err(failure) if failure.kind() == ErrorKind::Interrupted) {
-                return;
-            }
-            let removed = removed.map_err(refused(&shown_name(&name)));
-            if removed.is_err_and(|failure| !goes_on(failure)) {
-                return;
-            }
-        }
-        // Some systems give back the room only then.
-        let flush = || self.files.disk.flush_folder(&self.files.storage);
-        if has_unfinished && flush().is_err_and(|failure| !goes_on(unavailable(failure))) {
+        if !self.end_in_the_first_level(is_ending, &mut goes_on) {
             return;
         }
         for what in [BLOBS, STREAMS] {
@@ -235,6 +225,33 @@ impl Directory {
                 }
             }
         }
+    }
+
+    /// Deletes what the start set aside. It gives whether there is more to look at.
+    fn end_in_the_first_level(
+        &self,
+        is_ending: &dyn Fn() -> bool,
+        goes_on: &mut dyn FnMut(StoreFailure) -> bool,
+    ) -> bool {
+        let unfinished = std::mem::take(&mut self.state().unfinished);
+        if unfinished.is_empty() {
+            return true;
+        }
+        for name in unfinished {
+            let place = self.files.storage.join(&name);
+            match remove_until(is_ending, &*self.files.disk, &place) {
+                Ok(()) => {}
+                Err(failure) if failure.kind() == ErrorKind::Interrupted => return false,
+                Err(failure) => {
+                    if !goes_on(refused(&shown_name(&name))(failure)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        // Some systems give back the room only then.
+        let flushed = self.files.disk.flush_folder(&self.files.storage);
+        flushed.map_or_else(|failure| goes_on(unavailable(failure)), |()| true)
     }
 
     /// Nobody waits for the lock while there is nothing to end.
@@ -301,7 +318,9 @@ fn set_unfinished_aside(
             }
             Err(refused)
         });
-        tell(restoring.map_err(|refused| refused.told()), closed)?;
+        // Also if it was the first level that refused: what is told is what is left there.
+        let restoring = restoring.map_err(io::Error::from);
+        tell(restoring.map_err(refused(RESTORING)), closed)?;
     }
     let mut unfinished = files.true_names(STORAGE).map_err(unavailable)?;
     unfinished.retain(|name| shown_name(name).starts_with(UNFINISHED));

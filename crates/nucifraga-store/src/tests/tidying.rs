@@ -13,6 +13,8 @@ use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
     Chance, Scratch, Stored, append, clock, open, paths, said, started, stream, tidied, written,
 };
+#[cfg(unix)]
+use crate::CannotWrite;
 use crate::layout::path;
 use crate::{Directory, Disk, OpenFailure, SystemDisk};
 
@@ -394,6 +396,35 @@ fn sto_4_13_what_has_no_room_for_another_name_is_deleted_where_it_is() {
     }
 }
 
+/// That `complete` is gone is certain by then, so whatever else is refused of what is left is only told.
+#[test]
+fn sto_4_11_what_is_refused_while_it_is_set_aside_is_told_and_the_start_goes_on() {
+    let mut told = 0;
+    for calls in 2.. {
+        let scratch = left_in_the_first_level();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
+        let opened = started(scratch.path(), disk.clone(), Chance, clock());
+        let refused = disk.refused();
+        disk.put(Fault::None);
+        // What comes after it is what the start writes.
+        let is_of_it = refused
+            .is_some_and(|path| path == scratch.path().join("restoring") || path == scratch.path());
+        if !is_of_it {
+            break;
+        }
+        told += 1;
+        let opened = opened.unwrap_or_else(|failure| panic!("{calls} calls: {failure:?}"));
+        assert_eq!(
+            opened.closed,
+            [StoreFailure::Refused(path("restoring"))],
+            "{calls}"
+        );
+        written(&opened.directory, "m1", 0, &["a"]);
+    }
+    // The name and its flush.
+    assert_eq!(told, 2);
+}
+
 /// Otherwise a cut would bring it back, and some systems would not give back its room.
 #[test]
 fn sto_4_13_what_was_deleted_in_the_first_level_is_gone_after_a_cut() {
@@ -408,4 +439,32 @@ fn sto_4_13_what_was_deleted_in_the_first_level_is_gone_after_a_cut() {
         .unwrap();
     let is_unfinished = |name: &std::ffi::OsString| name.to_string_lossy().starts_with(".tmp-");
     assert!(!names.iter().any(is_unfinished), "{names:?}");
+}
+
+/// Whoever asks whether it can be written is told so, and with another text. Windows does not let the folder go.
+#[cfg(unix)]
+#[test]
+fn sto_1_9_in_the_place_of_a_storage_that_was_moved_nothing_is_ended_nor_told() {
+    for puts_another in [false, true] {
+        let ours = left_half_done();
+        fs::create_dir(ours.path().join(".tmp-00")).unwrap();
+        let directory = ready(ours.path());
+        let elsewhere = ours.path().with_extension("moved");
+        fs::rename(ours.path(), &elsewhere).unwrap();
+        let another = left_half_done();
+        if puts_another {
+            fs::rename(another.path(), ours.path()).unwrap();
+        }
+        let before = [ours.path(), &elsewhere].map(|folder| folder.exists().then(|| paths(folder)));
+        assert_eq!(tidied(&directory), [], "{puts_another}");
+        let after = [ours.path(), &elsewhere].map(|folder| folder.exists().then(|| paths(folder)));
+        assert_eq!(after, before);
+        assert_eq!(directory.try_writing(), Err(CannotWrite::LockLost));
+        // Each one takes its own away.
+        drop(directory);
+        if puts_another {
+            fs::rename(ours.path(), another.path()).unwrap();
+        }
+        fs::rename(elsewhere, ours.path()).unwrap();
+    }
 }

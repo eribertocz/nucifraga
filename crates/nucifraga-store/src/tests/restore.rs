@@ -797,6 +797,7 @@ fn sto_4_10_a_restore_that_fails_before_it_is_complete_leaves_nothing_of_it() {
 fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_goes_on_is_told() {
     let whole = gone_on();
     let [mut unfinished, mut half_done] = [0, 0];
+    let mut told_before_any_move = Vec::new();
     for calls in 0.. {
         let place = whole.again();
         let [before, good] = ["storage", "backup"].map(|folder| place.state(folder));
@@ -814,6 +815,11 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
         }
         place.disk.put(Fault::None);
         let is_told = matches!(restored, Err(RestoreFailure::Cut(_)));
+        if let Err(RestoreFailure::Cut(Some(inside))) = &restored
+            && place.state("storage") == before
+        {
+            told_before_any_move.push(inside.as_str().to_owned());
+        }
         let is_complete = place.has("storage/restoring/complete");
         let started = place.again();
         drop(started.open_at(NEXT_YEAR));
@@ -839,6 +845,12 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
         unfinished > 10 && half_done > 0,
         "{unfinished}, {half_done}"
     );
+    // It said that it was complete, and that could not be taken back.
+    let of_complete = "restoring/complete".to_owned();
+    assert!(
+        told_before_any_move.contains(&of_complete),
+        "{told_before_any_move:?}"
+    );
 }
 
 /// What it does not give is never taken for something else.
@@ -863,6 +875,33 @@ fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
             break;
         }
     }
+}
+
+/// If not even whether it goes on can be looked at, it is told as if it did: nobody may believe that there is what there was.
+#[test]
+fn sto_4_11_with_a_disk_that_no_longer_answers_a_restore_is_told_as_half_done() {
+    let whole = gone_on();
+    let mut told = 0;
+    for calls in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::Cut(calls));
+        let restored = place.restore(Kept::Prevents);
+        let has_failed = place.disk.failed();
+        place.disk.put(Fault::None);
+        if matches!(restored, Err(RestoreFailure::Cut(_))) {
+            told += 1;
+        } else if restored.is_err() {
+            // Nothing had been moved yet.
+            assert!(
+                place.state("storage") == whole.state("storage"),
+                "{calls} calls"
+            );
+        }
+        if !has_failed {
+            break;
+        }
+    }
+    assert!(told > 5, "{told}");
 }
 
 /// What is told is the path that the disk refused, inside the folder, or the entry of the first level that holds it.
