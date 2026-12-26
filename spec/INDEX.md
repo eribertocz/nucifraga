@@ -312,7 +312,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | DEL-1.2 | One program, with the screens inside from the version that brings the first one (0.3) | [`delivery.md`](delivery.md) |
 | DEL-1.3 | The image has only the program and, as files that are not programs, LICENSE and NOTICES | [`delivery.md`](delivery.md) |
 | DEL-1.4 | What C6 asks and is easy to forget | [`delivery.md`](delivery.md) |
-| DEL-1.5 | Tags v* and the environment that publishes are protected | [`delivery.md`](delivery.md) |
+| DEL-1.5 | Tags v* and the environment that signs and publishes are protected | [`delivery.md`](delivery.md) |
 | DEL-2 | **Installing** | [`delivery.md`](delivery.md) |
 | DEL-2.1 | ornis installs, connects and starts it at its assigned name and port | [`delivery.md`](delivery.md) |
 | DEL-2.2 | nucifraga check reads only the configuration and its secrets, and passes with what… | [`delivery.md`](delivery.md) |
