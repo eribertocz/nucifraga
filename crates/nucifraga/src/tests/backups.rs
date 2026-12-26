@@ -794,9 +794,9 @@ fn sto_4_11_a_restore_that_was_ended_first_is_said_also_after_a_failure() {
     assert!(accepted.said.ends_with(note), "{}", accepted.said);
 }
 
-/// What is no longer needed and stays there is no failure, and every order says it.
+/// What is no longer needed and stays there is no failure (STO-4.11), and every order says it with its text and in its place.
 #[test]
-fn sto_4_11_what_the_disk_does_not_let_go_is_said_by_its_path() {
+fn txt_3_each_order_says_what_the_disk_does_not_let_go_and_then_what_it_ended_first() {
     use std::path::Path;
 
     use nucifraga_contracts::UtcInstant;
