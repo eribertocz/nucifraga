@@ -16,8 +16,8 @@ use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::half_done;
 use crate::keyring::Keys;
-use crate::layout::{self, BLOBS, COPYING, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
-use crate::lock::{Lock, Unlocked};
+use crate::layout::{self, BLOBS, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
+use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{Refused, at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
@@ -88,7 +88,7 @@ impl Taken {
         }
         let lock = Lock::take(&files, LOCK)?;
         if half_done::is_cut(&files)? {
-            end_restore(&files)?;
+            half_done::end_at_the_start(&files)?;
         }
         let format = begin::format(&files)?;
         Ok(Self {
@@ -299,16 +299,6 @@ impl Directory {
         let tidied = state.reserve.write(&self.files, &now, Need::Upkeep, tidy);
         tidied.map_err(|refused| refused.told())
     }
-}
-
-/// Ends a restore that was cut (STO-4.11). What is left of what it brought is for `set_unfinished_aside`.
-fn end_restore(files: &Files) -> Result<(), OpenFailure> {
-    let _alone = Lock::take(files, COPYING).map_err(|unlocked| match unlocked {
-        Unlocked::Refused(refused) => OpenFailure::RestoreCut(refused.path()),
-        held => held.into(),
-    })?;
-    half_done::end(files)?;
-    Ok(())
 }
 
 /// Makes certain that nobody takes for good what an earlier process left half done in the first level, and gives its names,

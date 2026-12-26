@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use nucifraga_contracts::Code;
 use nucifraga_ports::StoredPath;
 use nucifraga_store::{
-    Before, Moment, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Unrestored, keep,
-    restore, shown_name, undo,
+    Accepted, Before, Moment, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone,
+    Unrestored, keep, restore, shown_name, undo,
 };
 
 use crate::answer::{Answer, Fault, Faults, Note};
@@ -70,18 +70,11 @@ fn carry_out(
         }
         Order::Undo => {
             let undone = undo(storage.path.clone(), &storage.key, outside()?).map_err(refused)?;
-            let mut notes = one_by_one("restore.undone-damaged", &undone.closed);
-            notes.push(Note::new("restore.undone", Vec::new()));
-            notes.extend(not_deleted(&storage.path, undone.left));
-            notes.extend(ended_first(undone.is_resumed));
-            Ok(notes)
+            Ok(said_of_undone(&storage.path, undone))
         }
         Order::Keep => {
             let accepted = keep(storage.path.clone(), outside()?).map_err(refused)?;
-            let mut notes = vec![Note::new("restore.accepted", Vec::new())];
-            notes.extend(not_deleted(&storage.path, accepted.left));
-            notes.extend(ended_first(accepted.is_resumed));
-            Ok(notes)
+            Ok(said_of_accepted(&storage.path, accepted))
         }
     }
 }
@@ -102,34 +95,70 @@ fn bring(
         place,
     };
     let outside = outside().map_err(|fault| alone(fault.into()))?;
-    let restored = restore(&order, outside).map_err(|Unrestored { reason, is_resumed }| {
-        let faults = match (reason, &directory) {
-            (RestoreFailure::Backup(failure), _) => does_not_serve(source, failure),
-            (failure, None) => refused(configuration, &storage.path, failure),
-            (failure, Some(directory)) => refused_apart(configuration, directory, failure),
-        };
-        (faults, ended_first(is_resumed))
-    })?;
-    let Restored {
-        at,
-        damaged,
-        is_resumed,
-        before,
-        left,
-    } = restored;
-    let mut notes = one_by_one("restore.damaged", &damaged);
-    notes.push(Note::new("restore.done", vec![("date", Value::Date(at))]));
-    notes.extend(said_of(before, configuration));
-    if let Some(directory) = &directory {
-        let path = vec![("path", written(directory))];
-        notes.push(Note::new("restore.apart", path));
+    let folder = directory
+        .as_deref()
+        .map_or(In::Storage(&storage.path), In::Apart);
+    match restore(&order, outside) {
+        Ok(restored) => Ok(said_of_restored(configuration, folder, restored)),
+        Err(unrestored) => Err(not_restored(configuration, source, folder, unrestored)),
     }
-    notes.extend(not_deleted(
-        directory.as_ref().unwrap_or(&storage.path),
-        left,
-    ));
-    notes.extend(ended_first(is_resumed));
-    Ok(notes)
+}
+
+/// Where a backup is restored.
+#[derive(Clone, Copy)]
+pub(crate) enum In<'a> {
+    /// In the place of the storage.
+    Storage(&'a Path),
+    /// In another directory.
+    Apart(&'a Path),
+}
+
+/// Why a backup was not restored, and that an earlier restore was ended first if it was so.
+pub(crate) fn not_restored(
+    configuration: &Path,
+    source: &Path,
+    folder: In<'_>,
+    unrestored: Unrestored,
+) -> Refused {
+    let faults = match (unrestored.reason, folder) {
+        (RestoreFailure::Backup(failure), _) => does_not_serve(source, failure),
+        (failure, In::Storage(storage)) => refused(configuration, storage, failure),
+        (failure, In::Apart(directory)) => refused_apart(configuration, directory, failure),
+    };
+    (faults, ended_first(unrestored.is_resumed))
+}
+
+pub(crate) fn said_of_restored(
+    configuration: &Path,
+    folder: In<'_>,
+    restored: Restored,
+) -> Vec<Note> {
+    let mut notes = one_by_one("restore.damaged", &restored.damaged);
+    let date = vec![("date", Value::Date(restored.at))];
+    notes.push(Note::new("restore.done", date));
+    notes.extend(said_of(restored.before, configuration));
+    let (In::Storage(path) | In::Apart(path)) = folder;
+    if matches!(folder, In::Apart(_)) {
+        notes.push(Note::new("restore.apart", vec![("path", written(path))]));
+    }
+    notes.extend(not_deleted(path, restored.left));
+    notes.extend(ended_first(restored.is_resumed));
+    notes
+}
+
+pub(crate) fn said_of_undone(storage: &Path, undone: Undone) -> Vec<Note> {
+    let mut notes = one_by_one("restore.undone-damaged", &undone.closed);
+    notes.push(Note::new("restore.undone", Vec::new()));
+    notes.extend(not_deleted(storage, undone.left));
+    notes.extend(ended_first(undone.is_resumed));
+    notes
+}
+
+pub(crate) fn said_of_accepted(storage: &Path, accepted: Accepted) -> Vec<Note> {
+    let mut notes = vec![Note::new("restore.accepted", Vec::new())];
+    notes.extend(not_deleted(storage, accepted.left));
+    notes.extend(ended_first(accepted.is_resumed));
+    notes
 }
 
 /// What is said of the state of before.
@@ -148,7 +177,7 @@ fn alone(faults: Faults) -> Refused {
 }
 
 /// The notes on what is no longer needed and stays there.
-pub(crate) fn not_deleted(folder: &Path, left: Vec<StoredPath>) -> impl Iterator<Item = Note> {
+fn not_deleted(folder: &Path, left: Vec<StoredPath>) -> impl Iterator<Item = Note> {
     let left = left.into_iter();
     left.map(|one| Note::new("restore.left", values_inside(folder, Some(one))))
 }

@@ -49,9 +49,14 @@ impl Refused {
         is_full(&self.failure)
     }
 
-    /// Whether something else is in its place.
-    pub(crate) fn is_strange(&self) -> bool {
-        is_strange(&self.failure)
+    /// The damage, if something else is in the place of a file or of a folder of the storage: it does not pass (STO-4.13).
+    pub(crate) fn damage(&self) -> Option<StoreFailure> {
+        let is_another_thing = matches!(
+            self.failure.kind(),
+            ErrorKind::NotADirectory | ErrorKind::IsADirectory
+        );
+        let path = self.path().filter(|_| is_another_thing);
+        path.map(StoreFailure::Damaged)
     }
 
     /// Whether the file system does not have what was asked of it.

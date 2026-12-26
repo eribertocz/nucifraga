@@ -1,5 +1,6 @@
 //! What `complete` says, and what the first level of a storage has that comes in or goes out with a restore (STO-4.10).
 
+use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::io;
 
@@ -87,7 +88,24 @@ impl Complete {
 
     /// Whether every entry that comes in is one of these.
     pub(crate) fn are_all_in(&self, entries: &[Entry]) -> bool {
-        self.entries.iter().all(|name| has_entry(entries, name))
+        let names = names(entries);
+        self.entries
+            .iter()
+            .all(|name| names.contains(name.as_str()))
+    }
+
+    /// Whether each entry that comes in is waiting or in its place, and not in both.
+    pub(crate) fn are_in_one(&self, waiting: &[Entry], present: &[Entry]) -> bool {
+        let [waiting, present] = [waiting, present].map(names);
+        let mut mine = self.entries.iter().map(String::as_str);
+        mine.all(|name| waiting.contains(name) != present.contains(name))
+    }
+
+    /// Which of these come in.
+    pub(crate) fn of_these<'a>(&self, entries: &'a [Entry]) -> impl Iterator<Item = &'a Entry> {
+        let mine: BTreeSet<&str> = self.entries.iter().map(String::as_str).collect();
+        let entries = entries.iter();
+        entries.filter(move |entry| mine.contains(entry.written.as_str()))
     }
 
     /// Nothing, if it is not what `written` gives.
@@ -158,8 +176,9 @@ pub(crate) fn entries(files: &Files, folder: &str) -> io::Result<Vec<Entry>> {
     Ok(entries.filter(|entry| is_entry(&entry.written)).collect())
 }
 
-pub(crate) fn has_entry(entries: &[Entry], written: &str) -> bool {
-    entries.iter().any(|entry| entry.written == written)
+/// The names of some entries as `complete` says them. There may be many, so each one is looked for without going through all.
+fn names(entries: &[Entry]) -> BTreeSet<&str> {
+    entries.iter().map(|entry| entry.written.as_str()).collect()
 }
 
 /// What `complete` says in `restoring`. Nothing, if it is damaged or is not there.

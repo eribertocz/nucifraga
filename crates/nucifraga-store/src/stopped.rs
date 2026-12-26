@@ -66,7 +66,9 @@ impl From<StoreFailure> for Stopped {
 
 impl From<Refused> for Stopped {
     fn from(refused: Refused) -> Self {
-        if refused.is_full() {
+        if let Some(damage) = refused.damage() {
+            damage.into()
+        } else if refused.is_full() {
             Self::NoRoom(refused.path())
         } else {
             Self::Unbegun(refused.path())
@@ -77,9 +79,8 @@ impl From<Refused> for Stopped {
 impl From<Unlocked> for Stopped {
     fn from(unlocked: Unlocked) -> Self {
         match unlocked {
-            // Something else in its place is damage, and the disk says it as a refusal.
-            Unlocked::Refused(refused) if !refused.is_strange() => refused.into(),
-            unlocked => OpenFailure::from(unlocked).into(),
+            Unlocked::Refused(refused) => refused.into(),
+            Unlocked::Held => OpenFailure::Locked.into(),
         }
     }
 }

@@ -7,11 +7,12 @@ use std::io::{self, ErrorKind};
 use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::OpenFailure;
-use crate::complete::{Complete, Entry, Way, entries, has_entry, read};
+use crate::complete::{Complete, Entry, Way, entries, read};
 use crate::deletion::remove_whole;
 use crate::disk::Thing;
 use crate::files::{Files, STORAGE, found};
-use crate::layout::{COMPLETE, REPLACED, RESTORING, damaged, inside};
+use crate::layout::{COMPLETE, COPYING, REPLACED, RESTORING, damaged, inside};
+use crate::lock::{Lock, Unlocked};
 use crate::refusal::{Refused, at};
 use crate::shown_path::shown_name;
 
@@ -36,7 +37,7 @@ pub(crate) fn is_kept(files: &Files) -> Result<bool, Refused> {
 /// The disk refuses to say it, and names the folder.
 pub(crate) fn is_cut(files: &Files) -> Result<bool, OpenFailure> {
     for folder in [RESTORING, REPLACED] {
-        let has = has(files, &inside(folder, COMPLETE));
+        let has = has_complete(files, folder);
         if has.map_err(|_| OpenFailure::restoring(folder))? {
             return Ok(true);
         }
@@ -50,6 +51,16 @@ pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
         Err(failure) if failure.kind() == ErrorKind::NotADirectory => Ok(false),
         looked => Ok(looked?.is_some()),
     }
+}
+
+/// Whether `complete` is in one of the two folders. What a link leads to is not of the storage.
+///
+/// # Errors
+///
+/// The disk refuses to say it.
+pub(crate) fn has_complete(files: &Files, folder: &str) -> io::Result<bool> {
+    let there = found(files.disk.look(&files.at(folder)))?;
+    Ok(there == Some(Thing::Folder) && has(files, &inside(folder, COMPLETE))?)
 }
 
 /// A restore that ended.
@@ -68,13 +79,16 @@ pub(crate) enum Unended {
     Cut(Refused),
     /// All is in its place, and it is not certain on the disk that `complete` is gone.
     NotCertain(Complete, Refused),
-    /// `complete` is damaged, and nothing was touched.
+    /// This is damaged, and nothing was touched.
     Damaged(StoreFailure),
 }
 
 impl From<Refused> for Unended {
     fn from(refused: Refused) -> Self {
-        Self::Unbegun(refused)
+        match refused.damage() {
+            Some(damage) => Self::Damaged(damage),
+            None => Self::Unbegun(refused),
+        }
     }
 }
 
@@ -98,7 +112,7 @@ pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
     let mut is_cut = false;
     for folder in [REPLACED, RESTORING] {
         let path = inside(folder, COMPLETE);
-        is_cut = is_cut || has(files, &path).map_err(at(&path))?;
+        is_cut = is_cut || has_complete(files, folder).map_err(at(&path))?;
     }
     if !is_cut {
         return Ok(None);
@@ -110,6 +124,22 @@ pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
     })
 }
 
+/// Ends a restore that was cut (STO-4.11). What is left of what it brought is for the rest of the start.
+///
+/// # Errors
+///
+/// Somebody copies the storage, or those of `end`.
+pub(crate) fn end_at_the_start(files: &Files) -> Result<(), OpenFailure> {
+    let _alone = Lock::take(files, COPYING).map_err(|unlocked| match unlocked {
+        Unlocked::Refused(refused) if refused.damage().is_none() => {
+            OpenFailure::RestoreCut(refused.path())
+        }
+        unlocked => unlocked.into(),
+    })?;
+    end(files)?;
+    Ok(())
+}
+
 /// Does all that follows once `complete` is written.
 ///
 /// # Errors
@@ -117,7 +147,7 @@ pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
 /// Those of `Unended`.
 pub(crate) fn carry_on(files: &Files) -> Result<Ended, Unended> {
     let of_before = inside(REPLACED, COMPLETE);
-    if has(files, &of_before).map_err(at(&of_before))? {
+    if has_complete(files, REPLACED).map_err(at(&of_before))? {
         settle(files)?;
         // One that was never complete.
         discard_unfinished(files)?;
@@ -192,12 +222,10 @@ fn take_away(files: &Files, way: Way, present: &[Entry]) -> Result<(), Refused> 
 fn bring_in(files: &Files, complete: &Complete, waiting: &[Entry]) -> Result<(), Unended> {
     let present = entries(files, STORAGE).map_err(at(STORAGE));
     let present = present.map_err(Unended::Cut)?;
-    let is_in_one = |name: &String| has_entry(waiting, name) != has_entry(&present, name);
-    if !complete.entries.iter().all(is_in_one) {
+    if !complete.are_in_one(waiting, &present) {
         return Err(Unended::Damaged(damaged(&inside(RESTORING, COMPLETE))));
     }
-    let comes_in = |entry: &&Entry| complete.entries.contains(&entry.written);
-    for Entry { name, .. } in waiting.iter().filter(comes_in) {
+    for Entry { name, .. } in complete.of_these(waiting) {
         carry(files, (RESTORING, name), (STORAGE, name)).map_err(Unended::Cut)?;
     }
     settle(files).map_err(Unended::Cut)

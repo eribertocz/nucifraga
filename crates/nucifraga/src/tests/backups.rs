@@ -794,22 +794,77 @@ fn sto_4_11_a_restore_that_was_ended_first_is_said_also_after_a_failure() {
     assert!(accepted.said.ends_with(note), "{}", accepted.said);
 }
 
-/// What is no longer needed and stays there is no failure.
+/// What is no longer needed and stays there is no failure, and every order says it.
 #[test]
 fn sto_4_11_what_the_disk_does_not_let_go_is_said_by_its_path() {
-    let left =
-        [".tmp-00", "restoring"].map(|path| nucifraga_ports::StoredPath::ours(path).unwrap());
-    let notes = super::super::restore::not_deleted(std::path::Path::new("/data"), left.into());
-    let answer = crate::answer::Answer::new("restore", Default::default(), notes.collect());
+    use std::path::Path;
+
+    use nucifraga_contracts::UtcInstant;
+    use nucifraga_store::{Accepted, Before, Restored, Resumed, Undone};
+
+    use super::super::restore::{In, said_of_accepted, said_of_restored, said_of_undone};
+    use crate::answer::{Answer, Faults};
+    let (file, folder) = (Path::new("a.toml"), Path::new("/data"));
+    let is_resumed = Resumed::Restore;
+    let left = || vec![nucifraga_ports::StoredPath::ours("restoring").unwrap()];
+    let restored = || Restored {
+        at: UtcInstant::ours("2026-12-23T10:00:00.000Z").unwrap(),
+        damaged: Vec::new(),
+        is_resumed,
+        before: Before::Nothing,
+        left: left(),
+    };
+    let undone = Undone {
+        closed: Vec::new(),
+        is_resumed,
+        left: left(),
+    };
+    let accepted = Accepted {
+        is_resumed,
+        left: left(),
+    };
     let catalog = crate::texts::Catalog::of(Language::English).unwrap();
-    let said = answer.sentences(&catalog).unwrap();
-    let said: Vec<&str> = said
-        .lines()
-        .map(|line| line.split_once(',').unwrap().0)
-        .collect();
-    let expected = [".tmp-00", "restoring"]
-        .map(|path| format!("The disk of /data did not let {path} be deleted"));
-    assert_eq!((answer.exit(), said.as_slice() == expected), (0, true));
+    for notes in [
+        said_of_restored(file, In::Storage(folder), restored()),
+        said_of_restored(file, In::Apart(folder), restored()),
+        said_of_undone(folder, undone),
+        said_of_accepted(folder, accepted),
+    ] {
+        let answer = Answer::new("restore", Faults::default(), notes);
+        assert_eq!(answer.exit(), 0);
+        let said = answer.sentences(&catalog).unwrap();
+        let mut last = said.lines().rev();
+        let resumed = "A restore that had been cut was finished first.";
+        assert_eq!(last.next(), Some(resumed));
+        let start = "The disk of /data did not let restoring be deleted";
+        assert!(last.next().unwrap().starts_with(start), "{said}");
+    }
+}
+
+/// The same of a backup that is not restored, after an earlier restore was ended.
+#[test]
+fn sto_4_11_a_backup_that_is_not_restored_says_that_another_one_was_ended_first() {
+    let folder = kept();
+    assert_eq!(order(&folder, &["backup", "@copy"]).exit, 0);
+    assert_eq!(order(&folder, &["restore", "@copy"]).exit, 0);
+    // As the cut of a restore of another backup leaves it, with all still to come in.
+    let names = ["format", "installation", "keys", "streams"];
+    fs::create_dir(folder.path("data/restoring")).unwrap();
+    for name in names {
+        let to = folder.path(&format!("data/restoring/{name}"));
+        fs::rename(folder.path(&format!("data/{name}")), to).unwrap();
+    }
+    let complete = format!("again\n{}\n{}\n", "a".repeat(64), names.join("\n"));
+    folder.write("data/restoring/complete", &complete);
+    let refused = order(&folder, &["restore", "@copy"]);
+    assert_eq!(refused.exit, 4);
+    assert!(
+        refused.said.starts_with("NUC_STO_LOCKED"),
+        "{}",
+        refused.said
+    );
+    let note = "A restore that had been cut was finished first.\n";
+    assert!(refused.said.ends_with(note), "{}", refused.said);
 }
 
 /// What a backup leaves out is said, and it is no failure.

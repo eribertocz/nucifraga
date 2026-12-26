@@ -12,7 +12,7 @@ use crate::complete::{self, Complete, Way};
 use crate::copy::Copy;
 use crate::deletion::remove_unfinished;
 use crate::files::{Files, STORAGE, found};
-use crate::half_done::{self, Ended, Unended, discard_unfinished, has, is_kept};
+use crate::half_done::{self, Ended, Unended, discard_unfinished, has_complete, is_kept};
 use crate::kept_room::kept_room;
 use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
@@ -228,7 +228,7 @@ fn admits_apart(files: &Files) -> Result<(), Stopped> {
         return Ok(());
     };
     let path = inside(RESTORING, COMPLETE);
-    let admits = if has(&files, &path).map_err(at(&path))? {
+    let admits = if has_complete(&files, RESTORING).map_err(at(&path))? {
         let complete = complete::read(&files).map_err(at(&path))?;
         complete.is_some_and(|complete| complete.way == Way::Apart)
     } else {

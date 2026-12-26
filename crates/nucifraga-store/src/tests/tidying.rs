@@ -425,6 +425,8 @@ fn sto_4_13_what_is_no_folder_in_the_place_of_a_restore_is_never_opened() {
         for make in [pipe as fn(&Path, &Path), link, file] {
             let [scratch, other] = [Scratch::new(), Scratch::new()];
             fs::write(other.path().join("a"), "of somebody").unwrap();
+            // Not even what says that a restore is complete is believed there.
+            fs::write(other.path().join("complete"), "of somebody").unwrap();
             if !is_new {
                 drop(open(scratch.path()).unwrap());
             }
@@ -441,6 +443,30 @@ fn sto_4_13_what_is_no_folder_in_the_place_of_a_restore_is_never_opened() {
             assert!(!is_there(&scratch, "restoring") && is_there(&other, "a"));
         }
     }
+}
+
+/// What the disk refuses once while a storage begins is tried again, when what was unfinished has gone.
+#[test]
+fn sto_4_13_a_beginning_tries_again_what_was_refused_in_one_file() {
+    let name = "keys/_/names";
+    let mut tried_again = 0;
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        for folder in [".tmp-00", "keys/_"] {
+            fs::create_dir_all(scratch.path().join(folder)).unwrap();
+        }
+        fs::write(scratch.path().join(name), "of a beginning that was cut").unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
+        let opened = started(scratch.path(), disk.clone(), Chance, clock());
+        let Some(refused) = disk.refused() else {
+            break;
+        };
+        if refused == scratch.path().join(name) {
+            assert!(opened.is_ok(), "{calls} calls");
+            tried_again += 1;
+        }
+    }
+    assert!(tried_again > 0);
 }
 
 /// Some disks need room for a new name.
