@@ -4,20 +4,25 @@ use std::io;
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, Builder};
 
-/// How many are asked for at the same time.
-pub(crate) const AT_ONCE: usize = 8;
+/// How many are asked for at the same time (STO-4.1). In the trial of #69, 8 made a copy faster on macOS, almost twice on
+/// Intel, and more than 8 gained little. On a fast disk of Windows they made it take five times longer: there it goes one by
+/// one.
+pub(crate) const fn flushes_at_once() -> usize {
+    if cfg!(windows) { 1 } else { 8 }
+}
 
-/// Does the same with each thing, in any order, and answers when all that began have ended. Whoever calls does it too, so that
-/// without more threads it is only slower. After one that fails no other begins.
+/// Does the same with each thing, in any order and with so many at once, and answers when all that began have ended. Whoever
+/// calls does it too, so that without more threads it is only slower. After one that fails no other begins.
 ///
 /// # Errors
 ///
 /// That of one of them. The others may have been done or not.
 pub(crate) fn at_once<T: Send>(
+    count: usize,
     things: Vec<T>,
     act: impl Fn(T) -> io::Result<()> + Sync,
 ) -> io::Result<()> {
-    let others = AT_ONCE.min(things.len()).saturating_sub(1);
+    let others = count.min(things.len()).saturating_sub(1);
     let things = Mutex::new(things.into_iter());
     let left = || things.lock().unwrap_or_else(PoisonError::into_inner);
     let next = || left().next();

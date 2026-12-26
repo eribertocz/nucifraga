@@ -17,11 +17,14 @@ use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{KEY, key, paths_on};
 use super::owned::{SAID, TODAY, open_as, written};
 use super::state::{NEXT_YEAR, Place, outside, state_on};
-use crate::at_once::{AT_ONCE, at_once};
+use crate::at_once::{at_once, flushes_at_once};
 use crate::copy::IN_A_ROUND;
 use crate::{
     Created, Damage, Disk, Kept, Place as Into, RestoreFailure, RestoreOrder, Thing, restore,
 };
+
+/// For what is tried apart from a copy, on every system.
+const AT_ONCE: usize = 8;
 
 /// With them a copy is good.
 const LAST: [&str; 3] = ["backup.sha256", "backup.json", "complete"];
@@ -212,7 +215,7 @@ fn sto_4_1_each_thing_is_done_once_and_no_more_at_once_than_the_threads() {
             now.fetch_sub(1, Ordering::SeqCst);
             Ok(())
         };
-        at_once((0..count).collect(), act).unwrap();
+        at_once(AT_ONCE, (0..count).collect(), act).unwrap();
         let mut done = done.into_inner().unwrap();
         done.sort_unstable();
         assert_eq!(done, (0..count).collect::<Vec<_>>());
@@ -234,7 +237,7 @@ fn sto_4_1_several_are_done_at_once() {
         }
         Err(ErrorKind::TimedOut.into())
     };
-    assert!(at_once(vec![0, 1], act).is_ok());
+    assert!(at_once(AT_ONCE, vec![0, 1], act).is_ok());
 }
 
 #[test]
@@ -252,7 +255,7 @@ fn sto_4_1_one_that_fails_is_told_once_the_others_have_ended() {
             }
             Ok(())
         };
-        let failed = at_once((0..40).collect(), act).unwrap_err();
+        let failed = at_once(AT_ONCE, (0..40).collect(), act).unwrap_err();
         assert_eq!(failed.kind(), ErrorKind::StorageFull);
         assert_eq!(in_course.into_inner(), 0);
     }
@@ -270,25 +273,26 @@ fn eng_1_4_a_mistake_in_one_of_them_does_not_pass_for_a_flush() {
         }
         panic!("a mistake of the test, on purpose")
     };
-    assert!(at_once((0..AT_ONCE * 2).collect(), act).is_err());
+    assert!(at_once(AT_ONCE, (0..AT_ONCE * 2).collect(), act).is_err());
 }
 
 #[test]
 fn sto_4_1_no_last_name_is_given_before_everything_is_flushed() {
     let whole = many();
+    let least = flushes_at_once().min(2);
     for order in 0..3 {
         let place = whole.again();
         let disk = Watched::new(&place.disk, order);
         let made = place.back_up_on(disk.clone(), KEY, "backup", Damage::Stops);
         assert!(made.is_ok());
-        assert!((2..=AT_ONCE).contains(&disk.most()));
+        assert!((least..=flushes_at_once()).contains(&disk.most()));
         drop(place.verify("backup").unwrap());
         // Nothing depends on what nobody flushed.
         let place = place.with(place.disk.after_a_cut(Left::Nothing));
         drop(place.verify("backup").unwrap());
         let disk = Watched::new(&place.disk, order);
         restore_on(&place, disk.clone()).unwrap();
-        assert!((2..=AT_ONCE).contains(&disk.most()));
+        assert!((least..=flushes_at_once()).contains(&disk.most()));
         assert!(place.state("storage") == place.state("backup"));
     }
 }

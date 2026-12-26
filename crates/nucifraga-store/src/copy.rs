@@ -6,7 +6,7 @@ use std::mem;
 
 use nucifraga_contracts::{Hash, Whole};
 
-use crate::at_once::at_once;
+use crate::at_once::{at_once, flushes_at_once};
 use crate::disk::Created;
 use crate::files::{Files, STORAGE, found};
 
@@ -77,7 +77,9 @@ impl Copy {
 
     fn flush_waiting(&mut self) -> io::Result<()> {
         let waiting = mem::take(&mut self.waiting);
-        at_once(waiting, |file| self.files.disk.flush(file))
+        at_once(flushes_at_once(), waiting, |file| {
+            self.files.disk.flush(file)
+        })
     }
 
     fn make(&mut self, folder: &str) -> io::Result<()> {
@@ -141,7 +143,7 @@ impl Copy {
     pub(crate) fn flush(&mut self) -> io::Result<()> {
         self.flush_waiting()?;
         let folders = self.folders.iter().collect();
-        at_once(folders, |folder: &String| {
+        at_once(flushes_at_once(), folders, |folder: &String| {
             self.files.disk.flush_folder(&self.files.at(folder))
         })?;
         self.files.disk.flush_folder(&self.files.at(STORAGE))
