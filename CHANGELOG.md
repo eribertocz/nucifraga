@@ -4,8 +4,17 @@ Written for whoever uses Nucifraga. Versions follow [semantic versioning](https:
 
 ## Unreleased
 
-It starts, answers whether it is ready and stops in order, and what it keeps is backed up and restored. It does nothing else
-yet.
+It is installed, checked, backed up, restored and withdrawn. It starts, answers whether it is ready and stops in order. It does
+nothing else yet: nobody signs in, and it connects to nothing outside.
+
+Reviewed by its own project; without an independent outside review.
+
+- It is published for Linux and macOS on both processors, for Windows, and as an image with only the program. It needs nothing
+  else installed. Each file has its signature, and each archive its list of components.
+- `ornis` can install it, back it up and upgrade it with what its release sheet says (C6 1.1).
+- [The guide](docs/README.md), in English and in Spanish, says how to install it, back it up, restore it, upgrade it and take it
+  away, and what to do when something fails.
+- The service files for systemd and launchd ask for the open files that its 500 connections need.
 
 - `nucifraga serve --config <file>` starts the service. It takes its storage, which it makes the first time, and answers
   `/healthz` and `/readyz` over TLS 1.3 or 1.2, or without encryption only on the computer itself. A renewed certificate is

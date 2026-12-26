@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Nucifraga as a service of launchd. The guide says where each file goes: docs/en/install.md. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>nucifraga</string>
+  <key>UserName</key>
+  <string>_nucifraga</string>
+  <key>GroupName</key>
+  <string>_nucifraga</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/nucifraga</string>
+    <string>serve</string>
+    <string>--config</string>
+    <string>/usr/local/etc/nucifraga/nucifraga.toml</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- If it fails it starts again; if it is stopped, it does not. -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <!-- It stops in 30 seconds at most. -->
+  <key>ExitTimeOut</key>
+  <integer>35</integer>
+  <!-- macOS lets a process open only 256 files. With them it attends fewer connections, and says so when it starts. -->
+  <key>SoftResourceLimits</key>
+  <dict>
+    <key>NumberOfFiles</key>
+    <integer>4096</integer>
+  </dict>
+  <key>HardResourceLimits</key>
+  <dict>
+    <key>NumberOfFiles</key>
+    <integer>4096</integer>
+  </dict>
+  <!-- 077: what it writes is only of its user. -->
+  <key>Umask</key>
+  <integer>63</integer>
+  <key>StandardOutPath</key>
+  <string>/usr/local/var/log/nucifraga/nucifraga.log</string>
+  <key>StandardErrorPath</key>
+  <string>/usr/local/var/log/nucifraga/nucifraga.log</string>
+</dict>
+</plist>

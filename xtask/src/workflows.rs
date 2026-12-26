@@ -3,12 +3,15 @@
 mod robot;
 mod runners;
 mod safety;
+mod tools;
 mod yaml;
 
 use crate::finding::Finding;
 use crate::repository::Page;
 
 pub(crate) use robot::check_robot;
+#[cfg(test)]
+use safety::names_secrets;
 use yaml::Node;
 
 const FOLDER: &str = ".github/workflows/";
@@ -30,6 +33,7 @@ pub(crate) fn check_workflows(pages: &[Page]) -> Vec<Finding> {
                 };
                 findings.extend(safety::check(&workflow));
                 findings.extend(runners::check(&workflow));
+                findings.extend(tools::check(&workflow));
             }
             Err(reason) => findings.push(Finding::new("CIN-1.2", &page.path, reason)),
         }

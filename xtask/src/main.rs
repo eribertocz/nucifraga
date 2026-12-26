@@ -13,6 +13,7 @@ mod measures;
 mod pages;
 mod problem;
 mod process;
+mod release;
 mod repository;
 mod source;
 mod suite;

@@ -6,9 +6,20 @@ use crate::finding::Finding;
 
 const RULE: &str = "CIN-1.2";
 
-/// The only permission to write that a job has: opening the issue of a library that leaves us alone (TEC-4.5).
-const MAY_WRITE: [(&str, &str, &str); 1] =
-    [(".github/workflows/weekly.yml", "libraries", "issues")];
+const RELEASE: &str = ".github/workflows/release.yml";
+
+/// The only permissions to write: opening the issue of a library that leaves us alone (TEC-4.5), signing a version with the
+/// identity of its workflow (CIN-1.3), and publishing it with its image (CIN-2).
+const MAY_WRITE: [(&str, &str, &str); 5] = [
+    (".github/workflows/weekly.yml", "libraries", "issues"),
+    (RELEASE, "sign", "id-token"),
+    (RELEASE, "sign", "attestations"),
+    (RELEASE, "publish", "contents"),
+    (RELEASE, "publish", "packages"),
+];
+
+/// The whole condition of a job of the release that writes: a rehearsal neither signs nor publishes (CIN-2.1).
+const ONLY_FOR_A_TAG: &str = "github.ref_type == 'tag'";
 
 /// The events that a workflow may have. Others are caused by anybody, or give secrets to a change from outside.
 const EVENTS: [&str; 3] = ["pull_request", "push", "schedule"];
@@ -45,6 +56,7 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
     }
     for (name, job) in workflow.jobs() {
         findings.extend(permissions(workflow, name, job.get("permissions")));
+        findings.extend(only_for_a_tag(workflow, name, job));
         findings.extend(repetition(workflow, name, job));
         findings.extend(action(workflow, name, job));
         findings.extend(images(workflow, name, job));
@@ -101,6 +113,17 @@ fn permissions(workflow: &Workflow<'_>, job: &str, asked: Option<&Node>) -> Vec<
     findings
 }
 
+fn only_for_a_tag(workflow: &Workflow<'_>, name: &str, job: &Node) -> Option<Finding> {
+    let permissions = job.get("permissions").map_or(&[][..], Node::entries);
+    let writes = permissions
+        .iter()
+        .any(|(_, level)| level.text() == Some("write"));
+    let condition = job.get("if").and_then(Node::text);
+    let reason = format!("it writes, so it runs only `if: {ONLY_FOR_A_TAG}`");
+    (workflow.path == RELEASE && writes && condition != Some(ONLY_FOR_A_TAG))
+        .then(|| workflow.finding("CIN-2.1", name, reason))
+}
+
 /// An action is fixed by the hash of its commit, and the one that brings the code leaves no key behind.
 fn action(workflow: &Workflow<'_>, job: &str, step: &Node) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -133,7 +156,7 @@ fn action(workflow: &Workflow<'_>, job: &str, step: &Node) -> Vec<Finding> {
 }
 
 /// `${{ secrets.KEY }}` in any of its forms, and `secrets: inherit`.
-fn names_secrets(content: &Node) -> bool {
+pub(super) fn names_secrets(content: &Node) -> bool {
     let texts = content.texts();
     texts.iter().any(|(key, text)| {
         *key == "secrets" || expressions(text).any(|one| one.contains("secrets"))
