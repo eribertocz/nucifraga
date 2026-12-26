@@ -65,7 +65,9 @@ fn sto_4_2_the_index_has_the_bytes_of_the_canonical_document() {
 #[test]
 fn sto_4_2_the_limit_of_the_index_is_that_of_its_contract() {
     let index = by_tree(&written(1).unwrap()).unwrap();
-    assert_eq!(index::most(&index.files), 100_000_000);
+    let counts = [1, 2, 100_000_000, 100_000_001];
+    let admitted = counts.map(|count| index::admits(&index.files, count));
+    assert_eq!(admitted, [false, true, true, false]);
 }
 
 #[test]

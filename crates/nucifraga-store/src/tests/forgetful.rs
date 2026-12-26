@@ -145,6 +145,13 @@ impl ForgetfulDisk {
         state.places = Some(state.places_used().saturating_add(places));
     }
 
+    /// How many files and folders more there is room for, if it has a limit.
+    pub(super) fn places_left(&self) -> Option<usize> {
+        let state = self.state();
+        let places = state.places?;
+        Some(places.saturating_sub(state.places_used()))
+    }
+
     /// From now on, this is what it says when it is full.
     pub(super) fn say_when_full(&self, full: ErrorKind) {
         self.state().full = full;

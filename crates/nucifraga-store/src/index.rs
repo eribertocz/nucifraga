@@ -45,7 +45,7 @@ impl Contents<'_> {
         let first: Vec<BackupFile> = files.by_ref().take(OF_FRAME).collect::<Option<_>>()?;
         let of_first = joined(&first);
         let frame = self.frame(first)?;
-        if self.written.len() > most(&frame.files) {
+        if !admits(&frame.files, self.written.len()) {
             return None;
         }
         let frame = frame.to_json().canonical();
@@ -102,9 +102,12 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Backup> {
     Some(Backup { files, ..index })
 }
 
-/// How many items the contract admits in a list.
-pub(crate) fn most<T, const LEAST: usize, const MOST: usize>(_: &List<T, LEAST, MOST>) -> usize {
-    MOST
+/// Whether the contract admits so many items in a list of this kind.
+pub(crate) fn admits<T, const LEAST: usize, const MOST: usize>(
+    _: &List<T, LEAST, MOST>,
+    count: usize,
+) -> bool {
+    (LEAST..=MOST).contains(&count)
 }
 
 fn start_of_files(bytes: &[u8]) -> Option<usize> {

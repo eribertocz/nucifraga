@@ -318,6 +318,31 @@ fn sto_4_13_a_start_without_room_deletes_first_what_was_unfinished() {
     }
 }
 
+/// Files and not folders, whose own places would be enough. Some systems give back the room only once the folder is flushed.
+#[test]
+fn sto_4_13_the_room_of_what_is_deleted_in_the_first_level_is_given_back() {
+    for places in [0, 1] {
+        let scratch = Scratch::new();
+        drop(open(scratch.path()).unwrap());
+        fs::remove_dir_all(scratch.path().join("reserve")).unwrap();
+        for number in 0..30 {
+            fs::write(scratch.path().join(format!(".tmp-{number}")), "half").unwrap();
+        }
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Unreadable(".tmp-7"));
+        disk.leave_places(places);
+        let opened = started(scratch.path(), disk.clone(), Chance, clock()).unwrap();
+        // What does not go is told, by the start or after it.
+        let told = [opened.closed, tidied(&opened.directory)].concat();
+        assert_eq!(told, [StoreFailure::Refused(path(".tmp-7"))], "{places}");
+        // The reserve takes seven of the 29, once there are.
+        assert!(
+            disk.places_left() >= Some(20),
+            "{places}: {:?}",
+            disk.places_left()
+        );
+    }
+}
+
 /// The first try may have written everything, and only its confirmation was refused: it is ours, and not of somebody else.
 #[test]
 fn sto_4_13_a_beginning_that_fails_once_is_never_taken_for_damage() {
