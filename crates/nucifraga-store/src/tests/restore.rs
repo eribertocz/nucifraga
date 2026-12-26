@@ -1073,6 +1073,21 @@ fn sto_4_10_no_entry_of_the_first_level_is_lost_whatever_its_name() {
     }
 }
 
+/// Only Nucifraga writes `complete`, so it is read whole: otherwise what there was would never come back.
+#[test]
+fn sto_4_11_complete_is_read_whatever_its_length() {
+    let place = gone_on();
+    for letter in ["a", "b", "c", "d", "e"] {
+        place.write(&format!("storage/{}", letter.repeat(250_000)), letter);
+    }
+    let before = place.state("storage");
+    assert!(place.restore(Kept::Prevents).is_ok());
+    assert_eq!(place.undo(), Ok(undone(vec![])));
+    assert!(
+        place.state("storage") == before && place.has(&format!("storage/{}", "e".repeat(250_000)))
+    );
+}
+
 /// A `complete` that came back would delete what is written after the start. The rest that is left harms nobody.
 #[test]
 fn sto_4_11_it_does_not_start_while_complete_may_come_back() {
@@ -1080,7 +1095,10 @@ fn sto_4_11_it_does_not_start_while_complete_may_come_back() {
     place.write("storage/restoring/half", "half");
     let open = || open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
     place.disk.put(Fault::Denied("storage/restoring"));
-    assert_eq!(open().map(drop).err(), Some(OpenFailure::Restoring));
+    assert_eq!(
+        open().map(drop).err(),
+        Some(OpenFailure::Restoring(path("restoring")))
+    );
     // It has another name before it is deleted.
     place.disk.put(Fault::Denied("half"));
     let told = open().unwrap().closed;

@@ -23,6 +23,9 @@ const REPLACED: &str = "replaced";
 /// The longest path of a configuration, as a shell takes it, that is said in an order: two of them go in one text.
 const LONGEST_FILE: usize = 102;
 
+/// In its place, if it does not fit.
+const NOT_SAID: &str = "…";
+
 /// Does an order of `restore` with the storage of a configuration, and gives the language of the configuration.
 pub fn restored(configuration: &Path, order: &Order) -> (Answer, Option<Language>) {
     let examined = examine(configuration);
@@ -182,16 +185,15 @@ pub(crate) fn what_is_kept(configuration: &Path, size: Option<u64>) -> Vec<(&'st
     values
 }
 
-/// The two orders that end it, ready to be copied (TXT-1.2). The path of the configuration is left out if a report would not
-/// admit the text with it (TXT-1.5).
+/// The two orders that end it, ready to be copied (TXT-1.2). If the path of the configuration cannot be said as it is, or a
+/// report would not admit the text with it (TXT-1.5), none is given: the order fails, and never works on another configuration.
 fn ways_out(configuration: &Path) -> [(&'static str, Value); 2] {
-    let file = quoted(&shortened(&shown_name(configuration.as_os_str())));
-    let with_file = match file.chars().count() {
-        ..=LONGEST_FILE => format!(" {CONFIGURATION} {file}"),
-        _ => String::new(),
-    };
+    let as_it_is = configuration.to_str();
+    let file = as_it_is.filter(|file| shortened(file) == *file).map(quoted);
+    let file = file.filter(|file| file.chars().count() <= LONGEST_FILE);
+    let file = file.unwrap_or_else(|| NOT_SAID.to_owned());
     [("undo", UNDO), ("keep", KEEP)].map(|(name, option)| {
-        let order = format!("nucifraga {RESTORE} {option}{with_file}");
+        let order = format!("nucifraga {RESTORE} {option} {CONFIGURATION} {file}");
         (name, Value::Whole(order))
     })
 }

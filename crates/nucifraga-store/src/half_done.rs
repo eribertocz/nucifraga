@@ -9,6 +9,7 @@ use nucifraga_ports::StoreFailure;
 use crate::OpenFailure;
 use crate::complete::{Complete, Entry, Way, entries, has_entry, read};
 use crate::deletion::remove_whole;
+use crate::disk::Thing;
 use crate::files::{Files, STORAGE, found};
 use crate::layout::{COMPLETE, REPLACED, RESTORING, damaged, inside};
 use crate::refusal::{Refused, at};
@@ -169,17 +170,17 @@ pub(crate) fn discard_unfinished(files: &Files) -> Result<(), Refused> {
 }
 
 /// Whether there is something that a restore was bringing. If there is, that `complete` is gone is on disk before anything
-/// else goes: what is left would be taken for the whole.
+/// else goes: what is left would be taken for the whole. What is no folder is not opened, because it may never answer.
 ///
 /// # Errors
 ///
 /// The disk refuses it, and a cut of the power may bring `complete` back.
 pub(crate) fn settle_unfinished(files: &Files) -> io::Result<bool> {
-    let is_there = has(files, RESTORING)?;
-    if is_there {
+    let there = found(files.disk.look(&files.at(RESTORING)))?;
+    if there == Some(Thing::Folder) {
         files.disk.flush_folder(&files.at(RESTORING))?;
     }
-    Ok(is_there)
+    Ok(there.is_some())
 }
 
 /// Says in `replaced` that it comes back. From then on, `end` brings it.

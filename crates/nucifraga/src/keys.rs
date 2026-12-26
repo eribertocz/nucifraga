@@ -15,6 +15,7 @@ use crate::configuration::{Places, Storage, examine, installation_key};
 use crate::inside::apart;
 use crate::storage::{damaged, not_expected, not_open, of_key, unavailable};
 use crate::texts::{Language, Value};
+use crate::verify::first_ones;
 
 /// Makes both files in a folder.
 pub fn new(folder: &Path) -> Answer {
@@ -85,11 +86,7 @@ fn change_storage(
     changed.map_err(|failure| match failure {
         ChangeFailure::Storage(failure) => not_open(&storage.path, failure).into(),
         ChangeFailure::Damaged(paths) => {
-            let mut faults = Faults::default();
-            for path in &paths {
-                faults.push(damaged("key", path));
-            }
-            faults
+            first_ones(&paths, "more-key", |path| damaged("key", path))
         }
         ChangeFailure::AnotherChange => of_key("another-change").into(),
         ChangeFailure::File => not_a_key(),

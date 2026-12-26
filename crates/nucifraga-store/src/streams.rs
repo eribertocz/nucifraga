@@ -82,6 +82,13 @@ impl Streams {
         self.pending.remove(stream);
     }
 
+    /// Its events are being deleted, so nobody reads them again.
+    pub(crate) fn no_longer_reading(&mut self, stream: &StreamName) {
+        if let Some(pending) = self.pending.get_mut(stream) {
+            pending.reading = None;
+        }
+    }
+
     pub(crate) fn has_blobs_on_disk(&self, stream: &StreamName) -> bool {
         self.with_blobs.contains(stream)
     }

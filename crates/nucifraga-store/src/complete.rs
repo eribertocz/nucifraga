@@ -10,9 +10,6 @@ use crate::layout::{COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, R
 use crate::refusal::is_strange;
 use crate::shown_path::encode;
 
-/// More than what `complete` has: a folder has few entries in its first level.
-const BYTES_OF_COMPLETE: usize = 1 << 20;
-
 /// What a restore leaves in its place.
 const NEVER_MOVED: [&str; 7] = [
     LOCK,
@@ -149,7 +146,8 @@ pub(crate) fn has_entry(entries: &[Entry], written: &str) -> bool {
 ///
 /// The disk refuses it.
 pub(crate) fn read(files: &Files) -> io::Result<Option<Complete>> {
-    let read = match files.read(RESTORING, COMPLETE, BYTES_OF_COMPLETE) {
+    // Only Nucifraga writes it, so it is read whatever its length (STO-4.11).
+    let read = match files.read(RESTORING, COMPLETE, usize::MAX) {
         Err(failure) if is_strange(&failure) => None,
         read => read?,
     };

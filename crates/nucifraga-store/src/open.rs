@@ -311,7 +311,7 @@ fn set_unfinished_aside(
     let replaced = remove(files, REPLACED, |name| name.starts_with(UNFINISHED));
     tell(replaced.map_err(|refused| refused.told()), closed)?;
     // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
-    if half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)? {
+    if half_done::settle_unfinished(files).map_err(|_| OpenFailure::restoring(RESTORING))? {
         let unfinished = files.unfinished_name().map_err(unavailable)?;
         let restoring = half_done::set_aside(files, RESTORING, &unfinished);
         let restoring = restoring.or_else(|refused| {

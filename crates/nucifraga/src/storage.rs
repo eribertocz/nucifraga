@@ -53,7 +53,7 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
             Fault::new(Code::StoLocked, "restore", STORAGE_PATH, Vec::new())
         }
         OpenFailure::KeyHalfChanged => of_key("half-changed"),
-        OpenFailure::Restoring => unavailable("access", Path::new("restoring")),
+        OpenFailure::Restoring(folder) => unavailable("access", Path::new(folder.as_str())),
         OpenFailure::KindOfDisk => unavailable("kind-of-disk", storage),
         OpenFailure::Unavailable => unavailable("access", storage),
     }

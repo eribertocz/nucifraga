@@ -14,7 +14,7 @@ use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, second_of};
 use crate::layout::{
     self, CHANGING, COPYING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES,
-    OF_THE_SYSTEM, RESERVE, Series, damaged,
+    OF_THE_SYSTEM, RESERVE, RESTORING, Series, damaged,
 };
 use crate::refusal::{is_strange, refused};
 use crate::summed::{content, summed};
@@ -221,12 +221,18 @@ pub(crate) fn begin(
 ) -> Result<(), OpenFailure> {
     let names = files.names(STORAGE)?;
     let is_known = |name: &String| {
-        name.starts_with(UNFINISHED) || BEFORE_THE_BEGINNING.contains(&name.as_str())
+        name.starts_with(UNFINISHED)
+            || name == RESTORING
+            || BEFORE_THE_BEGINNING.contains(&name.as_str())
     };
     let owners = files.names(KEYS)?;
     let has_owners = owners.iter().any(|owner| owner != "_");
     if has_owners || !names.iter().all(is_known) {
         return Err(damaged(FORMAT).into());
+    }
+    if names.iter().any(|name| name == RESTORING) {
+        // It would have another name by now if the disk had let it.
+        return Err(OpenFailure::restoring(RESTORING));
     }
     found(files.disk.remove(&files.at(INSTALLATION)))?;
     let mut random = [0; 16];

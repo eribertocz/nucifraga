@@ -535,6 +535,31 @@ fn sto_4_2_a_backup_tells_the_first_990_too_and_how_many_are_left() {
     assert_eq!(report.exit_code.get(), 5);
 }
 
+/// The same of the keys that prevent a change.
+#[test]
+fn sto_4_2_a_change_of_key_tells_the_first_990_too_and_how_many_are_left() {
+    let folder = kept();
+    folder.write("new.key", &"3c".repeat(32));
+    for number in 1..=1_001 {
+        folder.write(&format!("data/keys/ana/c{number:04}"), "half");
+    }
+    let words = [
+        "change",
+        "@new.key",
+        "--config",
+        "@nucifraga.toml",
+        "--json",
+    ];
+    let ended = run(&folder, &[&["keys"], &words[..]].concat());
+    let report = Report::read(ended.said.as_bytes()).unwrap();
+    let findings = report.findings.items();
+    assert_eq!(findings.len(), 991);
+    assert_eq!(findings[989].about.as_str(), "keys/ana/c0990");
+    let last = findings[990].message.as_str();
+    assert!(last.starts_with("There are 11 more like these."), "{last}");
+    assert_eq!((report.exit_code.get(), ended.exit), (5, 5));
+}
+
 /// The orders that are offered are taken by a shell as they were meant, and fit in a report.
 #[cfg(unix)]
 #[test]
@@ -558,6 +583,21 @@ fn txt_1_2_the_orders_that_are_offered_are_ready_to_be_copied() {
             .unwrap();
         let said = String::from_utf8(said.stdout).unwrap();
         assert_eq!(said, format!("restore\n--undo\n--config\n{name}\n"));
+    }
+    // What cannot be copied whole does not look as if it could.
+    let not_text = std::os::unix::ffi::OsStringExt::from_vec(b"/etc/a\xffb.toml".to_vec());
+    let not_text: OsString = not_text;
+    for name in [
+        format!("/{}", "a".repeat(100)).into(),
+        "'".repeat(30).into(),
+        "/etc/a\nb.toml".into(),
+        not_text,
+    ] {
+        let values = what_is_kept(std::path::Path::new(&name), None);
+        for (key, option) in [("undo", "--undo"), ("keep", "--keep")] {
+            let order = Value::Whole(format!("nucifraga restore {option} --config …"));
+            assert!(values.contains(&(key, order)), "{values:?}");
+        }
     }
     let long = format!("/{}", "a b/".repeat(200));
     let values = what_is_kept(std::path::Path::new(&long), Some(u64::MAX));
@@ -634,7 +674,9 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
     let cut = said((refused(file, storage, long), Vec::new()));
     let shown = format!("refused blobs/{}…{}, and", "a".repeat(54), "a".repeat(39));
     assert!(cut.said.contains(&shown), "{}", cut.said);
-    let restoring = RestoreFailure::Storage(OpenFailure::Restoring);
+    let restoring = RestoreFailure::Storage(OpenFailure::Restoring(
+        nucifraga_ports::StoredPath::ours("restoring").unwrap(),
+    ));
     let restoring = said((refused(file, storage, restoring), Vec::new()));
     let start = "NUC_STO_UNAVAILABLE The folder restoring cannot be read or written.";
     assert!(restoring.said.starts_with(start), "{}", restoring.said);
