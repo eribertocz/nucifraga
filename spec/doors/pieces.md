@@ -11,17 +11,17 @@ State the screens of Nucifraga, where they live and how they behave.
 - **PCE-1.1.** **Side panel**, beside any dashboard: ask about what is being looked at.
 - **PCE-1.2.** **Section "Nucifraga"**, a whole screen, with the six places of PCE-2.
 - **PCE-1.3.** **Commands** in the palette: ask, investigate this, see what awaits me, stop everything.
-- **PCE-1.4.** They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own, except the logo (PCE-7.3). In its own frame and on the pages of the own address, those of PCE-1.6.
+- **PCE-1.4.** They use Ceyx's design tokens, themes, densities and icons, and bring no look of their own, except the logo (PCE-7.3). Only in its own frame and on the pages of the own address do they have the colours of Nucifraga (PCE-1.6).
 - **PCE-1.5.** They follow the limits of the host: at most 300 kB compressed, first draw in 1 second on the reference machine, and ready in 5. The target is 150 kB [Target].
-- **PCE-1.6.** **The same look, also without Ceyx.** The frame gives the values, always with the names of `ceyx.design_tokens`:
+- **PCE-1.6.** **The frame gives the look.** Its values always have the names of `ceyx.design_tokens`, so the same piece serves in every frame:
 
 | Frame | Values |
 |---|---|
 | Ceyx | Those that it sends for that person: theme, density, palette and brand of the company |
 | Mergus without Ceyx | Those that Mergus sends, whose colours of state and palettes are those of Ceyx |
-| Its own frame, and the pages of the own address in every case | The document that Ceyx publishes, copied unchanged with its version and its hash, with its palette `ceyx`, its typefaces and its four themes. The person chooses theme, density and language there; at first, those of their system |
+| Its own frame, and the pages of the own address in every case | The colours of PCE-8. The rest, which PCE-8 does not have (typefaces, sizes, densities, movement and the palettes of the charts), from the document that Ceyx publishes, copied unchanged with its version and its hash. The person chooses theme, density and language there; at first, those of their system |
 
-  Nucifraga defines no colour, typeface or size of its own, except those of its logo (PCE-7.2). The CI fails if a piece or a page has one written by hand, if the copy differs from its hash, or if a name that is used is not in it. The copy is renewed when the supported version of Ceyx goes up, and Nucifraga does not need Ceyx to be installed for it.
+  Nucifraga defines no typeface or size of its own, and no colour but those of PCE-8 and of the files of its logo. The CI fails if a piece or a page has one written by hand, if a colour of PCE-8 reaches a piece inside a host, if the copy differs from its hash, or if a name that is used is not in it. The copy is renewed when the supported version of Ceyx goes up, and Nucifraga does not need Ceyx to be installed for it.
 
 ## PCE-2 The six places
 
@@ -79,22 +79,88 @@ State the screens of Nucifraga, where they live and how they behave.
 
 ## PCE-7 The logo
 
-An N of a single stroke, whose tip holds a seed: what the nutcracker looks for, finds and keeps. Its files are in
-[`logo/`](logo/). The letters of the name are its own, drawn with the same curves, so no typeface travels with them.
+- **The bubble:** a person asks in simple words.
+- **The core, the only part with colour:** the truth that was proved.
+- **The room between them:** the AI proposes and the kernel, without AI, proves; they never mix.
+- **The bird:** the nutcracker breaks the shell to reach the seed. It also looks like an attentive eye.
+- **Plum:** thought and judgement. It is not the plumage of the bird, which is brown or grey.
+
+Its files are in [`logo/`](logo/), as the maintainer gave them on 2026-12-26. The letters of the name are outlines (Space
+Grotesk 600), so no typeface travels with them.
+
+| Part | On a light ground | On a dark ground |
+|---|---|---|
+| Bubble and name | `#201822` | `#F6F2F6` |
+| Core | `#B830B8` | `#E983E7` |
+| Ground of the icon | `#4D134D` | `#4D134D` |
 
 | Where | File |
 |---|---|
-| The page of the project, documents | `logo.svg`, or `logo-line.svg` in one line |
-| The head of the own pages, from 40 pixels wide | `mark.svg` |
-| Less than 40 pixels wide | `mark-small.svg`, with a thicker N and the seed without lines |
-| Beside a conversation, and as an installed application | `icon.svg` |
-| The tab of the browser, and any icon of less than 32 pixels | `icon-tiny.svg`, drawn as the small one |
-| One ink: a menu, print, high contrast | `mark-ink-small.svg`; from 80 pixels wide, `mark-ink.svg` |
+| The page of the project, documents | `nucifraga-logo.svg`, or `nucifraga-logo-line.svg` in one line |
+| The head of the own pages, from 40 pixels | `nucifraga-mark.svg` |
+| Less than 40 pixels | `nucifraga-mark-small.svg`, drawn on a grid of 16 |
+| Beside a conversation, and as an application | `nucifraga-icon.svg`; `nucifraga-icon-square.svg` where the system cuts the corners |
+| The tab of the browser | `nucifraga-favicon.svg`, which changes by itself between light and dark |
+| The installed web application | `nucifraga-icon-512.png`, `nucifraga-icon-192.png`; on Android, `nucifraga-icon-maskable-512.png`; on iPhone and iPad, `nucifraga-apple-touch-icon.png` |
+| The picture of the project in other sites | `nucifraga-avatar-1024.png` |
+| One ink: a menu, print, high contrast | `nucifraga-mark-ink.svg`; less than 40 pixels, `nucifraga-mark-ink-small.svg` |
+| Where there is nothing to show yet | `nucifraga-mark-moving.svg` |
 
-- **PCE-7.1.** **One logo.** It is used from those files as they are: nobody redraws it, turns it or gives it other colours. On a dark ground, the file of the same name with `-dark` is used. The icons bring their own ground and the files of one ink take the colour of the text, so both serve on any ground.
-- **PCE-7.2.** Its colours are the only ones that Nucifraga brings: they live in those files and nowhere else, and the check of PCE-1.6 leaves out those files and nothing more. No button, state or chart takes a colour from the logo.
-- **PCE-7.3.** **Inside a host**, the menu shows it in one ink, with the colour that the host gives to its icons. The side panel shows `icon.svg` in its own colours, to say who answers. If the company has put its own brand in the host, the panel uses one ink too.
-- **PCE-7.4.** The name is always beside it as text or, where it does not fit, is its accessible name: "Nucifraga". Beside the name, a screen reader does not read it twice. In forced colours, one ink is used.
+- **PCE-7.1.** **One logo.** It is used from those files as they are: nobody redraws it, turns it, or gives it a gradient, a shadow, an outline or other colours. On a dark ground, the file of the same name with `-dark` is used. On a ground of colour or a photograph, the icon or one ink. Around it stays free at least the diameter of its core. In the icon the drawing is two units off the centre, so that it looks centred: nobody corrects it.
+- **PCE-7.2.** **The colour of the logo and that of the pages are of one family, with different uses.** Plum is for the logo, buttons, links and focus, and only in the frame of PCE-8. It never says a state, and no chart takes it. The tone of the core is not used for small text on a light ground: `action` is.
+- **PCE-7.3.** **Inside a host**, the menu shows it in one ink, with the colour that the host gives to its icons. The side panel shows `nucifraga-icon.svg` in its own colours, to say who answers. If the company has put its own brand in the host, the panel uses one ink too.
+- **PCE-7.4.** The name is always beside it as text or, where it does not fit, is its accessible name: "Nucifraga". Beside the name, a screen reader does not read it twice. In high contrast and forced colours, one ink is used. The files of one ink take the colour of the text only when they are inside the page, not in an `<img>`.
+- **PCE-7.5.** **It moves only where there is nothing to show yet**, never beside an answer nor as an ornament. In 3.6 seconds the bubble appears, the core looks to both sides without colour, returns to the centre and takes the plum. For whoever asked for less movement it is still: inside the page, the file does it by itself; in an `<img>`, the page chooses `nucifraga-mark.svg` with `prefers-reduced-motion`.
+
+## PCE-8 The colours of the own pages
+
+- **PCE-8.1.** **Its own frame and the pages of the own address have these colours, and nowhere else.** They follow the theme and the contrast of the system, or what the person chose:
+
+| Name | Light | Dark | Light, high contrast | Dark, high contrast | Use |
+|---|---|---|---|---|---|
+| `surface-dimmed`, `surface-sunken` | `#FBF9FC` | `#120C13` | `#FFFFFF` | `#000000` | The ground of the page |
+| `surface`, `surface-raised-1`, `surface-raised-2` | `#FFFFFF` | `#201822` | `#FFFFFF` | `#000000` | Panels |
+| `text` | `#201822` | `#F6F2F6` | `#120C13` | `#FFFFFF` | Text |
+| `text-dimmed`, `text-muted` | `#645967` | `#AAA1AD` | `#3E3440` | `#CFC8D1` | Second text |
+| `border`, `grid-line` | `#E6E1E8` | `#3E3440` | `#201822` | `#E6E1E8` | Lines that only divide |
+| `border-control` | `#877C89` | `#877C89` | `#201822` | `#E6E1E8` | Edge of a field |
+| `action` | `#9A289A` | `#E983E7` | `#782078` | `#F2ABEF` | Links and buttons |
+| `action-hover` | `#782078` | `#F2ABEF` | `#571A56` | `#F7CAF4` | A button under the pointer |
+| `text-on-action` | `#FFFFFF` | `#361136` | `#FFFFFF` | `#000000` | Text of a button |
+| `focus` | `#9A289A` | `#E983E7` | `#782078` | `#F2ABEF` | Focus of the keyboard |
+| `selection` | `#FDF3FC` | `#361136` | `#FAE3F8` | `#361136` | Soft ground of what is chosen |
+| `positive` | `#15803D` | `#4ADE80` | `#0B5A2A` | `#86EFAC` | Right |
+| `warning` | `#B45309` | `#FBBF24` | `#7A3605` | `#FDE68A` | Warning |
+| `negative` | `#C62828` | `#F87171` | `#8E1616` | `#FCA5A5` | Error |
+| `information` | `#0369A1` | `#38BDF8` | `#02476E` | `#7DD3FC` | Information |
+| `logo-bubble` | `#201822` | `#F6F2F6` | `#120C13` | `#FFFFFF` | The bubble of the logo and its name |
+| `logo-core` | `#B830B8` | `#E983E7` | `#120C13` | `#FFFFFF` | The core of the logo |
+
+- **PCE-8.2.** **The two scales** from which another tone is taken when one is missing, never from another hue:
+  - Plum: 50 `#FDF3FC` 100 `#FAE3F8` 200 `#F7CAF4` 300 `#F2ABEF` 400 `#E983E7` 500 `#D455D3` 600 `#B830B8` 700 `#9A289A` 800 `#782078` 900 `#571A56` 950 `#361136`.
+  - Grey: 0 `#FBF9FC` 100 `#F6F2F6` 200 `#E6E1E8` 300 `#CFC8D1` 400 `#AAA1AD` 500 `#877C89` 600 `#645967` 700 `#3E3440` 800 `#2C232E` 900 `#201822` 950 `#120C13`.
+
+  `action-hover`, `information`, `logo-bubble` and `logo-core` are not names of Ceyx: only the own frame uses them, and no piece asks for them. A piece that asks for a name of Ceyx of a colour that is not in the table gets the one that this rule gives, written in the table first.
+- **PCE-8.3.** **Contrast.** Each pair that is drawn together has at least 4.5 in text and 3 in what is not text; in high contrast, text and actions have 7. A check computes it (WCAG 2.2). A state always has its icon and its word too. In the normal themes:
+
+  | Pair | Light | Dark | At least |
+  |---|---|---|---|
+  | Core / ground | 4.83 | 8.15 | 3 |
+  | Core / panel | 5.06 | 7.30 | 3 |
+  | Bubble / ground of the icon | 12.50 | 12.50 | 4.5 |
+  | Core / ground of the icon | 5.85 | 5.85 | 3 |
+  | Text / ground | 16.51 | 17.42 | 4.5 |
+  | Second text / panel | 6.63 | 6.92 | 4.5 |
+  | Link / ground | 6.38 | 8.15 | 4.5 |
+  | Link / panel | 6.68 | 7.30 | 4.5 |
+  | Text of a button / button | 6.68 | 6.87 | 4.5 |
+  | Text of a button / button under the pointer | 9.22 | 9.18 | 4.5 |
+  | Link / selection | 6.17 | 6.87 | 4.5 |
+  | Edge of a field / panel | 3.98 | 4.34 | 3 |
+  | Right / panel | 5.02 | 9.92 | 4.5 |
+  | Warning / panel | 5.02 | 10.35 | 4.5 |
+  | Error / panel | 5.62 | 6.25 | 4.5 |
+  | Information / panel | 5.93 | 8.07 | 4.5 |
 
 ## Codes
 
@@ -111,7 +177,10 @@ An N of a single stroke, whose tip holds a seed: what the nutcracker looks for, 
 | 5 | Somebody else opens the address of the proposal | Nothing shown | PCE-4.4 |
 | 6 | A mission begun in Ceyx is opened on a phone | Same event, same answer | PCE-6.9 |
 | 7 | A frame without REQ-4.7 | The address and the code as text; the approval can be completed | PCE-4.5 |
-| 8 | The own address without Ceyx installed, in the four themes | The colours and typefaces of Ceyx, and no value written by hand | PCE-1.6 |
-| 9 | The own address, light and dark, and with forced colours | `mark.svg`, `mark-dark.svg` and one ink; the name is read once | PCE-7.1, PCE-7.4 |
-| 10 | A button with the amber of the seed | The CI fails | PCE-7.2 |
+| 8 | The own address without Ceyx installed, in the four themes | The colours of PCE-8, the typefaces and sizes of Ceyx, and no value written by hand | PCE-1.6, PCE-8.1 |
+| 9 | The own address, light and dark, and with forced colours | `nucifraga-mark.svg`, `nucifraga-mark-dark.svg` and one ink; the name is read once | PCE-7.1, PCE-7.4 |
+| 10 | A state or a chart with plum; a piece inside Ceyx with plum in a button | The CI fails | PCE-7.2, PCE-1.6 |
 | 11 | Ceyx with its brand, and with that of a company | In the menu, the colour of its icons in both; in the panel, its own colours and one ink | PCE-7.3 |
+| 12 | One byte changed in a file of the logo | The CI fails | PCE-7.1 |
+| 13 | The first screen before there is an answer, and the same with less movement asked | The logo moves; still | PCE-7.5 |
+| 14 | Each pair of the table of PCE-8.1 that is drawn together, in the four columns | 4.5, 3 or 7, as it corresponds | PCE-8.3 |
