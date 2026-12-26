@@ -143,10 +143,10 @@ jobs:
         env:
           TMP: ${{ runner.temp }}
       # Here because each system promises for its own file system, and the machines of macOS are few (STO-1.4). The bench is
-      # in no other check: it mounts disks. Windows takes the longest, and does it at the same time in `power`.
-      - if: matrix.system != 'windows-2025'
+      # in no other check: it mounts disks. Windows and macOS Intel take the longest, and do it at the same time in `power`.
+      - if: matrix.system != 'windows-2025' && matrix.system != 'macos-15-intel'
         run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
-      - if: matrix.system != 'windows-2025'
+      - if: matrix.system != 'windows-2025' && matrix.system != 'macos-15-intel'
         run: cargo bench --locked --package nucifraga-store --bench power
       # A backup of this platform for the others, with its key apart, and the program of the tests that made it, which this
       # platform uses again. All that it keeps is invented (DLV-10.3 of `ornis`).
@@ -164,13 +164,18 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # What `platforms` leaves out in Windows, beside it (CIN-1.6).
+  # What `platforms` leaves out in Windows and macOS Intel, beside it (CIN-1.6). From nothing, macOS Intel does not fit in its
+  # time with both. It costs one more of its machines, which are few, in each change that builds.
   power:
     needs: linux
-    runs-on: windows-2025
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15-intel, windows-2025]
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -181,7 +186,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: power-windows-2025-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: power-${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
       - run: cargo bench --locked --package nucifraga-store --bench power
 
