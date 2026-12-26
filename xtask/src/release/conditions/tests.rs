@@ -74,7 +74,10 @@ fn cin_2_1_the_tag_is_the_version_of_the_program() {
     // Nor has that tag a release.
     let found = told(&found);
     assert_eq!(found.len(), 2, "{found:?}");
-    assert!(found[0].contains("its tag is `v0.1.0` (CIN-2.1)"), "{found:?}");
+    assert!(
+        found[0].contains("its tag is `v0.1.0` (CIN-2.1)"),
+        "{found:?}"
+    );
 }
 
 #[test]
