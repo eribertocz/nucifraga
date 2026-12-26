@@ -9,6 +9,7 @@ mod begin;
 mod change;
 mod cipher;
 mod closed;
+mod complete;
 mod conversion;
 mod copy;
 mod deletion;

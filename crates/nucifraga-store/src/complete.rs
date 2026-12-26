@@ -1,0 +1,157 @@
+//! What `complete` says, and what the first level of a storage has that comes in or goes out with a restore (STO-4.10).
+
+use std::ffi::{OsStr, OsString};
+use std::io;
+
+use nucifraga_contracts::{Hash, Word};
+
+use crate::files::{Files, UNFINISHED};
+use crate::layout::{COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING, SOCKET};
+use crate::refusal::is_strange;
+use crate::shown_path::encode;
+
+/// More than what `complete` has: a folder has few entries in its first level.
+const BYTES_OF_COMPLETE: usize = 1 << 20;
+
+/// What a restore leaves in its place.
+const NEVER_MOVED: [&str; 7] = [
+    LOCK,
+    COPYING,
+    RESERVE,
+    SOCKET,
+    OF_THE_SYSTEM,
+    RESTORING,
+    REPLACED,
+];
+
+/// Which restore it is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Way {
+    /// What there was is kept.
+    First,
+    /// What there was is deleted, because what there was before it is still kept.
+    Again,
+    /// In another directory, where there was nothing.
+    Apart,
+    /// What was kept comes back, and what there was is deleted.
+    Undo,
+}
+
+impl Word for Way {
+    const ALL: &'static [Self] = &[Self::First, Self::Again, Self::Apart, Self::Undo];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::First => "first",
+            Self::Again => "again",
+            Self::Apart => "to",
+            Self::Undo => "undo",
+        }
+    }
+}
+
+/// What `complete` says: all that comes in is there.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Complete {
+    pub(crate) way: Way,
+    /// The hash of the index of the backup. Without one, it is what was kept that comes back.
+    pub(crate) backup: Option<Hash>,
+    /// The entries of the first level that come in.
+    pub(crate) entries: Vec<String>,
+}
+
+/// In the place of the hash.
+const NO_BACKUP: &str = "-";
+
+impl Complete {
+    pub(crate) fn written(&self) -> String {
+        let backup = self.backup.as_ref().map_or(NO_BACKUP, Hash::as_str);
+        let lines = [self.way.word(), backup].into_iter();
+        let lines = lines.chain(self.entries.iter().map(String::as_str));
+        lines.map(|line| format!("{line}\n")).collect()
+    }
+
+    /// Nothing, if it is not what `written` gives.
+    fn of(content: &[u8]) -> Option<Self> {
+        let content = std::str::from_utf8(content).ok()?.strip_suffix('\n')?;
+        let mut lines = content.split('\n');
+        let word = lines.next()?;
+        let way = *Way::ALL.iter().find(|way| way.word() == word)?;
+        let backup = match lines.next()? {
+            NO_BACKUP => None,
+            hash => Some(Hash::as_it_came(hash.to_owned()).ok()?),
+        };
+        let entries: Vec<String> = lines.map(str::to_owned).collect();
+        let are_entries = entries.iter().all(|name| is_entry(name));
+        let is_of_its_way = backup.is_none() == (way == Way::Undo);
+        (are_entries && is_of_its_way && !entries.is_empty()).then_some(Self {
+            way,
+            backup,
+            entries,
+        })
+    }
+}
+
+/// Something of the first level, which may have any name.
+pub(crate) struct Entry {
+    pub(crate) name: OsString,
+    /// As `complete` says it. No two names are written the same.
+    pub(crate) written: String,
+}
+
+/// A name with each control character, each byte that is not text and `%` as `%0A`.
+fn encoded(name: &OsStr) -> String {
+    let mut written = String::new();
+    for chunk in name.as_encoded_bytes().utf8_chunks() {
+        for one in chunk.valid().chars() {
+            if one.is_control() || one == '%' {
+                let mut bytes = [0; 4];
+                encode(one.encode_utf8(&mut bytes).as_bytes(), &mut written);
+            } else {
+                written.push(one);
+            }
+        }
+        encode(chunk.invalid(), &mut written);
+    }
+    written
+}
+
+/// Whether something of the first level is part of its state. What this says that is not is never touched.
+fn is_entry(written: &str) -> bool {
+    !(NEVER_MOVED.contains(&written)
+        || written == COMPLETE
+        || written.is_empty()
+        || written.starts_with(UNFINISHED)
+        || written.contains(|one: char| one == '/' || one.is_control()))
+}
+
+/// What there is in the first level, without what is of no state.
+///
+/// # Errors
+///
+/// The disk refuses it.
+pub(crate) fn entries(files: &Files, folder: &str) -> io::Result<Vec<Entry>> {
+    let names = files.true_names(folder)?.into_iter();
+    let entries = names.map(|name| Entry {
+        written: encoded(&name),
+        name,
+    });
+    Ok(entries.filter(|entry| is_entry(&entry.written)).collect())
+}
+
+pub(crate) fn has_entry(entries: &[Entry], written: &str) -> bool {
+    entries.iter().any(|entry| entry.written == written)
+}
+
+/// What `complete` says in `restoring`. Nothing, if it is damaged or is not there.
+///
+/// # Errors
+///
+/// The disk refuses it.
+pub(crate) fn read(files: &Files) -> io::Result<Option<Complete>> {
+    let read = match files.read(RESTORING, COMPLETE, BYTES_OF_COMPLETE) {
+        Err(failure) if is_strange(&failure) => None,
+        read => read?,
+    };
+    Ok(read.and_then(|content| Complete::of(&content)))
+}

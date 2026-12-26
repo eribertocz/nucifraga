@@ -8,10 +8,11 @@ use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::change::is_ours;
 use crate::cipher::InstallationKey;
+use crate::complete::{self, Complete, Way};
 use crate::copy::Copy;
 use crate::deletion::remove_unfinished;
 use crate::files::{Files, STORAGE, found};
-use crate::half_done::{self, Complete, Unended, Way, discard, discard_unfinished, has, is_kept};
+use crate::half_done::{self, Unended, discard, discard_unfinished, has, is_kept};
 use crate::kept_room::kept_room;
 use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
@@ -180,7 +181,7 @@ fn admits_apart(files: &Files) -> Result<(), RestoreFailure> {
         return Ok(());
     };
     let admits = if has(&files, &format!("{RESTORING}/{COMPLETE}"))? {
-        half_done::read(&files)?.is_some_and(|complete| complete.way == Way::Apart)
+        complete::read(&files)?.is_some_and(|complete| complete.way == Way::Apart)
     } else {
         let known = [LOCK, COPYING, RESTORING, OF_THE_SYSTEM];
         names.iter().all(|name| known.iter().any(|one| name == one))
@@ -191,7 +192,7 @@ fn admits_apart(files: &Files) -> Result<(), RestoreFailure> {
 /// Which restore it is, once none is half done.
 fn way(files: &Files, place: &Place) -> Result<Way, RestoreFailure> {
     match place {
-        Place::Apart(_) if half_done::entries(files, STORAGE)?.is_empty() => Ok(Way::Apart),
+        Place::Apart(_) if complete::entries(files, STORAGE)?.is_empty() => Ok(Way::Apart),
         Place::Apart(_) => Err(RestoreFailure::NotEmpty),
         Place::Storage { kept, .. } => match (is_kept(files)?, kept) {
             (false, _) => Ok(Way::First),
