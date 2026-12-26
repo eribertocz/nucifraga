@@ -79,16 +79,16 @@ State the screens of Nucifraga, where they live and how they behave.
 
 ## PCE-7 The logo
 
-A nutcracker in flight with a seed in its beak: it goes, finds and brings. Its files are in [`logo/`](logo/). The letters are
-drawn as shapes, from Montserrat (OFL-1.1), so no typeface travels with them.
+An N of a single stroke, whose tip holds a seed: what the nutcracker looks for, finds and keeps. Its files are in
+[`logo/`](logo/). The letters of the name are its own, drawn with the same curves, so no typeface travels with them.
 
 | Where | File |
 |---|---|
 | The page of the project, documents | `logo.svg`, or `logo-line.svg` in one line |
 | The head of the own pages, from 40 pixels wide | `mark.svg` |
-| Less than 40 pixels wide | `mark-small.svg`, without the fine detail |
+| Less than 40 pixels wide | `mark-small.svg`, with a thicker N and the seed without lines |
 | Beside a conversation, and as an installed application | `icon.svg` |
-| The tab of the browser, and any icon of less than 32 pixels | `icon-tiny.svg`: only the head and the seed |
+| The tab of the browser, and any icon of less than 32 pixels | `icon-tiny.svg`, drawn as the small one |
 | One ink: a menu, print, high contrast | `mark-ink-small.svg`; from 80 pixels wide, `mark-ink.svg` |
 
 - **PCE-7.1.** **One logo.** It is used from those files as they are: nobody redraws it, turns it or gives it other colours. On a dark ground, the file of the same name with `-dark` is used. The icons bring their own ground and the files of one ink take the colour of the text, so both serve on any ground.
