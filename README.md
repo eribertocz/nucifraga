@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="spec/doors/logo/logo-dark.svg">
-  <img src="spec/doors/logo/logo.svg" alt="A nutcracker in flight with a seed in its beak" width="300">
+  <img src="spec/doors/logo/logo.svg" alt="An N whose tip holds a seed" width="300">
 </picture>
 
 # Nucifraga
