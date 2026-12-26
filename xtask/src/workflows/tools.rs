@@ -21,13 +21,10 @@ const ACTIONS: [&str; 4] = [
 ];
 
 /// What begins a line. The machines of the CI have them, except what is in [`PACKAGES`].
-const COMMANDS: [&str; 15] = [
+const COMMANDS: [&str; 11] = [
     "cargo xtask ",
     "cp ",
-    "gh api ",
-    "gh release create ",
     "gh release download ",
-    "gh release edit ",
     "git config ",
     "mkdir ",
     "plutil ",
@@ -36,7 +33,6 @@ const COMMANDS: [&str; 15] = [
     "skopeo ",
     "sudo apt-get ",
     "tar ",
-    "test ",
 ];
 
 const PACKAGES: [&str; 2] = ["musl-tools", "skopeo"];

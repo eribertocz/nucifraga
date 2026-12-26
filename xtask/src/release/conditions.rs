@@ -35,8 +35,15 @@ struct Ended {
 }
 
 #[derive(Deserialize)]
-struct Published {
+struct Page {
     tag_name: String,
+    prerelease: bool,
+    assets: Vec<Asset>,
+}
+
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
 }
 
 /// What is missing to publish this tag. It fails if the host does not answer: that is never taken as good.
@@ -69,7 +76,7 @@ pub(super) fn check_conditions(
     Ok(findings)
 }
 
-/// What the host knows: that everything passed in this commit, and that nobody published this version.
+/// What the host knows: that everything passed in this commit, and that nobody sent this version.
 fn of_the_host(context: &Context, commit: &str, tag: &str) -> Result<Vec<Finding>, Problem> {
     let mut findings = Vec::new();
     let passed = |ended: &[Ended]| {
@@ -92,10 +99,32 @@ fn of_the_host(context: &Context, commit: &str, tag: &str) -> Result<Vec<Finding
         let reason = "the release was not rehearsed whole on it, or the rehearsal did not pass";
         findings.push(Finding::new(RULE, commit, reason));
     }
-    let published: Vec<Published> = ask(context, "releases?per_page=100")?;
-    if published.iter().any(|one| one.tag_name == tag) {
-        let reason =
-            "it is published already, and nothing published changes: it needs another version";
+    findings.extend(check_page(context, tag)?);
+    Ok(findings)
+}
+
+/// The release that the maintainer creates with the tag is a pre-release, and nobody sent anything to it.
+pub(super) fn check_page(context: &Context, tag: &str) -> Result<Vec<Finding>, Problem> {
+    let pages: Vec<Page> = ask(context, "releases?per_page=100")?;
+    let Some(page) = pages.iter().find(|page| page.tag_name == tag) else {
+        let reason = "it has no release: it is created with the tag, in the page of the host";
+        return Ok(vec![Finding::new(RULE, tag, reason)]);
+    };
+    let mut findings = Vec::new();
+    if !page.prerelease {
+        let reason = "its release is not marked as a pre-release, and it has no files yet";
+        findings.push(Finding::new(RULE, tag, reason));
+    }
+    if !page.assets.is_empty() {
+        let names: Vec<&str> = page
+            .assets
+            .iter()
+            .map(|asset| asset.name.as_str())
+            .collect();
+        let reason = format!(
+            "it has files already, and nothing published changes: it needs another version. There are: {}",
+            names.join(", ")
+        );
         findings.push(Finding::new("CIN-2.2", tag, reason));
     }
     Ok(findings)
@@ -108,7 +137,7 @@ fn ask<T: DeserializeOwned>(context: &Context, address: &str) -> Result<T, Probl
 }
 
 /// What the list of changes says of a version. Nothing, if it says nothing.
-pub(super) fn notes<'a>(changes: &'a str, version: &str) -> Option<&'a str> {
+fn notes<'a>(changes: &'a str, version: &str) -> Option<&'a str> {
     let title = format!("\n## {version}\n");
     let (_, after) = changes.split_once(&title)?;
     let section = after.split("\n## ").next().unwrap_or_default().trim();

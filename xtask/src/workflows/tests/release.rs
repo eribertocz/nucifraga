@@ -100,15 +100,9 @@ fn del_3_2_every_program_is_tried_and_built_twice_before_it_is_packed() {
 fn cin_2_1_it_publishes_everything_or_nothing() {
     let release = workflow(RELEASE);
     let commands = commands(&release, "publish");
-    let place = |begins: &str| {
-        let found = commands.iter().position(|one| one.starts_with(begins));
-        found.unwrap_or_else(|| panic!("{begins}: {commands:#?}"))
-    };
-    let draft = place("gh release create \"$TAG\" release/* --draft --verify-tag ");
-    let image = place("skopeo copy --all --preserve-digests ");
-    let published = place("gh release edit \"$TAG\" --draft=false");
-    assert!(place("test -z ") < draft && draft < image && image < published);
-    assert_eq!(published, commands.len() - 1);
+    assert_eq!(commands.len(), 2, "{commands:#?}");
+    assert!(commands[0].starts_with("skopeo login ghcr.io "));
+    assert_eq!(commands[1], "cargo xtask release send release images");
     // Who approves it is asked by the host (DEL-1.5).
     let environment = job(&release, "publish").get("environment");
     assert_eq!(environment.and_then(Node::text), Some("release"));

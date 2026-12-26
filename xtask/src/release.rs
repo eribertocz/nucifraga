@@ -18,6 +18,7 @@ mod journey;
 mod licenses;
 mod platforms;
 mod random;
+mod sending;
 mod sheet;
 
 use std::io::Write;
@@ -39,7 +40,6 @@ const PAPERS: [&str; 2] = ["LICENSE", "NOTICES"];
 
 pub(crate) const HELP: &str = "\
 cargo xtask release ready <tag>              whether this tag may be published
-cargo xtask release notes <file>             writes what changes with this version
 cargo xtask release build <build>            builds the program of this system in a folder
 cargo xtask release compare <build> <other>  whether both are the same program; written in the first
 cargo xtask release try <build> <folder>     installs it, copies it, upgrades it and brings it back
@@ -48,7 +48,8 @@ cargo xtask release assemble <builds> <release>  every file of the version, from
 cargo xtask release contain <release>        starts the image of this system
 cargo xtask release signed <release>         which files have a signature, for the CI
 cargo xtask release images <release> <folder>  the images of all the processors under one name, to send them
-cargo xtask release check <checker> <release> signed|unsigned  what the checker of C6 says";
+cargo xtask release check <checker> <release> signed|unsigned  what the checker of C6 says
+cargo xtask release send <release> <images>  sends it to the release of its tag, once";
 
 /// The version that is delivered.
 struct Release {
@@ -118,7 +119,10 @@ pub(crate) fn run(
             let report = repository.root().join("target").join("release-report.json");
             checker::check(Path::new(checker), Path::new(folder), &report, signed)
         }
-        ["notes", file] => write_notes(repository, Path::new(file)).map(nothing),
+        ["send", folder, images] => {
+            let release = Release::read(repository)?;
+            sending::send(context, &release, Path::new(folder), Path::new(images))
+        }
         ["assemble", builds, folder] => {
             let work = repository.root().join("target").join("release-work");
             let (builds, folder) = (Path::new(builds), Path::new(folder));
@@ -179,14 +183,6 @@ fn nothing(_done: ()) -> Vec<Finding> {
 
 fn number(text: &str) -> Result<u64, Problem> {
     text.parse().map_err(|error| Problem::new(text, error))
-}
-
-fn write_notes(repository: &Repository, file: &Path) -> Result<(), Problem> {
-    let version = Release::read(repository)?.version;
-    let changes = repository.read("CHANGELOG.md")?;
-    let notes = conditions::notes(&changes, &version)
-        .ok_or_else(|| Problem::new("CHANGELOG.md", format!("it says nothing of {version}")))?;
-    files::write(file, format!("{notes}\n"))
 }
 
 #[cfg(test)]

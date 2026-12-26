@@ -32,7 +32,7 @@ fn answer(address: &str, fails: &str, instead: &str) -> Result<String, Problem> 
     let runs = if !fails.is_empty() && address.contains(fails) {
         instead
     } else if address.contains("/releases") {
-        r#"[{"tag_name": "v0.0.9"}]"#
+        r#"[{"tag_name": "v0.0.9", "prerelease": false, "assets": [{"name": "a"}]}, {"tag_name": "v0.1.0", "prerelease": true, "assets": []}]"#
     } else {
         PASSED
     };
@@ -71,7 +71,10 @@ fn cin_2_1_a_version_that_is_ready_has_nothing_missing() {
 #[test]
 fn cin_2_1_the_tag_is_the_version_of_the_program() {
     let found = missing(&ready(), "v0.1.1", all_passed).unwrap();
-    assert_one(&found, &["v0.1.1", "`v0.1.0`", "CIN-2.1"]);
+    // Nor has that tag a release.
+    let found = told(&found);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found[0].contains("its tag is `v0.1.0` (CIN-2.1)"), "{found:?}");
 }
 
 #[test]
@@ -111,9 +114,24 @@ fn cin_2_1_a_host_that_does_not_answer_is_not_taken_as_good() {
 
 #[test]
 fn cin_2_2_a_version_that_exists_is_refused() {
-    let published = |address: &str| answer(address, "/releases", r#"[{"tag_name": "v0.1.0"}]"#);
+    const SENT: &str =
+        r#"[{"tag_name": "v0.1.0", "prerelease": true, "assets": [{"name": "a.zip"}]}]"#;
+    let published = |address: &str| answer(address, "/releases", SENT);
     let found = missing(&ready(), "v0.1.0", published).unwrap();
-    assert_one(&found, &["v0.1.0", "published already", "CIN-2.2"]);
+    assert_one(&found, &["v0.1.0", "files already", "a.zip", "CIN-2.2"]);
+}
+
+#[test]
+fn cin_2_1_the_release_of_the_tag_is_a_pre_release_that_the_maintainer_created() {
+    let without = |address: &str| answer(address, "/releases", "[]");
+    let found = missing(&ready(), "v0.1.0", without).unwrap();
+    assert_one(&found, &["v0.1.0", "no release", "CIN-2.1"]);
+    let whole = |address: &str| {
+        let page = r#"[{"tag_name": "v0.1.0", "prerelease": false, "assets": []}]"#;
+        answer(address, "/releases", page)
+    };
+    let found = missing(&ready(), "v0.1.0", whole).unwrap();
+    assert_one(&found, &["v0.1.0", "pre-release", "CIN-2.1"]);
 }
 
 #[test]

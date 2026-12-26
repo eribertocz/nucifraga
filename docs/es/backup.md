@@ -85,7 +85,15 @@ Solo necesita la copia y la `storage.key` con la que se hizo. Puede tener otro s
 Depende del disco, porque Nucifraga espera a que cada archivo quede escrito con seguridad. Lo que cuenta es cuánto tarda su disco en
 hacer eso con un archivo pequeño, y no cuántos megabytes escribe en un segundo.
 
-@@TIMES@@
+| Disco | Un archivo pequeño | 1.000.000 de archivos, 8,4 GB: copia | Verificar | Restaurar |
+|---|---|---|---|---|
+| Disco virtual de un servidor Linux, ext4 | 0,17 ms | 7 minutos | 4 minutos | 8 minutos |
+| macOS en Intel, una máquina de nuestras pruebas | 2,0 ms | 46 minutos, estimado | sin medir | sin medir |
+| Windows, un disco virtual de nuestras pruebas | 3,6 ms | 108 minutos, estimado | sin medir | 114 minutos, estimado |
+
+La primera fila se midió una vez con esta versión, en 4 procesadores que hacían también otro trabajo, y su disco no se asegura contra un
+corte de luz como uno común. Las otras son estimaciones a partir de menos archivos. Con un disco de 0,6 ms o menos, el objetivo es de 30
+minutos para esa copia y de 60 para esa restauración.
 
 **Para medir el suyo,** en la carpeta de los datos o en la de las copias, en Linux y macOS. Escribe 1.000 archivos pequeños uno por uno,
 los borra, y dice la mediana:

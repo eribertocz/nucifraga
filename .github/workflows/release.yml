@@ -183,10 +183,6 @@ jobs:
       - run: cargo xtask release check checker/ornis-delivery release unsigned
       - id: list
         run: cargo xtask release signed release >> "$GITHUB_OUTPUT"
-      - run: mkdir notes
-      # In a rehearsal the changes may still be under "Unreleased".
-      - if: github.ref_type == 'tag'
-        run: cargo xtask release notes notes/notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -197,13 +193,6 @@ jobs:
         with:
           name: images
           path: images
-          if-no-files-found: error
-          retention-days: 1
-      - if: github.ref_type == 'tag'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: notes
-          path: notes
           if-no-files-found: error
           retention-days: 1
 
@@ -272,8 +261,9 @@ jobs:
       - run: tar --extract --gzip --file ornis-0.2.2-linux-x86-64.tar.gz --directory checker
       - run: cargo xtask release check checker/ornis-delivery release signed
 
-  # Everything or nothing: a draft with every file, then the image, and last the draft is published (CIN-2). It waits for the
-  # approval of the maintainer, which the environment asks for (DEL-1.5).
+  # What the maintainer created with the tag, a pre-release without files, receives everything in one order: the image, the files
+  # and last the release sheet, without which it is not a version (CIN-2). It never touches the tag nor that mark. It waits for
+  # the approval of the maintainer, which the environment asks for (DEL-1.5).
   publish:
     if: github.ref_type == 'tag'
     needs: signed
@@ -283,11 +273,10 @@ jobs:
     permissions:
       contents: write
       packages: write
-    env:
-      GH_REPO: ${{ github.repository }}
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -301,16 +290,9 @@ jobs:
         with:
           name: images
           path: images
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: notes
-          path: notes
-      # This job sees also the drafts: one with this tag is of a publication that was cut, and its number is not used again
-      # (CIN-2.1). The names are read apart, so that a host that does not answer is not taken for a list without names.
-      - run: gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[].tag_name" > published.txt
-      - run: test -z "$(grep --line-regexp --fixed-strings "$TAG" published.txt)"
-      - run: gh release create "$TAG" release/* --draft --verify-tag --title "$TAG" --notes-file notes/notes.md
       - run: skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-      # As they are, with the digests that the release sheet says.
-      - run: skopeo copy --all --preserve-digests "oci:images:${TAG#v}" "docker://ghcr.io/$GH_REPO:${TAG#v}"
-      - run: gh release edit "$TAG" --draft=false
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: cargo xtask release send release images
+        env:
+          GH_TOKEN: ${{ github.token }}

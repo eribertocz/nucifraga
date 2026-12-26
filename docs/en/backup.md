@@ -84,7 +84,15 @@ You need only the backup and the `storage.key` with which it was made. It may ha
 It depends on the disk, because Nucifraga waits until each file is safely written. What counts is how long your disk takes to do
 that with a small file, and not how many megabytes it writes in a second.
 
-@@TIMES@@
+| Disk | A small file | 1,000,000 files, 8.4 GB: backup | Verify | Restore |
+|---|---|---|---|---|
+| Virtual disk of a Linux server, ext4 | 0.17 ms | 7 minutes | 4 minutes | 8 minutes |
+| macOS on Intel, a machine of our tests | 2.0 ms | 46 minutes, estimated | not measured | not measured |
+| Windows, a virtual disk of our tests | 3.6 ms | 108 minutes, estimated | not measured | 114 minutes, estimated |
+
+The first row was measured once with this version, on 4 processors that were doing other work too, and its disk does not wait for a
+power cut as a common one does. The others are estimates from fewer files. With a disk of 0.6 ms or less, the aim is 30 minutes for
+that backup and 60 for that restore.
 
 **To measure yours,** in the folder of the data or in that of the backups, on Linux and macOS. It writes 1,000 small files one by
 one, deletes them, and says the median:
