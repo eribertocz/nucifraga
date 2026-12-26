@@ -18,6 +18,68 @@ fn txt_1_5_a_long_value_keeps_its_beginning_and_its_end() {
 }
 
 #[test]
+fn txt_1_5_a_character_that_is_not_seen_is_written_as_its_number() {
+    for (first, last) in [
+        (0x00, 0x1f),
+        (0x7f, 0xa0),
+        (0xad, 0xad),
+        (0x34f, 0x34f),
+        (0x61c, 0x61c),
+        (0x115f, 0x1160),
+        (0x1680, 0x1680),
+        (0x180e, 0x180e),
+        (0x2000, 0x200f),
+        (0x2028, 0x202f),
+        (0x205f, 0x206f),
+        (0x3000, 0x3000),
+        (0x3164, 0x3164),
+        (0xfe00, 0xfe0f),
+        (0xfeff, 0xfeff),
+        (0xffa0, 0xffa0),
+        (0xfff9, 0xfffb),
+        (0xe0000, 0xe0fff),
+    ] {
+        for number in first..=last {
+            let one = char::from_u32(number).unwrap();
+            assert_eq!(shortened(&format!("a{one}b")), format!("aU+{number:04X}b"));
+        }
+        for number in [first.checked_sub(1), Some(last + 1)].into_iter().flatten() {
+            let one = char::from_u32(number).unwrap().to_string();
+            assert_eq!(shortened(&one), one, "{number:x}");
+        }
+    }
+    assert_eq!(shortened(" a b "), " a b ");
+}
+
+/// Of a path, also a space at its beginning or at its end.
+#[test]
+fn txt_1_5_a_space_at_an_end_of_a_path_is_seen() {
+    use std::path::Path;
+
+    use nucifraga_contracts::types::report_1::Report;
+    use nucifraga_contracts::{Code, Shape};
+
+    use crate::answer::{Answer, Faults};
+    use crate::storage::of_argument;
+    let [english, _] = catalogs();
+    for (path, shown) in [
+        (" ", "U+0020"),
+        ("/a /b ", "/a /bU+0020"),
+        (" a b", "U+0020a b"),
+        ("a\u{202e}b", "aU+202Eb"),
+    ] {
+        let fault = of_argument(Code::StoNotEmpty, "folder", Path::new(path));
+        let answer = Answer::new("backup", Faults::from(fault), Vec::new());
+        let json = answer.json(&english).unwrap();
+        let report = Report::read(json.as_bytes()).unwrap();
+        let finding = &report.findings.items()[0];
+        assert_eq!(finding.about.as_str(), shown);
+        let start = format!("The folder {shown} is not empty.");
+        assert!(finding.message.as_str().starts_with(&start), "{finding:?}");
+    }
+}
+
+#[test]
 fn txt_1_5_dates_and_sizes_are_written_in_each_language() {
     let instant = UtcInstant::ours("2026-12-23T10:00:59.999Z").unwrap();
     for catalog in catalogs() {
