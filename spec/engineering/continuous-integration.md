@@ -27,10 +27,10 @@ State what a machine checks in each change, each night and each version. How per
 1. The conditions are true: the gates of RDM-2, the main branch green in that commit, a rehearsal of the whole release on that commit green, the notes written, and the versions of the neighbors published.
 2. The author of the specification prepares the change of the version and gives the maintainer the page to create the tag, with what to press.
 3. The maintainer creates the tag. The workflow checks that it is of the main branch and is the version of the program, builds, signs, and runs the checker of C6 on its own files.
-4. It publishes everything or nothing.
+4. It publishes everything or nothing: a draft of the release with every file, then the image by its digest in `ghcr.io`, with one tag for both processors, and last the draft is published.
 5. The author downloads what was published, installs it from zero following only the guide, and says the result.
 
-- **CIN-2.1.** Those are the steps, in that order. A failure in the third or fourth publishes nothing.
+- **CIN-2.1.** Those are the steps, in that order. A failure in the third or fourth publishes nothing. If the cut comes between the image and the release, the image is left there and no release names it: that version number is not used again (CIN-2.2).
 - **CIN-2.2.** A tag or a published file is never moved, replaced or deleted. What came out wrong is corrected with another version, and the notes of the bad one say so.
-- **CIN-2.3.** **An urgent correction** starts from the tag that is installed and carries only the correction and its test. The gates are the same; only the freeze day is skipped.
+- **CIN-2.3.** **An urgent correction** starts from the tag that is installed and carries only the correction and its test. The gates are the same; only the freeze day is skipped. Until the first one is needed, the workflow accepts only tags of the main branch; the issue that needs it says from which protected branch it is published, and how the workflow checks it.
 - **CIN-2.4.** Which versions receive corrections is said by DEL-3.3.

@@ -310,7 +310,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | DEL-1 | **What is delivered** | [`delivery.md`](delivery.md) |
 | DEL-1.1 | From the first version, complete C6 as a service, in the newest version that the… | [`delivery.md`](delivery.md) |
 | DEL-1.2 | One program, with the screens inside from the version that brings the first one (0.3) | [`delivery.md`](delivery.md) |
-| DEL-1.3 | The image has only the program, without a system shell or administrator user | [`delivery.md`](delivery.md) |
+| DEL-1.3 | The image has only the program and, as files that are not programs, LICENSE and NOTICES | [`delivery.md`](delivery.md) |
 | DEL-1.4 | What C6 asks and is easy to forget | [`delivery.md`](delivery.md) |
 | DEL-1.5 | Tags v* and the environment that publishes are protected | [`delivery.md`](delivery.md) |
 | DEL-2 | **Installing** | [`delivery.md`](delivery.md) |
@@ -1202,6 +1202,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | TEC-3.3 | Local model | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-3.4 | Storage | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-3.5 | Search in memory and map | [`engineering/technology.md`](engineering/technology.md) |
+| TEC-3.6 | Tools of the release | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4 | **Dependencies** | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4.1 | The list of direct ones is closed | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4.2 | Exact versions with their hash | [`engineering/technology.md`](engineering/technology.md) |
