@@ -6,7 +6,7 @@ use nucifraga_api::MOST_CONNECTIONS;
 use nucifraga_contracts::{Code, Word};
 use nucifraga_ports::StoreFailure;
 
-use crate::answer::Faults;
+use crate::answer::{Fault, Faults};
 use crate::broken::Broken;
 use crate::storage::{damaged, unavailable};
 use crate::texts::{Catalog, Language, Value};
@@ -93,13 +93,7 @@ impl Voice {
     pub(super) fn closed(&self, closed: &[StoreFailure], storage: &Path) {
         let mut faults = Faults::default();
         for failure in closed {
-            faults.push(match failure {
-                StoreFailure::Damaged(path) => damaged("item", path),
-                StoreFailure::Refused(path) => unavailable("access", Path::new(path.as_str())),
-                StoreFailure::Unavailable | StoreFailure::TooLarge => {
-                    unavailable("access", storage)
-                }
-            });
+            faults.push(of_closed(failure, storage));
         }
         self.faults(&faults);
     }
@@ -109,6 +103,15 @@ impl Voice {
             Ok(text) => say(&text),
             Err(reason) => tell_broken(&reason),
         }
+    }
+}
+
+/// What is said of something that stays closed in a storage that is open.
+pub(super) fn of_closed(closed: &StoreFailure, storage: &Path) -> Fault {
+    match closed {
+        StoreFailure::Damaged(path) => damaged("item", path),
+        StoreFailure::Refused(path) => unavailable("access", Path::new(path.as_str())),
+        StoreFailure::Unavailable | StoreFailure::TooLarge => unavailable("access", storage),
     }
 }
 

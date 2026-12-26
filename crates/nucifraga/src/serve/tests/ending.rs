@@ -15,12 +15,13 @@ use tokio::sync::watch;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{Instant, advance};
 
+use super::heard::Heard;
 use crate::configuration::examine;
 use crate::serve::readiness::StorageTrials;
 use crate::serve::signals::Asks;
 use crate::serve::voice::Voice;
 use crate::serve::wording::Wording;
-use crate::serve::{Running, Service, begin_log};
+use crate::serve::{Running, Service, begin_log, end_half_done};
 use crate::tests::folder::{Folder, with};
 use crate::texts::Language;
 
@@ -103,6 +104,30 @@ async fn sto_4_13_what_was_left_half_done_does_not_hold_the_stop() {
     running.end.send_replace(Phase::Serving);
     tidy().await.unwrap();
     assert!(!left.exists());
+}
+
+/// With permissions changed by mistake, there may be a million.
+#[test]
+fn sto_4_13_what_stays_closed_in_the_streams_has_a_limit_and_its_count() {
+    let folder = Folder::new();
+    let file = folder.configured(&with("server", "listen_port = 1"));
+    let replica = Identifier::ours("r1").unwrap();
+    let storage = crate::storage::take(examine(&file).storage().unwrap(), replica);
+    let directory = storage.unwrap().open().unwrap().directory;
+    for number in 0..1_003 {
+        let strange = format!("data/streams/mission/m{number}/.tmp-00/x");
+        std::fs::create_dir_all(folder.path(&strange)).unwrap();
+    }
+    let heard = Heard::begin();
+    end_half_done(&directory, &|| false, &voice(), &folder.path("data"));
+    let lines = heard.lines();
+    assert_eq!(lines.len(), 1_001);
+    assert!(
+        lines[0].contains("streams/mission/m0/.tmp-00"),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[1_000].contains("There are 3 more like these."));
 }
 
 /// So that nobody uses the storage once the service has ended.

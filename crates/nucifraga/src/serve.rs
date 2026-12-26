@@ -41,7 +41,7 @@ use queue::Queue;
 use readiness::StorageTrials;
 use renewal::Renewal;
 use signals::{Asks, Reload, Stop};
-use voice::{Voice, tell_broken};
+use voice::{Voice, of_closed, tell_broken};
 use wording::Wording;
 
 /// What an opening of the storage that a stop finds half done has to end. If it does not, the next start goes on from there.
@@ -269,9 +269,8 @@ impl Running {
     fn tidy(&self, directory: Arc<Directory>, voice: Arc<Voice>, path: &Path) -> JoinHandle<()> {
         let (ending, path) = (self.end.subscribe(), path.to_owned());
         spawn_blocking(move || {
-            directory.end_half_done(&|| *ending.borrow() == Phase::Ending, &mut |failure| {
-                voice.closed(&[failure], &path);
-            });
+            let is_ending = || *ending.borrow() == Phase::Ending;
+            end_half_done(&directory, &is_ending, &voice, &path);
         })
     }
 
@@ -290,6 +289,16 @@ impl Running {
             .await
             .unwrap_or_default();
     }
+}
+
+/// Ends what was left half done, and then says what stays closed, all together: so the first ones are said, and how many more
+/// there are.
+fn end_half_done(directory: &Directory, is_ending: &dyn Fn() -> bool, voice: &Voice, path: &Path) {
+    let mut faults = Faults::default();
+    directory.end_half_done(is_ending, &mut |failure| {
+        faults.push(of_closed(&failure, path));
+    });
+    voice.faults(&faults);
 }
 
 /// Reads the certificate, takes the storage and listens, in this order: a second service on the same storage has to say that,
