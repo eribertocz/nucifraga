@@ -219,10 +219,10 @@ fn del_5_1_an_upgrade_ends_with_the_version_that_is_left() {
         let place = format!("docs/{language}/upgrade.md");
         let blocks = blocks();
         let blocks: Vec<_> = blocks.iter().filter(|block| block.place == place).collect();
-        // The image of the new version is brought apart, before anything is touched, to compare it.
+        // The image of the new version is brought apart, before anything is touched.
         let (bring, change): (Vec<_>, Vec<_>) = blocks
             .into_iter()
-            .partition(|block| orders(&block.text)[0].starts_with("docker pull "));
+            .partition(|block| block.text.contains("docker pull "));
         assert_eq!((bring.len(), change.len()), (1, 8));
         for block in change {
             assert!(

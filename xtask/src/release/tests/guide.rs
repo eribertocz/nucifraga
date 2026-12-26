@@ -96,25 +96,33 @@ fn del_3_2_the_guide_says_how_to_upgrade_and_to_go_back_on_each_system() {
     }
 }
 
-/// From the registry first, with what to compare; then from the file, which any storage of Docker reads with `skopeo`.
+/// From the registry first, by the digest of the sheet, that Docker compares by itself: a name brings what the registry says.
+/// Then from the file, which any storage of Docker reads with `skopeo`.
 #[test]
 fn del_1_3_the_guide_brings_the_image_in_a_way_that_any_docker_reads() {
-    for (name, version) in [("install.md", "0.1.0"), ("upgrade.md", "0.1.1")] {
+    let looks = "test \"$(docker exec nucifraga /usr/local/bin/nucifraga version)\" = \"nucifraga 0.1.0\"\n  ";
+    for (name, version, before) in [("install.md", "0.1.0", ""), ("upgrade.md", "0.1.1", looks)] {
         let image = format!("ghcr.io/eribertocz/nucifraga:{version}");
         let file = format!("nucifraga-{version}-linux-x86-64.oci.tar");
         for page in both(name) {
             let mut rest = page.as_str();
             for next in [
-                format!("\n  docker pull {image}\n"),
-                "docker manifest inspect ".to_owned(),
-                "`image_digest`".to_owned(),
+                format!("grep -A 1 image_digest nucifraga-{version}-release.json"),
+                "\n  digest='image_digest'\n".to_owned(),
+                "  docker pull \"ghcr.io/eribertocz/nucifraga@$digest\"\n".to_owned(),
+                format!("  docker tag \"ghcr.io/eribertocz/nucifraga@$digest\" {image}\n"),
                 format!("skopeo copy oci-archive:{file}:{version} docker-daemon:{image}"),
+                // Docker brings by itself an image that is not there, without comparing it.
+                format!("set -ex\n  {before}docker image inspect --format ok {image}\n"),
                 format!(
                     "docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga:ro {image} check "
                 ),
             ] {
                 let found = rest.split_once(&next);
                 rest = found.unwrap_or_else(|| panic!("{name}: {next}")).1;
+            }
+            for forbidden in [format!("docker pull {image}"), "docker manifest".to_owned()] {
+                assert!(!page.contains(&forbidden), "{name}: {forbidden}");
             }
             // Only one storage reads it with `docker load`, and it is said with how to know which one there is.
             assert!(orders(&page).iter().all(|one| !one.contains("docker load")));
@@ -124,6 +132,7 @@ fn del_1_3_the_guide_brings_the_image_in_a_way_that_any_docker_reads() {
         let load = page.lines().find(|line| line.contains("`docker load"));
         assert!(load.is_some_and(|line| line.contains("containerd")));
         assert!(page.contains("docker info --format '{{.DriverStatus}}'"));
+        assert!(page.contains("`--dest-daemon-host \"$DOCKER_HOST\"`"));
     }
 }
 

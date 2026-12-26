@@ -63,18 +63,19 @@ Los ejemplos van de la 0.1.0 a una 0.1.1 inventada. Una configuración que serv�
 }
 ```
 
-**En un contenedor.** Traiga primero la imagen nueva:
+**En un contenedor.** Traiga primero la imagen nueva, por su huella, como en [Instalar](install.md#en-un-contenedor): compruebe
+`nucifraga-0.1.1-release.json`, busque la huella de su procesador con `grep -A 1 image_digest nucifraga-0.1.1-release.json`, y póngala aquí:
 
 ```sh
 (
   set -ex
-  docker pull ghcr.io/eribertocz/nucifraga:0.1.1
-  docker manifest inspect "$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/eribertocz/nucifraga:0.1.1)"
+  digest='image_digest'
+  docker pull "ghcr.io/eribertocz/nucifraga@$digest"
+  docker tag "ghcr.io/eribertocz/nucifraga@$digest" ghcr.io/eribertocz/nucifraga:0.1.1
 )
 ```
 
-Compare la huella de su procesador con su `image_digest` en `nucifraga-0.1.1-release.json`, como en
-[Instalar](install.md#en-un-contenedor). En una red cerrada, en lugar de esas órdenes, con el archivo `.oci.tar`: `skopeo copy oci-archive:nucifraga-0.1.1-linux-x86-64.oci.tar:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1`.
+En una red cerrada, en lugar de esas órdenes, con el archivo `.oci.tar`: `skopeo copy oci-archive:nucifraga-0.1.1-linux-x86-64.oci.tar:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1`.
 
 Después:
 

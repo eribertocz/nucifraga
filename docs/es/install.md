@@ -281,18 +281,23 @@ en el mismo equipo. Dentro del contenedor esa carpeta es `/etc/nucifraga`.
 La imagen solo tiene el programa: ni intérprete de órdenes ni sistema. Funciona con el usuario 65532, que tiene que poder leer la
 configuración y las claves. Sus datos están en `/var/lib/nucifraga`, que tiene que ser un volumen.
 
-**Traiga la imagen.** Esto la descarga, y muestra la huella (`digest`) de cada procesador, `amd64` o `arm64`:
+**Traiga la imagen.** Descargue `nucifraga-0.1.0-release.json` y compruébelo como en el primer paso, con las dos comprobaciones. Esto muestra dos pares de líneas de él:
+
+```sh
+grep -A 1 image_digest nucifraga-0.1.0-release.json
+```
+
+Del par cuya segunda línea nombra su procesador, `linux-x86-64` o `linux-arm64`, copie lo que está entre comillas después de `image_digest`:
+empieza por `sha256:`. En este bloque, póngalo en lugar de `image_digest`, entre las comillas. Docker rechaza cualquier imagen que no sea esa:
 
 ```sh
 (
   set -ex
-  docker pull ghcr.io/eribertocz/nucifraga:0.1.0
-  docker manifest inspect "$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/eribertocz/nucifraga:0.1.0)"
+  digest='image_digest'
+  docker pull "ghcr.io/eribertocz/nucifraga@$digest"
+  docker tag "ghcr.io/eribertocz/nucifraga@$digest" ghcr.io/eribertocz/nucifraga:0.1.0
 )
 ```
-
-Descargue `nucifraga-0.1.0-release.json` y compruébelo como en el primer paso. La huella de su procesador tiene que ser el `image_digest`
-de `linux-x86-64` o de `linux-arm64` en ese archivo. Si es otra, no use la imagen.
 
 **En una red cerrada,** descargue en otro equipo el archivo `.oci.tar` de su procesador, compruébelo como en el primer paso, llévelo, y
 déselo a Docker con [`skopeo`](https://github.com/containers/skopeo), en lugar de las órdenes de arriba:
@@ -304,11 +309,15 @@ skopeo copy oci-archive:nucifraga-0.1.0-linux-x86-64.oci.tar:0.1.0 docker-daemon
 `docker load --input` con ese archivo solo sirve si Docker guarda sus imágenes en el almacén de containerd. Es así si
 `docker info --format '{{.DriverStatus}}'` nombra `io.containerd.snapshotter.v1`; con cualquier otra respuesta, use `skopeo`, que sirve para los dos.
 
+`skopeo` no mira `DOCKER_HOST`: si usted lo usa, ponga `--dest-daemon-host "$DOCKER_HOST"` después de `copy`. La huella (`digest`) que Docker
+muestra de una imagen que trajo `skopeo` no es la de `nucifraga-0.1.0-release.json`: lo que usted comprobó es el archivo.
+
 **Prepare su carpeta y sus claves:**
 
 ```sh
 (
   set -ex
+  docker image inspect --format ok ghcr.io/eribertocz/nucifraga:0.1.0
   sudo mkdir -m 700 /etc/nucifraga-container
   sudo chown 65532:65532 /etc/nucifraga-container
   docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga ghcr.io/eribertocz/nucifraga:0.1.0 keys new /etc/nucifraga/keys

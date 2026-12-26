@@ -331,6 +331,23 @@ fn del_4_6_the_images_that_are_sent_are_those_of_the_sheet() {
     assert!(image_list::join(&version(), &packed.release, &to).is_err());
 }
 
+/// The guide shows each digest with `grep -A 1`, and the line after it says of which processor it is.
+#[test]
+fn del_1_3_the_sheet_says_after_each_digest_of_which_image_it_is() {
+    let packed = Packed::new("digests");
+    let sheet = packed.release.join("nucifraga-0.1.0-release.json");
+    let sheet = fs::read_to_string(sheet).unwrap();
+    let lines: Vec<&str> = sheet.lines().collect();
+    let after: Vec<&str> = lines
+        .windows(2)
+        .filter(|pair| pair[0].contains("\"image_digest\": \"sha256:"))
+        .map(|pair| pair[1].trim())
+        .collect();
+    let named = ["arm64", "x86-64"]
+        .map(|processor| format!("\"name\": \"nucifraga-0.1.0-linux-{processor}.oci.tar\","));
+    assert_eq!(after, named);
+}
+
 #[test]
 fn thr_4_6_packing_twice_gives_the_same_bytes() {
     let packed = Packed::new("twice");
