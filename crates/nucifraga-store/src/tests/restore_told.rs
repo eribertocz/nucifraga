@@ -68,6 +68,7 @@ fn started(place: &Place) -> Done {
     let told = |moment, inside| Unrestored {
         reason: RestoreFailure::Refused(moment, inside),
         is_resumed: Resumed::Nothing,
+        left: Vec::new(),
     };
     match opened {
         Err(OpenFailure::RestoreCut(inside)) => Err(told(Moment::Cut, inside)),
@@ -228,6 +229,11 @@ impl<'a> Followed<'a> {
         }
     }
 
+    fn is_of_undoing(&self) -> bool {
+        let found = self.found.as_deref();
+        found.is_some_and(|found| found.starts_with(b"undo"))
+    }
+
     /// `cut` is what a cut in this call leaves, and `refused` is what the disk refuses in it.
     fn row(&mut self, cut: &Place, refused: &Path, reason: ErrorKind) -> Row {
         let complete = complete(cut, self.case.folder);
@@ -246,6 +252,12 @@ impl<'a> Followed<'a> {
         self.has_begun = self.has_begun || is_there && is_an_entry(refused);
         let is_resumed = self.found.is_some();
         match self.case.unbegun {
+            // What there is after an undoing keeps nothing.
+            Moment::NotAccepted
+                if is_resumed && (self.is_of_undoing() || cut.has("storage/replaced")) =>
+            {
+                Row::Told(Moment::NotBegun)
+            }
             Moment::NotAccepted => {
                 let names = names_on(&cut.disk, &cut.at("storage"));
                 let is_unfinished = names.iter().any(|name| name.starts_with(".tmp-"));
@@ -297,6 +309,12 @@ impl<'a> Followed<'a> {
                 && is_cut != self.found
                 && (!self.case.is_own || told.reason == RestoreFailure::NotEmpty);
             assert_eq!(told.is_resumed == Resumed::Restore, is_resumed, "{when}");
+            // What the earlier one left is said while it is there, or while that it is gone is not certain.
+            let restoring = format!("{}/restoring", self.case.folder);
+            let is_there = place.has(&restoring) && is_cut.is_none() && row != NOT_CERTAIN;
+            let is_left = is_resumed && (is_there || row == Row::Left);
+            let left: &[_] = if is_left { &[path("restoring")] } else { &[] };
+            assert_eq!(told.left, left, "{when}");
         }
         if [Row::Full, Row::Told(Moment::NotRestored)].contains(&row) {
             let [now, before] = [place, whole].map(|place| place.state(self.case.folder));
@@ -424,8 +442,9 @@ fn sto_4_11_what_is_told_of_an_undoing_or_of_an_acceptance_is_the_moment_that_it
     let acceptances = [
         of_an_acceptance("an acceptance", once_restored),
         of_an_acceptance("an acceptance over a restore", cut_restore),
+        of_an_acceptance("an acceptance over an undoing", cut_undoing),
     ];
-    assert_eq!(rows(acceptances), [Row::Left, CUT, NOT_ACCEPTED]);
+    assert_eq!(rows(acceptances), [Row::Left, CUT, NOT_ACCEPTED, NOT_BEGUN]);
 }
 
 #[test]
@@ -435,6 +454,38 @@ fn sto_4_11_what_a_start_tells_of_a_restore_that_was_cut_is_the_moment_that_it_h
         of_the_storage("a start after an undoing", cut_undoing, started, true),
     ];
     assert_eq!(rows(cases), [Row::Left, CUT, NOT_CERTAIN]);
+}
+
+/// The disk refuses once to delete what an earlier restore left, and later everything: what was deleted since is not told as left.
+#[test]
+fn sto_4_11_what_an_earlier_restore_left_is_not_told_once_it_is_deleted() {
+    let whole = cut_restore();
+    let order = |place: &Place| again(place, "other");
+    let is_left = |calls: &usize| {
+        let place = whole.again();
+        place.disk.put(Fault::Once(*calls, ErrorKind::Other));
+        order(&place).is_ok()
+    };
+    let calls = (0..).find(is_left).unwrap();
+    let mut told = [0; 2];
+    for more in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::OnceAndCut(calls, more));
+        let Err(unrestored) = order(&place) else {
+            break;
+        };
+        let RestoreFailure::Refused(_, Some(inside)) = &unrestored.reason else {
+            continue;
+        };
+        // Whoever deletes what is left tells the folder, and whoever fills it again what is inside.
+        if inside.as_str().starts_with("restoring/") {
+            assert_eq!(unrestored.left, [], "{more} calls more");
+            told[0] += 1;
+        } else if !unrestored.left.is_empty() {
+            told[1] += 1;
+        }
+    }
+    assert!(told[0] > 5 && told[1] > 0, "{told:?}");
 }
 
 /// After an acceptance that was not confirmed, whoever repeats it believes that what there was is gone for ever.

@@ -6,20 +6,19 @@ use std::path::Path;
 use nucifraga_contracts::Code;
 use nucifraga_store::{
     ChangeFailure, Damage, KeyChange, SystemDisk, SystemRandomness, change_key, new_key_files,
-    shown_name,
 };
 
 use crate::answer::{Answer, Fault, Faults, Note};
 use crate::commands::{KEYS_CHANGE, KEYS_NEW};
 use crate::configuration::{Places, Storage, examine, installation_key};
 use crate::inside::apart;
-use crate::storage::{damaged, not_expected, not_open, of_key, unavailable};
+use crate::storage::{damaged, not_expected, not_open, of_key, shown, unavailable};
 use crate::texts::{Language, Value};
 use crate::verify::first_ones;
 
 /// Makes both files in a folder.
 pub fn new(folder: &Path) -> Answer {
-    let written = shown_name(folder.as_os_str());
+    let written = shown(folder);
     let path = || vec![("path", Value::Written(written.clone()))];
     let fault = |code, case| Fault::new(code, case, &written, path()).into();
     let (faults, notes) = match new_key_files(folder, &SystemDisk, &SystemRandomness) {

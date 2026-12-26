@@ -24,7 +24,7 @@ use crate::orders::{
     Unrestored, VerifyFailure,
 };
 use crate::refusal::{Refused, at};
-use crate::stopped::Stopped;
+use crate::stopped::{Earlier, Stopped};
 use crate::verify::{self, Checked};
 use crate::{OpenFailure, Outside, begin, keys};
 
@@ -34,9 +34,9 @@ use crate::{OpenFailure, Outside, begin, keys};
 ///
 /// Those of `RestoreFailure`. Nothing was changed, or it was cut and goes on.
 pub fn restore(order: &RestoreOrder<'_>, outside: Outside) -> Result<Restored, Unrestored> {
-    let mut is_resumed = Resumed::Nothing;
-    let restored = put_in_place(order, outside, &mut is_resumed);
-    restored.map_err(|stopped| stopped.told(Moment::NotRestored, is_resumed))
+    let mut earlier = Earlier::nothing();
+    let restored = put_in_place(order, outside, &mut earlier);
+    restored.map_err(|stopped| stopped.told(Moment::NotRestored, earlier))
 }
 
 /// Puts back what there was before the last restore, and deletes what there is.
@@ -49,9 +49,9 @@ pub fn undo(
     key: &InstallationKey,
     outside: Outside,
 ) -> Result<Undone, Unrestored> {
-    let mut is_resumed = Resumed::Nothing;
-    let undone = put_back(&files(storage, outside), key, &mut is_resumed);
-    undone.map_err(|stopped| stopped.told(Moment::NotRestored, is_resumed))
+    let mut earlier = Earlier::nothing();
+    let undone = put_back(&files(storage, outside), key, &mut earlier);
+    undone.map_err(|stopped| stopped.told(Moment::NotRestored, earlier))
 }
 
 /// Deletes what there was before the last restore: what there is now is right.
@@ -60,15 +60,15 @@ pub fn undo(
 ///
 /// Those of `RestoreFailure`. What there is now was not touched.
 pub fn keep(storage: PathBuf, outside: Outside) -> Result<Accepted, Unrestored> {
-    let mut is_resumed = Resumed::Nothing;
-    let accepted = accept(&files(storage, outside), &mut is_resumed);
-    accepted.map_err(|stopped| stopped.told(Moment::NotAccepted, is_resumed))
+    let mut earlier = Earlier::nothing();
+    let accepted = accept(&files(storage, outside), &mut earlier);
+    accepted.map_err(|stopped| stopped.told(Moment::NotAccepted, earlier))
 }
 
 fn put_in_place(
     order: &RestoreOrder<'_>,
     outside: Outside,
-    is_resumed: &mut Resumed,
+    earlier: &mut Earlier,
 ) -> Result<Restored, Stopped> {
     let (path, is_apart) = match &order.place {
         Place::Storage { path, .. } => (path, false),
@@ -91,11 +91,13 @@ fn put_in_place(
     let is_this_one = |complete: &Complete| complete.backup.as_ref() == Some(&hash);
     // Apart, whatever ended is all that there is.
     let is_own = |complete: &Complete| is_apart || is_this_one(complete);
-    let ended = match end(&files, is_own, is_resumed)? {
+    let ended = match end(&files, is_own, earlier)? {
         Some(ended) if is_this_one(&ended.complete) => ended,
         Some(_) if is_apart => return Err(RestoreFailure::NotEmpty.into()),
         _ => {
             let way = way(&files, &order.place)?;
+            remove_unfinished(&files)?;
+            clear(&files, earlier)?;
             bring(&files, &source, &checked, way)?;
             half_done::carry_on(&files)?
         }
@@ -103,7 +105,7 @@ fn put_in_place(
     Ok(Restored {
         at: checked.index.at,
         damaged,
-        is_resumed: *is_resumed,
+        is_resumed: earlier.is_resumed,
         before: match kept_room(&files) {
             Ok(None) => Before::Nothing,
             Ok(Some(bytes)) => Before::Bytes(bytes),
@@ -117,17 +119,17 @@ fn put_in_place(
 fn put_back(
     files: &Files,
     key: &InstallationKey,
-    is_resumed: &mut Resumed,
+    earlier: &mut Earlier,
 ) -> Result<Undone, Stopped> {
     let _locks = locks_of_storage(files)?;
     let is_undo = |complete: &Complete| complete.way == Way::Undo;
-    let ended = end(files, is_undo, is_resumed)?;
+    let ended = end(files, is_undo, earlier)?;
     if let Some(ended) = ended.filter(|ended| is_undo(&ended.complete)) {
         // The one that was cut was this one.
         return Ok(Undone {
             // It has ended. If the disk refuses the keys now, the next start says so.
             closed: paths(keys::closed(files, key).unwrap_or_default()),
-            is_resumed: *is_resumed,
+            is_resumed: earlier.is_resumed,
             left: ended.left.into_iter().collect(),
         });
     }
@@ -136,7 +138,7 @@ fn put_back(
     }
     let replaced = files.elsewhere(files.at(REPLACED), FORMAT);
     let closed = serves(&replaced, key).or_else(|failure| Err(in_replaced(failure)?))?;
-    discard_unfinished(files)?;
+    clear(files, earlier)?;
     let entries = complete::entries(files, REPLACED).map_err(at(REPLACED))?;
     let complete = Complete {
         way: Way::Undo,
@@ -147,23 +149,21 @@ fn put_back(
     let ended = half_done::carry_on(files)?;
     Ok(Undone {
         closed,
-        is_resumed: *is_resumed,
+        is_resumed: earlier.is_resumed,
         left: ended.left.into_iter().collect(),
     })
 }
 
-fn accept(files: &Files, is_resumed: &mut Resumed) -> Result<Accepted, Stopped> {
+fn accept(files: &Files, earlier: &mut Earlier) -> Result<Accepted, Stopped> {
     let _locks = locks_of_storage(files)?;
-    let ended = end(files, |_| false, is_resumed)?;
+    end(files, |_| false, earlier)?;
     if !is_kept(files)? {
         return Err(nothing_kept(files));
     }
-    let left = [
-        ended.and_then(|ended| ended.left),
-        half_done::discard_replaced(files)?,
-    ];
+    let replaced = half_done::discard_replaced(files)?;
+    let left = [earlier.left.take(), replaced];
     Ok(Accepted {
-        is_resumed: *is_resumed,
+        is_resumed: earlier.is_resumed,
         left: left.into_iter().flatten().collect(),
     })
 }
@@ -173,20 +173,30 @@ fn accept(files: &Files, is_resumed: &mut Resumed) -> Result<Accepted, Stopped> 
 fn end(
     files: &Files,
     is_own: impl Fn(&Complete) -> bool,
-    is_resumed: &mut Resumed,
+    earlier: &mut Earlier,
 ) -> Result<Option<Ended>, Stopped> {
     match half_done::end(files) {
         Ok(None) => Ok(None),
-        Ok(ended) => {
-            *is_resumed = Resumed::Restore;
-            Ok(ended)
+        Ok(Some(ended)) => {
+            earlier.is_resumed = Resumed::Restore;
+            earlier.left.clone_from(&ended.left);
+            Ok(Some(ended))
         }
         Err(Unended::NotCertain(complete, refused)) if !is_own(&complete) => {
-            *is_resumed = Resumed::Restore;
+            // Its folder is still there.
+            earlier.is_resumed = Resumed::Restore;
+            earlier.left = refused.path();
             Err(Stopped::Unbegun(refused.path()))
         }
         Err(unended) => Err(unended.into()),
     }
+}
+
+/// Makes room for what comes in. From then on, nothing is left of a restore that was ended first.
+fn clear(files: &Files, earlier: &mut Earlier) -> Result<(), Refused> {
+    discard_unfinished(files)?;
+    earlier.left = None;
+    Ok(())
 }
 
 /// That nothing is kept is told only once it is on disk: another order may have just given it another name.
@@ -258,8 +268,6 @@ fn way(files: &Files, place: &Place) -> Result<Way, Stopped> {
 /// Copies a backup beside what there is, and says that it is complete. After a failure nothing of it is left, if the disk
 /// lets it be deleted.
 fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<(), Stopped> {
-    remove_unfinished(files)?;
-    discard_unfinished(files)?;
     let made = files.disk.make_folder(&files.at(RESTORING));
     made.map_err(at(RESTORING))?;
     let brought = copy(files, source, checked).and_then(|()| {

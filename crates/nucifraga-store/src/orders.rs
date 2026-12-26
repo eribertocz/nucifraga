@@ -229,6 +229,8 @@ pub struct Unrestored {
     pub reason: RestoreFailure,
     /// Whether one that had been cut was ended first.
     pub is_resumed: Resumed,
+    /// What is left of that one and the disk does not let go. The next start deletes it.
+    pub left: Vec<StoredPath>,
 }
 
 /// The moment that an order of `restore` had reached when the disk refused something (STO-4.11).

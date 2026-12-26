@@ -3,9 +3,9 @@
 use std::path::Path;
 
 use nucifraga_contracts::Code;
-use nucifraga_store::shown_name;
 
 use crate::answer::{Fault, Faults};
+use crate::storage::shown;
 use crate::texts::Value;
 use crate::version::Version;
 
@@ -18,7 +18,7 @@ fn written(text: &str) -> Value {
 }
 
 pub(crate) fn unreadable(file: &Path) -> Fault {
-    let file = shown_name(file.as_os_str());
+    let file = shown(file);
     fault("unreadable", &file, vec![("file", written(&file))])
 }
 

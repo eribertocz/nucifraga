@@ -59,7 +59,7 @@ pub use orders::{
 };
 pub use restore::{keep, restore, undo};
 pub use room::ReserveSize;
-pub use shown_path::shown_name;
+pub use shown_path::{legible, legible_path, shown_name};
 pub use verify::verify;
 
 #[cfg(test)]

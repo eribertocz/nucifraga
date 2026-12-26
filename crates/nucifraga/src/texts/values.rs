@@ -1,6 +1,7 @@
 //! What fills the braces of a text (TXT-1.5).
 
 use nucifraga_contracts::UtcInstant;
+use nucifraga_store::legible;
 
 use super::{Catalog, Language};
 use crate::broken::Broken;
@@ -44,16 +45,9 @@ impl Value {
     }
 }
 
-/// A text of somebody with its control characters as their numbers and, if it is long, only its beginning and its end.
+/// A text of somebody with each character that is not seen as its number and, if it is long, only its beginning and its end.
 pub fn shortened(text: &str) -> String {
-    let mut shown = String::new();
-    for one in text.chars() {
-        if one.is_control() {
-            shown.push_str(&format!("U+{:04X}", u32::from(one)));
-        } else {
-            shown.push(one);
-        }
-    }
+    let shown = legible(text);
     let length = shown.chars().count();
     if length <= MOST {
         return shown;
