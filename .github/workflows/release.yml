@@ -286,7 +286,7 @@ jobs:
 
   # What the maintainer created with the tag, a pre-release without files, receives everything in one order: the image, the files
   # and last the release sheet, without which it is not a version (CIN-2). It never touches the tag nor that mark. If it is cut,
-  # it is not run again: the log says what arrived, and that number is used (CIN-2.1).
+  # the log says what arrived: with anything there, its number is used; with nothing, the same run may be repeated (CIN-2.1).
   publish:
     if: github.ref_type == 'tag'
     needs: signed
