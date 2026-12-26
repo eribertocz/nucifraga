@@ -16,7 +16,7 @@ use crate::repository::Repository;
 /// Where the compiler keeps the notices of its standard library, from its own folder.
 const OF_THE_COMPILER: &str = "share/doc/rust/COPYRIGHT-library.html";
 /// What the second builds gave. C6 does not name it, so it has no signature of its own: the checksums have its line.
-const SECOND_BUILDS: &str = "second-build.txt";
+pub(super) const SECOND_BUILDS: &str = "second-build.txt";
 const OF_MUSL: &str = "packaging/licenses/musl.txt";
 
 /// What all the platforms share.

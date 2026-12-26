@@ -7,8 +7,9 @@ use std::process::Command;
 
 use super::arrived::{File, compare, of_the_folder};
 use super::conditions::{check_page, page};
-use super::registry::{Run, check_unused};
-use super::{Release, sheet};
+use super::platforms::PROGRAM;
+use super::registry::{Run, check_unused, inspect};
+use super::{Release, image_list, sheet};
 use crate::checks::Context;
 use crate::finding::Finding;
 use crate::problem::Problem;
@@ -19,6 +20,14 @@ struct Sending<'a> {
     release: &'a Release,
     tag: String,
     run: Run<'a>,
+    sheet: Sheet,
+}
+
+/// Whether the release sheet may be there already: with it, what is there may be a version.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Sheet {
+    NotYet,
+    Sent,
 }
 
 /// Sends the files of `folder`, and the image of `images`, to the release that the maintainer created. What it gives has to be
@@ -43,6 +52,7 @@ pub(super) fn send(
         release,
         tag,
         run,
+        sheet: Sheet::NotYet,
     };
     sending.image(images)?;
     tell(screen, "the image")?;
@@ -53,6 +63,7 @@ pub(super) fn send(
         if is_the_last {
             // Without it, it is not a version yet: everything else has to be there, and whole.
             sending.has(before)?;
+            sending.sheet = Sheet::Sent;
         }
         let mut upload = Command::new("gh");
         upload.args(["release", "upload", &sending.tag, "--repo", &slug]);
@@ -69,6 +80,7 @@ pub(super) fn send(
 
 impl Sending<'_> {
     fn image(&mut self, images: &Path) -> Result<(), Problem> {
+        let expected = image_list::sent(images)?;
         let mut skopeo = Command::new("skopeo");
         skopeo.args(["copy", "--all", "--preserve-digests"]);
         let version = &self.release.version;
@@ -78,47 +90,68 @@ impl Sending<'_> {
         if !ended.success {
             return Err(self.cut("the image", ended.everything().trim()));
         }
-        // The registry has to say it too.
-        match check_unused(self.release, self.run) {
-            Ok(Some(_)) => Ok(()),
-            _ => Err(self.cut(
-                "the image",
-                "it was sent, and the registry does not say that it has it",
-            )),
+        // The registry has to give back the same.
+        let there = (self.run)(&mut inspect(self.release))?;
+        if there.success && there.output.trim_end() == expected.trim_end() {
+            return Ok(());
         }
+        Err(self.cut(
+            "the image",
+            "it was sent, and the registry does not have it or has another image in its place",
+        ))
     }
 
     /// Whether the release has these files and no other, whole.
     fn has(&mut self, files: &[File]) -> Result<(), Problem> {
-        let there = page(self.context, &self.tag)?.assets;
-        let different = compare(files, &there);
-        if different.is_empty() {
+        let reason = match page(self.context, &self.tag) {
+            Ok(page) => compare(files, &page.assets).join("\n"),
+            Err(problem) => problem.to_string(),
+        };
+        if reason.is_empty() {
             return Ok(());
         }
-        Err(self.cut("the release", &different.join("\n")))
+        Err(self.cut("the release", &reason))
     }
 
     /// What is said when it is cut: the reason, what there is now, and whether the number can still be used.
     fn cut(&mut self, name: &str, reason: &str) -> Problem {
         let image = check_unused(self.release, self.run);
         let files = page(self.context, &self.tag).map(|page| page.assets);
-        let now = match (&image, &files) {
-            (Ok(None), Ok(files)) if files.is_empty() => {
+        let known = match (&image, &files) {
+            (Ok(image), Ok(files)) => {
+                let image = image.iter().map(|_| "the image");
+                Some(Vec::from_iter(
+                    image.chain(files.iter().map(|file| file.name.as_str())),
+                ))
+            }
+            _ => None,
+        };
+        let there = known.as_ref().map_or_else(
+            || "It is not known what there is".to_owned(),
+            |there| format!("There are: {}", there.join(", ")),
+        );
+        let version = &self.release.version;
+        let half = files.as_ref().is_ok_and(|files| {
+            let name = sheet::name(version);
+            files
+                .iter()
+                .any(|file| file.name == name && !file.is_whole())
+        });
+        let now = match known.as_deref() {
+            _ if self.sheet == Sheet::Sent && !half => format!(
+                "The version may be complete, and its number is not used again (CIN-2.1). Compare the files of the release {} with \
+                 {PROGRAM}-{version}-sha256sums.txt: if every one is there, and the release sheet too, it is a version. {there}",
+                self.tag
+            ),
+            Some([]) => {
                 "Nothing was sent, neither the image nor a file: it can be run again".to_owned()
             }
-            (Ok(image), Ok(files)) => {
-                let mut there: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();
-                if image.is_some() {
-                    there.insert(0, "the image");
-                }
-                format!(
-                    "It is not a version, and its number is not used again (CIN-2.1). There are: {}",
-                    there.join(", ")
-                )
+            Some(_) => {
+                format!("It is not a version, and its number is not used again (CIN-2.1). {there}")
             }
-            _ => format!(
-                "It is not known what there is. Look at whether the release {} has any file and whether {} exists: if there is \
-                 something, its number is not used again (CIN-2.1); if there is nothing, it can be run again",
+            None => format!(
+                "{there}. Look at whether the release {} has any file and whether {} exists: if there is something, its number is \
+                 not used again (CIN-2.1); if there is nothing, it can be run again",
                 self.tag,
                 self.release.image()
             ),

@@ -7,6 +7,7 @@ use std::process::Command;
 
 use serde::Deserialize;
 
+use super::assembly::SECOND_BUILDS;
 use super::files::{names, problem, read, size};
 use super::platforms::PROGRAM;
 use super::registry::Run;
@@ -29,6 +30,13 @@ pub(super) struct Asset {
     /// `uploaded`, when it arrived to its end.
     state: String,
     digest: Option<String>,
+}
+
+impl Asset {
+    /// Whether it arrived to its end. An upload that fails may leave an empty file with its name.
+    pub(super) fn is_whole(&self) -> bool {
+        self.state == WHOLE && self.size > 0
+    }
 }
 
 const WHOLE: &str = "uploaded";
@@ -54,6 +62,13 @@ pub(super) fn of_the_folder(
             name,
         });
     }
+    check_sums(folder, &files, version)?;
+    Ok(files)
+}
+
+/// Every file is in the checksums or is one of the signatures, every one of the checksums is there, and none lacks its
+/// signature.
+fn check_sums(folder: &Path, files: &[File], version: &str) -> Result<(), Problem> {
     let sums = format!("{PROGRAM}-{version}-sha256sums.txt");
     let content = String::from_utf8_lossy(&read(&folder.join(&sums))?).into_owned();
     let listed: BTreeMap<&str, &str> = content
@@ -68,14 +83,24 @@ pub(super) fn of_the_folder(
             return Err(Problem::new(*name, reason));
         }
     }
-    for file in &files {
+    for file in files {
         let signed = file.name.strip_suffix(SIGNATURE).unwrap_or(&file.name);
         if signed != sums && !listed.contains_key(signed) {
             let reason = "the checksums do not have it: nothing is sent";
             return Err(Problem::new(&file.name, reason));
         }
     }
-    Ok(files)
+    let unsigned = files.iter().find(|file| {
+        let needs = !file.name.ends_with(SIGNATURE) && !file.name.ends_with(SECOND_BUILDS);
+        needs && said(&format!("{}{SIGNATURE}", file.name)).is_none()
+    });
+    if let Some(file) = unsigned {
+        return Err(Problem::new(
+            &file.name,
+            "it has no signature: nothing is sent",
+        ));
+    }
+    Ok(())
 }
 
 /// What is different between what was sent and what the host has.
@@ -87,7 +112,7 @@ pub(super) fn compare(sent: &[File], there: &[Asset]) -> Vec<String> {
             continue;
         };
         let digest = asset.digest.as_deref().unwrap_or("none");
-        if asset.state != WHOLE
+        if !asset.is_whole()
             || asset.size != file.size
             || digest != format!("sha256:{}", file.digest)
         {

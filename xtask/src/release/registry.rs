@@ -27,12 +27,17 @@ fn is_absent(release: &Release, said: &str) -> bool {
         })
 }
 
+/// The question to the registry for the image of a version, which it answers with its manifest.
+pub(super) fn inspect(release: &Release) -> Command {
+    let mut skopeo = Command::new("skopeo");
+    skopeo.args(["inspect", "--raw", &format!("docker://{}", release.image())]);
+    skopeo
+}
+
 /// It fails if the registry does not say clearly that it does not have it: that is never taken as a no.
 pub(super) fn check_unused(release: &Release, run: Run<'_>) -> Result<Option<Finding>, Problem> {
     let image = release.image();
-    let mut skopeo = Command::new("skopeo");
-    skopeo.args(["inspect", "--raw", &format!("docker://{image}")]);
-    let ended = run(&mut skopeo)?;
+    let ended = run(&mut inspect(release))?;
     if ended.success {
         let reason =
             "the registry has it already: this number is used, and it needs another version";

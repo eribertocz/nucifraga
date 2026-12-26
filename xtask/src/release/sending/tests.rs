@@ -14,13 +14,17 @@ const SUMS: &str = "nucifraga-0.1.0-sha256sums.txt";
 const ARCHIVE: &str = "nucifraga-0.1.0-linux-arm64.tar.gz";
 const SHEET: &str = "nucifraga-0.1.0-release.json";
 /// In the order in which they are sent, after the image.
-const FILES: [&str; 5] = [
+const FILES: [&str; 6] = [
     ARCHIVE,
     "nucifraga-0.1.0-linux-arm64.tar.gz.sigstore.json",
     SUMS,
+    "nucifraga-0.1.0-sha256sums.txt.sigstore.json",
     "nucifraga-0.1.0-release.json.sigstore.json",
     SHEET,
 ];
+/// The image of the folder, as the registry gives it back.
+const LIST: &str = "{\"manifests\":[]}";
+
 const EVERYTHING: usize = FILES.len() + 1;
 
 /// What goes wrong outside.
@@ -38,6 +42,14 @@ enum Wrong {
     Lies(usize),
     /// The image fails, and from then on the registry does not answer.
     Silent,
+    /// Everything arrives. The host does not list the last one yet.
+    Late,
+    /// Everything arrives, and somebody adds another file.
+    Added,
+    /// After so many files, the host does not answer.
+    Mute(usize),
+    /// The registry has another image in its place.
+    OtherImage,
 }
 
 /// What the host and the registry have.
@@ -74,7 +86,15 @@ fn content(name: &str) -> String {
 
 /// The host, asked for its releases.
 fn releases(_address: &str) -> Result<String, crate::problem::Problem> {
-    let files = OUTSIDE.with_borrow(|outside| outside.files.clone());
+    let (wrong, mut files) = OUTSIDE.with_borrow(|outside| (outside.wrong, outside.files.clone()));
+    match wrong {
+        Wrong::Mute(at) if at <= files.len() => {
+            return Err(crate::problem::Problem::new("gh api", "HTTP 503"));
+        }
+        Wrong::Late => files.retain(|(name, _)| name != SHEET),
+        Wrong::Added if files.len() == FILES.len() => files.push(("other.zip".to_owned(), true)),
+        _ => {}
+    }
     let assets: Vec<String> = files
         .iter()
         .map(|(name, whole)| {
@@ -111,7 +131,15 @@ impl Outside {
             let silent = self.wrong == Wrong::Silent && self.orders.len() > 1;
             let absent = "level=fatal msg=\"Error parsing image name: reading manifest 0.1.0 in ghcr.io/invented/invented: manifest unknown\"";
             let errors = if silent { "503" } else { absent };
-            return (self.image, errors.to_owned());
+            let list = if self.wrong == Wrong::OtherImage {
+                "{}"
+            } else {
+                LIST
+            };
+            return (
+                self.image,
+                if self.image { list } else { errors }.to_owned(),
+            );
         }
         let turn = self.turns;
         self.turns = turn.saturating_add(1);
@@ -135,6 +163,10 @@ impl Outside {
 /// The files of an invented version.
 fn version_with(files: &[&str]) -> Invented {
     let mut written = vec![("Cargo.toml".to_owned(), MANIFEST.to_owned())];
+    let digest = "a".repeat(64);
+    let index = format!("{{\"manifests\": [{{\"digest\": \"sha256:{digest}\"}}]}}");
+    written.push(("images/index.json".to_owned(), index));
+    written.push((format!("images/blobs/sha256/{digest}"), LIST.to_owned()));
     written.extend(
         files
             .iter()
@@ -314,6 +346,39 @@ fn cin_2_1_a_sheet_that_did_not_arrive_whole_is_not_a_version() {
 }
 
 #[test]
+fn cin_2_1_after_the_sheet_it_is_said_that_the_version_may_be_complete() {
+    for wrong in [Wrong::Late, Wrong::Added, Wrong::Mute(FILES.len())] {
+        let refused = sent(&FILES, wrong).0.unwrap_err();
+        assert_eq!(seen().0, FILES);
+        assert!(
+            refused.contains("The version may be complete"),
+            "{wrong:?}: {refused}"
+        );
+        assert!(refused.contains("number is not used again"), "{refused}");
+        assert!(refused.contains(SUMS), "{refused}");
+        assert!(!refused.contains("It is not a version"), "{refused}");
+        anew();
+    }
+}
+
+#[test]
+fn cin_2_1_a_host_that_does_not_answer_before_the_sheet_stops_it_and_it_is_told() {
+    let refused = sent(&FILES, Wrong::Mute(FILES.len() - 1)).0.unwrap_err();
+    assert!(
+        refused.contains("503") && refused.contains("It is not known what there is"),
+        "{refused}"
+    );
+    assert!(!seen().0.iter().any(|file| file == SHEET));
+}
+
+#[test]
+fn cin_2_1_another_image_in_the_registry_is_noticed() {
+    let refused = sent(&FILES, Wrong::OtherImage).0.unwrap_err();
+    assert!(refused.contains("another image"), "{refused}");
+    assert!(seen().0.is_empty());
+}
+
+#[test]
 fn cin_2_1_the_sheet_does_not_go_if_something_did_not_arrive() {
     for lies in 0..EVERYTHING {
         let refused = sent(&FILES, Wrong::Lies(lies)).0.unwrap_err();
@@ -333,7 +398,7 @@ fn cin_2_1_the_sheet_does_not_go_if_something_did_not_arrive() {
 
 #[test]
 fn cin_2_1_a_folder_that_is_not_that_of_its_checksums_is_not_sent() {
-    for missing in [ARCHIVE, SHEET, SUMS, FILES[3]] {
+    for missing in FILES {
         let files: Vec<&str> = FILES.into_iter().filter(|file| *file != missing).collect();
         assert!(sent(&files, Wrong::Nothing).0.is_err(), "{missing}");
         assert!(seen().0.is_empty() && !seen().1.iter().any(|one| one.contains(" copy ")));

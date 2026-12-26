@@ -42,6 +42,16 @@ pub(super) fn join(release: &Release, from: &Path, to: &Path) -> Result<(), Prob
     finish(to, listed)
 }
 
+/// The manifest of the only image of a folder, as it is sent.
+pub(super) fn sent(images: &Path) -> Result<String, Problem> {
+    let index = images.join("index.json");
+    let listed = manifest(&index)?;
+    let digest = sheet::at(&listed, "/digest").as_str().unwrap_or_default();
+    let digest = digest.trim_start_matches("sha256:");
+    let list = read(&images.join("blobs").join("sha256").join(digest))?;
+    String::from_utf8(list).map_err(|error| problem(&index, error))
+}
+
 /// Whoever installs believes the sheet, so what is sent has the images that it says and no other.
 fn as_in_the_sheet(manifests: &[Value], path: &Path) -> Result<(), Problem> {
     let sheet: Value =
