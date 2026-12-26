@@ -456,6 +456,38 @@ fn sto_4_11_what_a_start_tells_of_a_restore_that_was_cut_is_the_moment_that_it_h
     assert_eq!(rows(cases), [Row::Left, CUT, NOT_CERTAIN]);
 }
 
+/// The disk refuses once to delete what an earlier restore left, and later everything: what was deleted since is not told as left.
+#[test]
+fn sto_4_11_what_an_earlier_restore_left_is_not_told_once_it_is_deleted() {
+    let whole = cut_restore();
+    let order = |place: &Place| again(place, "other");
+    let is_left = |calls: &usize| {
+        let place = whole.again();
+        place.disk.put(Fault::Once(*calls, ErrorKind::Other));
+        order(&place).is_ok()
+    };
+    let calls = (0..).find(is_left).unwrap();
+    let mut told = [0; 2];
+    for more in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::OnceAndCut(calls, more));
+        let Err(unrestored) = order(&place) else {
+            break;
+        };
+        let RestoreFailure::Refused(_, Some(inside)) = &unrestored.reason else {
+            continue;
+        };
+        // Whoever deletes what is left tells the folder, and whoever fills it again what is inside.
+        if inside.as_str().starts_with("restoring/") {
+            assert_eq!(unrestored.left, [], "{more} calls more");
+            told[0] += 1;
+        } else if !unrestored.left.is_empty() {
+            told[1] += 1;
+        }
+    }
+    assert!(told[0] > 5 && told[1] > 0, "{told:?}");
+}
+
 /// After an acceptance that was not confirmed, whoever repeats it believes that what there was is gone for ever.
 #[test]
 fn sto_4_11_that_nothing_is_kept_is_told_only_once_it_is_on_disk() {

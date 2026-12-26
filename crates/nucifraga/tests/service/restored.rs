@@ -60,6 +60,21 @@ fn sto_4_10_a_service_is_copied_while_it_runs_and_says_what_a_restore_left() {
     assert_eq!(told_kept(&lines), [""; 0]);
 }
 
+/// The storage is good: the service starts, and says what is there with its own text.
+#[test]
+fn sto_4_11_the_start_says_what_a_restore_left_damaged_and_goes_on() {
+    let folder = Folder::new();
+    folder.start().stop_in_order();
+    std::fs::write(folder.data().join("replaced"), "of somebody").unwrap();
+    let mut service = folder.start();
+    service.stop();
+    let (exit, lines) = service.end();
+    assert_eq!(exit, Some(0));
+    let start = "What a restore left is damaged: replaced.";
+    let is_said = lines.iter().any(|line| line.message().starts_with(start));
+    assert!(is_said, "{lines:?}");
+}
+
 /// A restore that a killed process left half done is ended before anything else.
 #[test]
 fn sto_4_11_the_start_ends_a_restore_that_was_cut() {

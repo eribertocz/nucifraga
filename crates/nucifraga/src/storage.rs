@@ -75,9 +75,7 @@ pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
 /// left, so its way out is another one (STO-4.11).
 pub(crate) fn damaged_in_use(path: &StoredPath) -> Fault {
     let case = match path.as_str() {
-        "restoring" | "replaced" | "restoring/complete" | "replaced/complete" => {
-            "left-by-a-restore"
-        }
+        "restoring" | "replaced" | "restoring/complete" => "left-by-a-restore",
         _ => "item",
     };
     damaged(case, path)

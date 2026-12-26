@@ -923,7 +923,6 @@ fn sto_4_11_what_a_restore_left_damaged_has_its_own_text() {
         ("restoring", left),
         ("replaced", left),
         ("restoring/complete", left),
-        ("replaced/complete", left),
         ("replaced/format", item),
         ("copying", item),
     ] {

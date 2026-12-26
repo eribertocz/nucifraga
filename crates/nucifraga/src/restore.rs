@@ -47,13 +47,9 @@ fn carry_out(
     let storage = examined.storage_to_restore().map_err(alone)?;
     let places = examined.places();
     let outside = || outside().map_err(|fault| alone(fault.into()));
-    let refused = |unrestored: Unrestored| {
-        let faults = refused(configuration, &storage.path, unrestored.reason);
-        let left = not_deleted(&storage.path, unrestored.left);
-        (
-            faults,
-            left.chain(ended_first(unrestored.is_resumed)).collect(),
-        )
+    let refused = |unrestored| {
+        let folder = In::Storage(&storage.path);
+        not_restored(configuration, &storage.path, folder, unrestored)
     };
     match order {
         Order::From { source, kept } => {
@@ -118,7 +114,7 @@ pub(crate) enum In<'a> {
     Apart(&'a Path),
 }
 
-/// Why a backup was not restored, and that an earlier restore was ended first if it was so, with what is left of it.
+/// Why an order was not done, and that an earlier restore was ended first if it was so, with what is left of it.
 pub(crate) fn not_restored(
     configuration: &Path,
     source: &Path,
