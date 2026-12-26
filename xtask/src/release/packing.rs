@@ -1,5 +1,6 @@
-//! What packs a version and starts its image: only on Linux, with `tar`, `gzip`, `zip`, `sha256sum`, `chmod` and `docker`. It is
-//! one job of the release, and this folder is the boundary: elsewhere its three orders answer that they are only of Linux.
+//! What packs a version and starts its image: only on Linux, with `tar`, `gzip`, `zip`, `sha256sum`, `chmod`, `skopeo` and
+//! `docker`. It is one job of the release, and this folder is the boundary: elsewhere its three orders answer that they are
+//! only of Linux.
 
 mod archive;
 mod assembly;

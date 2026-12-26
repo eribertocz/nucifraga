@@ -281,12 +281,34 @@ en el mismo equipo. Dentro del contenedor esa carpeta es `/etc/nucifraga`.
 La imagen solo tiene el programa: ni intérprete de órdenes ni sistema. Funciona con el usuario 65532, que tiene que poder leer la
 configuración y las claves. Sus datos están en `/var/lib/nucifraga`, que tiene que ser un volumen.
 
-Descargue el archivo `.oci.tar` de su procesador, compruébelo como en el primer paso, y:
+**Traiga la imagen.** Esto la descarga, y muestra la huella (`digest`) de cada procesador, `amd64` o `arm64`:
 
 ```sh
 (
   set -ex
-  docker load --input nucifraga-0.1.0-linux-x86-64.oci.tar
+  docker pull ghcr.io/eribertocz/nucifraga:0.1.0
+  docker manifest inspect "$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/eribertocz/nucifraga:0.1.0)"
+)
+```
+
+Descargue `nucifraga-0.1.0-release.json` y compruébelo como en el primer paso. La huella de su procesador tiene que ser el `image_digest`
+de `linux-x86-64` o de `linux-arm64` en ese archivo. Si es otra, no use la imagen.
+
+**En una red cerrada,** descargue en otro equipo el archivo `.oci.tar` de su procesador, compruébelo como en el primer paso, llévelo, y
+déselo a Docker con [`skopeo`](https://github.com/containers/skopeo), en lugar de las órdenes de arriba:
+
+```sh
+skopeo copy oci-archive:nucifraga-0.1.0-linux-x86-64.oci.tar:0.1.0 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.0
+```
+
+`docker load --input` con ese archivo solo sirve si Docker guarda sus imágenes en el almacén de containerd. Es así si
+`docker info --format '{{.DriverStatus}}'` nombra `io.containerd.snapshotter.v1`; con cualquier otra respuesta, use `skopeo`, que sirve para los dos.
+
+**Prepare su carpeta y sus claves:**
+
+```sh
+(
+  set -ex
   sudo mkdir -m 700 /etc/nucifraga-container
   sudo chown 65532:65532 /etc/nucifraga-container
   docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga ghcr.io/eribertocz/nucifraga:0.1.0 keys new /etc/nucifraga/keys
@@ -294,8 +316,6 @@ Descargue el archivo `.oci.tar` de su procesador, compruébelo como en el primer
   sudo chown 65532:65532 /etc/nucifraga-container/client.secret
 )
 ```
-
-`docker pull ghcr.io/eribertocz/nucifraga:0.1.0` trae la misma imagen del registro, en lugar de la primera orden.
 
 Escriba `/etc/nucifraga-container/nucifraga.toml` con `sudoedit`, con el mismo contenido de arriba. Para que llegue a él algo de fuera del contenedor, necesita un certificado y
 `listen_address = "0.0.0.0"`.

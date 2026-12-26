@@ -282,12 +282,34 @@ containers that is in the same computer. Inside the container that folder is `/e
 The image has only the program: no shell and no system. It runs with the user 65532, which has to be able to read the
 configuration and the keys. Its data is in `/var/lib/nucifraga`, which has to be a volume.
 
-Download the file `.oci.tar` of your processor, check it as in the first step, and:
+**Bring the image.** It downloads the image, and shows the digest of each processor, `amd64` or `arm64`:
 
 ```sh
 (
   set -ex
-  docker load --input nucifraga-0.1.0-linux-x86-64.oci.tar
+  docker pull ghcr.io/eribertocz/nucifraga:0.1.0
+  docker manifest inspect "$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/eribertocz/nucifraga:0.1.0)"
+)
+```
+
+Download `nucifraga-0.1.0-release.json` and check it as in the first step. The digest of your processor has to be the `image_digest` of
+`linux-x86-64` or of `linux-arm64` in that file. If it is another one, do not use the image.
+
+**In a closed network,** download the file `.oci.tar` of your processor in another computer, check it as in the first step, take it, and
+give it to Docker with [`skopeo`](https://github.com/containers/skopeo), in place of the orders above:
+
+```sh
+skopeo copy oci-archive:nucifraga-0.1.0-linux-x86-64.oci.tar:0.1.0 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.0
+```
+
+`docker load --input` with that file serves only if Docker keeps its images in the storage of containerd. It does if
+`docker info --format '{{.DriverStatus}}'` names `io.containerd.snapshotter.v1`; with any other answer, use `skopeo`, which serves for both.
+
+**Prepare its folder and its keys:**
+
+```sh
+(
+  set -ex
   sudo mkdir -m 700 /etc/nucifraga-container
   sudo chown 65532:65532 /etc/nucifraga-container
   docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga ghcr.io/eribertocz/nucifraga:0.1.0 keys new /etc/nucifraga/keys
@@ -295,8 +317,6 @@ Download the file `.oci.tar` of your processor, check it as in the first step, a
   sudo chown 65532:65532 /etc/nucifraga-container/client.secret
 )
 ```
-
-`docker pull ghcr.io/eribertocz/nucifraga:0.1.0` brings the same image from the registry, in place of the first order.
 
 Write `/etc/nucifraga-container/nucifraga.toml` with `sudoedit`, with the same content as above. For something outside the container to reach it, it needs a certificate and
 `listen_address = "0.0.0.0"`.

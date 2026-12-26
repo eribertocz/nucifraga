@@ -62,13 +62,26 @@ The examples go from 0.1.0 to an invented 0.1.1. A configuration that was good f
 }
 ```
 
-**In a container**
+**In a container.** Bring the new image first:
+
+```sh
+(
+  set -ex
+  docker pull ghcr.io/eribertocz/nucifraga:0.1.1
+  docker manifest inspect "$(docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/eribertocz/nucifraga:0.1.1)"
+)
+```
+
+Compare the digest of your processor with its `image_digest` in `nucifraga-0.1.1-release.json`, as in
+[Install](install.md#in-a-container). In a closed network, in place of those orders, with the file `.oci.tar`: `skopeo copy oci-archive:nucifraga-0.1.1-linux-x86-64.oci.tar:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1`.
+
+Then:
 
 ```sh
 (
   set -ex
   test "$(docker exec nucifraga /usr/local/bin/nucifraga version)" = "nucifraga 0.1.0"
-  docker load --input nucifraga-0.1.1-linux-x86-64.oci.tar
+  docker image inspect --format ok ghcr.io/eribertocz/nucifraga:0.1.1
   docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga:ro ghcr.io/eribertocz/nucifraga:0.1.1 check --config /etc/nucifraga/nucifraga.toml
   docker stop nucifraga
   docker rm nucifraga

@@ -87,10 +87,43 @@ fn del_3_2_the_guide_says_how_to_upgrade_and_to_go_back_on_each_system() {
         let parts: Vec<&str> = page.split("\n## ").collect();
         for (part, order) in [(parts[0], " check --config "), (parts[1], " restore ")] {
             // Linux, macOS, Windows and a container.
-            let orders = orders(part);
+            let mut orders = orders(part);
+            // The one that only brings the image is looked at apart.
+            orders.retain(|one| !one.contains("docker pull "));
             assert_eq!(orders.len(), 4, "{part}");
             assert!(orders.iter().all(|one| one.contains(order)), "{orders:#?}");
         }
+    }
+}
+
+/// From the registry first, with what to compare; then from the file, which any storage of Docker reads with `skopeo`.
+#[test]
+fn del_1_3_the_guide_brings_the_image_in_a_way_that_any_docker_reads() {
+    for (name, version) in [("install.md", "0.1.0"), ("upgrade.md", "0.1.1")] {
+        let image = format!("ghcr.io/eribertocz/nucifraga:{version}");
+        let file = format!("nucifraga-{version}-linux-x86-64.oci.tar");
+        for page in both(name) {
+            let mut rest = page.as_str();
+            for next in [
+                format!("\n  docker pull {image}\n"),
+                "docker manifest inspect ".to_owned(),
+                "`image_digest`".to_owned(),
+                format!("skopeo copy oci-archive:{file}:{version} docker-daemon:{image}"),
+                format!(
+                    "docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga:ro {image} check "
+                ),
+            ] {
+                let found = rest.split_once(&next);
+                rest = found.unwrap_or_else(|| panic!("{name}: {next}")).1;
+            }
+            // Only one storage reads it with `docker load`, and it is said with how to know which one there is.
+            assert!(orders(&page).iter().all(|one| !one.contains("docker load")));
+        }
+    }
+    for page in both("install.md") {
+        let load = page.lines().find(|line| line.contains("`docker load"));
+        assert!(load.is_some_and(|line| line.contains("containerd")));
+        assert!(page.contains("docker info --format '{{.DriverStatus}}'"));
     }
 }
 
@@ -149,6 +182,7 @@ fn del_1_4_the_guide_names_the_files_of_this_version() {
     let others = [
         "linux-x86-64.oci.tar",
         "linux-x86-64.tar.gz.sigstore.json",
+        "release.json",
         "sha256sums.txt",
     ];
     let expected: BTreeSet<String> = archives
