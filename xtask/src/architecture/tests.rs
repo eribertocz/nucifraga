@@ -374,15 +374,15 @@ fn arc_2_5_the_marked_files_have_their_own_maximum_and_exist() {
     let mut order = order();
     assert_eq!(
         (order.trusted.maximum, order.marked.maximum),
-        (12_000, 6_000)
+        (12_000, 6_500)
     );
     let path = "crates/nucifraga-store/src/keys.rs";
     order.marked.files = vec![path.to_owned()];
     let marked = |count| source(path, &"struct A;\n".repeat(count));
-    assert!(check_trusted(&order, &[marked(5_999)]).is_empty());
+    assert!(check_trusted(&order, &[marked(6_499)]).is_empty());
     assert_one(
-        &check_trusted(&order, &[marked(6_000)]),
-        &["ARC-2.5", "6000"],
+        &check_trusted(&order, &[marked(6_500)]),
+        &["ARC-2.5", "6500"],
     );
     assert_one(
         &check_trusted(&order, &[]),
