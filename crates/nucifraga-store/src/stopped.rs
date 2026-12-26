@@ -9,6 +9,22 @@ use crate::lock::Unlocked;
 use crate::orders::{Moment, RestoreFailure, Resumed, Unrestored, VerifyFailure};
 use crate::refusal::Refused;
 
+/// What an order ended before its own: a restore that had been cut.
+pub(crate) struct Earlier {
+    pub(crate) is_resumed: Resumed,
+    /// What is left of it, while the disk does not let it be deleted.
+    pub(crate) left: Option<StoredPath>,
+}
+
+impl Earlier {
+    pub(crate) fn nothing() -> Self {
+        Self {
+            is_resumed: Resumed::Nothing,
+            left: None,
+        }
+    }
+}
+
 /// Why an order stops. Without a path, what was refused is the folder of the storage itself.
 #[derive(Debug)]
 pub(crate) enum Stopped {
@@ -22,17 +38,21 @@ pub(crate) enum Stopped {
 
 impl Stopped {
     /// What is told. `unbegun` is how this order says that it changed nothing.
-    pub(crate) fn told(self, unbegun: Moment, is_resumed: Resumed) -> Unrestored {
-        let moment = match (unbegun, is_resumed) {
-            (Moment::NotRestored, Resumed::Restore) => Moment::NotBegun,
-            _ => unbegun,
+    pub(crate) fn told(self, unbegun: Moment, earlier: Earlier) -> Unrestored {
+        let moment = match earlier.is_resumed {
+            Resumed::Restore => Moment::NotBegun,
+            Resumed::Nothing => unbegun,
         };
         let reason = match self {
             Self::Told(reason) => reason,
             Self::NoRoom(_) if moment == Moment::NotRestored => RestoreFailure::Full,
             Self::Unbegun(path) | Self::NoRoom(path) => RestoreFailure::Refused(moment, path),
         };
-        Unrestored { reason, is_resumed }
+        Unrestored {
+            reason,
+            is_resumed: earlier.is_resumed,
+            left: earlier.left.into_iter().collect(),
+        }
     }
 }
 

@@ -125,6 +125,11 @@ happened = "Esto está dañado o falta: {path}."
 not_done = "No se usó y no se tocó nada más."
 next = "Deje la carpeta como está, y restaure la última copia de seguridad que pase la verificación."
 
+[nuc_sto_damaged.left-by-a-restore]
+happened = "Lo que dejó una restauración está dañado: {path}."
+not_done = "No se usó."
+next = "Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path."
+
 [nuc_sto_damaged.folder]
 happened = "La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo."
 not_done = "No se inició ni se tocó nada."
@@ -278,12 +283,12 @@ next = "Compruebe el disco, y restaure de nuevo en otra carpeta."
 [nuc_sto_unavailable.not-begun]
 happened = "El disco de {path} rechazó {inside}. Se terminó una restauración anterior, y lo que se pidió ahora no empezó."
 not_done = "Lo que hay ahora es lo que dejó esa restauración anterior."
-next = "Compruebe el disco y repita la misma orden."
+next = "Compruebe el disco, y repita la misma orden antes de iniciar Nucifraga."
 
 [nuc_sto_unavailable.not-accepted]
 happened = "El disco de {path} rechazó {inside}. No es seguro que se borrara lo que había antes."
-not_done = "Lo restaurado está entero y no se tocó."
-next = "Compruebe el disco y repita la misma orden. Si dice que no se conserva nada, se borró."
+not_done = "No se cambió nada más."
+next = "Compruebe el disco y repita la misma orden. Si dice que no se conserva nada, no hay nada más que hacer."
 
 [together]
 tls = "Indique el certificado y su clave, o ninguno de los dos."

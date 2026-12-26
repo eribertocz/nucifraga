@@ -21,6 +21,21 @@ fn report(arguments: &[&str]) -> Report {
     report
 }
 
+/// Of a path, also in a file that is not read and in a folder that is not written (TXT-1.5).
+#[test]
+fn txt_1_5_a_space_at_the_beginning_of_a_path_is_seen_in_each_command() {
+    let shown = "U+0020not-there/a";
+    for command in [
+        ["check", "--config", " not-there/a"].as_slice(),
+        &["keys", "new", " not-there/a"],
+    ] {
+        let report = report(command);
+        let finding = &report.findings.items()[0];
+        assert_eq!(finding.about.as_str(), shown, "{command:?}");
+        assert!(finding.message.as_str().contains(shown), "{finding:?}");
+    }
+}
+
 const FORM: &str = "nucifraga check --config <file> [--json]";
 const COMMANDS: &str =
     "serve, check, probe, version, keys new, keys change, backup, verify-backup, restore";

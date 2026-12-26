@@ -125,6 +125,11 @@ happened = "This is damaged or missing: {path}."
 not_done = "It was not used and nothing else was touched."
 next = "Keep the folder as it is, and restore the last backup that verifies."
 
+[nuc_sto_damaged.left-by-a-restore]
+happened = "What a restore left is damaged: {path}."
+not_done = "It was not used."
+next = "Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path."
+
 [nuc_sto_damaged.folder]
 happened = "The storage folder holds something that is not of Nucifraga, or lacks its first file."
 not_done = "Nothing was started or touched."
@@ -278,12 +283,12 @@ next = "Check the disk, and restore again in another folder."
 [nuc_sto_unavailable.not-begun]
 happened = "The disk of {path} refused {inside}. An earlier restore was finished, and what was asked now did not begin."
 not_done = "What is in place now is what that earlier restore left."
-next = "Check the disk and repeat the same order."
+next = "Check the disk, and repeat the same order before starting Nucifraga."
 
 [nuc_sto_unavailable.not-accepted]
 happened = "The disk of {path} refused {inside}. It is not certain that what there was before was deleted."
-not_done = "What was restored is whole and was not touched."
-next = "Check the disk and repeat the same order. If it says that nothing is kept, it was deleted."
+not_done = "Nothing else was changed."
+next = "Check the disk and repeat the same order. If it says that nothing is kept, there is nothing more to do."
 
 [together]
 tls = "Give both the certificate and its key, or neither."

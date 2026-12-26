@@ -88,6 +88,8 @@ fn sto_4_2_one_file_more_is_found_and_named() {
         ),
         ("KEYS/_/names", "KEYS/_/names"),
         ("a\nb", "aU+000Ab"),
+        ("a\u{2067}b/ ", "aU+2067b/U+0020"),
+        (" /a b", "U+0020/a b"),
     ] {
         let there = format!("backup/{name}");
         place.write(&there, "of somebody");
