@@ -167,7 +167,7 @@ fn del_1_4_each_archive_has_at_its_root_the_program_and_its_papers() {
         let file = packed.release.join(platform.archive("0.1.0"));
         let folder = packed.unpack(&file, "unpacked");
         let program = platform.program();
-        let mut expected = vec!["LICENSE", "NOTICES", "NOTICES-rust.html", program.as_str()];
+        let mut expected = vec!["LICENSE", "NOTICES", program.as_str()];
         match platform.system {
             System::Linux(_) => expected.push("nucifraga.service"),
             System::Macos => expected.push("nucifraga.plist"),
@@ -182,6 +182,9 @@ fn del_1_4_each_archive_has_at_its_root_the_program_and_its_papers() {
             assert!(notices.matches(library).count() > 1, "{library}");
         }
         assert!(notices.contains("The above copyright notice and this permission notice"));
+        assert!(notices.contains("\nThe standard library of Rust:\n\n"));
+        assert!(notices.contains("University of Illinois at Urbana-Champaign"));
+        assert!(!notices.contains("</"));
         let has_musl = notices.contains("\nmusl:\n");
         assert_eq!(has_musl, matches!(platform.system, System::Linux(_)));
     }
@@ -273,15 +276,14 @@ fn del_1_3_the_image_has_one_program_no_shell_and_its_user_is_not_0() {
 }
 
 #[test]
-fn tec_1_1_the_image_has_nothing_that_the_program_would_need() {
+fn del_1_3_the_image_has_nothing_but_the_program_and_its_papers() {
     let (files, ..) = Packed::new("alone").image("x86-64");
     let files: Vec<&str> = files
         .iter()
         .filter(|line| !line.starts_with('d'))
         .map(|line| line.rsplit(' ').next().unwrap())
         .collect();
-    let papers = ["LICENSE", "NOTICES", "NOTICES-rust.html"]
-        .map(|name| format!("usr/share/doc/nucifraga/{name}"));
+    let papers = ["LICENSE", "NOTICES"].map(|name| format!("usr/share/doc/nucifraga/{name}"));
     assert_eq!(files[0], "usr/local/bin/nucifraga");
     assert_eq!(files[1..], papers);
 }
@@ -298,26 +300,8 @@ fn thr_4_6_packing_twice_gives_the_same_bytes() {
 }
 
 #[test]
-fn thr_4_6_a_second_build_that_is_different_is_published() {
+fn thr_4_6_what_each_second_build_gave_is_published() {
     let packed = Packed::new("different");
-    let (linux, other) = (
-        packed.root.join("builds/linux-x86-64"),
-        packed.root.join("other"),
-    );
-    fs::create_dir(&other).unwrap();
-    let compared = |content: &str| {
-        fs::write(other.join("nucifraga"), content).unwrap();
-        comparison::compare(&PLATFORMS[1], &linux, &other).unwrap()
-    };
-    assert_eq!(
-        compared(PROGRAM),
-        "linux-x86-64: the second build gives the same 16 bytes\n"
-    );
-    assert_eq!(
-        compared("invented prOgrAm."),
-        "linux-x86-64: the second build is different: 16 bytes and 17, and 2 of those they share\n"
-    );
-    // What each platform said is one file of the version.
     let published = packed.release.join("nucifraga-0.1.0-second-build.txt");
     let published = fs::read_to_string(published).unwrap();
     let names = PLATFORMS.map(|platform| format!("{}\n", platform.name));

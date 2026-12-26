@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::files::{Mode, Packed, empty, names, problem, read, sha256, write};
-use super::licenses::notices;
+use super::licenses::{notices, without_marks};
 use super::platforms::{PLATFORMS, PROGRAM, Platform, System};
 use super::sheet::{Role, file, fixed, image_file, sheet};
 use super::{PAPERS, Release, archive, comparison, components, image};
@@ -15,6 +15,8 @@ use crate::repository::Repository;
 
 /// Where the compiler keeps the notices of its standard library, from its own folder.
 const OF_THE_COMPILER: &str = "share/doc/rust/COPYRIGHT-library.html";
+/// What the second builds gave. C6 does not name it, so it has no signature of its own: the checksums have its line.
+const SECOND_BUILDS: &str = "second-build.txt";
 const OF_MUSL: &str = "packaging/licenses/musl.txt";
 
 /// What all the platforms share.
@@ -53,7 +55,7 @@ pub(super) fn assemble(
     }
     let version = &release.version;
     write(
-        &to.join(format!("{PROGRAM}-{version}-second-build.txt")),
+        &to.join(format!("{PROGRAM}-{version}-{SECOND_BUILDS}")),
         second_builds,
     )?;
     let sheet = sheet(fixed(repository)?, release, files)?;
@@ -101,12 +103,15 @@ impl Shared<'_> {
         libraries: &[Delivered],
     ) -> Result<Vec<Packed>, Problem> {
         let root = self.repository.root();
-        let mut others = Vec::new();
+        let of_rust = self.compiler.1.join(OF_THE_COMPILER);
+        let of_rust = String::from_utf8_lossy(&read(&of_rust)?).into_owned();
+        let of_rust = without_marks(&of_rust);
+        let mut others = vec![("The standard library of Rust", of_rust)];
         if let System::Linux(_) = platform.system {
             others.push(("musl", self.repository.read(OF_MUSL)?));
         }
         let notices = notices(&self.repository.read("NOTICES")?, libraries, &others)?;
-        let [license, list, of_rust] = PAPERS;
+        let [license, list] = PAPERS;
         let mut files = vec![
             Packed {
                 path: platform.program(),
@@ -119,7 +124,6 @@ impl Shared<'_> {
                 content: notices.into_bytes(),
                 mode: Mode::Read,
             },
-            Packed::read(of_rust, &self.compiler.1.join(OF_THE_COMPILER))?,
         ];
         let of_system = match platform.system {
             System::Linux(_) => Some("nucifraga.service"),
@@ -131,6 +135,13 @@ impl Shared<'_> {
         }
         Ok(files)
     }
+}
+
+/// The files of a version that need a signature: all those that C6 names.
+pub(super) fn signed(folder: &Path) -> Result<Vec<String>, Problem> {
+    let mut names = names(folder)?;
+    names.retain(|name| !name.ends_with(SECOND_BUILDS));
+    Ok(names)
 }
 
 /// The version of the compiler and its folder.

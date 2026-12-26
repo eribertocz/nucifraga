@@ -14,6 +14,10 @@ You need one computer with one of these systems, and nothing else: no Python, no
 Its data needs a disk of the computer itself, with ext4, XFS, APFS or NTFS. A disk of the network does not serve for the data,
 and does serve for the backups.
 
+On Linux the program has inside everything that it needs, so that it works in any distribution and in an image with nothing else.
+That has a cost: with 10,000 small files, a backup took from 2.3 to 2.6 seconds, and from 1.6 to 1.9 a build that uses the
+library of the system. While it only answers, nobody notices.
+
 ## 1. Download it and check it
 
 From [the releases](https://github.com/eribertocz/nucifraga/releases), download the file of your system, the one with the same
@@ -201,6 +205,8 @@ sudo install -d -o 65532 -g 65532 /etc/nucifraga
 docker run --rm --volume /etc/nucifraga:/etc/nucifraga $image keys new /etc/nucifraga/keys
 echo "later" | sudo install -m 600 -o 65532 -g 65532 /dev/stdin /etc/nucifraga/client.secret
 ```
+
+`docker pull ghcr.io/eribertocz/nucifraga:0.1.0` brings the same image from the registry, in place of the first order.
 
 Write `/etc/nucifraga/nucifraga.toml` as above. For something outside the container to reach it, it needs a certificate and
 `listen_address = "0.0.0.0"`.

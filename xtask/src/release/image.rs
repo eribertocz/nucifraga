@@ -3,7 +3,7 @@
 //! always the same.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -26,7 +26,7 @@ const PAPERS: &str = "usr/share/doc/nucifraga";
 const PORT: &str = "47403/tcp";
 
 const MANIFEST: &str = "application/vnd.oci.image.manifest.v1+json";
-const INDEX: &str = "application/vnd.oci.image.index.v1+json";
+pub(super) const INDEX: &str = "application/vnd.oci.image.index.v1+json";
 const CONFIGURATION: &str = "application/vnd.oci.image.config.v1+json";
 const LAYER: &str = "application/vnd.oci.image.layer.v1.tar+gzip";
 
@@ -40,8 +40,7 @@ pub(super) fn write_image(
     to: &Path,
 ) -> Result<String, Problem> {
     let layout = empty(&work.join("image"))?;
-    let blobs = layout.join("blobs").join("sha256");
-    fs::create_dir_all(&blobs).map_err(|error| problem(&blobs, error))?;
+    let blobs = blobs(&layout)?;
     let tree = work.join("layer.tar");
     layer(archive, release.instant, work, &tree)?;
     let uncompressed = sha256(&tree)?;
@@ -67,12 +66,7 @@ pub(super) fn write_image(
             "io.containerd.image.name": release.image(),
         },
     });
-    let index = json!({ "schemaVersion": 2, "mediaType": INDEX, "manifests": [listed] });
-    write(&layout.join("index.json"), index.to_string())?;
-    write(
-        &layout.join("oci-layout"),
-        json!({ "imageLayoutVersion": "1.0.0" }).to_string(),
-    )?;
+    finish(&layout, listed)?;
     let kept = names(&blobs)?;
     let kept = kept.iter().map(|name| format!("blobs/sha256/{name}"));
     let mut pack = tar(&layout, release.instant, "0");
@@ -80,6 +74,21 @@ pub(super) fn write_image(
     pack.arg(to).args(["oci-layout", "index.json"]).args(kept);
     process::read(&mut pack)?;
     Ok(manifest.digest)
+}
+
+/// The folder of the pieces of an image, which it makes.
+pub(super) fn blobs(layout: &Path) -> Result<PathBuf, Problem> {
+    let blobs = layout.join("blobs").join("sha256");
+    fs::create_dir_all(&blobs).map_err(|error| problem(&blobs, error))?;
+    Ok(blobs)
+}
+
+/// Writes in a layout the only image that it has.
+pub(super) fn finish(layout: &Path, listed: Value) -> Result<(), Problem> {
+    let index = json!({ "schemaVersion": 2, "mediaType": INDEX, "manifests": [listed] });
+    write(&layout.join("index.json"), index.to_string())?;
+    let version = json!({ "imageLayoutVersion": "1.0.0" });
+    write(&layout.join("oci-layout"), version.to_string())
 }
 
 /// The only layer. Every folder has its own entry, so that none depends on who unpacks it.
@@ -151,9 +160,9 @@ fn configuration(release: &Release, architecture: &str, layer: &str) -> Value {
 }
 
 /// A piece of the image, by its content.
-struct Blob {
-    digest: String,
-    size: u64,
+pub(super) struct Blob {
+    pub(super) digest: String,
+    pub(super) size: u64,
 }
 
 impl Blob {
@@ -170,7 +179,7 @@ fn keep_json(blobs: &Path, work: &Path, content: &Value) -> Result<Blob, Problem
 }
 
 /// Moves a file to the place that its digest says.
-fn keep(blobs: &Path, file: &Path) -> Result<Blob, Problem> {
+pub(super) fn keep(blobs: &Path, file: &Path) -> Result<Blob, Problem> {
     let (digest, size) = (sha256(file)?, size(file)?);
     let place = blobs.join(&digest);
     fs::rename(file, &place).map_err(|error| problem(&place, error))?;
@@ -178,4 +187,37 @@ fn keep(blobs: &Path, file: &Path) -> Result<Blob, Problem> {
         digest: format!("sha256:{digest}"),
         size,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Mode, Packed, inside};
+
+    #[test]
+    fn del_1_3_only_the_program_and_its_papers_go_in_the_image() {
+        let files = [
+            ("nucifraga", Mode::Run),
+            ("LICENSE", Mode::Read),
+            ("NOTICES", Mode::Read),
+            ("nucifraga.service", Mode::Read),
+        ];
+        let files = files.map(|(path, mode)| Packed {
+            path: path.to_owned(),
+            content: path.as_bytes().to_vec(),
+            mode,
+        });
+        let inside: Vec<(String, Mode)> = files
+            .iter()
+            .filter_map(inside)
+            .map(|file| (file.path, file.mode))
+            .collect();
+        let expected = [
+            ("usr/local/bin/nucifraga", Mode::Run),
+            ("usr/share/doc/nucifraga/LICENSE", Mode::Read),
+            ("usr/share/doc/nucifraga/NOTICES", Mode::Read),
+        ];
+        assert_eq!(inside, expected.map(|(path, mode)| (path.to_owned(), mode)));
+        let user = super::USER.split(':');
+        assert!(user.clone().count() == 2 && user.clone().all(|one| one != "0"));
+    }
 }

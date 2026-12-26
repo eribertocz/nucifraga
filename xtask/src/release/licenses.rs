@@ -68,3 +68,28 @@ fn texts_of(library: &Delivered) -> Result<Vec<String>, Problem> {
     }
     Ok(texts)
 }
+
+/// The text of a page of HTML, without its marks nor its empty lines.
+pub(super) fn without_marks(page: &str) -> String {
+    let mut text = String::new();
+    for part in page.split('<') {
+        // Only what goes before the first mark has none.
+        text.push_str(part.split_once('>').map_or(part, |(_, after)| after));
+    }
+    let signs = [
+        ("&#34;", "\""),
+        ("&#39;", "'"),
+        ("&#60;", "<"),
+        ("&#62;", ">"),
+        ("&amp;", "&"),
+    ];
+    for (written, sign) in signs {
+        text = text.replace(written, sign);
+    }
+    let lines = text.lines().map(str::trim_end);
+    let lines = lines.filter(|line| !line.is_empty());
+    lines.map(|line| format!("{line}\n")).collect()
+}
+
+#[cfg(test)]
+mod tests;

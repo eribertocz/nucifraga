@@ -12,6 +12,7 @@ mod conditions;
 mod container;
 mod files;
 mod image;
+mod image_list;
 mod installation;
 mod journey;
 mod licenses;
@@ -34,7 +35,7 @@ use checker::Signed;
 use platforms::Platform;
 
 /// What goes with every copy of the program: its licence, and the notices of what it has inside.
-const PAPERS: [&str; 3] = ["LICENSE", "NOTICES", "NOTICES-rust.html"];
+const PAPERS: [&str; 2] = ["LICENSE", "NOTICES"];
 
 pub(crate) const HELP: &str = "\
 cargo xtask release ready <tag>              whether this tag may be published
@@ -45,6 +46,8 @@ cargo xtask release try <build> <folder>     installs it, copies it, upgrades it
 cargo xtask release random <build> <folder> <minutes> <seed>  random input against its door
 cargo xtask release assemble <builds> <release>  every file of the version, from the builds of all the systems
 cargo xtask release contain <release>        starts the image of this system
+cargo xtask release signed <release>         which files have a signature, for the CI
+cargo xtask release images <release> <folder>  the images of all the processors under one name, to send them
 cargo xtask release check <checker> <release> signed|unsigned  what the checker of C6 says";
 
 /// The version that is delivered.
@@ -121,6 +124,17 @@ pub(crate) fn run(
             let (builds, folder) = (Path::new(builds), Path::new(folder));
             let release = Release::read(repository)?;
             assembly::assemble(repository, &release, builds, &work, folder).map(nothing)
+        }
+        ["signed", folder] => {
+            let names = assembly::signed(Path::new(folder))?;
+            let names = serde_json::json!(names);
+            writeln!(screen, "files={names}")
+                .map(nothing)
+                .map_err(|error| Problem::new("the screen", error))
+        }
+        ["images", folder, to] => {
+            let release = Release::read(repository)?;
+            image_list::join(&release, Path::new(folder), Path::new(to)).map(nothing)
         }
         ["contain", folder] => {
             container::try_image(&Release::read(repository)?, Path::new(folder)).map(nothing)

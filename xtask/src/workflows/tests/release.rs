@@ -52,6 +52,8 @@ fn cin_2_1_a_version_is_rehearsed_whole_in_a_change_and_in_the_main_branch() {
         assert!(push.get("paths").unwrap().has(file), "{file}");
     }
     assert_eq!(before(&release, "files"), ["linux", "ready", "systems"]);
+    let everything = ["files", "linux", "ready", "sign", "signed", "systems"];
+    assert_eq!(before(&release, "publish"), everything);
 }
 
 #[test]
@@ -92,6 +94,61 @@ fn del_3_2_every_program_is_tried_and_built_twice_before_it_is_packed() {
         let mut uses = uses.filter_map(|step| step.get("uses")?.text());
         assert!(!uses.any(|action| action.contains("cache")), "{name}");
     }
+}
+
+#[test]
+fn cin_2_1_it_publishes_everything_or_nothing() {
+    let release = workflow(RELEASE);
+    let commands = commands(&release, "publish");
+    let place = |begins: &str| {
+        let found = commands.iter().position(|one| one.starts_with(begins));
+        found.unwrap_or_else(|| panic!("{begins}: {commands:#?}"))
+    };
+    let draft = place("gh release create \"$TAG\" release/* --draft --verify-tag ");
+    let image = place("skopeo copy --all --preserve-digests ");
+    let published = place("gh release edit \"$TAG\" --draft=false");
+    assert!(place("test -z ") < draft && draft < image && image < published);
+    assert_eq!(published, commands.len() - 1);
+    // Who approves it is asked by the host (DEL-1.5).
+    let environment = job(&release, "publish").get("environment");
+    assert_eq!(environment.and_then(Node::text), Some("release"));
+}
+
+#[test]
+fn del_1_1_the_checker_looks_at_the_files_before_they_are_signed_and_after() {
+    let release = workflow(RELEASE);
+    for (name, signed) in [("files", "unsigned"), ("signed", "signed")] {
+        let check = format!("cargo xtask release check checker/ornis-delivery release {signed}");
+        assert!(commands(&release, name).contains(&check.as_str()), "{name}");
+    }
+}
+
+#[test]
+fn tec_1_1_the_program_is_started_in_an_image_with_nothing_else() {
+    let release = workflow(RELEASE);
+    let commands = commands(&release, "files");
+    let place = |command: &str| commands.iter().position(|one| *one == command).unwrap();
+    let packs = place("cargo xtask release assemble builds release");
+    assert!(packs < place("cargo xtask release contain release"));
+}
+
+#[test]
+fn cin_1_3_each_file_is_signed_by_the_workflow_and_by_no_key() {
+    let release = workflow(RELEASE);
+    let sign = job(&release, "sign");
+    let files = sign.get("strategy").unwrap().get("matrix").unwrap();
+    let files = files.get("file").and_then(Node::text);
+    assert_eq!(files, Some("${{ fromJSON(needs.files.outputs.list) }}"));
+    let signs = steps(sign).iter().find(|step| {
+        let uses = step.get("uses").and_then(Node::text).unwrap_or_default();
+        uses.starts_with("actions/attest-build-provenance@")
+    });
+    // One bundle has one file, as C6 asks.
+    let subject = signs.unwrap().get("with").unwrap().get("subject-path");
+    assert_eq!(
+        subject.and_then(Node::text),
+        Some("release/${{ matrix.file }}")
+    );
 }
 
 #[test]

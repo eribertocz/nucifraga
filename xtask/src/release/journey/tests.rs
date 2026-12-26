@@ -80,6 +80,14 @@ fn del_3_2_a_version_goes_to_the_next_one_and_back_with_its_backup() {
     other["commands"]["restore"][2] = "--anew".into();
     let refused = travel(&folder, other, &from, &next).unwrap_err();
     assert!(refused.to_string().starts_with("restore: "), "{refused}");
+    // A restore that ends well and restores nothing is noticed too.
+    let mut other = sheet.clone();
+    other["commands"]["restore"] = other["commands"]["version"].clone();
+    let refused = travel(&folder, other, &from, &next).unwrap_err();
+    assert!(
+        refused.to_string().contains("not as in the backup"),
+        "{refused}"
+    );
     let mut other = sheet;
     other["configuration"]["bindings"]["language"] = "tongue".into();
     let refused = travel(&folder, other, &from, &next).unwrap_err();

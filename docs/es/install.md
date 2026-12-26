@@ -14,6 +14,10 @@ Necesita un equipo con uno de estos sistemas, y nada más: ni Python, ni Node, n
 Sus datos necesitan un disco del propio equipo, con ext4, XFS, APFS o NTFS. Un disco de red no sirve para los datos, y sí para las
 copias de seguridad.
 
+En Linux el programa lleva dentro todo lo que necesita, para funcionar en cualquier distribución y en una imagen sin nada más. Eso
+tiene un costo: con 10.000 archivos pequeños, una copia de seguridad tardó de 2,3 a 2,6 segundos, y de 1,6 a 1,9 una compilación que
+usa la biblioteca del sistema. Mientras solo responde, nadie lo nota.
+
 ## 1. Descargarlo y comprobarlo
 
 De [las versiones publicadas](https://github.com/eribertocz/nucifraga/releases), descargue el archivo de su sistema, el que tiene
@@ -201,6 +205,8 @@ sudo install -d -o 65532 -g 65532 /etc/nucifraga
 docker run --rm --volume /etc/nucifraga:/etc/nucifraga $image keys new /etc/nucifraga/keys
 echo "later" | sudo install -m 600 -o 65532 -g 65532 /dev/stdin /etc/nucifraga/client.secret
 ```
+
+`docker pull ghcr.io/eribertocz/nucifraga:0.1.0` trae la misma imagen del registro, en lugar de la primera orden.
 
 Escriba `/etc/nucifraga/nucifraga.toml` como arriba. Para que llegue a él algo de fuera del contenedor, necesita un certificado y
 `listen_address = "0.0.0.0"`.

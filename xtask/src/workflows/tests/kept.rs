@@ -8,7 +8,7 @@ use crate::tests::invented::this_repository;
 
 /// How long each job may take, in minutes. A wider limit, or a new job, is written here too, so that whoever reviews it
 /// sees it.
-const LIMITS: [(&str, &str, u32); 14] = [
+const LIMITS: [(&str, &str, u32); 17] = [
     ("change.yml", "change", 10),
     ("ci.yml", "ci", 5),
     ("ci.yml", "host", 10),
@@ -19,7 +19,10 @@ const LIMITS: [(&str, &str, u32); 14] = [
     ("ci.yml", "travel", 10),
     ("release.yml", "files", 20),
     ("release.yml", "linux", 30),
+    ("release.yml", "publish", 15),
     ("release.yml", "ready", 10),
+    ("release.yml", "sign", 10),
+    ("release.yml", "signed", 15),
     ("release.yml", "systems", 45),
     ("weekly.yml", "libraries", 30),
     ("night.yml", "random", 75),
