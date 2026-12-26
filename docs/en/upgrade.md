@@ -4,53 +4,80 @@ The examples go from 0.1.0 to an invented 0.1.1. A configuration that was good f
 
 1. **Make a backup, with the name `before-0.1.1`, and check it:** [Back up and restore](backup.md). It is the only way back.
 2. Download the new version and check it, as in the first step of [Install](install.md).
-3. Stop Nucifraga, keep the program that you have, put the new one, look at the configuration with it, which starts nothing, and start:
+3. Paste the block of your system. It looks at whether the version that you have is 0.1.0, keeps its program as `nucifraga-0.1.0`, puts the
+   new one, looks at the configuration with it, which starts nothing, starts, and shows the version that is left. **It stops at the first
+   order that fails:** [how the orders are written](README.md).
 
 **Linux**
 
 ```sh
-mkdir new
-tar -xzf nucifraga-0.1.1-linux-x86-64.tar.gz -C new
-sudo systemctl stop nucifraga
-sudo cp /usr/local/bin/nucifraga /usr/local/bin/nucifraga-previous
-sudo install -m 755 new/nucifraga /usr/local/bin/nucifraga
-sudo -u nucifraga nucifraga check --config /etc/nucifraga/nucifraga.toml
-sudo systemctl start nucifraga
+(
+  set -ex
+  test "$(/usr/local/bin/nucifraga version)" = "nucifraga 0.1.0"
+  test ! -e /usr/local/bin/nucifraga-0.1.0
+  mkdir nucifraga-0.1.1
+  tar -xzf nucifraga-0.1.1-linux-x86-64.tar.gz -C nucifraga-0.1.1
+  sudo systemctl stop nucifraga
+  sudo cp /usr/local/bin/nucifraga /usr/local/bin/nucifraga-0.1.0
+  sudo install -m 755 nucifraga-0.1.1/nucifraga /usr/local/bin/nucifraga
+  sudo -u nucifraga /usr/local/bin/nucifraga check --config /etc/nucifraga/nucifraga.toml
+  sudo systemctl start nucifraga
+  /usr/local/bin/nucifraga version
+)
 ```
 
 **macOS**
 
 ```sh
-mkdir new
-tar -xzf nucifraga-0.1.1-macos-arm64.tar.gz -C new
-sudo launchctl bootout system/nucifraga
-sudo cp /usr/local/bin/nucifraga /usr/local/bin/nucifraga-previous
-sudo install -m 755 new/nucifraga /usr/local/bin/nucifraga
-sudo -u _nucifraga nucifraga check --config /usr/local/etc/nucifraga/nucifraga.toml
-sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
+(
+  set -ex
+  test "$(/usr/local/bin/nucifraga version)" = "nucifraga 0.1.0"
+  test ! -e /usr/local/bin/nucifraga-0.1.0
+  mkdir nucifraga-0.1.1
+  tar -xzf nucifraga-0.1.1-macos-arm64.tar.gz -C nucifraga-0.1.1
+  sudo launchctl bootout system/nucifraga
+  sudo cp /usr/local/bin/nucifraga /usr/local/bin/nucifraga-0.1.0
+  sudo install -m 755 nucifraga-0.1.1/nucifraga /usr/local/bin/nucifraga
+  sudo -u _nucifraga /usr/local/bin/nucifraga check --config /usr/local/etc/nucifraga/nucifraga.toml
+  sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
+  /usr/local/bin/nucifraga version
+)
 ```
 
 **Windows.** Stop it first with `Ctrl+C` in its window, and start it afterwards as always.
 
 ```powershell
-Expand-Archive nucifraga-0.1.1-windows-x86-64.zip new
-Copy-Item 'C:\Program Files\Nucifraga\nucifraga.exe' 'C:\Program Files\Nucifraga\nucifraga-previous.exe'
-Copy-Item new\nucifraga.exe 'C:\Program Files\Nucifraga\nucifraga.exe'
-& 'C:\Program Files\Nucifraga\nucifraga.exe' check --config 'C:\ProgramData\Nucifraga\nucifraga.toml'
+& {
+  $ErrorActionPreference = 'Stop'
+  $folder = 'C:\Program Files\Nucifraga'
+  if ((& "$folder\nucifraga.exe" version) -ne 'nucifraga 0.1.0') { throw 'nucifraga version' }
+  if (Test-Path "$folder\nucifraga-0.1.0.exe") { throw "$folder\nucifraga-0.1.0.exe" }
+  New-Item -ItemType Directory nucifraga-0.1.1
+  Expand-Archive nucifraga-0.1.1-windows-x86-64.zip nucifraga-0.1.1 -ErrorAction Stop
+  Copy-Item "$folder\nucifraga.exe" "$folder\nucifraga-0.1.0.exe"
+  Copy-Item nucifraga-0.1.1\nucifraga.exe "$folder\nucifraga.exe"
+  & "$folder\nucifraga.exe" check --config 'C:\ProgramData\Nucifraga\nucifraga.toml'
+  if ($LASTEXITCODE) { throw 'check' }
+  & "$folder\nucifraga.exe" version
+}
 ```
 
 **In a container**
 
 ```sh
-docker load --input nucifraga-0.1.1-linux-x86-64.oci.tar
-image=ghcr.io/eribertocz/nucifraga:0.1.1
-docker run --rm --volume /etc/nucifraga:/etc/nucifraga:ro $image check --config /etc/nucifraga/nucifraga.toml
-docker stop nucifraga
-docker rm nucifraga
-docker run --detach --name nucifraga --restart on-failure --read-only --stop-timeout 35 \
-  --ulimit nofile=4096:4096 --publish 47403:47403 \
-  --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga:/etc/nucifraga:ro \
-  $image serve --config /etc/nucifraga/nucifraga.toml
+(
+  set -ex
+  test "$(docker exec nucifraga /usr/local/bin/nucifraga version)" = "nucifraga 0.1.0"
+  docker load --input nucifraga-0.1.1-linux-x86-64.oci.tar
+  docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga:ro ghcr.io/eribertocz/nucifraga:0.1.1 check --config /etc/nucifraga/nucifraga.toml
+  docker stop nucifraga
+  docker rm nucifraga
+  docker run --detach --name nucifraga --restart on-failure --read-only --stop-timeout 35 \
+    --ulimit nofile=4096:4096 --publish 47403:47403 \
+    --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga-container:/etc/nucifraga:ro \
+    ghcr.io/eribertocz/nucifraga:0.1.1 serve --config /etc/nucifraga/nucifraga.toml
+  docker exec nucifraga /usr/local/bin/nucifraga version
+)
 ```
 
 The first start may take longer than the others: it converts what the previous version wrote.
@@ -63,40 +90,65 @@ restoring the backup that you made before upgrading. **What was done after that 
 **Linux**
 
 ```sh
-sudo systemctl stop nucifraga
-sudo install -m 755 /usr/local/bin/nucifraga-previous /usr/local/bin/nucifraga
-sudo -u nucifraga nucifraga restore /mnt/backups/before-0.1.1 --config /etc/nucifraga/nucifraga.toml
-sudo systemctl start nucifraga
+(
+  set -ex
+  test "$(/usr/local/bin/nucifraga version)" = "nucifraga 0.1.1"
+  test -e /usr/local/bin/nucifraga-0.1.0
+  sudo systemctl stop nucifraga
+  sudo install -m 755 /usr/local/bin/nucifraga-0.1.0 /usr/local/bin/nucifraga
+  sudo -u nucifraga /usr/local/bin/nucifraga restore /mnt/backups/before-0.1.1 --config /etc/nucifraga/nucifraga.toml
+  sudo systemctl start nucifraga
+  /usr/local/bin/nucifraga version
+)
 ```
 
 **macOS**
 
 ```sh
-sudo launchctl bootout system/nucifraga
-sudo install -m 755 /usr/local/bin/nucifraga-previous /usr/local/bin/nucifraga
-sudo -u _nucifraga nucifraga restore /Volumes/backups/before-0.1.1 --config /usr/local/etc/nucifraga/nucifraga.toml
-sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
+(
+  set -ex
+  test "$(/usr/local/bin/nucifraga version)" = "nucifraga 0.1.1"
+  test -e /usr/local/bin/nucifraga-0.1.0
+  sudo launchctl bootout system/nucifraga
+  sudo install -m 755 /usr/local/bin/nucifraga-0.1.0 /usr/local/bin/nucifraga
+  sudo -u _nucifraga /usr/local/bin/nucifraga restore /Volumes/backups/before-0.1.1 --config /usr/local/etc/nucifraga/nucifraga.toml
+  sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
+  /usr/local/bin/nucifraga version
+)
 ```
 
 **Windows.** Stop it first with `Ctrl+C` in its window, and start it afterwards as always.
 
 ```powershell
-Copy-Item 'C:\Program Files\Nucifraga\nucifraga-previous.exe' 'C:\Program Files\Nucifraga\nucifraga.exe'
-& 'C:\Program Files\Nucifraga\nucifraga.exe' restore 'D:\backups\before-0.1.1' --config 'C:\ProgramData\Nucifraga\nucifraga.toml'
+& {
+  $ErrorActionPreference = 'Stop'
+  $folder = 'C:\Program Files\Nucifraga'
+  if ((& "$folder\nucifraga.exe" version) -ne 'nucifraga 0.1.1') { throw 'nucifraga version' }
+  Copy-Item "$folder\nucifraga-0.1.0.exe" "$folder\nucifraga.exe"
+  & "$folder\nucifraga.exe" restore 'D:\backups\before-0.1.1' --config 'C:\ProgramData\Nucifraga\nucifraga.toml'
+  if ($LASTEXITCODE) { throw 'restore' }
+  & "$folder\nucifraga.exe" version
+}
 ```
 
 **In a container**
 
 ```sh
-image=ghcr.io/eribertocz/nucifraga:0.1.0
-docker stop nucifraga
-docker rm nucifraga
-docker run --rm --network none --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga:/etc/nucifraga:ro \
-  --volume /mnt/backups:/mnt/backups $image restore /mnt/backups/before-0.1.1 --config /etc/nucifraga/nucifraga.toml
-docker run --detach --name nucifraga --restart on-failure --read-only --stop-timeout 35 \
-  --ulimit nofile=4096:4096 --publish 47403:47403 \
-  --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga:/etc/nucifraga:ro \
-  $image serve --config /etc/nucifraga/nucifraga.toml
+(
+  set -ex
+  test "$(docker exec nucifraga /usr/local/bin/nucifraga version)" = "nucifraga 0.1.1"
+  docker image inspect --format ok ghcr.io/eribertocz/nucifraga:0.1.0
+  docker stop nucifraga
+  docker rm nucifraga
+  docker run --rm --network none --volume nucifraga:/var/lib/nucifraga \
+    --volume /etc/nucifraga-container:/etc/nucifraga:ro --volume /mnt/backups-container:/mnt/backups \
+    ghcr.io/eribertocz/nucifraga:0.1.0 restore /mnt/backups/before-0.1.1 --config /etc/nucifraga/nucifraga.toml
+  docker run --detach --name nucifraga --restart on-failure --read-only --stop-timeout 35 \
+    --ulimit nofile=4096:4096 --publish 47403:47403 \
+    --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga-container:/etc/nucifraga:ro \
+    ghcr.io/eribertocz/nucifraga:0.1.0 serve --config /etc/nucifraga/nucifraga.toml
+  docker exec nucifraga /usr/local/bin/nucifraga version
+)
 ```
 
 When what is restored is right, `restore --keep` frees the space of what there was: [Back up and restore](backup.md).

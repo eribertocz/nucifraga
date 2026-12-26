@@ -34,7 +34,7 @@ fn answer(address: &str, fails: &str, instead: &str) -> Result<String, Problem> 
     let runs = if !fails.is_empty() && address.contains(fails) {
         instead
     } else if address.contains("/releases") {
-        r#"[{"tag_name": "v0.0.9", "prerelease": false, "assets": [{"name": "a"}]}, {"tag_name": "v0.1.0", "prerelease": true, "assets": []}]"#
+        r#"[{"tag_name": "v0.0.9", "draft": false, "prerelease": false, "assets": [{"name": "a", "state": "uploaded", "size": 1, "digest": null}]}, {"tag_name": "v0.1.0", "draft": false, "prerelease": true, "assets": []}]"#
     } else {
         PASSED
     };
@@ -82,7 +82,8 @@ fn absent() -> Ended {
     Ended {
         success: false,
         output: String::new(),
-        errors: "manifest unknown".to_owned(),
+        errors: "x: reading manifest 0.1.0 in ghcr.io/invented/invented: manifest unknown"
+            .to_owned(),
     }
 }
 
@@ -96,21 +97,35 @@ fn cin_2_1_a_version_that_is_ready_has_nothing_missing() {
     assert_eq!(told(&found), [""; 0]);
 }
 
+/// The host has a release for any tag.
+fn any_tag(address: &str) -> Result<String, Problem> {
+    let pages = ["v0.1.1", "0.1"].map(|tag| {
+        format!(
+            "{{\"tag_name\": \"{tag}\", \"draft\": false, \"prerelease\": true, \"assets\": []}}"
+        )
+    });
+    answer(address, "/releases", &format!("[{}]", pages.join(", ")))
+}
+
 #[test]
 fn cin_2_1_the_tag_is_the_version_of_the_program() {
-    let found = missing(&ready(), "v0.1.1", all_passed).unwrap();
-    // Nor has that tag a release.
-    let found = told(&found);
-    assert_eq!(found.len(), 2, "{found:?}");
-    assert!(
-        found[0].contains("its tag is `v0.1.0` (CIN-2.1)"),
-        "{found:?}"
-    );
+    let found = missing(&ready(), "v0.1.1", any_tag).unwrap();
+    assert_one(&found, &["v0.1.1", "`v0.1.0`", "CIN-2.1"]);
+}
+
+/// Git would take a tag called as the branch for the branch.
+#[test]
+fn cin_2_1_a_tag_called_as_the_main_branch_does_not_take_its_place() {
+    let invented = ready();
+    invented.commit("feat: another");
+    invented.git(&["update-ref", "refs/tags/origin/main", "HEAD"]);
+    let found = missing(&invented, "v0.1.0", all_passed).unwrap();
+    assert_one(&found, &["not of the main branch"]);
 }
 
 #[test]
 fn flu_1_5_the_command_that_publishes_asks_about_its_tag() {
-    let found = told(&missing(&ready(), "0.1", all_passed).unwrap());
+    let found = told(&missing(&ready(), "0.1", any_tag).unwrap());
     assert!(found.iter().any(|one| one.contains("FLU-1.5")), "{found:?}");
 }
 
@@ -163,8 +178,7 @@ fn cin_2_2_a_version_whose_image_exists_is_refused_before_building() {
 
 #[test]
 fn cin_2_2_a_version_that_exists_is_refused() {
-    const SENT: &str =
-        r#"[{"tag_name": "v0.1.0", "prerelease": true, "assets": [{"name": "a.zip"}]}]"#;
+    const SENT: &str = r#"[{"tag_name": "v0.1.0", "draft": false, "prerelease": true, "assets": [{"name": "a.zip", "state": "uploaded", "size": 1, "digest": null}]}]"#;
     let published = |address: &str| answer(address, "/releases", SENT);
     let found = missing(&ready(), "v0.1.0", published).unwrap();
     assert_one(&found, &["v0.1.0", "files already", "a.zip", "CIN-2.2"]);
@@ -173,10 +187,26 @@ fn cin_2_2_a_version_that_exists_is_refused() {
 #[test]
 fn cin_2_1_the_release_of_the_tag_is_a_pre_release_that_the_maintainer_created() {
     let without = |address: &str| answer(address, "/releases", "[]");
-    let found = missing(&ready(), "v0.1.0", without).unwrap();
-    assert_one(&found, &["v0.1.0", "no release", "CIN-2.1"]);
+    let refused = missing(&ready(), "v0.1.0", without)
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("it has 0 releases"), "{refused}");
+    let two = |address: &str| {
+        let page = r#"{"tag_name": "v0.1.0", "draft": true, "prerelease": true, "assets": []}"#;
+        answer(address, "/releases", &format!("[{page}, {page}]"))
+    };
+    let refused = missing(&ready(), "v0.1.0", two).unwrap_err().to_string();
+    assert!(refused.contains("it has 2 releases"), "{refused}");
+    let draft = |address: &str| {
+        let page = r#"[{"tag_name": "v0.1.0", "draft": true, "prerelease": true, "assets": []}]"#;
+        answer(address, "/releases", page)
+    };
+    assert_one(
+        &missing(&ready(), "v0.1.0", draft).unwrap(),
+        &["v0.1.0", "published", "CIN-2.1"],
+    );
     let whole = |address: &str| {
-        let page = r#"[{"tag_name": "v0.1.0", "prerelease": false, "assets": []}]"#;
+        let page = r#"[{"tag_name": "v0.1.0", "draft": false, "prerelease": false, "assets": []}]"#;
         answer(address, "/releases", page)
     };
     let found = missing(&ready(), "v0.1.0", whole).unwrap();

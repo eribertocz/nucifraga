@@ -58,6 +58,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Built before any key is at hand: the libraries run code when they are built.
+      - run: cargo xtask release
       # A change from outside has no key for the registry.
       - if: github.event.pull_request.head.repo.fork != true
         run: skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
@@ -300,6 +302,8 @@ jobs:
         with:
           name: images
           path: images
+      # What sends is built before any key is at hand: the libraries run code when they are built.
+      - run: cargo xtask release
       - run: skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
         env:
           GH_TOKEN: ${{ github.token }}

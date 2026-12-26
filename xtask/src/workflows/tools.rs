@@ -22,7 +22,7 @@ const ACTIONS: [&str; 4] = [
 
 /// What begins a line. The machines of the CI have them, except what is in [`PACKAGES`].
 const COMMANDS: [&str; 11] = [
-    "cargo xtask ",
+    "cargo xtask release",
     "cp ",
     "gh release download ",
     "git config ",

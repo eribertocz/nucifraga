@@ -7,16 +7,28 @@ Las órdenes de esta página están escritas para Linux. En un contenedor son la
 
 ## Hacer una copia
 
-Con Nucifraga iniciado o detenido:
+La primera vez, una carpeta en la que la cuenta de Nucifraga pueda escribir. Si el disco de las copias ya está en `/mnt/backups`, haga una
+dentro y use esa:
 
 ```sh
-sudo install -d -o nucifraga -g nucifraga /mnt/backups
-sudo -u nucifraga nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
-sudo -u nucifraga nucifraga verify-backup /mnt/backups/2027-01-15
+(
+  set -ex
+  sudo mkdir -m 750 /mnt/backups
+  sudo chown nucifraga:nucifraga /mnt/backups
+)
 ```
 
-La primera orden es solo para la primera vez: la cuenta de Nucifraga tiene que poder escribir en la carpeta que contiene las copias, que
-puede estar en un disco de red. La de cada copia tiene que estar vacía o no existir, y solo esa cuenta puede leerla.
+Cada vez:
+
+```sh
+(
+  set -ex
+  sudo -u nucifraga /usr/local/bin/nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+  sudo -u nucifraga /usr/local/bin/nucifraga verify-backup /mnt/backups/2027-01-15
+)
+```
+
+Funciona con Nucifraga iniciado o detenido, y la carpeta puede estar en un disco de red. La de cada copia tiene que estar vacía o no existir, y solo esa cuenta puede leerla.
 
 - **La copia está cifrada, y no lleva `storage.key`.** Guarde esa clave aparte: sin ella no sirve ninguna copia.
 - **Si algo estaba dañado,** dice qué, no hace la copia, y dice cómo seguir: [Cuando algo falla](problems.md).
@@ -35,8 +47,11 @@ Una copia que nadie restauró es solo una esperanza. Esto la restaura aparte, y 
 Nucifraga iniciado. También prueba que su `storage.key` la abre:
 
 ```sh
-sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --to /var/tmp/rehearsal --config /etc/nucifraga/nucifraga.toml
-sudo rm -r /var/tmp/rehearsal
+(
+  set -ex
+  sudo -u nucifraga /usr/local/bin/nucifraga restore /mnt/backups/2027-01-15 --to /var/tmp/rehearsal --config /etc/nucifraga/nucifraga.toml
+  sudo rm -r /var/tmp/rehearsal
+)
 ```
 
 ## Restaurar
@@ -44,10 +59,15 @@ sudo rm -r /var/tmp/rehearsal
 **Lo que se hizo después de la copia se pierde.** Verifíquela primero, y detenga Nucifraga:
 
 ```sh
-sudo systemctl stop nucifraga
-sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
-sudo systemctl start nucifraga
+(
+  set -ex
+  sudo systemctl stop nucifraga
+  sudo -u nucifraga /usr/local/bin/nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+  sudo systemctl start nucifraga
+)
 ```
+
+Si el bloque se detiene en `restore`, Nucifraga queda detenido: corrija lo que dice, o inícielo de nuevo con la última orden.
 
 Lo que había antes se conserva, y ocupa espacio, hasta que usted decida. Con Nucifraga detenido:
 
@@ -64,12 +84,20 @@ la carpeta de los datos.
 Solo necesita la copia y la `storage.key` con la que se hizo. Puede tener otro sistema.
 
 1. Instale la misma versión, hasta su segundo paso: [Instalar](install.md).
-2. Cree claves nuevas, y ponga la `storage.key` anterior en el lugar de la nueva:
+2. Ponga la `storage.key` anterior, que tiene que estar en la carpeta actual, junto a una `audit.key` nueva. **Solo en un equipo sin claves de
+   Nucifraga:** si las tiene, la primera orden se detiene y no se toca nada, porque sin ellas no se podrían abrir sus datos.
 
    ```sh
-   sudo nucifraga keys new /etc/nucifraga/keys
-   sudo cp storage.key /etc/nucifraga/keys/storage.key
-   sudo chown -R nucifraga:nucifraga /etc/nucifraga/keys
+   (
+     set -ex
+     sudo mkdir -m 700 /etc/nucifraga/keys
+     sudo /usr/local/bin/nucifraga keys new new-keys
+     sudo mv new-keys/audit.key /etc/nucifraga/keys/audit.key
+     sudo cp storage.key /etc/nucifraga/keys/storage.key
+     sudo chmod 600 /etc/nucifraga/keys/storage.key
+     sudo chown -R nucifraga:nucifraga /etc/nucifraga/keys
+     sudo rm -r new-keys
+   )
    ```
 
    La `audit.key` nueva sirve: la anterior no hace falta.
@@ -77,9 +105,12 @@ Solo necesita la copia y la `storage.key` con la que se hizo. Puede tener otro s
 4. Lleve la copia a este equipo, désela a la cuenta de Nucifraga, restáurela, e inicie:
 
    ```sh
-   sudo chown -R nucifraga:nucifraga /mnt/backups/2027-01-15
-   sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
-   sudo -u nucifraga nucifraga serve --config /etc/nucifraga/nucifraga.toml
+   (
+     set -ex
+     sudo chown -R nucifraga:nucifraga /mnt/backups/2027-01-15
+     sudo -u nucifraga /usr/local/bin/nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+     sudo -u nucifraga /usr/local/bin/nucifraga serve --config /etc/nucifraga/nucifraga.toml
+   )
    ```
 
 ## Cuánto tarda
@@ -97,7 +128,7 @@ La primera fila se midió con esta versión, una vez, en un servidor virtual de 
 más abajo dio ahí de 0,16 a 0,18 ms. Su disco no se protege de un corte de luz como uno común, y por eso es más rápido. Las otras son estimaciones a partir de menos archivos. Con un disco de 0,6 ms o menos, el objetivo es de 30
 minutos para esa copia y de 60 para esa restauración.
 
-**Para medir el suyo,** en la carpeta de los datos o en la de las copias, en Linux y macOS. Escribe 1.000 archivos pequeños uno por uno,
+**Para medir el suyo,** en una carpeta vacía del mismo disco, en Linux y macOS. Escribe 1.000 archivos pequeños uno por uno,
 los borra, y dice la mediana:
 
 ```sh
@@ -118,7 +149,7 @@ En Windows, en PowerShell:
 ```powershell
 $times = foreach ($number in 1..1000) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
-  $file = [IO.File]::Create("$PWD\measure-$number")
+  $file = [IO.File]::Create("$PWD/measure-$number")
   $file.Write([byte[]]::new(4096), 0, 4096)
   $file.Flush($true)
   $file.Close()
@@ -130,18 +161,43 @@ $times = foreach ($number in 1..1000) {
 
 ## En un contenedor
 
-Con los nombres de [Instalar](install.md). La carpeta de las copias tiene que ser del usuario 65532:
+Con los nombres de [Instalar](install.md). La primera vez, una carpeta para sus copias, del usuario 65532:
 
 ```sh
-sudo install -d -o 65532 -g 65532 /mnt/backups
-nucifraga() {
-  docker run --rm --network none --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga:/etc/nucifraga:ro \
-    --volume /mnt/backups:/mnt/backups ghcr.io/eribertocz/nucifraga:0.1.0 "$@"
-}
-nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
-nucifraga verify-backup /mnt/backups/2027-01-15
+(
+  set -ex
+  sudo mkdir -m 700 /mnt/backups-container
+  sudo chown 65532:65532 /mnt/backups-container
+)
+```
 
-docker stop nucifraga
-nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
-docker start nucifraga
+Esto da un nombre corto a las órdenes de esta sección, solo en esa ventana:
+
+```sh
+in_container() {
+  docker run --rm --network none --volume nucifraga:/var/lib/nucifraga \
+    --volume /etc/nucifraga-container:/etc/nucifraga:ro --volume /mnt/backups-container:/mnt/backups \
+    ghcr.io/eribertocz/nucifraga:0.1.0 "$@"
+}
+```
+
+Cada vez:
+
+```sh
+(
+  set -ex
+  in_container backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+  in_container verify-backup /mnt/backups/2027-01-15
+)
+```
+
+Para restaurar:
+
+```sh
+(
+  set -ex
+  docker stop nucifraga
+  in_container restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+  docker start nucifraga
+)
 ```

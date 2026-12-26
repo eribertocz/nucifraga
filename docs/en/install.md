@@ -18,6 +18,8 @@ On Linux the program has inside everything that it needs, so that it works in an
 That has a cost: with 10,000 small files, a backup took from 2.3 to 2.6 seconds, and from 1.6 to 1.9 a build that uses the
 library of the system. While it only answers, nobody notices.
 
+**Each block stops at the first order that fails, and replaces nothing that is there:** [how the orders are written](README.md).
+
 ## 1. Download it and check it
 
 From [the releases](https://github.com/eribertocz/nucifraga/releases), download the file of your system, the one with the same
@@ -56,31 +58,46 @@ They may be others: the configuration says where the data and the keys are. The 
 **Linux.** It runs with an account of its own, which can do nothing else:
 
 ```sh
-mkdir unpacked
-tar -xzf nucifraga-0.1.0-linux-x86-64.tar.gz -C unpacked
-sudo install -m 755 unpacked/nucifraga /usr/local/bin/nucifraga
-sudo useradd --system --home-dir /var/lib/nucifraga --shell /usr/sbin/nologin nucifraga
-sudo install -d -m 750 -o root -g nucifraga /etc/nucifraga
-sudo install -d -m 700 -o nucifraga -g nucifraga /var/lib/nucifraga
+(
+  set -ex
+  test ! -e /usr/local/bin/nucifraga
+  mkdir nucifraga-0.1.0
+  tar -xzf nucifraga-0.1.0-linux-x86-64.tar.gz -C nucifraga-0.1.0
+  sudo useradd --system --home-dir /var/lib/nucifraga --shell /usr/sbin/nologin nucifraga
+  sudo mkdir -m 750 /etc/nucifraga
+  sudo chown root:nucifraga /etc/nucifraga
+  sudo mkdir -m 700 /var/lib/nucifraga
+  sudo chown nucifraga:nucifraga /var/lib/nucifraga
+  sudo install -m 755 nucifraga-0.1.0/nucifraga /usr/local/bin/nucifraga
+  /usr/local/bin/nucifraga version
+)
 ```
 
-**macOS.** The same, with an account that begins with `_` as those of the system. If `dscl . -list /Users UniqueID` shows that
-somebody has already the number 390, use another free one under 500 in the three places. On Intel, the file is that of
+**macOS.** The same, with an account that begins with `_` as those of the system. It stops if somebody has already that
+name or the number 390: then use another number under 500, in all the places. On Intel, the file is that of
 `macos-x86-64`.
 
 ```sh
-mkdir unpacked
-tar -xzf nucifraga-0.1.0-macos-arm64.tar.gz -C unpacked
-sudo install -d /usr/local/bin
-sudo install -m 755 unpacked/nucifraga /usr/local/bin/nucifraga
-sudo dscl . -create /Groups/_nucifraga PrimaryGroupID 390
-sudo dscl . -create /Users/_nucifraga UniqueID 390
-sudo dscl . -create /Users/_nucifraga PrimaryGroupID 390
-sudo dscl . -create /Users/_nucifraga UserShell /usr/bin/false
-sudo dscl . -create /Users/_nucifraga NFSHomeDirectory /var/empty
-sudo install -d -m 750 -o root -g _nucifraga /usr/local/etc/nucifraga
-sudo install -d /usr/local/var/lib /usr/local/var/log
-sudo install -d -m 700 -o _nucifraga -g _nucifraga /usr/local/var/lib/nucifraga
+(
+  set -ex
+  test ! -e /usr/local/bin/nucifraga
+  test -z "$(dscl . -list /Users UniqueID | grep -E '^_nucifraga | 390$')"
+  test -z "$(dscl . -list /Groups PrimaryGroupID | grep -E '^_nucifraga | 390$')"
+  mkdir nucifraga-0.1.0
+  tar -xzf nucifraga-0.1.0-macos-arm64.tar.gz -C nucifraga-0.1.0
+  sudo dscl . -create /Groups/_nucifraga PrimaryGroupID 390
+  sudo dscl . -create /Users/_nucifraga UniqueID 390
+  sudo dscl . -create /Users/_nucifraga PrimaryGroupID 390
+  sudo dscl . -create /Users/_nucifraga UserShell /usr/bin/false
+  sudo dscl . -create /Users/_nucifraga NFSHomeDirectory /var/empty
+  sudo mkdir -p /usr/local/bin /usr/local/etc /usr/local/var/lib /usr/local/var/log
+  sudo mkdir -m 750 /usr/local/etc/nucifraga
+  sudo chown root:_nucifraga /usr/local/etc/nucifraga
+  sudo mkdir -m 700 /usr/local/var/lib/nucifraga
+  sudo chown _nucifraga:_nucifraga /usr/local/var/lib/nucifraga
+  sudo install -m 755 nucifraga-0.1.0/nucifraga /usr/local/bin/nucifraga
+  /usr/local/bin/nucifraga version
+)
 ```
 
 If macOS says that it cannot check the program, and you did check it in the first step, this lets it start:
@@ -89,27 +106,41 @@ If macOS says that it cannot check the program, and you did check it in the firs
 **In the rest of the guide, on macOS,** write `_nucifraga` where the orders say `-o nucifraga`, `-g nucifraga`, `-u nucifraga` or
 `nucifraga:nucifraga`, and the places of its column.
 
-**Windows.** In PowerShell as administrator, with the account that will use it. The fourth order leaves the folder of the keys and of
-the data only for that account and the administrators. The last one gives the program its short name in that window:
+**Windows.** In PowerShell as administrator, with the account that will use it. `icacls` leaves the folder of the keys and of the
+data only for that account and the administrators:
 
 ```powershell
-Expand-Archive nucifraga-0.1.0-windows-x86-64.zip unpacked
-New-Item -ItemType Directory 'C:\Program Files\Nucifraga', 'C:\ProgramData\Nucifraga'
-Copy-Item unpacked\nucifraga.exe 'C:\Program Files\Nucifraga'
-icacls 'C:\ProgramData\Nucifraga' /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F'
+& {
+  $ErrorActionPreference = 'Stop'
+  New-Item -ItemType Directory nucifraga-0.1.0
+  Expand-Archive nucifraga-0.1.0-windows-x86-64.zip nucifraga-0.1.0 -ErrorAction Stop
+  New-Item -ItemType Directory 'C:\Program Files\Nucifraga'
+  New-Item -ItemType Directory 'C:\ProgramData\Nucifraga'
+  icacls 'C:\ProgramData\Nucifraga' /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F'
+  if ($LASTEXITCODE) { throw 'icacls' }
+  Copy-Item nucifraga-0.1.0\nucifraga.exe 'C:\Program Files\Nucifraga'
+}
+```
+
+This gives the program its short name, only in that window:
+
+```powershell
 Set-Alias nucifraga 'C:\Program Files\Nucifraga\nucifraga.exe'
 ```
 
 **In the rest of the guide, on Windows,** the orders are the same without `sudo -u nucifraga` nor `sudo`, with the places of its
-column. Those that begin with `install` or `chown` are not needed.
+column. Those that begin with `install`, `mkdir` or `chown` are not needed, nor `set -ex`.
 
 `nucifraga version` answers `nucifraga 0.1.0`.
 
 ## 3. Make its keys
 
 ```sh
-sudo nucifraga keys new /etc/nucifraga/keys
-sudo chown -R nucifraga:nucifraga /etc/nucifraga/keys
+(
+  set -ex
+  sudo /usr/local/bin/nucifraga keys new /etc/nucifraga/keys
+  sudo chown -R nucifraga:nucifraga /etc/nucifraga/keys
+)
 ```
 
 It makes two files:
@@ -151,11 +182,14 @@ The last part is the identity provider of your company. It has to be written, al
 begins to be used in 0.3. If you do not have it yet, leave those values and write anything in the file of the secret:
 
 ```sh
-sudo sh -c 'umask 077; echo later > /etc/nucifraga/client.secret'
-sudo chown nucifraga:nucifraga /etc/nucifraga/client.secret
+(
+  set -ex
+  sudo sh -c 'umask 077; set -C; echo later > /etc/nucifraga/client.secret'
+  sudo chown nucifraga:nucifraga /etc/nucifraga/client.secret
+)
 ```
 
-On Windows, `Set-Content 'C:\ProgramData\Nucifraga\client.secret' later`, and write each path between single quotes: `'C:\ProgramData\Nucifraga\data'`. Every key is in
+On Windows, `New-Item 'C:\ProgramData\Nucifraga\client.secret' -Value later`, and write each path between single quotes: `'C:\ProgramData\Nucifraga\data'`. Every key is in
 [the reference](../../spec/reference/configuration.md).
 
 **For other computers to reach it,** it needs a certificate. Without one it only listens on the computer itself:
@@ -175,15 +209,18 @@ put it behind the proxy of your company. When the certificate is renewed, replac
 ## 5. Check it and start it
 
 ```sh
-sudo -u nucifraga nucifraga check --config /etc/nucifraga/nucifraga.toml
-sudo -u nucifraga nucifraga serve --config /etc/nucifraga/nucifraga.toml
+(
+  set -ex
+  sudo -u nucifraga /usr/local/bin/nucifraga check --config /etc/nucifraga/nucifraga.toml
+  sudo -u nucifraga /usr/local/bin/nucifraga serve --config /etc/nucifraga/nucifraga.toml
+)
 ```
 
 The first one starts nothing, and says what to correct. The second one is ready when it writes `Nucifraga 0.1.0 is ready at`,
 and works until `Ctrl+C`, which stops it in order. From another window, this answers `It answers.`:
 
 ```sh
-sudo -u nucifraga nucifraga probe --config /etc/nucifraga/nucifraga.toml
+sudo -u nucifraga /usr/local/bin/nucifraga probe --config /etc/nucifraga/nucifraga.toml
 ```
 
 ## 6. Leave it as a service
@@ -191,19 +228,31 @@ sudo -u nucifraga nucifraga probe --config /etc/nucifraga/nucifraga.toml
 **Linux,** with the file `nucifraga.service` that comes with the program:
 
 ```sh
-sudo install -m 644 unpacked/nucifraga.service /etc/systemd/system/nucifraga.service
-sudo systemctl enable --now nucifraga
-sudo journalctl -u nucifraga
+(
+  set -ex
+  test ! -e /etc/systemd/system/nucifraga.service
+  sudo install -m 644 nucifraga-0.1.0/nucifraga.service /etc/systemd/system/nucifraga.service
+  sudo systemctl enable --now nucifraga
+)
 ```
 
-Without `sudo`, `journalctl` may show nothing.
+Its log, for which `sudo` is needed:
+
+```sh
+sudo journalctl -u nucifraga
+```
 
 **macOS,** with the file `nucifraga.plist`. It uses the account and the group `_nucifraga`, those of the second step.
 
 ```sh
-sudo install -d -m 750 -o _nucifraga -g _nucifraga /usr/local/var/log/nucifraga
-sudo install -m 644 unpacked/nucifraga.plist /Library/LaunchDaemons/nucifraga.plist
-sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
+(
+  set -ex
+  test ! -e /Library/LaunchDaemons/nucifraga.plist
+  sudo mkdir -m 750 /usr/local/var/log/nucifraga
+  sudo chown _nucifraga:_nucifraga /usr/local/var/log/nucifraga
+  sudo install -m 644 nucifraga-0.1.0/nucifraga.plist /Library/LaunchDaemons/nucifraga.plist
+  sudo launchctl bootstrap system /Library/LaunchDaemons/nucifraga.plist
+)
 ```
 
 **Windows.** It is not a service of Windows yet: `ornis` starts it, or a task of the Task Scheduler, "At startup" and with the
@@ -227,31 +276,44 @@ and says so when it starts: "The system lets Nucifraga open few files". The serv
 
 ## In a container
 
+Its configuration and its keys go in a folder of its own, `/etc/nucifraga-container`, so that it does not touch an installation without
+containers that is in the same computer. Inside the container that folder is `/etc/nucifraga`.
+
 The image has only the program: no shell and no system. It runs with the user 65532, which has to be able to read the
 configuration and the keys. Its data is in `/var/lib/nucifraga`, which has to be a volume.
 
 Download the file `.oci.tar` of your processor, check it as in the first step, and:
 
 ```sh
-docker load --input nucifraga-0.1.0-linux-x86-64.oci.tar
-image=ghcr.io/eribertocz/nucifraga:0.1.0
-
-sudo install -d -o 65532 -g 65532 /etc/nucifraga
-docker run --rm --volume /etc/nucifraga:/etc/nucifraga $image keys new /etc/nucifraga/keys
-sudo sh -c 'umask 077; echo later > /etc/nucifraga/client.secret'
-sudo chown 65532:65532 /etc/nucifraga/client.secret
+(
+  set -ex
+  docker load --input nucifraga-0.1.0-linux-x86-64.oci.tar
+  sudo mkdir -m 700 /etc/nucifraga-container
+  sudo chown 65532:65532 /etc/nucifraga-container
+  docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga ghcr.io/eribertocz/nucifraga:0.1.0 keys new /etc/nucifraga/keys
+  sudo sh -c 'umask 077; set -C; echo later > /etc/nucifraga-container/client.secret'
+  sudo chown 65532:65532 /etc/nucifraga-container/client.secret
+)
 ```
 
 `docker pull ghcr.io/eribertocz/nucifraga:0.1.0` brings the same image from the registry, in place of the first order.
 
-Write `/etc/nucifraga/nucifraga.toml` as above, with `sudoedit`. For something outside the container to reach it, it needs a certificate and
+Write `/etc/nucifraga-container/nucifraga.toml` with `sudoedit`, with the same content as above. For something outside the container to reach it, it needs a certificate and
 `listen_address = "0.0.0.0"`.
 
 ```sh
-docker run --rm --volume /etc/nucifraga:/etc/nucifraga:ro $image check --config /etc/nucifraga/nucifraga.toml
-docker run --detach --name nucifraga --restart on-failure --read-only --stop-timeout 35 \
-  --ulimit nofile=4096:4096 --publish 47403:47403 \
-  --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga:/etc/nucifraga:ro \
-  $image serve --config /etc/nucifraga/nucifraga.toml
+(
+  set -ex
+  docker run --rm --volume /etc/nucifraga-container:/etc/nucifraga:ro ghcr.io/eribertocz/nucifraga:0.1.0 check --config /etc/nucifraga/nucifraga.toml
+  docker run --detach --name nucifraga --restart on-failure --read-only --stop-timeout 35 \
+    --ulimit nofile=4096:4096 --publish 47403:47403 \
+    --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga-container:/etc/nucifraga:ro \
+    ghcr.io/eribertocz/nucifraga:0.1.0 serve --config /etc/nucifraga/nucifraga.toml
+)
+```
+
+In a few seconds, this answers `It answers.`:
+
+```sh
 docker exec nucifraga /usr/local/bin/nucifraga probe --config /etc/nucifraga/nucifraga.toml
 ```

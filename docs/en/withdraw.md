@@ -27,21 +27,27 @@ On Windows, `Ctrl+C` in its window, and delete its task of the Task Scheduler if
 On Linux:
 
 ```sh
-sudo rm /etc/systemd/system/nucifraga.service /usr/local/bin/nucifraga
-sudo rm -f /usr/local/bin/nucifraga-previous
-sudo rm -r /var/lib/nucifraga /etc/nucifraga
-sudo systemctl daemon-reload
-sudo userdel nucifraga
+(
+  set -ex
+  sudo rm -f /etc/systemd/system/nucifraga.service /usr/local/bin/nucifraga
+  sudo find /usr/local/bin -name 'nucifraga-0*' -delete
+  sudo rm -r /var/lib/nucifraga /etc/nucifraga
+  sudo systemctl daemon-reload
+  sudo userdel nucifraga
+)
 ```
 
 On macOS:
 
 ```sh
-sudo rm /Library/LaunchDaemons/nucifraga.plist /usr/local/bin/nucifraga
-sudo rm -f /usr/local/bin/nucifraga-previous
-sudo rm -r /usr/local/var/lib/nucifraga /usr/local/etc/nucifraga /usr/local/var/log/nucifraga
-sudo dscl . -delete /Users/_nucifraga
-sudo dscl . -delete /Groups/_nucifraga
+(
+  set -ex
+  sudo rm -f /Library/LaunchDaemons/nucifraga.plist /usr/local/bin/nucifraga
+  sudo find /usr/local/bin -name 'nucifraga-0*' -delete
+  sudo rm -r /usr/local/var/lib/nucifraga /usr/local/etc/nucifraga /usr/local/var/log/nucifraga
+  sudo dscl . -delete /Users/_nucifraga
+  sudo dscl . -delete /Groups/_nucifraga
+)
 ```
 
 On Windows, in PowerShell as administrator:
@@ -53,7 +59,7 @@ Remove-Item -Recurse 'C:\Program Files\Nucifraga', 'C:\ProgramData\Nucifraga'
 If you copied it each night, delete also `/etc/cron.d/nucifraga`.
 
 In a container, `docker volume rm nucifraga` deletes the data, `docker rmi ghcr.io/eribertocz/nucifraga:0.1.0` the program, and the
-keys and the configuration are in `/etc/nucifraga`.
+keys and the configuration are in `/etc/nucifraga-container`.
 
 **4. Delete also the backups,** wherever you left them, and the copies of the keys that you took out of this computer, if you do not
 want to keep anything.

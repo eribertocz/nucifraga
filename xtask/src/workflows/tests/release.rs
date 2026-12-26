@@ -98,9 +98,34 @@ fn del_3_2_every_program_is_tried_and_built_twice_before_it_is_packed() {
 fn cin_2_1_it_publishes_everything_or_nothing() {
     let release = workflow(RELEASE);
     let commands = commands(&release, "publish");
-    assert_eq!(commands.len(), 2, "{commands:#?}");
-    assert!(commands[0].starts_with("skopeo login ghcr.io "));
-    assert_eq!(commands[1], "cargo xtask release send release images");
+    assert_eq!(commands.len(), 3, "{commands:#?}");
+    assert!(commands[1].starts_with("skopeo login ghcr.io "));
+    assert_eq!(commands[2], "cargo xtask release send release images");
+}
+
+/// The libraries run code when they are built, and whoever sends has two keys that write.
+#[test]
+fn cin_1_2_what_sends_is_built_before_any_key_is_at_hand() {
+    let release = workflow(RELEASE);
+    for name in ["ready", "publish"] {
+        let steps = steps(job(&release, name));
+        let has_a_key = |step: &&Node| {
+            step.texts()
+                .iter()
+                .any(|(_, text)| text.contains("github.token"))
+        };
+        let runs = |step: &&Node| step.get("run").is_some();
+        let first = steps.iter().find(runs).unwrap();
+        assert_eq!(
+            first.get("run").and_then(Node::text),
+            Some("cargo xtask release")
+        );
+        assert!(
+            !has_a_key(&first) && steps.iter().any(|step| has_a_key(&step)),
+            "{name}"
+        );
+        assert!(job(&release, name).get("env").is_none(), "{name}");
+    }
 }
 
 /// A signature stays for ever in a public register, so the approval goes before it, and there is no other.

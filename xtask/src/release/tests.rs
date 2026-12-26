@@ -2,6 +2,7 @@
 
 mod builds;
 mod guide;
+mod orders;
 mod services;
 
 // Packing uses the programs of Linux, and only a job of Linux packs.

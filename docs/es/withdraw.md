@@ -27,21 +27,27 @@ la configuración dicen cuáles. **Sin `storage.key` nadie podrá volver a abrir
 En Linux:
 
 ```sh
-sudo rm /etc/systemd/system/nucifraga.service /usr/local/bin/nucifraga
-sudo rm -f /usr/local/bin/nucifraga-previous
-sudo rm -r /var/lib/nucifraga /etc/nucifraga
-sudo systemctl daemon-reload
-sudo userdel nucifraga
+(
+  set -ex
+  sudo rm -f /etc/systemd/system/nucifraga.service /usr/local/bin/nucifraga
+  sudo find /usr/local/bin -name 'nucifraga-0*' -delete
+  sudo rm -r /var/lib/nucifraga /etc/nucifraga
+  sudo systemctl daemon-reload
+  sudo userdel nucifraga
+)
 ```
 
 En macOS:
 
 ```sh
-sudo rm /Library/LaunchDaemons/nucifraga.plist /usr/local/bin/nucifraga
-sudo rm -f /usr/local/bin/nucifraga-previous
-sudo rm -r /usr/local/var/lib/nucifraga /usr/local/etc/nucifraga /usr/local/var/log/nucifraga
-sudo dscl . -delete /Users/_nucifraga
-sudo dscl . -delete /Groups/_nucifraga
+(
+  set -ex
+  sudo rm -f /Library/LaunchDaemons/nucifraga.plist /usr/local/bin/nucifraga
+  sudo find /usr/local/bin -name 'nucifraga-0*' -delete
+  sudo rm -r /usr/local/var/lib/nucifraga /usr/local/etc/nucifraga /usr/local/var/log/nucifraga
+  sudo dscl . -delete /Users/_nucifraga
+  sudo dscl . -delete /Groups/_nucifraga
+)
 ```
 
 En Windows, en PowerShell como administrador:
@@ -53,7 +59,7 @@ Remove-Item -Recurse 'C:\Program Files\Nucifraga', 'C:\ProgramData\Nucifraga'
 Si lo copiaba cada noche, borre también `/etc/cron.d/nucifraga`.
 
 En un contenedor, `docker volume rm nucifraga` borra los datos, `docker rmi ghcr.io/eribertocz/nucifraga:0.1.0` el programa, y las claves
-y la configuración están en `/etc/nucifraga`.
+y la configuración están en `/etc/nucifraga-container`.
 
 **4. Borre también las copias de seguridad,** donde las dejara, y las copias de las claves que sacó de este equipo, si no quiere conservar
 nada.

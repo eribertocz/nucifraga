@@ -24,9 +24,12 @@ begin again: keep the old data apart, in case the key appears, and install it wi
 If somebody else may have read it, change it, with Nucifraga stopped:
 
 ```sh
-sudo nucifraga keys new /etc/nucifraga/new-keys
-sudo chown -R nucifraga:nucifraga /etc/nucifraga/new-keys
-sudo -u nucifraga nucifraga keys change /etc/nucifraga/new-keys/storage.key --config /etc/nucifraga/nucifraga.toml
+(
+  set -ex
+  sudo /usr/local/bin/nucifraga keys new /etc/nucifraga/new-keys
+  sudo chown -R nucifraga:nucifraga /etc/nucifraga/new-keys
+  sudo -u nucifraga /usr/local/bin/nucifraga keys change /etc/nucifraga/new-keys/storage.key --config /etc/nucifraga/nucifraga.toml
+)
 ```
 
 Then write the new path in `storage.key` of the configuration, and start. If it is cut, the same order ends it. **Keep the old key:**
@@ -43,7 +46,7 @@ The code is `NUC_STO_DAMAGED`, with the path of what is damaged. What is damaged
    notes what is damaged.
 
    ```sh
-   sudo -u nucifraga nucifraga backup /mnt/backups/with-damage --with-damage --config /etc/nucifraga/nucifraga.toml
+   sudo -u nucifraga /usr/local/bin/nucifraga backup /mnt/backups/with-damage --with-damage --config /etc/nucifraga/nucifraga.toml
    ```
 
 ## A backup is damaged

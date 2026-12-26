@@ -3,6 +3,7 @@
 //! tried in any computer with Linux.
 
 mod archive;
+mod arrived;
 mod assembly;
 mod build;
 mod checker;
@@ -134,7 +135,7 @@ pub(crate) fn run(
         ["registry"] => {
             // Only to see how it answers before there is a tag: a rehearsal stops for nothing of this.
             let release = Release::read(repository)?;
-            let said = match registry::check_unused(&release.image(), &mut process::run) {
+            let said = match registry::check_unused(&release, &mut process::run) {
                 Ok(None) => format!("{}: it does not exist", release.image()),
                 Ok(Some(finding)) => finding.to_string(),
                 Err(problem) => problem.to_string(),

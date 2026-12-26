@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use super::Release;
+use super::arrived::Asset;
 use super::registry::{Run, check_unused};
 use super::sheet::WORKFLOW;
 use crate::checks::Context;
@@ -15,7 +16,8 @@ use crate::version::check_tag;
 const RULE: &str = "CIN-2.1";
 const CHANGES: &str = "CHANGELOG.md";
 const SECURITY: &str = "SECURITY.md";
-const MAIN: &str = "origin/main";
+/// Whole, because git looks first for a tag called `origin/main`, which others may create.
+const MAIN: &str = "refs/remotes/origin/main";
 
 /// How the host says that a run or a check passed.
 const PASSED: &str = "success";
@@ -35,16 +37,13 @@ struct Ended {
     conclusion: Option<String>,
 }
 
+/// A release of the host.
 #[derive(Deserialize)]
-struct Page {
+pub(super) struct Page {
     tag_name: String,
+    draft: bool,
     prerelease: bool,
-    assets: Vec<Asset>,
-}
-
-#[derive(Deserialize)]
-struct Asset {
-    name: String,
+    pub(super) assets: Vec<Asset>,
 }
 
 /// What is missing to publish this tag. It fails if the host does not answer: that is never taken as good.
@@ -70,7 +69,7 @@ pub(super) fn check_conditions(
         findings.push(Finding::new(RULE, commit, "it is not of the main branch"));
     }
     findings.extend(of_the_host(context, commit, tag)?);
-    findings.extend(check_unused(&release.image(), run)?);
+    findings.extend(check_unused(release, run)?);
     if notes(&context.repository.read(CHANGES)?, version).is_none() {
         let reason = format!("it has no `## {version}` with what changes");
         findings.push(Finding::new(RULE, CHANGES, reason));
@@ -106,16 +105,28 @@ fn of_the_host(context: &Context, commit: &str, tag: &str) -> Result<Vec<Finding
     Ok(findings)
 }
 
-/// The release that the maintainer creates with the tag is a pre-release, and nobody sent anything to it.
+/// The only release of a tag. It fails if there is none, or more than one.
+pub(super) fn page(context: &Context, tag: &str) -> Result<Page, Problem> {
+    let mut pages: Vec<Page> = ask(context, "releases?per_page=100")?;
+    pages.retain(|page| page.tag_name == tag);
+    let count = pages.len();
+    match (pages.pop(), count) {
+        (Some(page), 1) => Ok(page),
+        _ => {
+            let reason = format!(
+                "it has {count} releases, and it has to have one, created with the tag in the page of the host"
+            );
+            Err(Problem::new(tag, reason))
+        }
+    }
+}
+
+/// The release that the maintainer creates with the tag is a pre-release that is published, and nobody sent anything to it.
 pub(super) fn check_page(context: &Context, tag: &str) -> Result<Vec<Finding>, Problem> {
-    let pages: Vec<Page> = ask(context, "releases?per_page=100")?;
-    let Some(page) = pages.iter().find(|page| page.tag_name == tag) else {
-        let reason = "it has no release: it is created with the tag, in the page of the host";
-        return Ok(vec![Finding::new(RULE, tag, reason)]);
-    };
+    let page = page(context, tag)?;
     let mut findings = Vec::new();
-    if !page.prerelease {
-        let reason = "its release is not marked as a pre-release, and it has no files yet";
+    if page.draft || !page.prerelease {
+        let reason = "its release has to be published and marked as a pre-release";
         findings.push(Finding::new(RULE, tag, reason));
     }
     if !page.assets.is_empty() {
