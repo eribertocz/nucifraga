@@ -102,20 +102,43 @@ fn cin_1_3_every_file_of_c6_is_signed_and_the_ci_is_told_which() {
     assert_eq!(said, expected);
 }
 
+/// The error is that of the program, by its name, and not any other.
 #[test]
-fn del_3_2_a_program_that_is_not_there_is_not_tried() {
+fn del_3_2_a_program_that_is_not_there_is_named_in_the_error() {
     let sheet = crate::tests::invented::this_repository();
     let sheet = sheet.read("packaging/sheet.json").unwrap();
     let invented = Invented::new(&[("Cargo.toml", MANIFEST), ("packaging/sheet.json", &sheet)]);
     let (build, place) = (path(&invented, "build"), path(&invented, "place"));
+    let program = Path::new(&build).join(Platform::here().unwrap().program());
+    let program = program.display().to_string();
     for words in [
         &["try", &build, &place][..],
         &["random", &build, &place, "1", "7"],
-        &["random", &build, &place, "a", "7"],
-        &["check", &build, &place, "signed"],
-        &["check", &build, &place, "unsigned"],
     ] {
-        assert!(order(&invented, words, silent).0.is_err(), "{words:?}");
+        let refused = order(&invented, words, silent).0.unwrap_err();
+        assert!(refused.starts_with(&program), "{refused}");
+    }
+}
+
+#[test]
+fn thr_4_5_a_time_that_is_not_a_number_is_named_in_the_error() {
+    let invented = Invented::new(&[("Cargo.toml", MANIFEST)]);
+    let words = ["random", "build", "place", "a", "7"];
+    let refused = order(&invented, &words, silent).0.unwrap_err();
+    assert!(refused.starts_with("a: "), "{refused}");
+}
+
+#[test]
+fn del_1_1_a_checker_that_is_not_there_is_named_in_the_error() {
+    let invented = Invented::new(&[("Cargo.toml", MANIFEST)]);
+    let (checker, folder) = (path(&invented, "checker"), path(&invented, "release"));
+    for signed in ["signed", "unsigned"] {
+        let refused = order(&invented, &["check", &checker, &folder, signed], silent);
+        let refused = refused.0.unwrap_err();
+        assert!(
+            refused.starts_with(&format!("{checker} check ")),
+            "{refused}"
+        );
     }
 }
 

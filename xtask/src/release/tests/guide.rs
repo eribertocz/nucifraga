@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::release::sheet;
 use crate::repository::Repository;
 use crate::tests::invented::this_repository;
@@ -136,10 +138,32 @@ fn del_1_4_the_guide_names_the_files_of_this_version() {
     let version = manifest["workspace"]["package"]["version"]
         .as_str()
         .unwrap();
+    let named = |ending: &str| format!("nucifraga-{version}-{ending}");
+    let archives = [
+        "linux-arm64.tar.gz",
+        "linux-x86-64.tar.gz",
+        "macos-arm64.tar.gz",
+        "macos-x86-64.tar.gz",
+        "windows-x86-64.zip",
+    ];
+    let others = [
+        "linux-x86-64.oci.tar",
+        "linux-x86-64.tar.gz.sigstore.json",
+        "sha256sums.txt",
+    ];
+    let expected: BTreeSet<String> = archives
+        .iter()
+        .chain(&others)
+        .map(|one| named(one))
+        .collect();
+    let begins = named("");
     for page in both("install.md") {
-        for platform in crate::release::platforms::PLATFORMS {
-            let archive = format!("nucifraga-{version}-{}.", platform.name);
-            assert!(page.contains(&archive), "{archive}");
-        }
+        // Whole, wherever they are: one that is written in another way is another name.
+        let ends = |one: char| !(one.is_ascii_alphanumeric() || "-._".contains(one));
+        let after = page.split(&begins).skip(1).map(|rest| {
+            let ending = rest.split(ends).next().unwrap();
+            named(ending.trim_end_matches('.'))
+        });
+        assert_eq!(after.collect::<BTreeSet<_>>(), expected);
     }
 }
