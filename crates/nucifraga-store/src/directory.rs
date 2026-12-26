@@ -20,7 +20,7 @@ use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{at, is_full, refused, unavailable};
 use crate::room::{Need, Reserve};
-use crate::streams::{LastBatch, Pending, Streams};
+use crate::streams::{LastBatch, Streams};
 
 /// The storage of one replica, whose it is until it is dropped.
 pub struct Directory {
@@ -56,8 +56,8 @@ pub enum CannotWrite {
 
 impl Directory {
     /// Looks at whether the storage can be written now, with a file that it writes, flushes and deletes. It waits for
-    /// nobody who reads or writes, and does not use what is kept for the last acts. If the lock was once not in its place, it
-    /// cannot until it is opened again (STO-1.9).
+    /// nobody who reads or writes, and does not use what is kept for the last acts. If the lock was once not in its place,
+    /// it cannot until it is opened again (STO-1.9).
     ///
     /// # Errors
     ///
@@ -97,7 +97,7 @@ impl Directory {
         reading::events(&self.files, stream, after).map_err(|unread| {
             // Nobody writes there while this is refused.
             let streams = &mut state.streams;
-            streams.leave_pending(stream, Pending::Reading(after));
+            streams.leave_pending(stream).reading = Some(after);
             streams.unread(stream, unread)
         })
     }
@@ -213,13 +213,15 @@ impl Directory {
 
     /// Does what the disk refused before, if there is something.
     fn try_again(&self, state: &mut State, stream: &StreamName) -> Result<(), StoreFailure> {
-        match state.streams.pending(stream) {
-            None => return Ok(()),
-            Some(Pending::Reading(after)) => {
-                let read = reading::events(&self.files, stream, after).map(drop);
-                read.map_err(|unread| state.streams.unread(stream, unread))?;
-            }
-            Some(Pending::Tidying) => self.tidy(state, &layout::stream(stream))?,
+        let Some(pending) = state.streams.pending(stream) else {
+            return Ok(());
+        };
+        if pending.tidying {
+            self.tidy(state, &layout::stream(stream))?;
+        }
+        if let Some(after) = pending.reading {
+            let read = reading::events(&self.files, stream, after).map(drop);
+            read.map_err(|unread| state.streams.unread(stream, unread))?;
         }
         state.streams.no_longer_pending(stream);
         Ok(())

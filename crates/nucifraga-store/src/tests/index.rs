@@ -61,6 +61,13 @@ fn sto_4_2_the_index_has_the_bytes_of_the_canonical_document() {
     }
 }
 
+/// A hundred million files are not written to try it.
+#[test]
+fn sto_4_2_the_limit_of_the_index_is_that_of_its_contract() {
+    let index = by_tree(&written(1).unwrap()).unwrap();
+    assert_eq!(index::most(&index.files), 100_000_000);
+}
+
 #[test]
 fn sto_4_2_an_index_that_the_contract_does_not_admit_is_not_written() {
     assert_eq!(of_paths(vec!["format".to_owned()]), None);

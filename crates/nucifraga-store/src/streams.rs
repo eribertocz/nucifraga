@@ -19,13 +19,13 @@ pub(crate) struct LastBatch {
     pub(crate) end: End,
 }
 
-/// What the disk refused of a stream. Nobody uses the stream until it no longer does.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Pending {
+/// What the disk refused of a stream. Nobody uses the stream until it no longer does. One thing never hides the other.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Pending {
     /// Reading its events after what was known.
-    Reading(Known),
+    pub(crate) reading: Option<Known>,
     /// Deleting its files that were never whole.
-    Tidying,
+    pub(crate) tidying: bool,
 }
 
 #[derive(Default)]
@@ -73,8 +73,9 @@ impl Streams {
         self.pending.get(stream).copied()
     }
 
-    pub(crate) fn leave_pending(&mut self, stream: &StreamName, pending: Pending) {
-        self.pending.insert(stream.clone(), pending);
+    /// What there is to try again of it, to add to it.
+    pub(crate) fn leave_pending(&mut self, stream: &StreamName) -> &mut Pending {
+        self.pending.entry(stream.clone()).or_default()
     }
 
     pub(crate) fn no_longer_pending(&mut self, stream: &StreamName) {

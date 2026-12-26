@@ -4,9 +4,9 @@ use std::io;
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, Builder};
 
-/// How many are asked for at the same time (STO-4.1), as the trial of #69 measured. On macOS 8 made a copy faster, almost twice
-/// on Intel, and more than 8 gained little. On Windows any number made it slower than one by one, on a fast disk and on a slow
-/// one.
+/// How many are asked for at the same time (STO-4.1), as the trial of #69 measured. On macOS 8 made a copy faster, almost
+/// twice on Intel, and more than 8 gained little. On Windows any number made it slower than one by one, on a fast disk and
+/// on a slow one.
 pub(crate) const fn flushes_at_once() -> usize {
     if cfg!(windows) { 1 } else { 8 }
 }

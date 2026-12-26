@@ -14,11 +14,12 @@ use std::time::Duration;
 use nucifraga_ports::Owner;
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
-use super::invented::{KEY, key, paths_on};
+use super::invented::{Chance, KEY, key, paths_on};
 use super::owned::{SAID, TODAY, open_as, written};
 use super::state::{NEXT_YEAR, Place, outside, state_on};
 use crate::at_once::{at_once, flushes_at_once};
-use crate::copy::IN_A_ROUND;
+use crate::copy::{Copy, IN_A_ROUND};
+use crate::files::Files;
 use crate::{
     Created, Damage, Disk, Kept, Place as Into, RestoreFailure, RestoreOrder, Thing, restore,
 };
@@ -39,6 +40,8 @@ struct Seen {
     folders: BTreeSet<PathBuf>,
     /// Of which path is each one that waits to be flushed. The disk in memory has other names for them.
     created: BTreeMap<PathBuf, PathBuf>,
+    /// What was deleted before it was flushed, as only a copy that fails does.
+    unflushed: Vec<String>,
     wrong: Vec<String>,
 }
 
@@ -144,7 +147,11 @@ impl Disk for Watched {
 
     fn remove(&self, path: &Path) -> io::Result<()> {
         self.alone("a deletion of", path);
-        self.seen.lock().unwrap().files.remove(path);
+        let mut seen = self.seen.lock().unwrap();
+        if seen.files.remove(path) {
+            seen.unflushed.push(path.display().to_string());
+        }
+        drop(seen);
         self.disk.remove(path)
     }
 
@@ -259,6 +266,42 @@ fn sto_4_1_one_that_fails_is_told_once_the_others_have_ended() {
         assert_eq!(failed.kind(), ErrorKind::StorageFull);
         assert_eq!(in_course.into_inner(), 0);
     }
+}
+
+/// The others only end what they had begun.
+#[test]
+fn sto_4_1_after_one_that_fails_no_other_begins() {
+    let begun = AtomicUsize::new(0);
+    let act = |thing: usize| {
+        begun.fetch_add(1, Ordering::SeqCst);
+        if thing == 0 {
+            return Err(ErrorKind::Other.into());
+        }
+        sleep(Duration::from_millis(5));
+        Ok(())
+    };
+    assert!(at_once(AT_ONCE, (0..1_000).collect(), act).is_err());
+    assert!(begun.into_inner() < 500);
+}
+
+/// Some systems do not delete what somebody has open.
+#[test]
+fn sto_4_1_what_waits_to_be_flushed_is_never_deleted() {
+    let place = Place::empty();
+    let disk = Watched::new(&place.disk, 0);
+    let mut copy = Copy::new(Files {
+        storage: place.at("apart"),
+        sign: "",
+        disk: Arc::new(disk.clone()),
+        randomness: Arc::new(Chance),
+    });
+    for name in ["a/1", "a/2", "b/1"] {
+        copy.put(name.to_owned(), b"").unwrap();
+    }
+    copy.take_out("a").unwrap();
+    assert_eq!(disk.seen.lock().unwrap().unflushed, [""; 0]);
+    copy.flush().unwrap();
+    assert_eq!(paths_on(&place.disk, &place.at("apart")), ["b/1"]);
 }
 
 /// `join` says it, and nobody takes the round for good.

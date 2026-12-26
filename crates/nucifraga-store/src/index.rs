@@ -44,7 +44,11 @@ impl Contents<'_> {
         });
         let first: Vec<BackupFile> = files.by_ref().take(OF_FRAME).collect::<Option<_>>()?;
         let of_first = joined(&first);
-        let frame = self.frame(first)?.to_json().canonical();
+        let frame = self.frame(first)?;
+        if self.written.len() > most(&frame.files) {
+            return None;
+        }
+        let frame = frame.to_json().canonical();
         let end = start_of_files(&frame)?.checked_add(of_first.len())?;
         let (before, after) = frame.split_at_checked(end)?;
         let mut bytes = before.to_vec();
@@ -91,11 +95,16 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Backup> {
     let first = files.get(..OF_FRAME)?;
     let frame = [before, &joined(first), after].concat();
     let index = Backup::from_json(Json::read(&frame).ok()?).ok()?;
-    if index.to_json().canonical() != frame || index.files.items() != first {
+    if index.to_json().canonical() != frame {
         return None;
     }
     let files = List::new(files).ok()?;
     Some(Backup { files, ..index })
+}
+
+/// How many items the contract admits in a list.
+pub(crate) fn most<T, const LEAST: usize, const MOST: usize>(_: &List<T, LEAST, MOST>) -> usize {
+    MOST
 }
 
 fn start_of_files(bytes: &[u8]) -> Option<usize> {

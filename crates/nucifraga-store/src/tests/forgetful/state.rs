@@ -262,9 +262,23 @@ impl State {
 
     /// What a file takes comes back only when the disk no longer has its name.
     pub(super) fn files_used(&self) -> BTreeSet<usize> {
-        let folders = self.seen.values().chain(self.flushed.values());
+        let on_disk = self
+            .flushed
+            .iter()
+            .filter(|(path, _)| self.is_on_disk(path));
+        let folders = self.seen.values().chain(on_disk.map(|(_, names)| names));
         let things = folders.flat_map(Names::values);
         things.filter_map(|thing| thing.file()).collect()
+    }
+
+    /// Whether the names that lead to a folder are on disk, up to one that is of nobody here.
+    fn is_on_disk(&self, folder: &Path) -> bool {
+        let Some((above, name)) = folder.parent().zip(folder.file_name()) else {
+            return true;
+        };
+        self.flushed
+            .get(above)
+            .is_none_or(|names| names.contains_key(name) && self.is_on_disk(above))
     }
 
     pub(super) fn has_place(&self) -> io::Result<()> {

@@ -10,8 +10,9 @@ use crate::at_once::{at_once, flushes_at_once};
 use crate::disk::Created;
 use crate::files::{Files, STORAGE, found};
 
-/// How many files are written before they are flushed: fewer than what any system lets a process have open.
-pub(crate) const IN_A_ROUND: usize = 64;
+/// How many files are written before they are flushed. Until then they are open, and some systems let a process have only
+/// 64, with what it already has.
+pub(crate) const IN_A_ROUND: usize = 32;
 
 /// What was written of a file.
 pub(crate) struct Written {

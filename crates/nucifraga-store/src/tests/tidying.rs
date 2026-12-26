@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::thread;
 
-use nucifraga_ports::{Room, StoreFailure};
+use nucifraga_ports::{Appended, EventNumber, Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
@@ -255,4 +255,64 @@ fn sto_4_13_what_does_not_go_in_the_first_level_is_told_and_the_rest_goes() {
         left.iter().all(|path| path.starts_with(".tmp-00/")),
         "{left:?}"
     );
+}
+
+/// What was refused while reading stays refused, whatever else the disk refuses of the same stream meanwhile.
+#[test]
+fn sto_4_13_a_tidying_that_is_refused_does_not_hide_a_read_that_was() {
+    let scratch = Scratch::new();
+    let directory = open(scratch.path()).unwrap();
+    written(&directory, "m1", 0, &["a"]);
+    written(&directory, "m1", 1, &["b"]);
+    drop(directory);
+    let unfinished = "streams/mission/m1/.tmp-00";
+    fs::write(scratch.path().join(unfinished), "half").unwrap();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let opened = started(scratch.path(), disk.clone(), Chance, clock()).unwrap();
+    let directory = opened.directory;
+    let first = Fault::Unreadable("000000000001");
+    disk.put(first);
+    let refused = StoreFailure::Refused(path("streams/mission/m1/000000000001"));
+    assert_eq!(said(&directory, "m1"), Err(refused.clone()));
+    assert_eq!(append(&directory, "m1", 2, &["c"]), Err(refused.clone()));
+    disk.put(Fault::Unreadable(".tmp-00"));
+    let untidy = StoreFailure::Refused(path(unfinished));
+    assert_eq!(tidied(&directory), std::slice::from_ref(&untidy));
+    disk.put(first);
+    assert_eq!(append(&directory, "m1", 2, &["c"]), Err(refused));
+    // And the other way round.
+    disk.put(Fault::Unreadable(".tmp-00"));
+    assert_eq!(
+        append(&directory, "m1", 2, &["c"]),
+        Ok(Appended::Written(EventNumber::new(3).unwrap()))
+    );
+}
+
+/// Without a reserve to give back, and on a disk that has no more files: what was left is what gives the room.
+#[test]
+fn sto_4_13_a_start_without_room_deletes_first_what_was_unfinished() {
+    for (is_new, places) in [(false, 0), (false, 1), (true, 0), (true, 1), (true, 2)] {
+        let scratch = Scratch::new();
+        if !is_new {
+            drop(open(scratch.path()).unwrap());
+            fs::remove_dir_all(scratch.path().join("reserve")).unwrap();
+        }
+        for folder in ["restoring/streams", ".tmp-00/keys"] {
+            let folder = scratch.path().join(folder);
+            fs::create_dir_all(&folder).unwrap();
+            for number in 0..50 {
+                fs::write(folder.join(number.to_string()), "half").unwrap();
+            }
+        }
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        disk.leave_places(places);
+        let opened = started(scratch.path(), disk.clone(), Chance, clock());
+        let opened = opened.unwrap_or_else(|failure| panic!("{is_new}, {places}: {failure:?}"));
+        assert_eq!(opened.closed, []);
+        assert_eq!(tidied(&opened.directory), []);
+        drop(opened);
+        // Now there is room for the reserve, without which nothing common is written.
+        let opened = started(scratch.path(), disk, Chance, clock()).unwrap();
+        written(&opened.directory, "m1", 0, &["a"]);
+    }
 }
