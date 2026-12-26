@@ -96,8 +96,8 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_DAMAGED`, item | happened | This is damaged or missing: {path}. | Esto está dañado o falta: {path}. |
 | | not_done | It was not used and nothing else was touched. | No se usó y no se tocó nada más. |
 | | next | Keep the folder as it is, and restore the last backup that verifies. | Deje la carpeta como está, y restaure la última copia de seguridad que pase la verificación. |
-| `NUC_STO_DAMAGED`, a restore that was cut | happened | A restore was cut, and its list is damaged: {path}. | Una restauración quedó cortada, y su lista está dañada: {path}. |
-| | not_done | It was not finished. | No se terminó. |
+| `NUC_STO_DAMAGED`, left by a restore | happened | What a restore left is damaged: {path}. | Lo que dejó una restauración está dañado: {path}. |
+| | not_done | It was not used. | No se usó. |
 | | next | Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path. | Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path. |
 | `NUC_STO_DAMAGED`, folder | happened | The storage folder holds something that is not of Nucifraga, or lacks its first file. | La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo. |
 | | not_done | Nothing was started or touched. | No se inició ni se tocó nada. |
