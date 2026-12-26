@@ -38,11 +38,5 @@ harness = false
 name = "travel"
 harness = false
 
-# Only for the trial of #69: it leaves the branch before the real change.
-[[bench]]
-name = "flushes"
-harness = false
-bench = false
-
 [lints]
 workspace = true
