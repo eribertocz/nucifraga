@@ -4,15 +4,16 @@
 use std::path::Path;
 use std::process::Command;
 
-use super::Release;
-use super::platforms::{PROGRAM, Platform};
+use super::names;
 use crate::problem::Problem;
 use crate::process;
+use crate::release::Release;
+use crate::release::platforms::{PROGRAM, Platform};
 
 /// Loads the image of this computer and starts it. It fails if the program does not work alone, or if there is a shell.
 pub(super) fn try_image(release: &Release, folder: &Path) -> Result<(), Problem> {
     let image = release.image();
-    let file = folder.join(Platform::here()?.image(&release.version));
+    let file = folder.join(names::image(Platform::here()?, &release.version));
     process::read(Command::new("docker").args(["load", "--input"]).arg(file))?;
     let said = process::read(run().arg(&image).arg("version"))?;
     if said.trim() != format!("{PROGRAM} {}", release.version) {

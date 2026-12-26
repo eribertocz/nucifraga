@@ -2,9 +2,9 @@
 
 use serde_json::{Map, Value, json};
 
-use super::Release;
-use super::platforms::{PROGRAM, Platform, System};
 use crate::dependencies::Delivered;
+use crate::release::Release;
+use crate::release::platforms::{PROGRAM, Platform, System};
 
 /// The C library that the compiler puts inside the programs of Linux. A test looks at whether it is still this one.
 pub(super) const MUSL: &str = "1.2.5";
@@ -20,7 +20,7 @@ pub(super) fn components(
         component("application", PROGRAM, &release.version, "Apache-2.0"),
         component("library", "std", compiler, "Apache-2.0 OR MIT"),
     ];
-    if let System::Linux(_) = platform.system {
+    if let System::Linux = platform.system {
         list.push(component("library", "musl", MUSL, "MIT"));
     }
     list.extend(libraries.iter().map(|one| {

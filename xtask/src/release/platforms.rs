@@ -17,8 +17,8 @@ pub(super) struct Platform {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum System {
-    /// Its processor, as the images name it. It has an image besides its archive.
-    Linux(&'static str),
+    /// It has an image besides its archive.
+    Linux,
     Macos,
     Windows,
 }
@@ -28,12 +28,12 @@ pub(super) const PLATFORMS: [Platform; 5] = [
     Platform {
         name: "linux-arm64",
         target: "aarch64-unknown-linux-musl",
-        system: System::Linux("arm64"),
+        system: System::Linux,
     },
     Platform {
         name: "linux-x86-64",
         target: "x86_64-unknown-linux-musl",
-        system: System::Linux("amd64"),
+        system: System::Linux,
     },
     Platform {
         name: "macos-arm64",
@@ -58,7 +58,7 @@ impl Platform {
         let (system, processor) = (std::env::consts::OS, std::env::consts::ARCH);
         let begins = format!("{processor}-");
         let of_system = |platform: &&Self| match platform.system {
-            System::Linux(_) => system == "linux",
+            System::Linux => system == "linux",
             System::Macos => system == "macos",
             System::Windows => system == "windows",
         };
@@ -75,26 +75,7 @@ impl Platform {
     pub(super) fn program(&self) -> String {
         match self.system {
             System::Windows => format!("{PROGRAM}.exe"),
-            System::Linux(_) | System::Macos => PROGRAM.to_owned(),
+            System::Linux | System::Macos => PROGRAM.to_owned(),
         }
-    }
-
-    pub(super) fn archive(&self, version: &str) -> String {
-        match self.system {
-            System::Windows => self.file(version, "zip"),
-            System::Linux(_) | System::Macos => self.file(version, "tar.gz"),
-        }
-    }
-
-    pub(super) fn components(&self, version: &str) -> String {
-        self.file(version, "cdx.json")
-    }
-
-    pub(super) fn image(&self, version: &str) -> String {
-        self.file(version, "oci.tar")
-    }
-
-    fn file(&self, version: &str, ending: &str) -> String {
-        format!("{PROGRAM}-{version}-{}.{ending}", self.name)
     }
 }

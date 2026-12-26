@@ -8,9 +8,11 @@ use std::process::Command;
 use serde_json::Value;
 
 use crate::process;
-use crate::release::files::{empty, names, read, sha256};
-use crate::release::platforms::{PLATFORMS, System};
-use crate::release::{Release, assembly, comparison, components, image_list, sheet};
+use crate::release::files::{empty, names, read};
+use crate::release::packing::tools::sha256;
+use crate::release::packing::{assembly, components, image_list, names as file_names};
+use crate::release::platforms::{PLATFORMS, Platform, System};
+use crate::release::{Release, comparison, sheet};
 use crate::repository::Repository;
 use crate::tests::invented::this_repository;
 
@@ -47,7 +49,15 @@ impl Packed {
     fn pack(&self, to: &Path) {
         let work = self.root.join("work");
         let builds = self.root.join("builds");
-        assembly::assemble(&this_repository(), &version(), &builds, &work, to).unwrap();
+        assembly::assemble(
+            &this_repository(),
+            &version(),
+            1_700_000_000,
+            &builds,
+            &work,
+            to,
+        )
+        .unwrap();
     }
 
     fn json(&self, name: &str) -> Value {
@@ -112,7 +122,6 @@ fn version() -> Release {
     Release {
         version: "0.1.0".to_owned(),
         commit: "0123456789abcdef0123456789abcdef01234567".to_owned(),
-        instant: 1_700_000_000,
         repository: "https://github.com/eribertocz/nucifraga".to_owned(),
     }
 }
@@ -164,12 +173,12 @@ fn del_1_1_every_platform_has_its_files_and_the_sheet_names_them() {
 fn del_1_4_each_archive_has_at_its_root_the_program_and_its_papers() {
     let packed = Packed::new("archives");
     for platform in &PLATFORMS {
-        let file = packed.release.join(platform.archive("0.1.0"));
+        let file = packed.release.join(file_names::archive(platform, "0.1.0"));
         let folder = packed.unpack(&file, "unpacked");
         let program = platform.program();
         let mut expected = vec!["LICENSE", "NOTICES", program.as_str()];
         match platform.system {
-            System::Linux(_) => expected.push("nucifraga.service"),
+            System::Linux => expected.push("nucifraga.service"),
             System::Macos => expected.push("nucifraga.plist"),
             System::Windows => {}
         }
@@ -186,7 +195,7 @@ fn del_1_4_each_archive_has_at_its_root_the_program_and_its_papers() {
         assert!(notices.contains("University of Illinois at Urbana-Champaign"));
         assert!(!notices.contains("</"));
         let has_musl = notices.contains("\nmusl:\n");
-        assert_eq!(has_musl, matches!(platform.system, System::Linux(_)));
+        assert_eq!(has_musl, matches!(platform.system, System::Linux));
     }
 }
 
@@ -212,11 +221,11 @@ fn del_1_4_each_component_has_its_licence() {
     let packed = Packed::new("components");
     let allowed = fs::read_to_string(this_repository().root().join("deny.toml")).unwrap();
     for platform in &PLATFORMS {
-        let list = packed.json(&platform.components("0.1.0"));
+        let list = packed.json(&file_names::components(platform, "0.1.0"));
         let components = list["components"].as_array().unwrap();
         let named = |name: &str| components.iter().any(|one| one["name"] == name);
         assert!(["nucifraga", "std", "tokio"].iter().all(|one| named(one)));
-        assert_eq!(named("musl"), matches!(platform.system, System::Linux(_)));
+        assert_eq!(named("musl"), matches!(platform.system, System::Linux));
         // Only for tests, and only of Windows.
         assert!(!named("proptest"));
         assert_eq!(named("windows-sys"), platform.system == System::Windows);
@@ -386,9 +395,31 @@ fn del_4_6_the_sheet_states_what_is_easy_to_forget() {
 }
 
 #[test]
-fn del_4_4_it_needs_nothing_of_the_other_modules() {
-    let sheet = sheet::fixed(&this_repository()).unwrap();
-    assert_eq!(sheet["accepts"].as_array().unwrap().len(), 0);
-    let bindings = &sheet["configuration"]["bindings"];
-    assert_eq!(bindings["peers"].as_object().unwrap().len(), 0);
+fn del_1_1_each_platform_has_the_names_of_c6() {
+    let names = |platform: &Platform| {
+        let mut names = vec![
+            file_names::archive(platform, "1.2.3"),
+            file_names::components(platform, "1.2.3"),
+        ];
+        if let System::Linux = platform.system {
+            names.push(file_names::image(platform, "1.2.3"));
+        }
+        names
+    };
+    let expected = [
+        "nucifraga-1.2.3-linux-arm64.tar.gz",
+        "nucifraga-1.2.3-linux-arm64.cdx.json",
+        "nucifraga-1.2.3-linux-arm64.oci.tar",
+        "nucifraga-1.2.3-linux-x86-64.tar.gz",
+        "nucifraga-1.2.3-linux-x86-64.cdx.json",
+        "nucifraga-1.2.3-linux-x86-64.oci.tar",
+        "nucifraga-1.2.3-macos-arm64.tar.gz",
+        "nucifraga-1.2.3-macos-arm64.cdx.json",
+        "nucifraga-1.2.3-macos-x86-64.tar.gz",
+        "nucifraga-1.2.3-macos-x86-64.cdx.json",
+        "nucifraga-1.2.3-windows-x86-64.zip",
+        "nucifraga-1.2.3-windows-x86-64.cdx.json",
+    ];
+    let written: Vec<String> = PLATFORMS.iter().flat_map(names).collect();
+    assert_eq!(written, expected);
 }

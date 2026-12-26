@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use super::files::{names, read};
 use crate::dependencies::Delivered;
 use crate::problem::Problem;
+use crate::release::files::{names, read};
 
 /// How the files with a licence or a notice begin, in lower case.
 const BEGINNINGS: [&str; 6] = [

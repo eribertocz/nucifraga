@@ -3,26 +3,29 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::files::{Mode, Packed, empty, names, problem, read, sha256, write};
 use super::licenses::{notices, without_marks};
-use super::platforms::{PLATFORMS, PROGRAM, Platform, System};
-use super::sheet::{Role, file, fixed, image_file, sheet};
-use super::{PAPERS, Release, archive, comparison, components, image};
-use crate::dependencies::{Delivered, Systems, delivered};
+use super::sheet::{Role, file, image_file, sheet};
+use super::tools::{Mode, Packed, sha256};
+use super::{PAPERS, archive, components, image};
+use crate::dependencies::{Delivered, delivered};
 use crate::problem::Problem;
 use crate::process;
+use crate::release::comparison::SECOND_BUILDS;
+use crate::release::files::{empty, names, problem, read, write};
+use crate::release::platforms::{PLATFORMS, PROGRAM, Platform, System};
+use crate::release::sheet::fixed;
+use crate::release::{Release, comparison};
 use crate::repository::Repository;
 
 /// Where the compiler keeps the notices of its standard library, from its own folder.
 const OF_THE_COMPILER: &str = "share/doc/rust/COPYRIGHT-library.html";
-/// What the second builds gave. C6 does not name it, so it has no signature of its own: the checksums have its line.
-pub(super) const SECOND_BUILDS: &str = "second-build.txt";
 const OF_MUSL: &str = "packaging/licenses/musl.txt";
 
 /// What all the platforms share.
 struct Shared<'a> {
     repository: &'a Repository,
     release: &'a Release,
+    instant: u64,
     /// The version of the compiler, and its folder.
     compiler: (String, PathBuf),
     work: PathBuf,
@@ -34,6 +37,7 @@ struct Shared<'a> {
 pub(super) fn assemble(
     repository: &Repository,
     release: &Release,
+    instant: u64,
     builds: &Path,
     work: &Path,
     to: &Path,
@@ -42,6 +46,7 @@ pub(super) fn assemble(
     let shared = Shared {
         repository,
         release,
+        instant,
         compiler: compiler(repository)?,
         work: empty(work)?,
         to,
@@ -59,7 +64,10 @@ pub(super) fn assemble(
         second_builds,
     )?;
     let sheet = sheet(fixed(repository)?, release, files)?;
-    write(&to.join(super::sheet::name(version)), text(&sheet)?)?;
+    write(
+        &to.join(crate::release::sheet::name(version)),
+        text(&sheet)?,
+    )?;
     let sums = sums(to)?;
     write(
         &to.join(format!("{PROGRAM}-{version}-sha256sums.txt")),
@@ -75,22 +83,22 @@ impl Shared<'_> {
         program: &Path,
     ) -> Result<Vec<serde_json::Value>, Problem> {
         let version = &self.release.version;
-        let libraries = delivered(self.repository, Systems::Only(platform.target))?;
+        let libraries = delivered(self.repository, Some(platform.target))?;
         let packed = self.packed(platform, program, &libraries)?;
-        let archive = self.to.join(platform.archive(version));
-        let instant = self.release.instant;
+        let archive = self.to.join(super::names::archive(platform, version));
+        let instant = self.instant;
         archive::pack(platform, &packed, instant, &self.work, &archive)?;
         let list = components::components(self.release, platform, &self.compiler.0, &libraries);
-        let components = self.to.join(platform.components(version));
+        let components = self.to.join(super::names::components(platform, version));
         write(&components, text(&list)?)?;
         let mut files = vec![
             file(Role::Archive, platform, &archive)?,
             file(Role::Components, platform, &components)?,
         ];
-        if let System::Linux(architecture) = platform.system {
-            let image = self.to.join(platform.image(version));
+        if let System::Linux = platform.system {
+            let image = self.to.join(super::names::image(platform, version));
             let digest =
-                image::write_image(self.release, architecture, &packed, &self.work, &image)?;
+                image::write_image(self.release, instant, platform, &packed, &self.work, &image)?;
             files.push(image_file(platform, &image, &digest)?);
         }
         Ok(files)
@@ -107,7 +115,7 @@ impl Shared<'_> {
         let of_rust = String::from_utf8_lossy(&read(&of_rust)?).into_owned();
         let of_rust = without_marks(&of_rust);
         let mut others = vec![("The standard library of Rust", of_rust)];
-        if let System::Linux(_) = platform.system {
+        if let System::Linux = platform.system {
             others.push(("musl", self.repository.read(OF_MUSL)?));
         }
         let notices = notices(&self.repository.read("NOTICES")?, libraries, &others)?;
@@ -126,7 +134,7 @@ impl Shared<'_> {
             },
         ];
         let of_system = match platform.system {
-            System::Linux(_) => Some("nucifraga.service"),
+            System::Linux => Some("nucifraga.service"),
             System::Macos => Some("nucifraga.plist"),
             System::Windows => None,
         };
@@ -135,13 +143,6 @@ impl Shared<'_> {
         }
         Ok(files)
     }
-}
-
-/// The files of a version that need a signature: all those that C6 names.
-pub(super) fn signed(folder: &Path) -> Result<Vec<String>, Problem> {
-    let mut names = names(folder)?;
-    names.retain(|name| !name.ends_with(SECOND_BUILDS));
-    Ok(names)
 }
 
 /// The version of the compiler and its folder.

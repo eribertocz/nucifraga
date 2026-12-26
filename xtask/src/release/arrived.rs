@@ -7,7 +7,7 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use super::assembly::SECOND_BUILDS;
+use super::comparison::SECOND_BUILDS;
 use super::files::{names, problem, read, size};
 use super::platforms::PROGRAM;
 use super::registry::Run;
@@ -101,6 +101,13 @@ fn check_sums(folder: &Path, files: &[File], version: &str) -> Result<(), Proble
         ));
     }
     Ok(())
+}
+
+/// The files of a version that need a signature: all those that C6 names.
+pub(super) fn signed(folder: &Path) -> Result<Vec<String>, Problem> {
+    let mut names = names(folder)?;
+    names.retain(|name| !name.ends_with(SECOND_BUILDS));
+    Ok(names)
 }
 
 /// What is different between what was sent and what the host has.

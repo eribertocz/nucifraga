@@ -4,10 +4,11 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use super::files::{Packed, gzip, lay_out, problem, tar};
-use super::platforms::{Platform, System};
+use super::tools::{Packed, gzip, lay_out, tar};
 use crate::problem::Problem;
 use crate::process;
+use crate::release::files::problem;
+use crate::release::platforms::{Platform, System};
 
 /// Packs these files, which have no folders, in `to`. `work` is a folder that it may empty.
 pub(super) fn pack(
@@ -22,7 +23,7 @@ pub(super) fn pack(
     let names: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
     let packed = match platform.system {
         System::Windows => zipped(&laid, &names, work)?,
-        System::Linux(_) | System::Macos => {
+        System::Linux | System::Macos => {
             let packed = work.join("archive.tar");
             let mut tar = tar(&laid, instant, "0");
             tar.arg("--create").arg("--file").arg(&packed).args(&names);

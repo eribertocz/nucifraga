@@ -12,7 +12,9 @@ pub(crate) use age::{Day, check_abandoned, check_ages};
 pub(crate) use closed_list::{check_exact, check_own_work, check_single_crate, compare_libraries};
 pub(crate) use index::Index;
 pub(crate) use lock::{Lock, check_hashes};
-pub(crate) use notices::{Delivered, Systems, check_notices, delivered, write_notices};
+#[cfg(target_os = "linux")]
+pub(crate) use notices::{Delivered, delivered};
+pub(crate) use notices::{check_notices, write_notices};
 
 use serde::Deserialize;
 

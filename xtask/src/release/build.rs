@@ -50,3 +50,26 @@ fn flags(platform: &Platform, root: &Path, cargo_home: &Path) -> Vec<String> {
     }
     flags
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::flags;
+    use crate::release::platforms::{PLATFORMS, System};
+
+    #[test]
+    fn thr_4_6_a_build_has_nothing_of_the_computer_that_makes_it() {
+        for platform in &PLATFORMS {
+            let flags = flags(platform, Path::new("here"), Path::new("home"));
+            assert_eq!(flags[0], "--remap-path-prefix=here=/nucifraga");
+            assert_eq!(flags[1], "--remap-path-prefix=home=/cargo");
+            // Its linker writes the date, and an empty system lacks its library.
+            let more: &[&str] = match platform.system {
+                System::Windows => &["-Ctarget-feature=+crt-static", "-Clink-arg=/Brepro"],
+                System::Linux | System::Macos => &[],
+            };
+            assert_eq!(flags[2..], *more, "{}", platform.name);
+        }
+    }
+}

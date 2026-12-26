@@ -2,21 +2,19 @@
 //! Everything that `.github/workflows/release.yml` does and is not a call to the host is here, so that it can be run and
 //! tried in any computer with Linux.
 
-mod archive;
 mod arrived;
-mod assembly;
 mod build;
 mod checker;
 mod comparison;
-mod components;
 mod conditions;
-mod container;
+#[cfg(any(test, not(target_os = "linux")))]
+mod elsewhere;
 mod files;
-mod image;
 mod image_list;
 mod installation;
 mod journey;
-mod licenses;
+#[cfg(target_os = "linux")]
+mod packing;
 mod platforms;
 mod random;
 mod registry;
@@ -35,10 +33,9 @@ use crate::problem::Problem;
 use crate::process;
 use crate::repository::Repository;
 use checker::Signed;
+#[cfg(not(target_os = "linux"))]
+use elsewhere as packing;
 use platforms::Platform;
-
-/// What goes with every copy of the program: its licence, and the notices of what it has inside.
-const PAPERS: [&str; 2] = ["LICENSE", "NOTICES"];
 
 pub(crate) const HELP: &str = "\
 cargo xtask release ready <tag>              whether this tag may be published
@@ -47,10 +44,10 @@ cargo xtask release build <build>            builds the program of this system i
 cargo xtask release compare <build> <other>  whether both are the same program; written in the first
 cargo xtask release try <build> <folder>     installs it, copies it, upgrades it and brings it back
 cargo xtask release random <build> <folder> <minutes> <seed>  random input against its door
-cargo xtask release assemble <builds> <release>  every file of the version, from the builds of all the systems
-cargo xtask release contain <release>        starts the image of this system
+cargo xtask release assemble <builds> <release>  every file of the version, from the builds of all the systems (only on Linux)
+cargo xtask release contain <release>        starts the image of this system (only on Linux)
 cargo xtask release signed <release>         which files have a signature, for the CI
-cargo xtask release images <release> <folder>  the images of all the processors under one name, to send them
+cargo xtask release images <release> <folder>  the images of all the processors under one name, to send them (only on Linux)
 cargo xtask release check <checker> <release> signed|unsigned  what the checker of C6 says
 cargo xtask release send <release> <images>  sends it to the release of its tag, once";
 
@@ -58,8 +55,6 @@ cargo xtask release send <release> <images>  sends it to the release of its tag,
 struct Release {
     version: String,
     commit: String,
-    /// The instant of the commit, in seconds. Everything that is packed has it, so that packing twice gives the same.
-    instant: u64,
     /// Its address.
     repository: String,
 }
@@ -88,12 +83,9 @@ impl Release {
             repository: address,
         } = manifest.workspace.package;
         let commit = process::read(&mut repository.git(["rev-parse", "HEAD"]))?;
-        let instant = process::read(&mut repository.git(["show", "-s", "--format=%ct", "HEAD"]))?;
-        let instant = instant.trim().parse();
         Ok(Self {
             version,
             commit: commit.trim().to_owned(),
-            instant: instant.map_err(|error| Problem::new("the instant of the commit", error))?,
             repository: address,
         })
     }
@@ -157,21 +149,19 @@ fn with_the_files(
     let repository = &context.repository;
     match words {
         ["assemble", builds, folder] => {
-            let work = repository.root().join("target").join("release-work");
-            let (builds, folder) = (Path::new(builds), Path::new(folder));
             let release = Release::read(repository)?;
-            assembly::assemble(repository, &release, builds, &work, folder)
+            packing::assemble(repository, &release, Path::new(builds), Path::new(folder))
         }
+        ["images", folder, to] => packing::images(
+            &Release::read(repository)?,
+            Path::new(folder),
+            Path::new(to),
+        ),
+        ["contain", folder] => packing::contain(&Release::read(repository)?, Path::new(folder)),
         ["signed", folder] => {
-            let names = assembly::signed(Path::new(folder))?;
-            let names = serde_json::json!(names);
+            let names = serde_json::json!(arrived::signed(Path::new(folder))?);
             writeln!(screen, "files={names}").map_err(|error| Problem::new("the screen", error))
         }
-        ["images", folder, to] => {
-            let release = Release::read(repository)?;
-            image_list::join(&release, Path::new(folder), Path::new(to))
-        }
-        ["contain", folder] => container::try_image(&Release::read(repository)?, Path::new(folder)),
         _ => with_a_build(words, context, screen),
     }
 }

@@ -53,14 +53,6 @@ struct EdgeKind {
     kind: Option<String>,
 }
 
-/// The systems whose libraries are asked for: each one brings some that the others do not.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Systems<'a> {
-    All,
-    /// The one that the compiler names so.
-    Only(&'a str),
-}
-
 /// A library of others that is inside the program.
 #[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct Delivered {
@@ -104,7 +96,7 @@ pub(crate) fn write_notices(repository: &Repository) -> Result<(), Problem> {
 }
 
 fn notices(repository: &Repository) -> Result<String, Problem> {
-    let lines: Vec<String> = delivered(repository, Systems::All)?
+    let lines: Vec<String> = delivered(repository, None)?
         .iter()
         .map(|one| format!("- {} {}: {}\n", one.name, one.version, one.license))
         .collect();
@@ -116,10 +108,11 @@ fn notices(repository: &Repository) -> Result<String, Problem> {
     Ok(format!("{BEGINNING}{introduction}{}", lines.concat()))
 }
 
-/// The libraries of others that are inside the program, in the order of their names. It fails if Cargo cannot say them.
+/// The libraries of others that are inside the program, in the order of their names: those of a system, as the compiler names
+/// it, or those of all. It fails if Cargo cannot say them.
 pub(crate) fn delivered(
     repository: &Repository,
-    systems: Systems<'_>,
+    target: Option<&str>,
 ) -> Result<Vec<Delivered>, Problem> {
     let mut command = process::cargo(repository.root());
     command.args([
@@ -128,7 +121,7 @@ pub(crate) fn delivered(
         "--format-version=1",
         "--all-features",
     ]);
-    if let Systems::Only(target) = systems {
+    if let Some(target) = target {
         command.args(["--filter-platform", target]);
     }
     let text = process::read(&mut command)?;

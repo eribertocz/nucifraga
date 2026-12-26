@@ -45,3 +45,11 @@ fn del_4_6_what_starts_the_service_waits_for_its_end() {
         assert!(waits.len() == 1 && u64::from(waits[0]) > promised, "{page}");
     }
 }
+
+#[test]
+fn del_4_4_it_needs_nothing_of_the_other_modules() {
+    let sheet = crate::release::sheet::fixed(&this_repository()).unwrap();
+    assert_eq!(sheet["accepts"].as_array().unwrap().len(), 0);
+    let bindings = &sheet["configuration"]["bindings"];
+    assert_eq!(bindings["peers"].as_object().unwrap().len(), 0);
+}

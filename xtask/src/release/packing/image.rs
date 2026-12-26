@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::Release;
-use super::files::{Mode, Packed, empty, gzip, lay_out, names, problem, sha256, size, tar, write};
-use super::platforms::PROGRAM;
+use super::tools::{Mode, Packed, gzip, lay_out, sha256, tar};
 use crate::problem::Problem;
 use crate::process;
+use crate::release::Release;
+use crate::release::files::{empty, names, problem, size, write};
+use crate::release::platforms::{PROGRAM, Platform};
 
 /// Where the program is.
 pub(super) const PROGRAM_PATH: &str = "/usr/local/bin/nucifraga";
@@ -30,19 +31,25 @@ pub(super) const INDEX: &str = "application/vnd.oci.image.index.v1+json";
 const CONFIGURATION: &str = "application/vnd.oci.image.config.v1+json";
 const LAYER: &str = "application/vnd.oci.image.layer.v1.tar+gzip";
 
-/// Writes the image in `to`, and gives the digest of its manifest. `program` and `papers` are the files of the archive.
+/// Writes the image of a Linux in `to`, and gives the digest of its manifest. `program` and `papers` are the files of the archive.
 /// `work` is a folder that it may empty.
 pub(super) fn write_image(
     release: &Release,
-    architecture: &str,
+    instant: u64,
+    platform: &Platform,
     archive: &[Packed],
     work: &Path,
     to: &Path,
 ) -> Result<String, Problem> {
+    // The names that the images give to the processors.
+    let architecture = match platform.name {
+        "linux-arm64" => "arm64",
+        _ => "amd64",
+    };
     let layout = empty(&work.join("image"))?;
     let blobs = blobs(&layout)?;
     let tree = work.join("layer.tar");
-    layer(archive, release.instant, work, &tree)?;
+    layer(archive, instant, work, &tree)?;
     let uncompressed = sha256(&tree)?;
     let layer = keep(&blobs, &gzip(&tree)?)?;
     let configuration = configuration(release, architecture, &uncompressed);
@@ -69,7 +76,7 @@ pub(super) fn write_image(
     finish(&layout, listed)?;
     let kept = names(&blobs)?;
     let kept = kept.iter().map(|name| format!("blobs/sha256/{name}"));
-    let mut pack = tar(&layout, release.instant, "0");
+    let mut pack = tar(&layout, instant, "0");
     pack.arg("--mode=u=rwX,go=rX").arg("--create").arg("--file");
     pack.arg(to).args(["oci-layout", "index.json"]).args(kept);
     process::read(&mut pack)?;

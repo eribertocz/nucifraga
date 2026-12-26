@@ -170,6 +170,15 @@ fn tec_1_1_the_program_is_started_in_an_image_with_nothing_else() {
     assert!(packs < place("cargo xtask release contain release"));
 }
 
+/// `contain` looks at it with the image itself: its user writes only in its storage, and `/bin/sh` is not there.
+#[test]
+fn del_1_3_the_image_is_looked_at_before_anything_is_signed() {
+    let release = workflow(RELEASE);
+    let contains = "cargo xtask release contain release";
+    assert!(commands(&release, "files").contains(&contains));
+    assert!(before(&release, "sign").contains(&"files"));
+}
+
 #[test]
 fn cin_1_3_each_file_is_signed_by_the_workflow_and_by_no_key() {
     let release = workflow(RELEASE);

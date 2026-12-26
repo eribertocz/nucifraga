@@ -71,7 +71,6 @@ mod tests {
         let release = Release {
             version: "0.1.0".to_owned(),
             commit: String::new(),
-            instant: 0,
             repository: "https://github.com/a/b".to_owned(),
         };
         check_unused(&release, &mut run)

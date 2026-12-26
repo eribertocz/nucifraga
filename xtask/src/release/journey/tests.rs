@@ -4,6 +4,7 @@ use std::process::Command;
 
 use super::travel;
 use crate::process;
+use crate::release::random;
 use crate::release::sheet::fixed;
 use crate::tests::invented::this_repository;
 
@@ -74,6 +75,11 @@ fn del_3_2_a_version_goes_to_the_next_one_and_back_with_its_backup() {
     let folder = place.join("installation");
     let sheet = fixed(&repository).unwrap();
     travel(&folder, sheet.clone(), &from, &next).unwrap();
+
+    // The door of the same program, for a moment (THR-4.5).
+    let place = place.join("random");
+    let moment = std::time::Duration::from_millis(500);
+    assert!(random::send(&place, sheet.clone(), &from, moment, 7).unwrap() > 0);
 
     // A sheet that says a command or a key that the program does not have is noticed.
     let mut other = sheet.clone();

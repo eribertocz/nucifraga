@@ -138,7 +138,7 @@ fn del_1_4_the_guide_names_the_files_of_this_version() {
         .unwrap();
     for page in both("install.md") {
         for platform in crate::release::platforms::PLATFORMS {
-            let archive = platform.archive(version);
+            let archive = format!("nucifraga-{version}-{}.", platform.name);
             assert!(page.contains(&archive), "{archive}");
         }
     }
