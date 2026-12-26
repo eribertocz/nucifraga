@@ -1,4 +1,6 @@
-use super::{Signed, Turn, findings, signer};
+use super::{Signed, findings};
+#[cfg(unix)]
+use super::{Turn, signer};
 use crate::tests::invented::{assert_one, told};
 
 /// A report of the checker with these findings.
