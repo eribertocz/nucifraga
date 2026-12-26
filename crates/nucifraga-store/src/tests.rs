@@ -24,6 +24,8 @@ mod paths;
 mod restore;
 mod restore_cuts;
 mod restore_model;
+#[cfg(unix)]
+mod restore_strange;
 mod restore_told;
 mod room;
 mod rounds;

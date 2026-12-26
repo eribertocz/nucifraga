@@ -34,11 +34,14 @@ pub(crate) fn is_kept(files: &Files) -> Result<bool, Refused> {
 ///
 /// # Errors
 ///
-/// The disk refuses to say it, and names the folder.
+/// The disk refuses to say it, and names the folder; or `restoring` is damaged, as `has_complete` says.
 pub(crate) fn is_cut(files: &Files) -> Result<bool, OpenFailure> {
     for folder in [RESTORING, REPLACED] {
-        let has = has_complete(files, folder);
-        if has.map_err(|_| OpenFailure::restoring(folder))? {
+        let has = has_complete(files, folder).map_err(|refused| match refused.damage() {
+            Some(damage) => damage.into(),
+            None => OpenFailure::restoring(folder),
+        });
+        if has? {
             return Ok(true);
         }
     }
@@ -53,14 +56,22 @@ pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
     }
 }
 
-/// Whether `complete` is in one of the two folders. What a link leads to is not of the storage.
+/// Whether `complete` is in one of the two folders.
 ///
 /// # Errors
 ///
-/// The disk refuses to say it.
-pub(crate) fn has_complete(files: &Files, folder: &str) -> io::Result<bool> {
-    let there = found(files.disk.look(&files.at(folder)))?;
-    Ok(there == Some(Thing::Folder) && has(files, &inside(folder, COMPLETE))?)
+/// The disk refuses to say it, or there is something else in the place of `restoring`, which is not opened. The only copy of a
+/// part of what there was may be behind it, so nothing may be moved nor deleted as if no restore had been cut. Of `replaced`,
+/// `is_kept` says so, and while it has `complete` nothing of the storage has been touched yet.
+pub(crate) fn has_complete(files: &Files, folder: &str) -> Result<bool, Refused> {
+    match found(files.disk.look(&files.at(folder))).map_err(at(folder))? {
+        Some(Thing::Folder) => {
+            let path = inside(folder, COMPLETE);
+            has(files, &path).map_err(at(&path))
+        }
+        Some(_) if folder == RESTORING => Err(at(folder)(ErrorKind::NotADirectory.into())),
+        _ => Ok(false),
+    }
 }
 
 /// A restore that ended.
@@ -109,12 +120,9 @@ impl From<Unended> for OpenFailure {
 ///
 /// Those of `Unended`.
 pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
-    let mut is_cut = false;
-    for folder in [REPLACED, RESTORING] {
-        let path = inside(folder, COMPLETE);
-        is_cut = is_cut || has_complete(files, folder).map_err(at(&path))?;
-    }
-    if !is_cut {
+    // Both are always looked at: `restoring` may be damaged although `complete` is in the other one.
+    let is_coming = has_complete(files, RESTORING)?;
+    if !has_complete(files, REPLACED)? && !is_coming {
         return Ok(None);
     }
     carry_on(files).map(Some).map_err(|unended| match unended {
@@ -146,8 +154,7 @@ pub(crate) fn end_at_the_start(files: &Files) -> Result<(), OpenFailure> {
 ///
 /// Those of `Unended`.
 pub(crate) fn carry_on(files: &Files) -> Result<Ended, Unended> {
-    let of_before = inside(REPLACED, COMPLETE);
-    if has_complete(files, REPLACED).map_err(at(&of_before))? {
+    if has_complete(files, REPLACED)? {
         settle(files)?;
         // One that was never complete.
         discard_unfinished(files)?;

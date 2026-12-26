@@ -402,49 +402,6 @@ fn sto_4_13_a_new_storage_that_cannot_take_away_an_unfinished_restore_says_so() 
     assert_eq!(refused, 2);
 }
 
-/// A pipe would be waited for without an end, and what a link leads to is of somebody else.
-#[cfg(unix)]
-#[test]
-fn sto_4_13_what_is_no_folder_in_the_place_of_a_restore_is_never_opened() {
-    use std::os::unix::fs::symlink;
-    use std::process::Command;
-    use std::sync::mpsc::channel;
-    use std::time::Duration;
-    let pipe = |place: &Path, _: &Path| {
-        assert!(
-            Command::new("mkfifo")
-                .arg(place)
-                .status()
-                .unwrap()
-                .success()
-        );
-    };
-    let link = |place: &Path, other: &Path| symlink(other, place).unwrap();
-    let file = |place: &Path, _: &Path| fs::write(place, "of somebody").unwrap();
-    for is_new in [true, false] {
-        for make in [pipe as fn(&Path, &Path), link, file] {
-            let [scratch, other] = [Scratch::new(), Scratch::new()];
-            fs::write(other.path().join("a"), "of somebody").unwrap();
-            // Not even what says that a restore is complete is believed there.
-            fs::write(other.path().join("complete"), "of somebody").unwrap();
-            if !is_new {
-                drop(open(scratch.path()).unwrap());
-            }
-            make(&scratch.path().join("restoring"), other.path());
-            let (tell, told) = channel();
-            let place = scratch.path().to_owned();
-            std::thread::spawn(move || {
-                let opened = started(&place, SystemDisk, Chance, clock()).unwrap();
-                tell.send((opened.closed, tidied(&opened.directory)))
-            });
-            let told = told.recv_timeout(Duration::from_secs(20));
-            assert_eq!(told, Ok((vec![], vec![])));
-            assert_eq!(unfinished(&scratch), 0);
-            assert!(!is_there(&scratch, "restoring") && is_there(&other, "a"));
-        }
-    }
-}
-
 /// What the disk refuses once while a storage begins is tried again, when what was unfinished has gone.
 #[test]
 fn sto_4_13_a_beginning_tries_again_what_was_refused_in_one_file() {

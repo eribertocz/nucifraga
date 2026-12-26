@@ -228,7 +228,7 @@ fn admits_apart(files: &Files) -> Result<(), Stopped> {
         return Ok(());
     };
     let path = inside(RESTORING, COMPLETE);
-    let admits = if has_complete(&files, RESTORING).map_err(at(&path))? {
+    let admits = if has_complete(&files, RESTORING)? {
         let complete = complete::read(&files).map_err(at(&path))?;
         complete.is_some_and(|complete| complete.way == Way::Apart)
     } else {
