@@ -4,7 +4,7 @@
 use std::ffi::OsStr;
 use std::io::{self, ErrorKind};
 
-use nucifraga_ports::StoreFailure;
+use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::OpenFailure;
 use crate::complete::{Complete, Entry, Way, entries, has_entry, read};
@@ -20,18 +20,28 @@ use crate::shown_path::shown_name;
 /// # Errors
 ///
 /// The disk refuses to say it.
-pub(crate) fn is_kept(files: &Files) -> io::Result<bool> {
-    Ok(has(files, REPLACED)? && !entries(files, REPLACED)?.is_empty())
+pub(crate) fn is_kept(files: &Files) -> Result<bool, Refused> {
+    let is_there = has(files, REPLACED).map_err(at(REPLACED))?;
+    if !is_there {
+        return Ok(false);
+    }
+    let entries = entries(files, REPLACED).map_err(at(REPLACED))?;
+    Ok(!entries.is_empty())
 }
 
 /// Whether a restore was cut once all that comes in was there.
 ///
 /// # Errors
 ///
-/// The disk refuses to say it.
-pub(crate) fn is_cut(files: &Files) -> io::Result<bool> {
-    Ok(has(files, &format!("{RESTORING}/{COMPLETE}"))?
-        || has(files, &format!("{REPLACED}/{COMPLETE}"))?)
+/// The disk refuses to say it, and names the folder.
+pub(crate) fn is_cut(files: &Files) -> Result<bool, OpenFailure> {
+    for folder in [RESTORING, REPLACED] {
+        let has = has(files, &inside(folder, COMPLETE));
+        if has.map_err(|_| OpenFailure::restoring(folder))? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
@@ -42,25 +52,38 @@ pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
     }
 }
 
-/// Why a restore that was cut was not ended.
+/// A restore that ended.
+pub(crate) struct Ended {
+    pub(crate) complete: Complete,
+    /// What is left of what it brought, if the disk does not let it be deleted. Nobody can take it for good.
+    pub(crate) left: Option<StoredPath>,
+}
+
+/// Why a restore was not ended, by the moment that it had reached.
 #[derive(Debug)]
 pub(crate) enum Unended {
-    /// The disk refuses something, and the next one goes on.
-    Refused(Refused),
+    /// The disk refuses this, and nothing of the storage was moved nor deleted. Of one that was cut, it is only looked for.
+    Unbegun(Refused),
+    /// The disk refuses this while `complete` is there, and the next one goes on.
+    Cut(Refused),
+    /// All is in its place, and it is not certain on the disk that `complete` is gone.
+    NotCertain(Complete, Refused),
     /// `complete` is damaged, and nothing was touched.
     Damaged(StoreFailure),
 }
 
 impl From<Refused> for Unended {
     fn from(refused: Refused) -> Self {
-        Self::Refused(refused)
+        Self::Unbegun(refused)
     }
 }
 
 impl From<Unended> for OpenFailure {
     fn from(unended: Unended) -> Self {
         match unended {
-            Unended::Refused(refused) => io::Error::from(refused).into(),
+            Unended::Unbegun(refused) => refused.told().into(),
+            Unended::Cut(refused) => Self::RestoreCut(refused.path()),
+            Unended::NotCertain(_, refused) => Self::RestoreNotCertain(refused.path()),
             Unended::Damaged(failure) => failure.into(),
         }
     }
@@ -71,8 +94,29 @@ impl From<Unended> for OpenFailure {
 /// # Errors
 ///
 /// Those of `Unended`.
-pub(crate) fn end(files: &Files) -> Result<Option<Complete>, Unended> {
-    let of_before = format!("{REPLACED}/{COMPLETE}");
+pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
+    let mut is_cut = false;
+    for folder in [REPLACED, RESTORING] {
+        let path = inside(folder, COMPLETE);
+        is_cut = is_cut || has(files, &path).map_err(at(&path))?;
+    }
+    if !is_cut {
+        return Ok(None);
+    }
+    carry_on(files).map(Some).map_err(|unended| match unended {
+        // It had begun before this one found it.
+        Unended::Unbegun(refused) => Unended::Cut(refused),
+        unended => unended,
+    })
+}
+
+/// Does all that follows once `complete` is written.
+///
+/// # Errors
+///
+/// Those of `Unended`.
+pub(crate) fn carry_on(files: &Files) -> Result<Ended, Unended> {
+    let of_before = inside(REPLACED, COMPLETE);
     if has(files, &of_before).map_err(at(&of_before))? {
         settle(files)?;
         // One that was never complete.
@@ -83,69 +127,80 @@ pub(crate) fn end(files: &Files) -> Result<Option<Complete>, Unended> {
             (STORAGE, RESTORING.as_ref()),
         )?;
     }
-    let path = format!("{RESTORING}/{COMPLETE}");
-    if !has(files, &path).map_err(at(&path))? {
-        return Ok(None);
-    }
     settle(files)?;
-    let is_damaged = || Unended::Damaged(damaged(&path));
-    let complete = read(files).map_err(at(&path))?.ok_or_else(is_damaged)?;
+    let path = inside(RESTORING, COMPLETE);
+    let read = read(files).map_err(at(&path))?;
+    let complete = read.ok_or_else(|| Unended::Damaged(damaged(&path)))?;
     let waiting = entries(files, RESTORING).map_err(at(RESTORING))?;
-    let is_waiting = |name: &String| has_entry(&waiting, name);
-    // One that is missing has already come in, and then nothing of before is left.
-    if complete.entries.iter().all(is_waiting) {
-        take_away(files, complete.way)?;
-        settle(files)?;
-    }
     let present = entries(files, STORAGE).map_err(at(STORAGE))?;
-    // Whatever somebody took away or put there meanwhile, two states are never mixed.
-    let is_in_one = |name: &String| is_waiting(name) != has_entry(&present, name);
-    if !complete.entries.iter().all(is_in_one) {
-        return Err(is_damaged());
+    // One that is missing has already come in, and then nothing of before is left.
+    if complete.are_all_in(&waiting) && !present.is_empty() {
+        if complete.way == Way::First {
+            make_replaced(files)?;
+        }
+        take_away(files, complete.way, &present).map_err(Unended::Cut)?;
+        settle(files).map_err(Unended::Cut)?;
     }
-    let comes_in = |entry: &&Entry| complete.entries.contains(&entry.written);
-    for Entry { name, .. } in waiting.iter().filter(comes_in) {
-        carry(files, (RESTORING, name), (STORAGE, name))?;
+    bring_in(files, &complete, &waiting)?;
+    let removed = files.disk.remove(&files.at(&path));
+    removed.map_err(at(&path)).map_err(Unended::Cut)?;
+    if let Err(failure) = files.disk.flush_folder(&files.at(RESTORING)) {
+        return Err(Unended::NotCertain(complete, at(RESTORING)(failure)));
     }
-    settle(files)?;
-    files.disk.remove(&files.at(&path)).map_err(at(&path))?;
-    discard_unfinished(files)?;
-    Ok(Some(complete))
+    let left = discard_unfinished(files).err();
+    Ok(Ended {
+        complete,
+        left: left.and_then(|refused| refused.path()),
+    })
 }
 
 /// Leaves on disk what a step did. It goes also before the first one: a process that was killed may have left names that
 /// everybody sees, and that a cut of the power would take once the next step had begun.
 fn settle(files: &Files) -> Result<(), Refused> {
     for folder in [RESTORING, REPLACED] {
-        found(files.disk.flush_folder(&files.at(folder))).map_err(at(folder))?;
+        settle_there(files, folder).map_err(at(folder))?;
     }
     files.flush_storage()
 }
 
+fn make_replaced(files: &Files) -> Result<(), Refused> {
+    if files.has_folder(REPLACED).map_err(at(REPLACED))? {
+        return Ok(());
+    }
+    let made = files.disk.make_folder(&files.at(REPLACED));
+    made.map_err(at(REPLACED))?;
+    files.flush_storage()
+}
+
 /// Takes away what there was before.
-fn take_away(files: &Files, way: Way) -> Result<(), Refused> {
-    let present = entries(files, STORAGE).map_err(at(STORAGE))?;
-    match way {
-        Way::First if !present.is_empty() => {
-            if !files.has_folder(REPLACED).map_err(at(REPLACED))? {
-                let made = files.disk.make_folder(&files.at(REPLACED));
-                made.map_err(at(REPLACED))?;
-                files.flush_storage()?;
-            }
-            for Entry { name, .. } in &present {
-                carry(files, (STORAGE, name), (REPLACED, name))?;
-            }
-        }
-        Way::Again | Way::Undo => {
-            for Entry { name, .. } in &present {
+fn take_away(files: &Files, way: Way, present: &[Entry]) -> Result<(), Refused> {
+    for Entry { name, .. } in present {
+        match way {
+            Way::First => carry(files, (STORAGE, name), (REPLACED, name))?,
+            Way::Again | Way::Undo => {
                 let removed = remove_whole(&*files.disk, &files.storage.join(name));
                 removed.map_err(at(&shown_name(name)))?;
             }
+            // There was nothing, and what somebody has put there since is not ours to delete.
+            Way::Apart => {}
         }
-        // There was nothing, and what somebody has put there since is not ours to delete.
-        Way::First | Way::Apart => {}
     }
     Ok(())
+}
+
+/// Puts in its place what is still waiting. Whatever somebody took away or put there meanwhile, two states are never mixed.
+fn bring_in(files: &Files, complete: &Complete, waiting: &[Entry]) -> Result<(), Unended> {
+    let present = entries(files, STORAGE).map_err(at(STORAGE));
+    let present = present.map_err(Unended::Cut)?;
+    let is_in_one = |name: &String| has_entry(waiting, name) != has_entry(&present, name);
+    if !complete.entries.iter().all(is_in_one) {
+        return Err(Unended::Damaged(damaged(&inside(RESTORING, COMPLETE))));
+    }
+    let comes_in = |entry: &&Entry| complete.entries.contains(&entry.written);
+    for Entry { name, .. } in waiting.iter().filter(comes_in) {
+        carry(files, (RESTORING, name), (STORAGE, name)).map_err(Unended::Cut)?;
+    }
+    settle(files).map_err(Unended::Cut)
 }
 
 /// Takes something from one folder to another. What is refused is told by the path that it had.
@@ -159,59 +214,47 @@ fn carry(files: &Files, from: (&str, &OsStr), to: (&str, &OsStr)) -> Result<(), 
 ///
 /// # Errors
 ///
-/// The disk refuses it.
+/// The disk refuses it: then `restoring` is told, whatever it refused of it.
 pub(crate) fn discard_unfinished(files: &Files) -> Result<(), Refused> {
-    if !settle_unfinished(files).map_err(at(RESTORING))? {
-        return Ok(());
-    }
-    remove_whole(&*files.disk, &files.at(RESTORING)).map_err(at(RESTORING))?;
-    // Each folder is flushed after each step (STO-4.10).
-    files.flush_storage()
+    let discarded = settle_there(files, RESTORING).and_then(|is_there| {
+        if is_there {
+            remove_whole(&*files.disk, &files.at(RESTORING))?;
+            // Each folder is flushed after each step (STO-4.10).
+            files.disk.flush_folder(&files.storage)?;
+        }
+        Ok(())
+    });
+    discarded.map_err(at(RESTORING))
 }
 
-/// Whether there is something that a restore was bringing. If there is, that `complete` is gone is on disk before anything
-/// else goes: what is left would be taken for the whole. What is no folder is not opened, because it may never answer.
+/// Whether there is something in the place of a folder of the first level. If there is, its names are on disk: that `complete` is
+/// gone, before anything else goes, or what is left would be taken for the whole. What is no folder is not opened, because it
+/// may never answer.
 ///
 /// # Errors
 ///
-/// The disk refuses it, and a cut of the power may bring `complete` back.
-pub(crate) fn settle_unfinished(files: &Files) -> io::Result<bool> {
-    let there = found(files.disk.look(&files.at(RESTORING)))?;
+/// The disk refuses it, and a cut of the power may bring back a name.
+pub(crate) fn settle_there(files: &Files, folder: &str) -> io::Result<bool> {
+    let there = found(files.disk.look(&files.at(folder)))?;
     if there == Some(Thing::Folder) {
-        files.disk.flush_folder(&files.at(RESTORING))?;
+        files.disk.flush_folder(&files.at(folder))?;
     }
     Ok(there.is_some())
 }
 
-/// Says in `replaced` that it comes back. From then on, `end` brings it.
+/// Deletes what there was before a restore, so that there is never half of it with its name. It gives what is left of it, if the
+/// disk does not let it be deleted: it has a name that nobody reads, and the next start deletes it.
 ///
 /// # Errors
 ///
-/// The disk refuses it.
-pub(crate) fn say_that_it_comes_back(files: &Files) -> io::Result<()> {
-    let entries = entries(files, REPLACED)?.into_iter();
-    let complete = Complete {
-        way: Way::Undo,
-        backup: None,
-        entries: entries.map(|entry| entry.written).collect(),
-    };
-    files.replace(REPLACED, COMPLETE, complete.written().as_bytes())
-}
-
-/// Deletes a folder of the first level so that there is never half of one with its name.
-///
-/// # Errors
-///
-/// The disk refuses it. What is left has a name that nobody reads, and the next start deletes it.
-pub(crate) fn discard(files: &Files, name: &str) -> Result<(), StoreFailure> {
-    let unfinished = files
-        .unfinished_name()
-        .map_err(crate::refusal::unavailable)?;
-    let discarded = set_aside(files, name, &unfinished)
-        .map_err(io::Error::from)
-        .and_then(|()| remove_whole(&*files.disk, &files.at(&unfinished)))
-        .and_then(|()| files.disk.flush_folder(&files.storage));
-    discarded.map_err(crate::refusal::refused(name))
+/// It is not certain that it has another name.
+pub(crate) fn discard_replaced(files: &Files) -> Result<Option<StoredPath>, Refused> {
+    let unfinished = files.unfinished_name().map_err(at(REPLACED))?;
+    set_aside(files, REPLACED, &unfinished)?;
+    let removed = remove_whole(&*files.disk, &files.at(&unfinished));
+    let removed = removed.and_then(|()| files.disk.flush_folder(&files.storage));
+    let left = removed.map_err(at(&unfinished)).err();
+    Ok(left.and_then(|refused| refused.path()))
 }
 
 /// Gives a folder of the first level a name that nobody reads.

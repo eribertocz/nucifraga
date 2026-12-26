@@ -24,6 +24,7 @@ mod paths;
 mod restore;
 mod restore_cuts;
 mod restore_model;
+mod restore_told;
 mod room;
 mod rounds;
 mod state;

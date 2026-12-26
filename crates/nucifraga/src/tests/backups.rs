@@ -404,7 +404,7 @@ const CASES: [Case; 17] = [
         "a place that cannot be made",
         |_| {},
         &["restore", "@copy", "--to", "@not/there"],
-        "The folder {path} cannot be read or written.",
+        "The disk of {path} refused {path}, and nothing was restored there.",
         "{path}",
         4,
     ),
@@ -619,7 +619,7 @@ fn txt_1_2_the_orders_that_are_offered_are_ready_to_be_copied() {
 fn ops_1_3_what_the_disk_refuses_has_its_text() {
     use std::path::Path;
 
-    use nucifraga_store::{BackupFailure, OpenFailure, RestoreFailure, Unfit};
+    use nucifraga_store::{BackupFailure, Moment, OpenFailure, RestoreFailure, Unfit};
 
     use super::super::backup::why;
     use super::super::restore::{refused, refused_apart};
@@ -654,7 +654,7 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
         left.said
     );
     let file = Path::new("a.toml");
-    let half_done = || RestoreFailure::Cut(Some(blobs.clone()));
+    let half_done = || RestoreFailure::Refused(Moment::Cut, Some(blobs.clone()));
     let cut = said((refused_apart(file, place, half_done()), Vec::new()));
     let start = "NUC_STO_UNAVAILABLE The disk of /copy refused blobs/mission, and the restore was left half done there.";
     assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
@@ -663,14 +663,14 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
     assert!(cut.exit == 4 && cut.said.starts_with(start), "{}", cut.said);
     // The folder itself, as it was written; and one inside is cut like any other value (TXT-1.5).
     let cut = said((
-        refused(file, storage, RestoreFailure::Cut(None)),
+        refused(file, storage, RestoreFailure::Refused(Moment::Cut, None)),
         Vec::new(),
     ));
     let start =
         "NUC_STO_UNAVAILABLE The disk of /data refused /data, and the restore was left half done.";
     assert!(cut.said.starts_with(start), "{}", cut.said);
     let long = nucifraga_ports::StoredPath::ours(&format!("blobs/{}", "a".repeat(200)));
-    let long = RestoreFailure::Cut(Some(long.unwrap()));
+    let long = RestoreFailure::Refused(Moment::Cut, Some(long.unwrap()));
     let cut = said((refused(file, storage, long), Vec::new()));
     let shown = format!("refused blobs/{}…{}, and", "a".repeat(54), "a".repeat(39));
     assert!(cut.said.contains(&shown), "{}", cut.said);
@@ -680,6 +680,136 @@ fn ops_1_3_what_the_disk_refuses_has_its_text() {
     let restoring = said((refused(file, storage, restoring), Vec::new()));
     let start = "NUC_STO_UNAVAILABLE The folder restoring cannot be read or written.";
     assert!(restoring.said.starts_with(start), "{}", restoring.said);
+}
+
+/// Each row of the table of STO-4.11, in the storage and apart, and what a start says of the same.
+#[test]
+fn sto_4_11_each_moment_of_a_restore_has_its_text() {
+    use std::path::Path;
+
+    use nucifraga_store::{Moment, OpenFailure, RestoreFailure};
+
+    use super::super::restore::{refused, refused_apart};
+    use super::super::storage::not_open;
+    use crate::answer::{Answer, Faults};
+    let (file, folder) = (Path::new("a.toml"), Path::new("/data"));
+    let inside = || Some(nucifraga_ports::StoredPath::ours("blobs/mission").unwrap());
+    let said = |faults: Faults| {
+        let answer = Answer::new("restore", faults, Vec::new());
+        assert_eq!(answer.exit(), 4);
+        let catalog = crate::texts::Catalog::of(Language::English).unwrap();
+        answer.sentences(&catalog).unwrap()
+    };
+    let start = "NUC_STO_UNAVAILABLE The disk of /data refused blobs/mission";
+    for (moment, of_storage, of_apart) in [
+        (
+            Moment::NotRestored,
+            ", and nothing was restored.",
+            Some(", and nothing was restored there."),
+        ),
+        (Moment::NotBegun, ". An earlier restore was finished,", None),
+        (
+            Moment::Cut,
+            ", and the restore was left half done.",
+            Some(", and the restore was left half done there."),
+        ),
+        (
+            Moment::NotCertain,
+            ". All is in its place,",
+            Some(". All was restored there,"),
+        ),
+        (
+            Moment::NotAccepted,
+            ". It is not certain that what there was before was deleted.",
+            None,
+        ),
+    ] {
+        let reason = || RestoreFailure::Refused(moment, inside());
+        let told = said(refused(file, folder, reason()));
+        assert!(told.starts_with(&format!("{start}{of_storage}")), "{told}");
+        if let Some(of_apart) = of_apart {
+            let told = said(refused_apart(file, folder, reason()));
+            assert!(told.starts_with(&format!("{start}{of_apart}")), "{told}");
+        }
+    }
+    for (failure, moment) in [
+        (OpenFailure::RestoreCut(inside()), Moment::Cut),
+        (OpenFailure::RestoreNotCertain(inside()), Moment::NotCertain),
+    ] {
+        let of_an_order = said(refused(
+            file,
+            folder,
+            RestoreFailure::Refused(moment, inside()),
+        ));
+        assert_eq!(said(not_open(folder, failure).into()), of_an_order);
+    }
+}
+
+/// The path of what could not be read, also if it is not of the copy itself.
+#[test]
+fn ops_1_3_a_backup_says_of_what_it_speaks() {
+    use std::path::Path;
+
+    use nucifraga_store::{BackupFailure, OpenFailure};
+
+    use super::super::backup::why;
+    use crate::answer::Answer;
+    let path = |path| nucifraga_ports::StoredPath::ours(path).unwrap();
+    let catalog = crate::texts::Catalog::of(Language::English).unwrap();
+    for (failure, about) in [
+        (OpenFailure::Refused(path("copying")), "copying"),
+        (OpenFailure::Restoring(path("replaced")), "replaced"),
+        (OpenFailure::Unavailable, "storage.path"),
+    ] {
+        let [storage, place] = ["/data", "/copy"].map(Path::new);
+        let (faults, notes) = why(storage, place, BackupFailure::Storage(failure));
+        let json = Answer::new("backup", faults, notes).json(&catalog).unwrap();
+        let report = Report::read(json.as_bytes()).unwrap();
+        assert_eq!(report.findings.items()[0].about.as_str(), about);
+    }
+}
+
+/// That one was ended first is said also if what was asked for then fails; and what stays there, by its path.
+#[test]
+fn sto_4_11_a_restore_that_was_ended_first_is_said_also_after_a_failure() {
+    let folder = kept();
+    assert_eq!(order(&folder, &["backup", "@copy"]).exit, 0);
+    assert_eq!(order(&folder, &["restore", "@copy"]).exit, 0);
+    // As the cut of an undoing leaves it: another order ends it, and then there is nothing to accept.
+    let names = fs::read_dir(folder.path("data/replaced")).unwrap();
+    let names = names.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let names: Vec<String> = names.map(|name| format!("{name}\n")).collect();
+    folder.write(
+        "data/replaced/complete",
+        &format!("undo\n-\n{}", names.concat()),
+    );
+    let accepted = order(&folder, &["restore", "--keep"]);
+    assert_eq!(accepted.exit, 1);
+    assert!(
+        accepted.said.starts_with("NUC_STO_NOTHING_KEPT"),
+        "{}",
+        accepted.said
+    );
+    let note = "A restore that had been cut was finished first.\n";
+    assert!(accepted.said.ends_with(note), "{}", accepted.said);
+}
+
+/// What is no longer needed and stays there is no failure.
+#[test]
+fn sto_4_11_what_the_disk_does_not_let_go_is_said_by_its_path() {
+    let left =
+        [".tmp-00", "restoring"].map(|path| nucifraga_ports::StoredPath::ours(path).unwrap());
+    let notes = super::super::restore::not_deleted(std::path::Path::new("/data"), left.into());
+    let answer = crate::answer::Answer::new("restore", Default::default(), notes.collect());
+    let catalog = crate::texts::Catalog::of(Language::English).unwrap();
+    let said = answer.sentences(&catalog).unwrap();
+    let said: Vec<&str> = said
+        .lines()
+        .map(|line| line.split_once(',').unwrap().0)
+        .collect();
+    let expected = [".tmp-00", "restoring"]
+        .map(|path| format!("The disk of /data did not let {path} be deleted"));
+    assert_eq!((answer.exit(), said.as_slice() == expected), (0, true));
 }
 
 /// What a backup leaves out is said, and it is no failure.

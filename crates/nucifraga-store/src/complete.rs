@@ -6,9 +6,12 @@ use std::io;
 use nucifraga_contracts::{Hash, Word};
 
 use crate::files::{Files, UNFINISHED};
-use crate::layout::{COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING, SOCKET};
-use crate::refusal::is_strange;
+use crate::layout::{
+    COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING, SOCKET, inside,
+};
+use crate::refusal::{at, is_strange};
 use crate::shown_path::encode;
+use crate::stopped::Stopped;
 
 /// What a restore leaves in its place.
 const NEVER_MOVED: [&str; 7] = [
@@ -61,11 +64,30 @@ pub(crate) struct Complete {
 const NO_BACKUP: &str = "-";
 
 impl Complete {
-    pub(crate) fn written(&self) -> String {
+    fn written(&self) -> String {
         let backup = self.backup.as_ref().map_or(NO_BACKUP, Hash::as_str);
         let lines = [self.way.word(), backup].into_iter();
         let lines = lines.chain(self.entries.iter().map(String::as_str));
         lines.map(|line| format!("{line}\n")).collect()
+    }
+
+    /// Writes it in the folder that comes in. From then on, `carry_on` brings it.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it. Unless it is for lack of room, it may be written.
+    pub(crate) fn put(&self, files: &Files, folder: &str) -> Result<(), Stopped> {
+        let path = inside(folder, COMPLETE);
+        let written = files.exchange(folder, COMPLETE, self.written().as_bytes());
+        written.map_err(at(&path))?;
+        let flushed = files.disk.flush_folder(&files.at(folder));
+        // It has its name, so that there is no room says nothing.
+        flushed.map_err(|failure| Stopped::Unbegun(at(folder)(failure).path()))
+    }
+
+    /// Whether every entry that comes in is one of these.
+    pub(crate) fn are_all_in(&self, entries: &[Entry]) -> bool {
+        self.entries.iter().all(|name| has_entry(entries, name))
     }
 
     /// Nothing, if it is not what `written` gives.

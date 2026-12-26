@@ -1,10 +1,9 @@
 //! What each order of `restore` admits and what it leaves (STO-4.10, STO-4.11).
 
-use std::path::Path;
 use std::path::PathBuf;
 
 use nucifraga_contracts::{Hash, UtcInstant};
-use nucifraga_ports::{Owner, Store, StoreFailure, StoredPath};
+use nucifraga_ports::{Owner, Store, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{KEY, key, names_on, paths_on};
@@ -15,7 +14,7 @@ use super::state::{
 use super::while_used::Meanwhile;
 use crate::layout::path;
 use crate::{
-    Before, ChangeFailure, Damage, Disk, Kept, KeyChange, OpenFailure, Place as Into,
+    Before, ChangeFailure, Damage, Disk, Kept, KeyChange, Moment, OpenFailure, Place as Into,
     RestoreFailure, RestoreOrder, Restored, Resumed, Undone, VerifyFailure, change_key, keep,
     restore, undo,
 };
@@ -43,15 +42,16 @@ impl Place {
             key: &key(byte),
             place,
         };
-        restore(&order, outside(self.disk.clone()))
+        restore(&order, outside(self.disk.clone())).map_err(|it| it.reason)
     }
 
     pub(super) fn undo(&self) -> Result<Undone, RestoreFailure> {
-        undo(self.at("storage"), &key(KEY), outside(self.disk.clone()))
+        undo(self.at("storage"), &key(KEY), outside(self.disk.clone())).map_err(|it| it.reason)
     }
 
     pub(super) fn keep(&self) -> Result<Resumed, RestoreFailure> {
-        keep(self.at("storage"), outside(self.disk.clone()))
+        let accepted = keep(self.at("storage"), outside(self.disk.clone()));
+        accepted.map(|it| it.is_resumed).map_err(|it| it.reason)
     }
 
     /// Writes one event more, so that what there is is not what was copied.
@@ -80,6 +80,7 @@ fn undone(closed: Vec<&str>) -> Undone {
     Undone {
         closed: closed.into_iter().map(path).collect(),
         is_resumed: Resumed::Nothing,
+        left: Vec::new(),
     }
 }
 
@@ -228,8 +229,8 @@ fn sto_4_10_in_a_folder_that_never_was_a_storage_nothing_is_written() {
     // Those of the locks are of the true system.
     assert_eq!(super::invented::paths(&place.at("storage")), [""; 0]);
     let gone = keep(place.at("nothing"), outside(place.disk.clone()));
-    let unavailable = RestoreFailure::Storage(OpenFailure::Unavailable);
-    assert_eq!(gone, Err(unavailable));
+    let refused = RestoreFailure::Refused(Moment::NotAccepted, None);
+    assert_eq!(gone.map_err(|it| it.reason), Err(refused));
 }
 
 /// Its key in use of the company alone does not open, so no installation key serves for it. It is not solved in the storage.
@@ -468,7 +469,7 @@ fn sto_4_11_apart_the_directory_has_to_be_empty() {
     let missing = place.restore_apart("not/there");
     assert_eq!(
         missing,
-        Err(RestoreFailure::Storage(OpenFailure::Unavailable))
+        Err(RestoreFailure::Refused(Moment::NotRestored, None))
     );
 }
 
@@ -601,7 +602,7 @@ fn sto_4_10_what_the_backup_does_not_give_is_never_told_as_of_the_storage() {
             key: &key(KEY),
             place: place.storage(),
         };
-        let restored = restore(&order, outside(disk.clone()));
+        let restored = restore(&order, outside(disk.clone())).map_err(|it| it.reason);
         if restored.is_err() {
             refused += 1;
             let of_the_backup = RestoreFailure::Backup(VerifyFailure::Unavailable);
@@ -783,9 +784,17 @@ fn sto_4_10_a_restore_that_fails_before_it_is_complete_leaves_nothing_of_it() {
             break;
         }
         let when = format!("{calls} calls");
+        if restored.as_ref().is_ok_and(|it| !it.left.is_empty()) {
+            // It had ended.
+            assert!(place.state("storage") == place.state("backup"), "{when}");
+            continue;
+        }
         assert!(restored.is_err(), "{when}");
         if !place.has("storage/restoring/complete") && !place.has("storage/replaced") {
-            assert_eq!(restored, Err(RestoreFailure::Full), "{when}");
+            // Once `complete` has its name, what is told is that the same order ends it.
+            let was_written = RestoreFailure::Refused(Moment::NotRestored, Some(path("restoring")));
+            let expected = [RestoreFailure::Full, was_written];
+            assert!(expected.contains(&restored.unwrap_err()), "{when}");
             assert!(place.state("storage") == before, "{when}");
             assert!(!place.has("storage/restoring"), "{when}");
         }
@@ -809,13 +818,14 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
             key: &key(KEY),
             place: place.storage(),
         };
-        let restored = restore(&order, outside(disk.clone()));
+        let restored = restore(&order, outside(disk.clone())).map_err(|it| it.reason);
         if !disk.has_acted() {
             break;
         }
         place.disk.put(Fault::None);
-        let is_told = matches!(restored, Err(RestoreFailure::Cut(_)));
-        if let Err(RestoreFailure::Cut(Some(inside))) = &restored
+        let is_told = matches!(restored, Err(RestoreFailure::Refused(Moment::Cut, _)));
+        if let Err(RestoreFailure::Refused(Moment::NotRestored, Some(inside))) = &restored
+            && place.has("storage/restoring/complete")
             && place.state("storage") == before
         {
             told_before_any_move.push(inside.as_str().to_owned());
@@ -827,7 +837,9 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
         // At the end there is only something to read.
         assert!(restored.is_err() || place.state("storage") == good);
         // Here nothing is deleted either, so what is told is what there is.
-        assert_eq!(is_told, is_complete, "{calls} calls");
+        let is_begun = is_complete && place.state("storage") != before;
+        assert!(is_complete || !is_told, "{calls} calls");
+        assert!(is_told || !is_begun, "{calls} calls");
         half_done += usize::from(is_told);
         if is_complete || place.has("storage/replaced") {
             assert!(after_start == good, "{calls} calls");
@@ -846,7 +858,7 @@ fn sto_4_10_what_a_failed_restore_could_not_delete_mixes_nothing_and_whether_it_
         "{unfinished}, {half_done}"
     );
     // It said that it was complete, and that could not be taken back.
-    let of_complete = "restoring/complete".to_owned();
+    let of_complete = "restoring".to_owned();
     assert!(
         told_before_any_move.contains(&of_complete),
         "{told_before_any_move:?}"
@@ -877,7 +889,7 @@ fn sto_4_10_a_disk_that_fails_once_while_it_is_read_mixes_nothing() {
     }
 }
 
-/// If not even whether it goes on can be looked at, it is told as if it did: nobody may believe that there is what there was.
+/// Nothing can be looked at again, and all the same nobody is told that there is what there was if there is not.
 #[test]
 fn sto_4_11_with_a_disk_that_no_longer_answers_a_restore_is_told_as_half_done() {
     let whole = gone_on();
@@ -888,8 +900,13 @@ fn sto_4_11_with_a_disk_that_no_longer_answers_a_restore_is_told_as_half_done() 
         let restored = place.restore(Kept::Prevents);
         let has_failed = place.disk.failed();
         place.disk.put(Fault::None);
-        if matches!(restored, Err(RestoreFailure::Cut(_))) {
+        if matches!(restored, Err(RestoreFailure::Refused(Moment::Cut, _))) {
             told += 1;
+        } else if matches!(
+            restored,
+            Err(RestoreFailure::Refused(Moment::NotCertain, _))
+        ) {
+            assert!(place.state("storage") == place.state("backup"));
         } else if restored.is_err() {
             // Nothing had been moved yet.
             assert!(
@@ -902,82 +919,6 @@ fn sto_4_11_with_a_disk_that_no_longer_answers_a_restore_is_told_as_half_done() 
         }
     }
     assert!(told > 5, "{told}");
-}
-
-/// What is told is the path that the disk refused, inside the folder, or the entry of the first level that holds it.
-fn is_what_was_refused(folder: &Path, refused: &Path, told: Option<&StoredPath>, when: &str) {
-    let refused = refused.strip_prefix(folder).unwrap();
-    let is_right = match told {
-        // The folder itself.
-        None => refused == Path::new(""),
-        Some(told) => refused.starts_with(told.as_str()),
-    };
-    assert!(is_right, "{when}: {}", refused.display());
-}
-
-/// Whatever fails while `complete` is there, the next start ends it, and with some orders that deletes the state of now.
-#[test]
-fn sto_4_11_what_fails_with_a_restore_half_done_is_told_as_such() {
-    use std::io::ErrorKind;
-    let first = gone_on();
-    let second = first.again();
-    assert!(second.restore(Kept::Prevents).is_ok());
-    second.go_on();
-    let orders: [(&Place, &str, Order); 5] = [
-        (&first, "storage", |place| {
-            place.restore(Kept::Prevents).map(drop)
-        }),
-        (&second, "storage", |place| {
-            place.restore(Kept::Stays).map(drop)
-        }),
-        (&second, "storage", |place| place.undo().map(drop)),
-        (&second, "storage", |place| place.keep().map(drop)),
-        (&first, "apart", |place| {
-            place.restore_apart("apart").map(drop)
-        }),
-    ];
-    for (number, (whole, folder, order)) in orders.into_iter().enumerate() {
-        let mut told = 0;
-        for reason in [ErrorKind::Other, ErrorKind::StorageFull] {
-            for calls in 0.. {
-                let place = whole.again();
-                place.disk.put(Fault::Once(calls, reason));
-                let done = order(&place);
-                let has_failed = place.disk.failed();
-                place.disk.put(Fault::None);
-                if !has_failed {
-                    assert!(done.is_ok());
-                    break;
-                }
-                let is_cut = ["restoring/complete", "replaced/complete"];
-                let is_cut = is_cut
-                    .iter()
-                    .any(|name| place.has(&format!("{folder}/{name}")));
-                let when = format!("order {number}, {calls} calls: {done:?}");
-                assert!(
-                    !is_cut || matches!(done, Err(RestoreFailure::Cut(_))),
-                    "{when}"
-                );
-                if let Err(RestoreFailure::Cut(inside)) = &done {
-                    told += 1;
-                    let refused = place.disk.refused().unwrap();
-                    is_what_was_refused(&place.at(folder), &refused, inside.as_ref(), &when);
-                    assert!(
-                        place.has(&format!("{folder}/restoring")) || is_cut,
-                        "{when}"
-                    );
-                    let again = order(&place);
-                    let is_over = [RestoreFailure::NothingKept, RestoreFailure::NotEmpty];
-                    assert!(
-                        again.is_ok() || again.is_err_and(|failure| is_over.contains(&failure)),
-                        "{when}"
-                    );
-                }
-            }
-        }
-        // To accept what was restored does not leave anything half done.
-        assert_eq!(told > 5, number != 3, "order {number}: {told}");
-    }
 }
 
 /// Nothing was begun, so it is not half done.
@@ -1173,7 +1114,7 @@ fn sto_4_10_a_backup_that_changes_while_it_is_restored_never_comes_in() {
             key: &key(KEY),
             place: place.storage(),
         };
-        let restored = restore(&order, outside(disk.clone()));
+        let restored = restore(&order, outside(disk.clone())).map_err(|it| it.reason);
         let now = place.state("storage");
         if restored.is_ok() {
             assert!(now == good, "{calls} calls");

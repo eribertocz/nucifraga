@@ -36,6 +36,7 @@ mod refusal;
 mod restore;
 mod room;
 mod shown_path;
+mod stopped;
 mod store;
 mod streams;
 mod summed;
@@ -53,8 +54,8 @@ pub use network::is_of_the_network;
 pub use open::{Opened, Outside, Settings, Taken};
 pub use open_failure::OpenFailure;
 pub use orders::{
-    BackupFailure, BackupOrder, Before, Kept, Made, Place, RestoreFailure, RestoreOrder, Restored,
-    Resumed, Undone, Unfit, Verified, VerifyFailure,
+    Accepted, BackupFailure, BackupOrder, Before, Kept, Made, Moment, Place, RestoreFailure,
+    RestoreOrder, Restored, Resumed, Undone, Unfit, Unrestored, Verified, VerifyFailure,
 };
 pub use restore::{keep, restore, undo};
 pub use room::ReserveSize;

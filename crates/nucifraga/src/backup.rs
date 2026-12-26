@@ -4,7 +4,7 @@ use std::path::Path;
 
 use nucifraga_contracts::Code;
 use nucifraga_ports::StoredPath;
-use nucifraga_store::{BackupFailure, BackupOrder, Damage, Made, Unfit, back_up};
+use nucifraga_store::{BackupFailure, BackupOrder, Damage, Made, OpenFailure, Unfit, back_up};
 
 use crate::answer::{Answer, Fault, Faults, Note};
 use crate::commands::BACKUP;
@@ -52,7 +52,18 @@ pub(crate) fn why(storage: &Path, destination: &Path, failure: BackupFailure) ->
             let (faults, _) = why(storage, destination, *reason);
             return (faults, one_by_one("backup.left", &files));
         }
-        BackupFailure::Storage(failure) => not_open(storage, failure).into(),
+        BackupFailure::Storage(failure) => {
+            let path = match &failure {
+                OpenFailure::Refused(path) | OpenFailure::Restoring(path) => Some(path.clone()),
+                _ => None,
+            };
+            let fault = not_open(storage, failure);
+            // The path inside the storage of what could not be read (OPS-1.3).
+            match path {
+                Some(path) => fault.of_stored(&path).into(),
+                None => fault.into(),
+            }
+        }
         BackupFailure::Unfit(unfit) => first_ones(&unfit, "more-backing-up", |one| match one {
             Unfit::Essential(path) => damaged("backing-up-essential", path),
             Unfit::Damaged(path) => damaged("while-backing-up", path),

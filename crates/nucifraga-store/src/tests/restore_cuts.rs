@@ -96,11 +96,12 @@ impl Three {
             key: &key(KEY),
             place,
         };
-        restore(&order, outside(disk.clone()))
+        restore(&order, outside(disk.clone())).map_err(|it| it.reason)
     }
 
     fn undo(&self, disk: &ForgetfulDisk) -> Result<(), RestoreFailure> {
-        undo(self.at("storage"), &key(KEY), outside(disk.clone())).map(drop)
+        let undone = undo(self.at("storage"), &key(KEY), outside(disk.clone()));
+        undone.map(drop).map_err(|it| it.reason)
     }
 
     fn start(&self, disk: &ForgetfulDisk) -> Result<(), OpenFailure> {
@@ -437,6 +438,36 @@ fn sto_4_11_what_says_that_it_is_complete_is_on_disk_before_anything_changes() {
         }
         if is_done {
             break;
+        }
+    }
+}
+
+/// The same of an undoing: `replaced` may take its other name on disk without `complete` in it, and then the next start would
+/// delete the state of before.
+#[test]
+fn sto_4_11_what_comes_back_is_complete_on_disk_before_it_has_its_other_name() {
+    let three = Three::new([false; 3]);
+    let restored = three.disk();
+    drop(three.restore(&restored, NEW, Kept::Prevents).unwrap());
+    let killed = |calls: usize| {
+        let disk = restored.after_a_cut(Left::Everything);
+        disk.put(Fault::Cut(calls));
+        assert!(three.undo(&disk).is_err());
+        disk.after_being_killed()
+    };
+    let is_said = |disk: &ForgetfulDisk| disk.look(&three.at("storage/replaced/complete")).is_ok();
+    let first = (0..).find(|calls| is_said(&killed(*calls))).unwrap();
+    for second in 0..8 {
+        for choice in 0..16 {
+            let disk = killed(first);
+            disk.put(Fault::Cut(second));
+            assert!(three.start(&disk).is_err());
+            disk.put(Fault::None);
+            let left = Left::Some(choice);
+            three.whole(
+                &disk.after_a_cut(left),
+                &format!("{second} calls, {left:?}"),
+            );
         }
     }
 }

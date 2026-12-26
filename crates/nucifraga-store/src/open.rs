@@ -17,7 +17,7 @@ use crate::files::{Files, STORAGE, UNFINISHED};
 use crate::half_done;
 use crate::keyring::Keys;
 use crate::layout::{self, BLOBS, COPYING, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
-use crate::lock::Lock;
+use crate::lock::{Lock, Unlocked};
 use crate::reading;
 use crate::refusal::{Refused, at, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
@@ -88,8 +88,7 @@ impl Taken {
         }
         let lock = Lock::take(&files, LOCK)?;
         if half_done::is_cut(&files)? {
-            let _alone = Lock::take(&files, COPYING)?;
-            half_done::end(&files)?;
+            end_restore(&files)?;
         }
         let format = begin::format(&files)?;
         Ok(Self {
@@ -133,7 +132,7 @@ impl Taken {
         let now = clock.now();
         let mut reserve = Reserve::new(reserve);
         let mut written = first_writes(&files, &key, format, &now, &mut reserve);
-        if written == Err(OpenFailure::Unavailable) && !unfinished.is_empty() {
+        if written.as_ref().is_err_and(is_refused) && !unfinished.is_empty() {
             // There may be no room but for what was set aside.
             delete_unfinished(&files, &mut unfinished, &mut closed)?;
             // Now it is on disk whether the first try gave its name to the last file.
@@ -302,6 +301,16 @@ impl Directory {
     }
 }
 
+/// Ends a restore that was cut (STO-4.11). What is left of what it brought is for `set_unfinished_aside`.
+fn end_restore(files: &Files) -> Result<(), OpenFailure> {
+    let _alone = Lock::take(files, COPYING).map_err(|unlocked| match unlocked {
+        Unlocked::Refused(refused) => OpenFailure::RestoreCut(refused.path()),
+        held => held.into(),
+    })?;
+    half_done::end(files)?;
+    Ok(())
+}
+
 /// Makes certain that nobody takes for good what an earlier process left half done in the first level, and gives its names,
 /// for `Directory::end_half_done`: deleting it may take long. What does not let it be done is told.
 fn set_unfinished_aside(
@@ -311,7 +320,7 @@ fn set_unfinished_aside(
     let replaced = remove(files, REPLACED, |name| name.starts_with(UNFINISHED));
     tell(replaced.map_err(|refused| refused.told()), closed)?;
     // A `complete` that came back would delete what is written from now on. Anything else that is left there is only told.
-    if half_done::settle_unfinished(files).map_err(|_| OpenFailure::restoring(RESTORING))? {
+    if half_done::settle_there(files, RESTORING).map_err(|_| OpenFailure::restoring(RESTORING))? {
         let unfinished = files.unfinished_name().map_err(unavailable)?;
         let restoring = half_done::set_aside(files, RESTORING, &unfinished);
         let restoring = restoring.or_else(|refused| {
@@ -360,6 +369,11 @@ fn delete_unfinished(
     // Some systems give back the room only then.
     let flushed = files.disk.flush_folder(&files.storage);
     flushed.map_err(unavailable)
+}
+
+/// Whether it may be done once the disk no longer refuses something.
+fn is_refused(failure: &OpenFailure) -> bool {
+    matches!(failure, OpenFailure::Unavailable | OpenFailure::Refused(_))
 }
 
 /// Why what is written there has not its name.
