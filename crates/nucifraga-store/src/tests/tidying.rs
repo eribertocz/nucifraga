@@ -3,17 +3,18 @@
 
 use std::cell::Cell;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::thread;
 
 use nucifraga_ports::{Appended, EventNumber, Room, StoreFailure};
 
-use super::forgetful::{Fault, ForgetfulDisk};
+use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
     Chance, Scratch, Stored, append, clock, open, paths, said, started, stream, tidied, written,
 };
 use crate::layout::path;
-use crate::{Directory, SystemDisk};
+use crate::{Directory, Disk, OpenFailure, SystemDisk};
 
 fn ready(path: &Path) -> Directory {
     let opened = started(path, SystemDisk, Chance, clock()).unwrap();
@@ -315,4 +316,71 @@ fn sto_4_13_a_start_without_room_deletes_first_what_was_unfinished() {
         let opened = started(scratch.path(), disk, Chance, clock()).unwrap();
         written(&opened.directory, "m1", 0, &["a"]);
     }
+}
+
+/// The first try may have written everything, and only its confirmation was refused: it is ours, and not of somebody else.
+#[test]
+fn sto_4_13_a_beginning_that_fails_once_is_never_taken_for_damage() {
+    let mut started_again = 0;
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        fs::create_dir_all(scratch.path().join(".tmp-00/keys")).unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
+        let opened = started(scratch.path(), disk.clone(), Chance, clock());
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        match opened {
+            Ok(opened) => {
+                started_again = usize::from(has_failed).saturating_add(started_again);
+                assert_eq!(tidied(&opened.directory), [], "{calls} calls");
+            }
+            Err(failure) => assert_eq!(failure, OpenFailure::Unavailable, "{calls} calls"),
+        }
+        let opened = started(scratch.path(), disk, Chance, clock()).unwrap();
+        written(&opened.directory, "m1", 0, &["a"]);
+        if !has_failed {
+            break;
+        }
+    }
+    assert!(started_again > 10, "{started_again}");
+}
+
+/// Some disks need room for a new name.
+#[test]
+fn sto_4_13_what_has_no_room_for_another_name_is_deleted_where_it_is() {
+    for calls in 0.. {
+        let scratch = left_in_the_first_level();
+        let once = Fault::Once(calls, ErrorKind::StorageFull);
+        let disk = ForgetfulDisk::over(scratch.path(), once);
+        let opened = started(scratch.path(), disk.clone(), Chance, clock());
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        match opened {
+            Ok(opened) => {
+                assert_eq!(opened.closed, [], "{calls} calls");
+                assert!(disk.look(&scratch.path().join("restoring")).is_err());
+            }
+            // The folder above, and that `complete` is gone, have to be certain before anything else.
+            Err(failure) => assert!(calls < 2, "{calls} calls: {failure:?}"),
+        }
+        if !has_failed {
+            break;
+        }
+    }
+}
+
+/// Otherwise a cut would bring it back, and some systems would not give back its room.
+#[test]
+fn sto_4_13_what_was_deleted_in_the_first_level_is_gone_after_a_cut() {
+    let scratch = left_in_the_first_level();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let opened = started(scratch.path(), disk.clone(), Chance, clock()).unwrap();
+    assert_eq!(tidied(&opened.directory), []);
+    drop(opened);
+    let names = disk
+        .after_a_cut(Left::Nothing)
+        .names(scratch.path())
+        .unwrap();
+    let is_unfinished = |name: &std::ffi::OsString| name.to_string_lossy().starts_with(".tmp-");
+    assert!(!names.iter().any(is_unfinished), "{names:?}");
 }

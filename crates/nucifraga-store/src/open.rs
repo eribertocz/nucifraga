@@ -19,7 +19,7 @@ use crate::keyring::Keys;
 use crate::layout::{self, BLOBS, COPYING, GONE, KEYS, LOCK, REPLACED, RESTORING, STREAMS};
 use crate::lock::Lock;
 use crate::reading;
-use crate::refusal::{Refused, at, refused, unavailable};
+use crate::refusal::{Refused, at, is_full, refused, unavailable};
 use crate::room::{Need, Reserve, ReserveSize};
 use crate::shown_path::shown_name;
 use crate::streams::Streams;
@@ -136,6 +136,8 @@ impl Taken {
         if written == Err(OpenFailure::Unavailable) && !unfinished.is_empty() {
             // There may be no room but for what was set aside.
             delete_unfinished(&files, &mut unfinished, &mut closed)?;
+            // Now it is on disk whether the first try gave its name to the last file.
+            let format = begin::format(&files)?;
             written = first_writes(&files, &key, format, &now, &mut reserve);
         }
         written?;
@@ -292,6 +294,13 @@ fn set_unfinished_aside(
     if half_done::settle_unfinished(files).map_err(|_| OpenFailure::Restoring)? {
         let unfinished = files.unfinished_name().map_err(unavailable)?;
         let restoring = half_done::set_aside(files, RESTORING, &unfinished);
+        let restoring = restoring.or_else(|failure| {
+            if is_full(&failure) {
+                // Not even for another name. It goes from where it is.
+                return half_done::discard_unfinished(files);
+            }
+            Err(failure)
+        });
         tell(restoring.map_err(refused(RESTORING)), closed)?;
     }
     let mut unfinished = files.true_names(STORAGE).map_err(unavailable)?;
