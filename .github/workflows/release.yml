@@ -182,7 +182,9 @@ jobs:
       - run: cargo xtask release assemble builds release
       - run: cargo xtask release contain release
       - run: cargo xtask release images release images
-      # The checker of C6, as `ornis` publishes it (TEC-3.6). Whoever changes its version changes also its SHA-256.
+      # The checker of C6, as `ornis` publishes it (TEC-3.6). Its SHA-256 is that of its line in `ornis-0.2.2-sha256sums.txt`,
+      # whose signature was verified on 2026-12-26 with `gh attestation verify`: repository eribertocz/ornis, its workflow
+      # `release.yml`, tag v0.2.2. Whoever changes the version does the same with the new one.
       - run: gh release download v0.2.2 --repo eribertocz/ornis --pattern ornis-0.2.2-linux-x86-64.tar.gz
         env:
           GH_TOKEN: ${{ github.token }}
@@ -265,7 +267,9 @@ jobs:
           pattern: bundle-*
           merge-multiple: true
           path: release
-      # The checker of C6, as `ornis` publishes it (TEC-3.6). Whoever changes its version changes also its SHA-256.
+      # The checker of C6, as `ornis` publishes it (TEC-3.6). Its SHA-256 is that of its line in `ornis-0.2.2-sha256sums.txt`,
+      # whose signature was verified on 2026-12-26 with `gh attestation verify`: repository eribertocz/ornis, its workflow
+      # `release.yml`, tag v0.2.2. Whoever changes the version does the same with the new one.
       - run: gh release download v0.2.2 --repo eribertocz/ornis --pattern ornis-0.2.2-linux-x86-64.tar.gz
         env:
           GH_TOKEN: ${{ github.token }}
