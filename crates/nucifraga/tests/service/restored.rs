@@ -66,13 +66,16 @@ fn sto_4_11_the_start_says_what_a_restore_left_damaged_and_goes_on() {
     let folder = Folder::new();
     folder.start().stop_in_order();
     std::fs::write(folder.data().join("replaced"), "of somebody").unwrap();
-    let mut service = folder.start();
-    service.stop();
-    let (exit, lines) = service.end();
-    assert_eq!(exit, Some(0));
-    let start = "What a restore left is damaged: replaced.";
-    let is_said = lines.iter().any(|line| line.message().starts_with(start));
-    assert!(is_said, "{lines:?}");
+    let is_said = |line: &Line| {
+        let start = "What a restore left is damaged: replaced.";
+        line.message().starts_with(start)
+    };
+    let (mut service, lines) = folder.start_and_hear();
+    assert!(lines.iter().any(is_said), "{lines:?}");
+    // And whoever says each day what is kept, once it is ready.
+    let line = service.line().unwrap();
+    assert!(is_said(&line), "{line:?}");
+    service.stop_in_order();
 }
 
 /// A restore that a killed process left half done is ended before anything else.
