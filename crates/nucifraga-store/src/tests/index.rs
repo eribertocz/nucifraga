@@ -19,7 +19,7 @@ fn written(streams: usize) -> Option<Vec<u8>> {
     of_paths(paths)
 }
 
-fn of_paths(paths: Vec<String>) -> Option<Vec<u8>> {
+fn files(paths: impl IntoIterator<Item = String>) -> BTreeMap<String, Written> {
     let files = paths.into_iter().enumerate().map(|(size, path)| {
         let written = Written {
             size: Whole::new(size.try_into().unwrap()).unwrap(),
@@ -27,13 +27,17 @@ fn of_paths(paths: Vec<String>) -> Option<Vec<u8>> {
         };
         (path, written)
     });
+    files.collect()
+}
+
+fn of_paths(paths: Vec<String>) -> Option<Vec<u8>> {
     let gone = StreamName {
         kind: StreamKind::Mission,
         id: Identifier::ours("gone").unwrap(),
     };
     Contents {
         at: &instant("2026-12-23T10:00:00.000Z"),
-        written: &files.collect::<BTreeMap<_, _>>(),
+        written: &files(paths),
         installation: Some(&Text::ours("6f1c3b7e-2f0a-4a57-9d3b-0c1f6f1d2e3a").unwrap()),
         damaged: BTreeSet::from([Text::ours("streams/mission/m0/000000000001").unwrap()]),
         left_out: &BTreeSet::from([gone]),
@@ -59,6 +63,19 @@ fn sto_4_2_the_index_has_the_bytes_of_the_canonical_document() {
         assert_eq!(index.to_json().canonical(), bytes);
         assert_eq!(index::read(&bytes), Some(index));
     }
+}
+
+/// The storage has one from its beginning, so without it something else is wrong.
+#[test]
+fn sto_4_2_an_index_without_its_installation_is_not_written() {
+    let contents = Contents {
+        at: &instant("2026-12-23T10:00:00.000Z"),
+        written: &files(["format", "installation"].map(str::to_owned)),
+        installation: None,
+        damaged: BTreeSet::new(),
+        left_out: &BTreeSet::new(),
+    };
+    assert_eq!(contents.canonical(), None);
 }
 
 /// A hundred million files are not written to try it.

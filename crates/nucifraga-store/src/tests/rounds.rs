@@ -314,7 +314,8 @@ fn eng_1_4_a_mistake_in_one_of_them_does_not_pass_for_a_flush() {
             sleep(Duration::from_millis(20));
             return Ok(());
         }
-        panic!("a mistake of the test, on purpose")
+        // As a panic, but without its message, which has the number of the thread.
+        std::panic::resume_unwind(Box::new("a mistake of the test, on purpose"))
     };
     assert!(at_once(AT_ONCE, (0..AT_ONCE * 2).collect(), act).is_err());
 }

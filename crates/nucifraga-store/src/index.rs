@@ -45,32 +45,48 @@ impl Contents<'_> {
         let first: Vec<BackupFile> = files.by_ref().take(OF_FRAME).collect::<Option<_>>()?;
         let of_first = joined(&first);
         let frame = self.frame(first)?;
-        if !admits(&frame.files, self.written.len()) {
-            return None;
-        }
+        let is_admitted = admits(&frame.files, self.written.len());
         let frame = frame.to_json().canonical();
-        let end = start_of_files(&frame)?.checked_add(of_first.len())?;
-        let (before, after) = frame.split_at_checked(end)?;
+        let end = start_of_files(&frame).and_then(|start| start.checked_add(of_first.len()));
+        let (before, after) = end.and_then(|end| frame.split_at_checked(end))?;
         let mut bytes = before.to_vec();
         for file in files {
             bytes.push(b',');
             bytes.extend(file?.to_json().canonical());
         }
         bytes.extend(after);
-        Some(bytes)
+        is_admitted.then_some(bytes)
     }
 
     fn frame(&self, files: Vec<BackupFile>) -> Option<Backup> {
         let left_out = self.left_out.iter().map(layout::stream);
         let left_out = left_out.map(Text::as_it_came).collect::<Result<_, _>>();
+        let (
+            Ok(files),
+            Ok(left_out),
+            Ok(damaged),
+            Ok(contract_version),
+            Ok(made_by),
+            Some(installation),
+        ) = (
+            List::new(files),
+            left_out.and_then(DistinctList::new),
+            DistinctList::new(self.damaged.iter().cloned().collect()),
+            Text::ours("1.0.0"),
+            Text::ours(env!("CARGO_PKG_VERSION")),
+            self.installation.cloned(),
+        )
+        else {
+            return None;
+        };
         Some(Backup {
             at: self.at.clone(),
-            contract_version: Text::ours("1.0.0").ok()?,
-            damaged: DistinctList::new(self.damaged.iter().cloned().collect()).ok()?,
-            files: List::new(files).ok()?,
-            installation: self.installation.cloned()?,
-            left_out: DistinctList::new(left_out.ok()?).ok()?,
-            made_by: Text::ours(env!("CARGO_PKG_VERSION")).ok()?,
+            contract_version,
+            damaged,
+            files,
+            installation,
+            left_out,
+            made_by,
             seal: None,
         })
     }
@@ -79,7 +95,8 @@ impl Contents<'_> {
 /// The index that has these bytes. Nothing, if they are not the canonical ones of a document that the contract admits, with
 /// its files in the order of their paths.
 pub(crate) fn read(bytes: &[u8]) -> Option<Backup> {
-    let (before, mut rest) = bytes.split_at_checked(start_of_files(bytes)?)?;
+    let start = start_of_files(bytes);
+    let (before, mut rest) = start.and_then(|start| bytes.split_at_checked(start))?;
     let mut files: Vec<BackupFile> = Vec::new();
     let after = loop {
         let (file, next) = first_file(rest)?;
@@ -98,8 +115,8 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Backup> {
     if index.to_json().canonical() != frame {
         return None;
     }
-    let files = List::new(files).ok()?;
-    Some(Backup { files, ..index })
+    let files = List::new(files).ok();
+    files.map(|files| Backup { files, ..index })
 }
 
 /// Whether the contract admits so many items in a list of this kind.
@@ -119,7 +136,8 @@ fn start_of_files(bytes: &[u8]) -> Option<usize> {
 /// The file with which these bytes begin, and what follows it. No path has a `}`.
 fn first_file(bytes: &[u8]) -> Option<(BackupFile, &[u8])> {
     let end = bytes.iter().position(|byte| *byte == b'}')?;
-    let (written, next) = bytes.split_at_checked(end.checked_add(1)?)?;
+    let after = end.checked_add(1);
+    let (written, next) = after.and_then(|after| bytes.split_at_checked(after))?;
     let file = BackupFile::from_json(Json::read(written).ok()?).ok()?;
     (file.to_json().canonical() == written).then_some((file, next))
 }
