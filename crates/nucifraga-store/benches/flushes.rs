@@ -1,5 +1,6 @@
 //! A trial of #69, not to be merged: what each call to the disk costs on each system, and whether several flushes at once
-//! cost less. `cargo bench --bench flushes -- <objects> <folder>`. All that it writes is invented.
+//! cost less. `cargo bench --bench flushes -- <objects> <folder>...`, with
+//! a folder of each disk. All that it writes is invented.
 
 /// Of the bench `load`.
 mod load {
@@ -26,9 +27,9 @@ type Outcome<T> = Result<T, Box<dyn Error>>;
 
 const IN_A_ROUND: usize = 64;
 /// Three runs of each, in mixed order.
-const ORDER: [usize; 12] = [1, 8, 16, 32, 32, 16, 8, 1, 8, 32, 1, 16];
+const ORDER: [usize; 12] = [1, 2, 4, 8, 8, 4, 2, 1, 2, 8, 1, 4];
 /// No run begins after this, so that the job ends by itself and says what it did not do.
-const LAST_BEGINNING: Duration = Duration::from_secs(13 * 60);
+const LAST_BEGINNING: Duration = Duration::from_secs(12 * 60);
 const FILES_APART: usize = 512;
 const BYTES_APART: usize = 9_000;
 
@@ -330,17 +331,29 @@ fn main() -> Outcome<()> {
     if arguments.is_empty() {
         return Ok(());
     }
-    let [objects, folder] = arguments.as_slice() else {
-        return Err("give how many objects and a folder that does not exist".into());
+    let [objects, folders @ ..] = arguments.as_slice() else {
+        return Err("give how many objects and a folder of each disk, that does not exist".into());
     };
-    let (work, begun) = (Path::new(folder), Instant::now());
-    fs::create_dir(work)?;
-    let kept = write(&work.join("storage"), objects.parse()?)?;
-    println!("{} objects, {} bytes", kept.objects, kept.bytes);
     println!("total|what|run|threads|seconds");
     println!("call|what|run|threads|name|count|seconds|median us|95 % us");
+    let begun = Instant::now();
+    for folder in folders {
+        println!(
+            "disk|{folder}|after {:.0} seconds",
+            begun.elapsed().as_secs_f64()
+        );
+        on_a_disk(Path::new(folder), objects.parse()?, begun)?;
+    }
+    println!("all of it: {:.0} seconds", begun.elapsed().as_secs_f64());
+    Ok(())
+}
+
+fn on_a_disk(work: &Path, objects: usize, begun: Instant) -> Outcome<()> {
+    fs::create_dir(work)?;
+    let kept = write(&work.join("storage"), objects)?;
+    println!("{} objects, {} bytes", kept.objects, kept.bytes);
     // Run 0 is thrown away: it pays for what was written without flushing.
-    commands(work, 0, 32)?;
+    commands(work, 0, 1)?;
     for (place, threads) in ORDER.into_iter().enumerate() {
         let run = (place / 4).saturating_add(1);
         if begun.elapsed() > LAST_BEGINNING {
@@ -350,6 +363,5 @@ fn main() -> Outcome<()> {
         commands(work, run, threads)?;
         apart(work, run, threads)?;
     }
-    println!("all of it: {:.0} seconds", begun.elapsed().as_secs_f64());
     Ok(fs::remove_dir_all(work)?)
 }
