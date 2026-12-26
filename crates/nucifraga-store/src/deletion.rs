@@ -71,14 +71,35 @@ impl Directory {
     fn delete_what_it_held(&self, stream: &StreamName) -> Result<(), Refused> {
         let [events, blobs] = [layout::stream(stream), layout::blobs(stream)];
         self.files.settle(&events).map_err(at(&events))?;
-        let blobs_removed = remove(&self.files, &blobs, |_| true)
+        let blobs_removed = self
+            .remove(&blobs, |_| true)
             .and_then(|()| self.files.remove_folder(&blobs).map_err(at(&blobs)));
         let folder = self.files.at(&events);
-        let events_removed = remove(&self.files, &events, |name| name != GONE)
+        let events_removed = self
+            .remove(&events, |name| name != GONE)
             .and_then(|()| self.files.disk.flush_folder(&folder).map_err(at(&events)));
         first_to_tell(blobs_removed.err(), events_removed.err())?;
-        remove(&self.files, &events, |_| true)?;
+        self.remove(&events, |_| true)?;
         self.files.remove_folder(&events).map_err(at(&events))
+    }
+
+    /// The same as the function, but it takes nothing more away once the storage is no longer in its place: what has these
+    /// names then is of another one (STO-1.9).
+    ///
+    /// # Errors
+    ///
+    /// Those of the function.
+    pub(crate) fn remove(
+        &self,
+        folder: &str,
+        is_one: impl Fn(&str) -> bool,
+    ) -> Result<(), Refused> {
+        remove_each(&self.files, folder, is_one, |path| {
+            if self.is_lost() {
+                return Err(ErrorKind::NotFound.into());
+            }
+            self.files.remove(path)
+        })
     }
 }
 

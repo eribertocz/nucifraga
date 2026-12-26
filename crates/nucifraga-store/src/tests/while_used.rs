@@ -20,13 +20,14 @@ pub(super) type Act = Box<dyn FnOnce() + Send>;
 /// The disk of whoever makes the backup. After so many of its calls, somebody else does something.
 #[derive(Clone)]
 pub(super) struct Meanwhile {
-    disk: ForgetfulDisk,
+    disk: Arc<dyn Disk>,
     act: Arc<Mutex<(usize, Option<Act>)>>,
 }
 
 impl Meanwhile {
-    pub(super) fn new(disk: ForgetfulDisk, calls: usize, act: Act) -> Self {
+    pub(super) fn new(disk: impl Disk + 'static, calls: usize, act: Act) -> Self {
         let act = Arc::new(Mutex::new((calls, Some(act))));
+        let disk = Arc::new(disk);
         Self { disk, act }
     }
 
@@ -34,7 +35,7 @@ impl Meanwhile {
         self.act.lock().unwrap().1.is_none()
     }
 
-    fn disk(&self) -> &ForgetfulDisk {
+    fn disk(&self) -> &dyn Disk {
         let mut turn = self.act.lock().unwrap();
         if turn.0 == 0 {
             if let Some(act) = turn.1.take() {
@@ -43,7 +44,7 @@ impl Meanwhile {
         } else {
             turn.0 = turn.0.saturating_sub(1);
         }
-        &self.disk
+        &*self.disk
     }
 }
 

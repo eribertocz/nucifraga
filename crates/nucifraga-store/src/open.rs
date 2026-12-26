@@ -269,6 +269,9 @@ impl Directory {
         }
         // From here on nobody else writes there, and it is looked at again.
         let mut state = self.state();
+        if self.is_lost() {
+            return Err(StoreFailure::Unavailable);
+        }
         let tidied = self.tidy(&mut state, &folder);
         if is_of_blobs {
             return tidied;
@@ -287,7 +290,7 @@ impl Directory {
     /// its end leaves it so.
     pub(crate) fn tidy(&self, state: &mut State, folder: &str) -> Result<(), StoreFailure> {
         let tidy = || {
-            remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
+            self.remove(folder, |name| name.starts_with(UNFINISHED))?;
             if self.files.names(folder).map_err(at(folder))?.is_empty() {
                 self.files.remove_folder(folder).map_err(at(folder))?;
             }

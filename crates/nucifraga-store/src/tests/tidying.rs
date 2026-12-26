@@ -14,6 +14,8 @@ use super::invented::{
     Chance, Scratch, Stored, append, clock, open, paths, said, started, stream, tidied, written,
 };
 #[cfg(unix)]
+use super::while_used::Meanwhile;
+#[cfg(unix)]
 use crate::CannotWrite;
 use crate::layout::path;
 use crate::{Directory, Disk, OpenFailure, SystemDisk};
@@ -467,4 +469,53 @@ fn sto_1_9_in_the_place_of_a_storage_that_was_moved_nothing_is_ended_nor_told() 
         }
         fs::rename(elsewhere, ours.path()).unwrap();
     }
+}
+
+/// In the middle of a stream too, where in the other storage it is alive. The one file is the instant between looking and
+/// deleting, as in any write.
+#[cfg(unix)]
+#[test]
+fn sto_1_9_a_deletion_ends_when_the_storage_is_moved_in_the_middle_of_it() {
+    const BLOBS: u8 = 6;
+    let mut tried = 0;
+    for calls in 0.. {
+        let [ours, another] = [(); 2].map(|()| {
+            let scratch = Scratch::new();
+            let directory = open(scratch.path()).unwrap();
+            written(&directory, "m1", 0, &["a"]);
+            for blob in 0..BLOBS {
+                Stored::keep(&directory, &stream("m1"), Room::Common, &[blob]).unwrap();
+            }
+            scratch
+        });
+        fs::write(ours.path().join("streams/mission/m1/gone"), "").unwrap();
+        let alive = paths(another.path());
+        let elsewhere = ours.path().with_extension("moved");
+        let [from, to, other] = [ours.path(), &elsewhere, another.path()].map(Path::to_owned);
+        let swap = Box::new(move || {
+            fs::rename(&from, &to).unwrap();
+            fs::rename(&other, &from).unwrap();
+        });
+        let disk = Meanwhile::new(SystemDisk, calls, swap);
+        let opened = started(ours.path(), disk.clone(), Chance, clock());
+        // What is tried is what comes once it is ready.
+        if !disk.has_acted() {
+            assert_eq!(tidied(&opened.unwrap().directory), [], "{calls} calls");
+            if !disk.has_acted() {
+                break;
+            }
+            tried += 1;
+        } else {
+            drop(opened);
+            fs::rename(ours.path(), another.path()).unwrap();
+            fs::rename(elsewhere, ours.path()).unwrap();
+            continue;
+        }
+        let left = paths(ours.path());
+        let lost = alive.iter().filter(|path| !left.contains(path)).count();
+        assert!(lost <= 1, "{calls} calls: {lost}");
+        fs::rename(ours.path(), another.path()).unwrap();
+        fs::rename(elsewhere, ours.path()).unwrap();
+    }
+    assert!(tried > 20, "{tried}");
 }

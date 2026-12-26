@@ -9,7 +9,6 @@ use nucifraga_ports::{Content, Owner, PersonalKey, StoreFailure};
 
 use crate::Directory;
 use crate::cipher::Key;
-use crate::deletion::remove;
 use crate::directory::State;
 use crate::files::{Placed, UNFINISHED};
 use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, is_of_now, second_of};
@@ -284,7 +283,7 @@ impl Directory {
 
     /// Takes away what a call that failed left there, which may be another name of a key.
     fn tidy_keys(&self, folder: &str) -> Result<(), Refused> {
-        remove(&self.files, folder, |name| name.starts_with(UNFINISHED))?;
+        self.remove(folder, |name| name.starts_with(UNFINISHED))?;
         if self.files.has_folder(folder).map_err(at(folder))? {
             self.files.settle(folder).map_err(at(folder))?;
         }
