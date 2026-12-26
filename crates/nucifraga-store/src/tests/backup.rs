@@ -463,6 +463,8 @@ fn sto_4_12_what_is_of_nobody_is_told_by_its_path() {
         "streams/conversation/C/000000000001",
         "streams/conversation/c1/1",
         "z\n",
+        " ",
+        "a\u{202e}b",
     ];
     for path in strangers.iter().copied().chain([
         "lost+found/a",
@@ -480,6 +482,8 @@ fn sto_4_12_what_is_of_nobody_is_told_by_its_path() {
     let mut told = texts(&made.not_copied);
     told.sort_unstable();
     let expected = [
+        "U+0020",
+        "aU+202Eb",
         "blobs/conversation/c1/notes",
         "blobs/other",
         "keys/Ana",

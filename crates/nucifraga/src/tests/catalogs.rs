@@ -48,6 +48,33 @@ fn txt_1_4_every_text_of_the_catalogs_is_read_by_its_key() {
     }
 }
 
+/// The key of a case is what the specification calls it, without commas and with `-` in the place of each space.
+#[test]
+fn txt_1_4_the_texts_of_the_errors_are_those_of_the_specification() {
+    let page = page("spec/reference/texts.md");
+    let errors = section(&page, "several cases, the case.\n\n", "\n\n");
+    let catalogs = [Language::English, Language::Spanish].map(|one| Catalog::of(one).unwrap());
+    let mut key = String::new();
+    let mut read = 0;
+    for row in rows(errors) {
+        let [name, part, texts @ ..] = row.as_slice() else {
+            panic!("{row:?}")
+        };
+        if let Some(code) = quoted(name).first() {
+            let case = name
+                .rsplit_once("`, ")
+                .map(|(_, case)| case.replace(',', "").replace(' ', "-"));
+            key = code.to_lowercase() + &case.map(|case| format!(".{case}")).unwrap_or_default();
+        }
+        for (catalog, text) in catalogs.iter().zip(texts) {
+            let written = catalog.text(&format!("{key}.{part}")).unwrap();
+            assert_eq!(written, text.replace('`', ""), "{key}.{part}");
+            read += 1;
+        }
+    }
+    assert!(read > 100, "{read}");
+}
+
 #[test]
 fn err_1_3_every_error_has_its_three_parts_in_both_languages() {
     for &language in Language::ALL {

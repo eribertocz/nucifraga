@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use nucifraga_contracts::Code;
 use nucifraga_ports::StoredPath;
 use nucifraga_store::{
-    Accepted, Before, Moment, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone,
-    Unrestored, keep, restore, shown_name, undo,
+    Accepted, Before, Moment, OpenFailure, Place, RestoreFailure, RestoreOrder, Restored, Resumed,
+    Undone, Unrestored, keep, legible_path, restore, undo,
 };
 
 use crate::answer::{Answer, Fault, Faults, Note};
@@ -15,7 +15,8 @@ use crate::commands::{CONFIGURATION, KEEP, Order, RESTORE, UNDO};
 use crate::configuration::{Examined, STORAGE_PATH, Storage, examine};
 use crate::inside::apart;
 use crate::storage::{
-    not_open, of_argument, outside, refused_inside, unavailable, values_inside, written,
+    damaged, not_open, of_argument, outside, refused_inside, shown, unavailable, values_inside,
+    written,
 };
 use crate::texts::{Language, Value, shortened};
 use crate::verify::{does_not_serve, one_by_one};
@@ -48,7 +49,11 @@ fn carry_out(
     let outside = || outside().map_err(|fault| alone(fault.into()));
     let refused = |unrestored: Unrestored| {
         let faults = refused(configuration, &storage.path, unrestored.reason);
-        (faults, ended_first(unrestored.is_resumed))
+        let left = not_deleted(&storage.path, unrestored.left);
+        (
+            faults,
+            left.chain(ended_first(unrestored.is_resumed)).collect(),
+        )
     };
     match order {
         Order::From { source, kept } => {
@@ -113,7 +118,7 @@ pub(crate) enum In<'a> {
     Apart(&'a Path),
 }
 
-/// Why a backup was not restored, and that an earlier restore was ended first if it was so.
+/// Why a backup was not restored, and that an earlier restore was ended first if it was so, with what is left of it.
 pub(crate) fn not_restored(
     configuration: &Path,
     source: &Path,
@@ -125,7 +130,12 @@ pub(crate) fn not_restored(
         (failure, In::Storage(storage)) => refused(configuration, storage, failure),
         (failure, In::Apart(directory)) => refused_apart(configuration, directory, failure),
     };
-    (faults, ended_first(unrestored.is_resumed))
+    let (In::Storage(path) | In::Apart(path)) = folder;
+    let left = not_deleted(path, unrestored.left);
+    (
+        faults,
+        left.chain(ended_first(unrestored.is_resumed)).collect(),
+    )
 }
 
 pub(crate) fn said_of_restored(
@@ -233,10 +243,12 @@ pub(crate) fn refused_apart(
                     "not-restored-apart"
                 }
             };
-            let about = shown_name(directory.as_os_str());
+            let about = shown(directory);
             let values = values_inside(directory, inside);
             Fault::new(Code::StoUnavailable, case, &about, values).into()
         }
+        // Another directory serves: nothing has to be put in the configuration.
+        RestoreFailure::Storage(OpenFailure::Damaged(path)) => damaged("item", &path).into(),
         failure => refused(configuration, directory, failure),
     }
 }
@@ -253,7 +265,9 @@ pub(crate) fn what_is_kept(configuration: &Path, size: Option<u64>) -> Vec<(&'st
 /// report would not admit the text with it (TXT-1.5), none is given: the order fails, and never works on another configuration.
 fn ways_out(configuration: &Path) -> [(&'static str, Value); 2] {
     let as_it_is = configuration.to_str();
-    let file = as_it_is.filter(|file| shortened(file) == *file).map(quoted);
+    let file = as_it_is
+        .filter(|file| shortened(file) == *file && legible_path(file) == *file)
+        .map(quoted);
     let file = file.filter(|file| file.chars().count() <= LONGEST_FILE);
     let file = file.unwrap_or_else(|| NOT_SAID.to_owned());
     [("undo", UNDO), ("keep", KEEP)].map(|(name, option)| {

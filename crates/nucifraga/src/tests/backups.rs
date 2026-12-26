@@ -591,6 +591,9 @@ fn txt_1_2_the_orders_that_are_offered_are_ready_to_be_copied() {
         format!("/{}", "a".repeat(100)).into(),
         "'".repeat(30).into(),
         "/etc/a\nb.toml".into(),
+        "/etc/a\u{200b}b.toml".into(),
+        "/etc/a.toml ".into(),
+        " a.toml".into(),
         not_text,
     ] {
         let values = what_is_kept(std::path::Path::new(&name), None);
@@ -865,6 +868,73 @@ fn sto_4_11_a_backup_that_is_not_restored_says_that_another_one_was_ended_first(
     );
     let note = "A restore that had been cut was finished first.\n";
     assert!(refused.said.ends_with(note), "{}", refused.said);
+}
+
+/// Also what that one left there, in the storage and apart.
+#[test]
+fn sto_4_11_what_an_earlier_restore_left_is_said_also_after_a_failure() {
+    use std::path::Path;
+
+    use nucifraga_store::{RestoreFailure, Resumed, Unrestored};
+
+    use super::super::restore::{In, not_restored};
+    use crate::answer::Answer;
+    let [file, source, folder] = ["a.toml", "/copy", "/data"].map(Path::new);
+    let catalog = crate::texts::Catalog::of(Language::English).unwrap();
+    for place in [In::Storage(folder), In::Apart(folder)] {
+        let unrestored = Unrestored {
+            reason: RestoreFailure::NotEmpty,
+            is_resumed: Resumed::Restore,
+            left: vec![nucifraga_ports::StoredPath::ours("restoring").unwrap()],
+        };
+        let (faults, notes) = not_restored(file, source, place, unrestored);
+        let said = Answer::new("restore", faults, notes)
+            .sentences(&catalog)
+            .unwrap();
+        let mut last = said.lines().rev();
+        let resumed = "A restore that had been cut was finished first.";
+        assert_eq!(last.next(), Some(resumed));
+        let start = "The disk of /data did not let restoring be deleted";
+        assert!(last.next().unwrap().starts_with(start), "{said}");
+    }
+}
+
+/// The start and every order in the storage say it with the way out that ends it; apart, that is not the way out.
+#[test]
+fn sto_4_11_what_a_restore_left_damaged_has_its_own_text() {
+    use std::path::Path;
+
+    use nucifraga_store::{OpenFailure, RestoreFailure};
+
+    use super::super::restore::{refused, refused_apart};
+    use super::super::storage::not_open;
+    use crate::answer::{Answer, Faults};
+    let (file, folder) = (Path::new("a.toml"), Path::new("/data"));
+    let said = |faults: Faults| {
+        let answer = Answer::new("restore", faults, Vec::new());
+        assert_eq!(answer.exit(), 5);
+        let catalog = crate::texts::Catalog::of(Language::English).unwrap();
+        answer.sentences(&catalog).unwrap()
+    };
+    let damaged = |path| OpenFailure::Damaged(nucifraga_ports::StoredPath::ours(path).unwrap());
+    let item = "NUC_STO_DAMAGED This is damaged or missing: ";
+    let left = "NUC_STO_DAMAGED What a restore left is damaged: ";
+    for (path, start) in [
+        ("restoring", left),
+        ("replaced", left),
+        ("restoring/complete", left),
+        ("replaced/complete", left),
+        ("replaced/format", item),
+        ("copying", item),
+    ] {
+        let start = format!("{start}{path}.");
+        let told = said(not_open(folder, damaged(path)).into());
+        assert!(told.starts_with(&start), "{told}");
+        let reason = || RestoreFailure::Storage(damaged(path));
+        assert_eq!(said(refused(file, folder, reason())), told);
+        let told = said(refused_apart(file, folder, reason()));
+        assert!(told.starts_with(&format!("{item}{path}.")), "{told}");
+    }
 }
 
 /// What a backup leaves out is said, and it is no failure.

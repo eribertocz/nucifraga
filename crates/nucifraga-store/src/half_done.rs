@@ -13,8 +13,10 @@ use crate::disk::Thing;
 use crate::files::{Files, STORAGE, found};
 use crate::layout::{COMPLETE, COPYING, REPLACED, RESTORING, damaged, inside};
 use crate::lock::{Lock, Unlocked};
+use crate::orders::{Moment, RestoreFailure};
 use crate::refusal::{Refused, at};
 use crate::shown_path::shown_name;
+use crate::stopped::Stopped;
 
 /// Whether what there was before a restore is kept. An empty folder keeps nothing.
 ///
@@ -34,18 +36,21 @@ pub(crate) fn is_kept(files: &Files) -> Result<bool, Refused> {
 ///
 /// # Errors
 ///
-/// The disk refuses to say it, and names the folder; or `restoring` is damaged, as `has_complete` says.
+/// The disk refuses to say it, and names the folder; or something else is in the place of `restoring`, or in that of `replaced` with a restore that
+/// was cut.
 pub(crate) fn is_cut(files: &Files) -> Result<bool, OpenFailure> {
-    for folder in [RESTORING, REPLACED] {
-        let has = has_complete(files, folder).map_err(|refused| match refused.damage() {
+    let is_in = |folder: &str| {
+        has_complete(files, folder).map_err(|refused| match refused.damage() {
             Some(damage) => damage.into(),
             None => OpenFailure::restoring(folder),
-        });
-        if has? {
-            return Ok(true);
-        }
+        })
+    };
+    let is_coming = is_in(RESTORING)?;
+    match is_in(REPLACED) {
+        // Without a restore that was cut nothing goes through it, and the storage is good (STO-4.13).
+        Err(OpenFailure::Damaged(_)) if !is_coming => Ok(false),
+        is_undoing => Ok(is_undoing? || is_coming),
     }
-    Ok(false)
 }
 
 pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
@@ -60,17 +65,16 @@ pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
 ///
 /// # Errors
 ///
-/// The disk refuses to say it, or there is something else in the place of `restoring`, which is not opened. The only copy of a
-/// part of what there was may be behind it, so nothing may be moved nor deleted as if no restore had been cut. Of `replaced`,
-/// `is_kept` says so, and while it has `complete` nothing of the storage has been touched yet.
+/// The disk refuses to say it, or there is something else in the place of the folder, which is not opened. The only copy of a
+/// part of what there was may be behind it, so nothing may be moved nor deleted as if no restore had been cut.
 pub(crate) fn has_complete(files: &Files, folder: &str) -> Result<bool, Refused> {
     match found(files.disk.look(&files.at(folder))).map_err(at(folder))? {
         Some(Thing::Folder) => {
             let path = inside(folder, COMPLETE);
             has(files, &path).map_err(at(&path))
         }
-        Some(_) if folder == RESTORING => Err(at(folder)(ErrorKind::NotADirectory.into())),
-        _ => Ok(false),
+        Some(_) => Err(at(folder)(ErrorKind::NotADirectory.into())),
+        None => Ok(false),
     }
 }
 
@@ -120,7 +124,7 @@ impl From<Unended> for OpenFailure {
 ///
 /// Those of `Unended`.
 pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
-    // Both are always looked at: `restoring` may be damaged although `complete` is in the other one.
+    // Both are always looked at: one may be damaged although `complete` is in the other one.
     let is_coming = has_complete(files, RESTORING)?;
     if !has_complete(files, REPLACED)? && !is_coming {
         return Ok(None);
@@ -282,10 +286,13 @@ pub(crate) fn settle_there(files: &Files, folder: &str) -> io::Result<bool> {
 ///
 /// # Errors
 ///
-/// It is not certain that it has another name.
-pub(crate) fn discard_replaced(files: &Files) -> Result<Option<StoredPath>, Refused> {
+/// It has its name; or it has another one, and only that is not certain on the disk.
+pub(crate) fn discard_replaced(files: &Files) -> Result<Option<StoredPath>, Stopped> {
     let unfinished = files.unfinished_name().map_err(at(REPLACED))?;
-    set_aside(files, REPLACED, &unfinished)?;
+    rename(files, REPLACED, &unfinished)?;
+    files.flush_storage().map_err(|refused| {
+        Stopped::Told(RestoreFailure::Refused(Moment::NotAccepted, refused.path()))
+    })?;
     let removed = remove_whole(&*files.disk, &files.at(&unfinished));
     let removed = removed.and_then(|()| files.disk.flush_folder(&files.storage));
     let left = removed.map_err(at(&unfinished)).err();
@@ -298,7 +305,11 @@ pub(crate) fn discard_replaced(files: &Files) -> Result<Option<StoredPath>, Refu
 ///
 /// The disk refuses it, and it has one of the two names.
 pub(crate) fn set_aside(files: &Files, name: &str, unfinished: &str) -> Result<(), Refused> {
-    let [from, to] = [name, unfinished].map(|name| (STORAGE, name.as_ref()));
-    carry(files, from, to)?;
+    rename(files, name, unfinished)?;
     files.flush_storage()
+}
+
+fn rename(files: &Files, name: &str, unfinished: &str) -> Result<(), Refused> {
+    let [from, to] = [name, unfinished].map(|name| (STORAGE, name.as_ref()));
+    carry(files, from, to)
 }

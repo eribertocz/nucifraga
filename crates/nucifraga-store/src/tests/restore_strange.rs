@@ -10,6 +10,8 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
+use nucifraga_ports::StoreFailure;
+
 use super::forgetful::Fault;
 use super::invented::{Chance, KEY, Scratch, key, paths};
 use super::owned::open_as;
@@ -123,25 +125,27 @@ fn everything(folder: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
     paths.into_iter().map(read).collect()
 }
 
-/// Puts something else in the place of `restoring`, with what it had in another folder, and tries every order.
-fn is_damage_for_every_order(folder: &Scratch, put: Put, when: &str) {
+/// Puts something else in the place of a folder of a restore, with what it had in another folder, and tries every order.
+fn is_damage_for_every_order(folder: &Scratch, name: &str, put: Put, when: &str) {
     let other = Scratch::new();
-    let restoring = folder.path().join("storage/restoring");
+    let there = folder.path().join("storage").join(name);
     let taken = other.path().join("taken");
-    if restoring.exists() {
-        fs::rename(&restoring, &taken).unwrap();
+    if there.exists() {
+        fs::rename(&there, &taken).unwrap();
     } else {
         fs::create_dir(&taken).unwrap();
     }
-    put(&restoring, &taken);
+    put(&there, &taken);
     let before = [folder, &other].map(|it| everything(it.path()));
-    for (what, order) in ORDERS {
+    // Apart, that directory has something, and nobody looks further.
+    let orders = ORDERS.into_iter();
+    for (what, order) in orders.filter(|(what, _)| name == "restoring" || *what != "one apart") {
         let (tell, told) = channel();
         let place = folder.path().to_owned();
         thread::spawn(move || tell.send(order(&place)));
         // A pipe would be waited for without an end.
         let told = told.recv_timeout(Duration::from_secs(20));
-        let damaged = OpenFailure::Damaged(path("restoring"));
+        let damaged = OpenFailure::Damaged(path(name));
         assert_eq!(told, Ok(Err(damaged)), "{when}, {what}");
         let after = [folder, &other].map(|it| everything(it.path()));
         assert!(after == before, "{when}, {what}: something was touched");
@@ -183,12 +187,39 @@ fn sto_4_13_what_is_no_folder_in_the_place_of_a_restore_is_damage_and_nothing_is
             // In every moment, from when it says that it is complete.
             if place.has("storage/restoring/complete") {
                 let when = format!("{what}, {calls} calls");
-                is_damage_for_every_order(&copied(&place), LINK, &when);
+                is_damage_for_every_order(&copied(&place), "restoring", LINK, &when);
+                is_damage_for_every_order(&copied(&place), "replaced", LINK, &when);
                 tried += 1;
             }
         }
         assert!(tried > 5, "{what}: {tried}");
     }
+}
+
+/// An undoing that was cut before what was kept had its other name: `complete` is there, and `restoring` is something else.
+#[test]
+fn sto_4_11_an_undoing_that_was_cut_goes_through_nothing_in_the_place_of_a_restore() {
+    let whole = gone_on();
+    assert!(whole.restore(Kept::Prevents).is_ok());
+    whole.go_on();
+    let mut tried = 0;
+    for calls in 0.. {
+        let place = whole.again();
+        place.disk.put(Fault::Cut(calls));
+        let is_done = place.undo().is_ok();
+        place.disk.put(Fault::None);
+        if is_done {
+            break;
+        }
+        if place.has("storage/replaced/complete") {
+            for (kind, put) in [("a pipe", PIPE), ("a file", FILE), ("a link", LINK)] {
+                let when = format!("{kind}, {calls} calls");
+                is_damage_for_every_order(&copied(&place), "restoring", put, &when);
+                tried += 1;
+            }
+        }
+    }
+    assert!(tried > 0);
 }
 
 /// Also where no restore was cut: nobody knows it without opening it.
@@ -202,8 +233,34 @@ fn sto_4_13_a_pipe_a_file_or_a_link_in_the_place_of_a_restore_is_never_opened() 
             if what == "a new one" {
                 copy(&whole, &folder);
             }
-            is_damage_for_every_order(&folder, put, &format!("{what}, {kind}"));
+            is_damage_for_every_order(&folder, "restoring", put, &format!("{what}, {kind}"));
         }
+    }
+}
+
+/// Without a restore that was cut the storage is good: it starts and says it, and it can be copied.
+#[test]
+fn sto_4_10_what_is_no_folder_in_the_place_of_what_is_kept_stops_only_the_orders_of_a_restore() {
+    let whole = gone_on();
+    for (kind, put) in [("a pipe", PIPE), ("a file", FILE), ("a link", LINK)] {
+        let (folder, other) = (copied(&whole), Scratch::new());
+        let storage = folder.path().join("storage");
+        put(&storage.join("replaced"), other.path());
+        fs::write(other.path().join("a"), "of somebody").unwrap();
+        let opened = open_as(&storage, SystemDisk, KEY, NEXT_YEAR).unwrap();
+        let damaged = StoreFailure::Damaged(path("replaced"));
+        assert_eq!(opened.closed, [damaged], "{kind}");
+        drop(opened);
+        for (what, order) in ORDERS {
+            let expected = match what {
+                "one apart" => continue,
+                "a start" | "a backup" | "a change of key" => Ok(()),
+                _ => Err(OpenFailure::Damaged(path("replaced"))),
+            };
+            assert_eq!(order(folder.path()), expected, "{kind}, {what}");
+        }
+        assert!(fs::symlink_metadata(storage.join("replaced")).is_ok());
+        assert_eq!(paths(other.path()), ["a"], "{kind}");
     }
 }
 
