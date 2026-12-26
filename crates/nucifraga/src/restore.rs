@@ -5,15 +5,18 @@ use std::path::{Path, PathBuf};
 use nucifraga_contracts::Code;
 use nucifraga_ports::StoredPath;
 use nucifraga_store::{
-    Before, OpenFailure, Place, RestoreFailure, RestoreOrder, Restored, Resumed, keep, restore,
-    shown_name, undo,
+    Accepted, Before, Moment, Place, RestoreFailure, RestoreOrder, Restored, Resumed, Undone,
+    Unrestored, keep, restore, shown_name, undo,
 };
 
 use crate::answer::{Answer, Fault, Faults, Note};
+use crate::backup::Refused;
 use crate::commands::{CONFIGURATION, KEEP, Order, RESTORE, UNDO};
 use crate::configuration::{Examined, STORAGE_PATH, Storage, examine};
 use crate::inside::apart;
-use crate::storage::{not_open, of_argument, outside, unavailable, written};
+use crate::storage::{
+    not_open, of_argument, outside, refused_inside, unavailable, values_inside, written,
+};
 use crate::texts::{Language, Value, shortened};
 use crate::verify::{does_not_serve, one_by_one};
 
@@ -23,13 +26,15 @@ const REPLACED: &str = "replaced";
 /// The longest path of a configuration, as a shell takes it, that is said in an order: two of them go in one text.
 const LONGEST_FILE: usize = 102;
 
+/// In its place, if it does not fit.
+const NOT_SAID: &str = "…";
+
 /// Does an order of `restore` with the storage of a configuration, and gives the language of the configuration.
 pub fn restored(configuration: &Path, order: &Order) -> (Answer, Option<Language>) {
     let examined = examine(configuration);
-    let (faults, notes) = match carry_out(configuration, &examined, order) {
-        Ok(notes) => (Faults::default(), notes),
-        Err(faults) => (faults, Vec::new()),
-    };
+    let carried_out = carry_out(configuration, &examined, order);
+    let (faults, notes) =
+        carried_out.map_or_else(|refused| refused, |notes| (Faults::default(), notes));
     (Answer::new(RESTORE, faults, notes), examined.language)
 }
 
@@ -37,13 +42,17 @@ fn carry_out(
     configuration: &Path,
     examined: &Examined,
     order: &Order,
-) -> Result<Vec<Note>, Faults> {
-    let storage = examined.storage_to_restore()?;
+) -> Result<Vec<Note>, Refused> {
+    let storage = examined.storage_to_restore().map_err(alone)?;
     let places = examined.places();
-    let refused = |failure| refused(configuration, &storage.path, failure);
+    let outside = || outside().map_err(|fault| alone(fault.into()));
+    let refused = |unrestored: Unrestored| {
+        let faults = refused(configuration, &storage.path, unrestored.reason);
+        (faults, ended_first(unrestored.is_resumed))
+    };
     match order {
         Order::From { source, kept } => {
-            apart(&[source], places.all())?;
+            apart(&[source], places.all()).map_err(alone)?;
             let place = Place::Storage {
                 path: storage.path.clone(),
                 kept: *kept,
@@ -51,7 +60,7 @@ fn carry_out(
             bring(configuration, &storage, source, place)
         }
         Order::Apart { source, directory } => {
-            apart(&[source, directory], places.all())?;
+            apart(&[source, directory], places.all()).map_err(alone)?;
             bring(
                 configuration,
                 &storage,
@@ -61,16 +70,11 @@ fn carry_out(
         }
         Order::Undo => {
             let undone = undo(storage.path.clone(), &storage.key, outside()?).map_err(refused)?;
-            let mut notes = one_by_one("restore.undone-damaged", &undone.closed);
-            notes.push(Note::new("restore.undone", Vec::new()));
-            notes.extend(ended_first(undone.is_resumed));
-            Ok(notes)
+            Ok(said_of_undone(&storage.path, undone))
         }
         Order::Keep => {
-            let resumed = keep(storage.path.clone(), outside()?).map_err(refused)?;
-            let mut notes = vec![Note::new("restore.accepted", Vec::new())];
-            notes.extend(ended_first(resumed));
-            Ok(notes)
+            let accepted = keep(storage.path.clone(), outside()?).map_err(refused)?;
+            Ok(said_of_accepted(&storage.path, accepted))
         }
     }
 }
@@ -80,7 +84,7 @@ fn bring(
     storage: &Storage,
     source: &Path,
     place: Place,
-) -> Result<Vec<Note>, Faults> {
+) -> Result<Vec<Note>, Refused> {
     let directory: Option<PathBuf> = match &place {
         Place::Storage { .. } => None,
         Place::Apart(directory) => Some(directory.clone()),
@@ -90,27 +94,71 @@ fn bring(
         key: &storage.key,
         place,
     };
-    let restored = restore(&order, outside()?);
-    let restored = restored.map_err(|failure| match (failure, &directory) {
-        (RestoreFailure::Backup(failure), _) => does_not_serve(source, failure),
-        (failure, None) => refused(configuration, &storage.path, failure),
-        (failure, Some(directory)) => refused_apart(configuration, directory, failure),
-    })?;
-    let Restored {
-        at,
-        damaged,
-        is_resumed,
-        before,
-    } = restored;
-    let mut notes = one_by_one("restore.damaged", &damaged);
-    notes.push(Note::new("restore.done", vec![("date", Value::Date(at))]));
-    notes.extend(said_of(before, configuration));
-    if let Some(directory) = &directory {
-        let path = vec![("path", written(directory))];
-        notes.push(Note::new("restore.apart", path));
+    let outside = outside().map_err(|fault| alone(fault.into()))?;
+    let folder = directory
+        .as_deref()
+        .map_or(In::Storage(&storage.path), In::Apart);
+    match restore(&order, outside) {
+        Ok(restored) => Ok(said_of_restored(configuration, folder, restored)),
+        Err(unrestored) => Err(not_restored(configuration, source, folder, unrestored)),
     }
-    notes.extend(ended_first(is_resumed));
-    Ok(notes)
+}
+
+/// Where a backup is restored.
+#[derive(Clone, Copy)]
+pub(crate) enum In<'a> {
+    /// In the place of the storage.
+    Storage(&'a Path),
+    /// In another directory.
+    Apart(&'a Path),
+}
+
+/// Why a backup was not restored, and that an earlier restore was ended first if it was so.
+pub(crate) fn not_restored(
+    configuration: &Path,
+    source: &Path,
+    folder: In<'_>,
+    unrestored: Unrestored,
+) -> Refused {
+    let faults = match (unrestored.reason, folder) {
+        (RestoreFailure::Backup(failure), _) => does_not_serve(source, failure),
+        (failure, In::Storage(storage)) => refused(configuration, storage, failure),
+        (failure, In::Apart(directory)) => refused_apart(configuration, directory, failure),
+    };
+    (faults, ended_first(unrestored.is_resumed))
+}
+
+pub(crate) fn said_of_restored(
+    configuration: &Path,
+    folder: In<'_>,
+    restored: Restored,
+) -> Vec<Note> {
+    let mut notes = one_by_one("restore.damaged", &restored.damaged);
+    let date = vec![("date", Value::Date(restored.at))];
+    notes.push(Note::new("restore.done", date));
+    notes.extend(said_of(restored.before, configuration));
+    let (In::Storage(path) | In::Apart(path)) = folder;
+    if matches!(folder, In::Apart(_)) {
+        notes.push(Note::new("restore.apart", vec![("path", written(path))]));
+    }
+    notes.extend(not_deleted(path, restored.left));
+    notes.extend(ended_first(restored.is_resumed));
+    notes
+}
+
+pub(crate) fn said_of_undone(storage: &Path, undone: Undone) -> Vec<Note> {
+    let mut notes = one_by_one("restore.undone-damaged", &undone.closed);
+    notes.push(Note::new("restore.undone", Vec::new()));
+    notes.extend(not_deleted(storage, undone.left));
+    notes.extend(ended_first(undone.is_resumed));
+    notes
+}
+
+pub(crate) fn said_of_accepted(storage: &Path, accepted: Accepted) -> Vec<Note> {
+    let mut notes = vec![Note::new("restore.accepted", Vec::new())];
+    notes.extend(not_deleted(storage, accepted.left));
+    notes.extend(ended_first(accepted.is_resumed));
+    notes
 }
 
 /// What is said of the state of before.
@@ -123,9 +171,23 @@ fn said_of(before: Before, configuration: &Path) -> Option<Note> {
     Some(Note::new(key, what_is_kept(configuration, size)))
 }
 
-fn ended_first(resumed: Resumed) -> Option<Note> {
-    let is_resumed = resumed == Resumed::Restore;
-    is_resumed.then(|| Note::new("restore.resumed", Vec::new()))
+/// The faults of what refuses an order before it begins, which has no notes.
+fn alone(faults: Faults) -> Refused {
+    (faults, Vec::new())
+}
+
+/// The notes on what is no longer needed and stays there.
+fn not_deleted(folder: &Path, left: Vec<StoredPath>) -> impl Iterator<Item = Note> {
+    let left = left.into_iter();
+    left.map(|one| Note::new("restore.left", values_inside(folder, Some(one))))
+}
+
+/// That one that had been cut was ended, also if what was asked for then fails (STO-4.11).
+fn ended_first(resumed: Resumed) -> Vec<Note> {
+    match resumed {
+        Resumed::Nothing => Vec::new(),
+        Resumed::Restore => vec![Note::new("restore.resumed", Vec::new())],
+    }
 }
 
 pub(crate) fn refused(configuration: &Path, storage: &Path, failure: RestoreFailure) -> Faults {
@@ -140,8 +202,15 @@ pub(crate) fn refused(configuration: &Path, storage: &Path, failure: RestoreFail
         RestoreFailure::NothingKept => of_storage(Code::StoNothingKept, "", Vec::new()),
         RestoreFailure::NotEmpty => of_argument(Code::StoNotEmpty, "folder", storage),
         RestoreFailure::Full => unavailable("full", storage),
-        RestoreFailure::Cut(inside) => {
-            of_storage(Code::StoUnavailable, "restore-cut", cut(storage, inside))
+        RestoreFailure::Refused(moment, inside) => {
+            let case = match moment {
+                Moment::NotRestored => "not-restored",
+                Moment::NotBegun => "not-begun",
+                Moment::Cut => "restore-cut",
+                Moment::NotCertain => "not-certain",
+                Moment::NotAccepted => "not-accepted",
+            };
+            refused_inside(case, storage, inside)
         }
     };
     fault.into()
@@ -155,23 +224,21 @@ pub(crate) fn refused_apart(
 ) -> Faults {
     match failure {
         RestoreFailure::Full => of_argument(Code::StoUnavailable, "full", directory).into(),
-        RestoreFailure::Cut(inside) => {
+        RestoreFailure::Refused(moment, inside) => {
+            let case = match moment {
+                Moment::Cut => "restore-cut-apart",
+                Moment::NotCertain => "not-certain-apart",
+                // There nothing is accepted, and no other restore goes before.
+                Moment::NotRestored | Moment::NotBegun | Moment::NotAccepted => {
+                    "not-restored-apart"
+                }
+            };
             let about = shown_name(directory.as_os_str());
-            let values = cut(directory, inside);
-            Fault::new(Code::StoUnavailable, "restore-cut-apart", &about, values).into()
-        }
-        RestoreFailure::Storage(OpenFailure::Unavailable) => {
-            of_argument(Code::StoUnavailable, "access", directory).into()
+            let values = values_inside(directory, inside);
+            Fault::new(Code::StoUnavailable, case, &about, values).into()
         }
         failure => refused(configuration, directory, failure),
     }
-}
-
-/// What fills the text of a restore that was left half done. Without a path inside, what was refused is the folder itself.
-fn cut(folder: &Path, inside: Option<StoredPath>) -> Vec<(&'static str, Value)> {
-    let inside = inside.map(|inside| Value::Written(inside.as_str().to_owned()));
-    let inside = inside.unwrap_or_else(|| written(folder));
-    vec![("path", written(folder)), ("inside", inside)]
 }
 
 /// What fills the text that says that the state of before is still there, with its size if it is known.
@@ -182,16 +249,15 @@ pub(crate) fn what_is_kept(configuration: &Path, size: Option<u64>) -> Vec<(&'st
     values
 }
 
-/// The two orders that end it, ready to be copied (TXT-1.2). The path of the configuration is left out if a report would not
-/// admit the text with it (TXT-1.5).
+/// The two orders that end it, ready to be copied (TXT-1.2). If the path of the configuration cannot be said as it is, or a
+/// report would not admit the text with it (TXT-1.5), none is given: the order fails, and never works on another configuration.
 fn ways_out(configuration: &Path) -> [(&'static str, Value); 2] {
-    let file = quoted(&shortened(&shown_name(configuration.as_os_str())));
-    let with_file = match file.chars().count() {
-        ..=LONGEST_FILE => format!(" {CONFIGURATION} {file}"),
-        _ => String::new(),
-    };
+    let as_it_is = configuration.to_str();
+    let file = as_it_is.filter(|file| shortened(file) == *file).map(quoted);
+    let file = file.filter(|file| file.chars().count() <= LONGEST_FILE);
+    let file = file.unwrap_or_else(|| NOT_SAID.to_owned());
     [("undo", UNDO), ("keep", KEEP)].map(|(name, option)| {
-        let order = format!("nucifraga {RESTORE} {option}{with_file}");
+        let order = format!("nucifraga {RESTORE} {option} {CONFIGURATION} {file}");
         (name, Value::Whole(order))
     })
 }

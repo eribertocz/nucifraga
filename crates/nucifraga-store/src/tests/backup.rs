@@ -529,7 +529,7 @@ fn sto_4_1_whoever_copies_shares_the_lock_and_whoever_changes_has_it_alone() {
     let take = || crate::lock::Lock::take(&files, "copying");
     let shared = share().unwrap();
     assert!(place.back_up(Damage::Stops).is_ok());
-    assert!(matches!(take(), Err(OpenFailure::Locked)));
+    assert!(matches!(take(), Err(crate::lock::Unlocked::Held)));
     drop(shared);
     let alone = take().unwrap();
     let locked = BackupFailure::Storage(OpenFailure::Locked);

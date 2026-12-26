@@ -20,6 +20,7 @@ use super::state::{NEXT_YEAR, Place, outside, state_on};
 use crate::at_once::{at_once, flushes_at_once};
 use crate::copy::{Copy, IN_A_ROUND};
 use crate::files::Files;
+use crate::refusal::{Refused, at};
 use crate::{
     Created, Damage, Disk, Kept, Place as Into, RestoreFailure, RestoreOrder, Thing, restore,
 };
@@ -207,7 +208,8 @@ fn restore_on(place: &Place, disk: impl Disk + 'static) -> Result<(), RestoreFai
             kept: Kept::Prevents,
         },
     };
-    restore(&order, outside(disk)).map(drop)
+    let restored = restore(&order, outside(disk));
+    restored.map(drop).map_err(|it| it.reason)
 }
 
 #[test]
@@ -230,6 +232,11 @@ fn sto_4_1_each_thing_is_done_once_and_no_more_at_once_than_the_threads() {
     }
 }
 
+/// Of any path.
+fn refused(reason: ErrorKind) -> Refused {
+    at("a")(reason.into())
+}
+
 /// Two that wait for each other end only if they are done at once.
 #[test]
 fn sto_4_1_several_are_done_at_once() {
@@ -242,7 +249,7 @@ fn sto_4_1_several_are_done_at_once() {
             }
             sleep(Duration::from_millis(1));
         }
-        Err(ErrorKind::TimedOut.into())
+        Err(refused(ErrorKind::TimedOut))
     };
     assert!(at_once(AT_ONCE, vec![0, 1], act).is_ok());
 }
@@ -258,12 +265,12 @@ fn sto_4_1_one_that_fails_is_told_once_the_others_have_ended() {
             }
             in_course.fetch_sub(1, Ordering::SeqCst);
             if thing == failing {
-                return Err(ErrorKind::StorageFull.into());
+                return Err(refused(ErrorKind::StorageFull));
             }
             Ok(())
         };
         let failed = at_once(AT_ONCE, (0..40).collect(), act).unwrap_err();
-        assert_eq!(failed.kind(), ErrorKind::StorageFull);
+        assert!(failed.is_full());
         assert_eq!(in_course.into_inner(), 0);
     }
 }
@@ -275,7 +282,7 @@ fn sto_4_1_after_one_that_fails_no_other_begins() {
     let act = |thing: usize| {
         begun.fetch_add(1, Ordering::SeqCst);
         if thing == 0 {
-            return Err(ErrorKind::Other.into());
+            return Err(refused(ErrorKind::Other));
         }
         sleep(Duration::from_millis(5));
         Ok(())

@@ -60,6 +60,7 @@ impl Directory {
         stream: &StreamName,
     ) -> Result<(), StoreFailure> {
         state.streams.forget_all(stream);
+        state.streams.no_longer_reading(stream);
         let delete = || self.delete_what_it_held(stream);
         let now = self.clock.now();
         let deleted = state.reserve.write(&self.files, &now, Need::Upkeep, delete);

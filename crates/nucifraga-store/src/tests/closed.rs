@@ -370,6 +370,32 @@ fn fmt_3_4_a_deletion_that_the_disk_refuses_is_ended_by_the_next_operation() {
     }
 }
 
+/// What is missing then is not damage: it is of a deletion that was begun.
+#[test]
+fn sto_4_13_a_deletion_that_is_refused_after_a_read_is_not_taken_for_damage() {
+    let next: [Operation; 3] = [
+        |directory| read(directory, "m1").map(|events| assert_eq!(events, [])),
+        |directory| append(directory, "m1", 0, &["new"]).map(drop),
+        |directory| {
+            assert_eq!(super::invented::tidied(directory), []);
+            read(directory, "m1").map(|events| assert_eq!(events, []))
+        },
+    ];
+    for operation in next {
+        let scratch = storage();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+        let (directory, _) = open_closed(scratch.path(), disk.clone());
+        let first = format!("{M1}/000000000001");
+        disk.put(Fault::Unreadable("m1/000000000001"));
+        assert_eq!(read(&directory, "m1").map(drop), Err(refused(&first)));
+        disk.put(Fault::Unreadable("m1/000000000002"));
+        assert_eq!(directory.delete(&stream("m1")), Err(refused(SECOND)));
+        disk.put(Fault::None);
+        assert_eq!(operation(&directory), Ok(()));
+        assert!(disk.look(&scratch.path().join(SECOND)).is_err());
+    }
+}
+
 /// The start could not delete what was never whole, and later it can.
 #[test]
 fn sto_4_13_a_stream_that_the_start_left_pending_is_used_when_it_passes() {
