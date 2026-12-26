@@ -22,7 +22,22 @@ use crate::texts::{Language, Value, shortened};
 use crate::verify::{does_not_serve, one_by_one};
 
 /// Where it is kept, inside the storage.
-const REPLACED: &str = "replaced";
+pub(crate) const REPLACED: &str = "replaced";
+
+/// The errors that say that nothing was touched or changed, of those that an order may give once it ended an earlier restore.
+const NOTHING_TOUCHED: [&str; 11] = [
+    "nuc_del_command.file",
+    "nuc_del_state_newer",
+    "nuc_sto_damaged.folder",
+    "nuc_sto_damaged.in-a-backup",
+    "nuc_sto_damaged.item",
+    "nuc_sto_key",
+    "nuc_sto_key.one-key",
+    "nuc_sto_locked.restored-before",
+    "nuc_sto_not_empty.folder",
+    "nuc_sto_nothing_kept",
+    "nuc_sto_unavailable.not-accepted",
+];
 
 /// The longest path of a configuration, as a shell takes it, that is said in an order: two of them go in one text.
 const LONGEST_FILE: usize = 102;
@@ -125,6 +140,10 @@ pub(crate) fn not_restored(
         (RestoreFailure::Backup(failure), _) => does_not_serve(source, failure),
         (failure, In::Storage(storage)) => refused(configuration, storage, failure),
         (failure, In::Apart(directory)) => refused_apart(configuration, directory, failure),
+    };
+    let faults = match unrestored.is_resumed {
+        Resumed::Nothing => faults,
+        Resumed::Restore => faults.saying_instead(&NOTHING_TOUCHED, "restore.earlier"),
     };
     let (In::Storage(path) | In::Apart(path)) = folder;
     let left = not_deleted(path, unrestored.left);

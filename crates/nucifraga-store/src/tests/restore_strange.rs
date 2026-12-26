@@ -34,10 +34,10 @@ const PIPE: Put = |place, _| {
 };
 
 /// Something that is asked of a storage of the true disk, in the folder of a test.
-type Order = fn(&Path) -> Result<(), OpenFailure>;
+pub(super) type Order = fn(&Path) -> Result<(), OpenFailure>;
 
 /// An order that may be cut.
-type IsDone = fn(&Place) -> bool;
+pub(super) type IsDone = fn(&Place) -> bool;
 
 fn restored(folder: &Path, place: Into) -> Result<(), OpenFailure> {
     let order = RestoreOrder {
@@ -65,7 +65,7 @@ fn in_the_storage(folder: &Path, kept: Kept) -> Result<(), OpenFailure> {
     restored(folder, Into::Storage { path, kept })
 }
 
-const ORDERS: [(&str, Order); 8] = [
+pub(super) const ORDERS: [(&str, Order); 8] = [
     ("a restore", |folder| in_the_storage(folder, Kept::Prevents)),
     ("another one", |folder| in_the_storage(folder, Kept::Stays)),
     ("one apart", |folder| {
@@ -113,7 +113,7 @@ const ORDERS: [(&str, Order); 8] = [
 ];
 
 /// All that there is, but the locks, which whoever begins makes. What is no file is only named.
-fn everything(folder: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
+pub(super) fn everything(folder: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
     let mut paths = paths(folder);
     paths.retain(|path| !["storage/lock", "storage/copying"].contains(&path.as_str()));
     let read = |path: String| {
@@ -153,7 +153,7 @@ fn is_damage_for_every_order(folder: &Scratch, name: &str, put: Put, when: &str)
 }
 
 /// With all that the orders need, on the true disk.
-fn copied(place: &Place) -> Scratch {
+pub(super) fn copied(place: &Place) -> Scratch {
     let scratch = place.disk.copied();
     fs::write(scratch.path().join("new.key"), "3c".repeat(32)).unwrap();
     scratch
@@ -255,7 +255,7 @@ fn sto_4_10_what_is_no_folder_in_the_place_of_what_is_kept_stops_only_the_orders
             let expected = match what {
                 "one apart" => continue,
                 "a start" | "a backup" | "a change of key" => Ok(()),
-                _ => Err(OpenFailure::Damaged(path("replaced"))),
+                _ => Err(OpenFailure::Beside(path("replaced"))),
             };
             assert_eq!(order(folder.path()), expected, "{kind}, {what}");
         }

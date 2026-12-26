@@ -11,6 +11,7 @@ use crate::begin::{self, InstallationId};
 use crate::change::is_ours;
 use crate::cipher::InstallationKey;
 use crate::copy::Copy;
+use crate::cut::{Cut, cut};
 use crate::deletion::is_gone;
 use crate::files::{Files, found};
 use crate::index::{Contents, ItsPath};
@@ -22,7 +23,7 @@ use crate::orders::{BackupFailure, BackupOrder, Made, Unfit};
 use crate::refusal::{is_strange, refused, unavailable};
 use crate::shown_path::shown_path;
 use crate::summed::line;
-use crate::{Damage, OpenFailure, Outside, half_done};
+use crate::{Damage, OpenFailure, Outside};
 
 /// Copies a storage, which may be in use.
 ///
@@ -37,10 +38,12 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
         randomness: outside.randomness.into(),
     };
     files.disk.names(&files.storage).map_err(unavailable)?;
-    // Also before the lock, whose file is not made where there is no storage.
-    admits_a_copy(&files)?;
+    // Also before the lock, whose file is not made where there is no storage. What is damaged is told once nobody moves it.
+    if let Ok(cut) = cut(&files) {
+        admits_a_copy(&files, cut.as_ref())?;
+    }
     let _shared = Lock::share(&files, COPYING).map_err(OpenFailure::from)?;
-    admits_a_copy(&files)?;
+    admits_a_copy(&files, cut(&files).map_err(OpenFailure::from)?.as_ref())?;
     match begin::check_essential_keys(&files, order.key) {
         // It is told later, with the rest and by its path.
         Ok(())
@@ -76,8 +79,8 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
 }
 
 /// Whether nothing was left half done in the storage (STO-4.11, FMT-5.4).
-fn admits_a_copy(files: &Files) -> Result<(), BackupFailure> {
-    if half_done::is_cut(files)? {
+fn admits_a_copy(files: &Files, cut: Option<&Cut>) -> Result<(), BackupFailure> {
+    if cut.is_some() {
         return Err(OpenFailure::RestoreHalfDone.into());
     }
     is_ours(files).map_err(|failure| match failure {

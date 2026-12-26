@@ -27,16 +27,21 @@ fn txt_1_5_a_character_that_is_not_seen_is_written_as_its_number() {
         (0x61c, 0x61c),
         (0x115f, 0x1160),
         (0x1680, 0x1680),
-        (0x180e, 0x180e),
+        (0x17b4, 0x17b5),
+        (0x180b, 0x180f),
         (0x2000, 0x200f),
         (0x2028, 0x202f),
         (0x205f, 0x206f),
+        (0x2800, 0x2800),
         (0x3000, 0x3000),
         (0x3164, 0x3164),
         (0xfe00, 0xfe0f),
         (0xfeff, 0xfeff),
         (0xffa0, 0xffa0),
-        (0xfff9, 0xfffb),
+        (0xfff0, 0xfffb),
+        (0x13430, 0x1343f),
+        (0x1bca0, 0x1bca3),
+        (0x1d173, 0x1d17a),
         (0xe0000, 0xe0fff),
     ] {
         for number in first..=last {
@@ -51,9 +56,9 @@ fn txt_1_5_a_character_that_is_not_seen_is_written_as_its_number() {
     assert_eq!(shortened(" a b "), " a b ");
 }
 
-/// Of a path, also a space at its beginning or at its end.
+/// Of a path, also a space at the beginning or at the end of any of its parts.
 #[test]
-fn txt_1_5_a_space_at_an_end_of_a_path_is_seen() {
+fn txt_1_5_a_space_at_an_end_of_a_part_of_a_path_is_seen() {
     use std::path::Path;
 
     use nucifraga_contracts::types::report_1::Report;
@@ -64,7 +69,11 @@ fn txt_1_5_a_space_at_an_end_of_a_path_is_seen() {
     let [english, _] = catalogs();
     for (path, shown) in [
         (" ", "U+0020"),
-        ("/a /b ", "/a /bU+0020"),
+        ("/a /b ", "/aU+0020/bU+0020"),
+        ("keys/ y ", "keys/U+0020yU+0020"),
+        (" d / e ", "U+0020dU+0020/U+0020eU+0020"),
+        ("a/ /b", "a/U+0020/b"),
+        ("a b/c d", "a b/c d"),
         (" a b", "U+0020a b"),
         ("a\u{202e}b", "aU+202Eb"),
     ] {

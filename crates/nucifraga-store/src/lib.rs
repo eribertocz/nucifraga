@@ -12,6 +12,7 @@ mod closed;
 mod complete;
 mod conversion;
 mod copy;
+mod cut;
 mod deletion;
 mod directory;
 mod disk;

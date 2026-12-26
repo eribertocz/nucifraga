@@ -284,7 +284,7 @@ type Case = (
     i64,
 );
 
-const CASES: [Case; 17] = [
+const CASES: [Case; 18] = [
     (
         "another key",
         |folder| folder.write("storage.key", &"3c".repeat(32)),
@@ -337,12 +337,24 @@ const CASES: [Case; 17] = [
         "a restore half done",
         |folder| {
             fs::create_dir(folder.path("data/restoring")).unwrap();
-            folder.write("data/restoring/complete", "");
+            folder.write("data/restoring/format", "nucifraga 1\n");
+            folder.write("data/restoring/complete", "undo\n-\nformat\n");
         },
         &["backup", "@other"],
         "A restore was left half done.",
         "storage.path",
         4,
+    ),
+    (
+        "a restore half done whose mark is damaged",
+        |folder| {
+            fs::create_dir(folder.path("data/restoring")).unwrap();
+            folder.write("data/restoring/complete", "");
+        },
+        &["backup", "@other"],
+        "What a restore left is damaged: restoring/complete.",
+        "restoring/complete",
+        5,
     ),
     (
         "a key half changed",
@@ -793,6 +805,8 @@ fn sto_4_11_a_restore_that_was_ended_first_is_said_also_after_a_failure() {
         "{}",
         accepted.said
     );
+    let said = "Nothing is kept from before a restore. An earlier restore was finished. Nothing else was touched. To return";
+    assert!(accepted.said.contains(said), "{}", accepted.said);
     let note = "A restore that had been cut was finished first.\n";
     assert!(accepted.said.ends_with(note), "{}", accepted.said);
 }
@@ -866,6 +880,9 @@ fn sto_4_11_a_backup_that_is_not_restored_says_that_another_one_was_ended_first(
         "{}",
         refused.said
     );
+    let said =
+        "is still kept. An earlier restore was finished. Nothing else was touched. To go back";
+    assert!(refused.said.contains(said), "{}", refused.said);
     let note = "A restore that had been cut was finished first.\n";
     assert!(refused.said.ends_with(note), "{}", refused.said);
 }
@@ -923,6 +940,7 @@ fn sto_4_11_what_a_restore_left_damaged_has_its_own_text() {
         ("restoring", left),
         ("replaced", left),
         ("restoring/complete", left),
+        ("replaced/complete", left),
         ("replaced/format", item),
         ("copying", item),
     ] {
@@ -933,6 +951,117 @@ fn sto_4_11_what_a_restore_left_damaged_has_its_own_text() {
         assert_eq!(said(refused(file, folder, reason())), told);
         let told = said(refused_apart(file, folder, reason()));
         assert!(told.starts_with(&format!("{item}{path}.")), "{told}");
+    }
+}
+
+/// Whoever restored a backup there would lose what was written since.
+#[test]
+fn sto_4_11_what_is_beside_a_good_storage_does_not_advise_restoring() {
+    let folder = kept();
+    assert_eq!(order(&folder, &["backup", "@copy"]).exit, 0);
+    folder.write("data/replaced", "of somebody");
+    let said = "NUC_STO_DAMAGED The storage is good, but something is in a place that a restore needs: replaced. \
+        It was not used or touched. Move it out of this folder. Nothing has to be restored, and until then restore does not work here.\n";
+    for words in [
+        &["restore", "@copy"][..],
+        &["restore", "@copy", "--again"],
+        &["restore", "--undo"],
+        &["restore", "--keep"],
+    ] {
+        let refused = order(&folder, words);
+        assert_eq!((refused.exit, &*refused.said), (5, said), "{words:?}");
+    }
+    assert_eq!(order(&folder, &["backup", "@other"]).exit, 0);
+    fs::rename(folder.path("data/replaced"), folder.path("moved")).unwrap();
+    assert_eq!(order(&folder, &["restore", "@copy"]).exit, 0);
+}
+
+/// Every reason that an order may give once it ended an earlier restore: none denies it.
+#[test]
+fn sto_4_11_after_an_earlier_restore_no_error_says_that_nothing_was_touched() {
+    use std::path::Path;
+
+    use nucifraga_store::{
+        Moment, OpenFailure, RestoreFailure, Resumed, Unrestored, VerifyFailure,
+    };
+
+    use super::super::restore::{In, not_restored};
+    use crate::answer::Answer;
+    use crate::texts::Catalog;
+    let [file, source, folder] = ["a.toml", "/copy", "/data"].map(Path::new);
+    let path = |path| nucifraga_ports::StoredPath::ours(path).unwrap();
+    let of_storage = RestoreFailure::Storage;
+    let reasons = || {
+        vec![
+            (RestoreFailure::RestoredBefore, true),
+            (RestoreFailure::NothingKept, true),
+            (RestoreFailure::NotEmpty, true),
+            (RestoreFailure::Refused(Moment::NotAccepted, None), true),
+            (RestoreFailure::Refused(Moment::NotBegun, None), false),
+            (RestoreFailure::Refused(Moment::Cut, None), false),
+            (RestoreFailure::Refused(Moment::NotCertain, None), false),
+            (of_storage(OpenFailure::Key), true),
+            (
+                of_storage(OpenFailure::OneKey(path("replaced/keys/_/a"))),
+                true,
+            ),
+            (of_storage(OpenFailure::Newer), true),
+            (
+                of_storage(OpenFailure::Damaged(path("replaced/format"))),
+                true,
+            ),
+            (RestoreFailure::Backup(VerifyFailure::Unavailable), false),
+            (RestoreFailure::Backup(VerifyFailure::Newer), true),
+            (RestoreFailure::Backup(VerifyFailure::NoFolder), true),
+            (
+                RestoreFailure::Backup(VerifyFailure::Damaged(vec![path("format"); 1_000])),
+                true,
+            ),
+        ]
+    };
+    for (language, earlier, denials) in [
+        (
+            Language::English,
+            "An earlier restore was finished. Nothing else was touched.",
+            ["othing was", "othing else"],
+        ),
+        (
+            Language::Spanish,
+            "Se terminó una restauración anterior. No se tocó nada más.",
+            ["o se tocó", "se borró"],
+        ),
+    ] {
+        let catalog = Catalog::of(language).unwrap();
+        for place in [In::Storage(folder), In::Apart(folder)] {
+            for (reason, denies) in reasons() {
+                // Apart, no other restore goes before what the disk refuses.
+                if matches!(
+                    (place, &reason),
+                    (In::Apart(_), RestoreFailure::Refused(..))
+                ) {
+                    continue;
+                }
+                let said = |is_resumed| {
+                    let unrestored = Unrestored {
+                        reason: reason.clone(),
+                        is_resumed,
+                        left: Vec::new(),
+                    };
+                    let (faults, notes) = not_restored(file, source, place, unrestored);
+                    let answer = Answer::new("restore", faults, notes);
+                    answer.sentences(&catalog).unwrap()
+                };
+                let told = said(Resumed::Restore);
+                let first = told.lines().next().unwrap();
+                assert_eq!(first.contains(earlier), denies, "{told}");
+                let rest = told.replace(earlier, "");
+                assert!(
+                    !denials.iter().any(|denial| rest.contains(denial)),
+                    "{told}"
+                );
+                assert!(!said(Resumed::Nothing).contains(earlier));
+            }
+        }
     }
 }
 

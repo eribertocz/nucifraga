@@ -45,6 +45,7 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         // Without it, the folder is not of a storage.
         OpenFailure::Damaged(path) if path.as_str() == "format" => damaged("folder", &path),
         OpenFailure::Damaged(path) => damaged_in_use(&path),
+        OpenFailure::Beside(path) => beside(&path),
         OpenFailure::Key => of_key(""),
         OpenFailure::OneKey(path) => {
             let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
@@ -75,10 +76,18 @@ pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
 /// left, so its way out is another one (STO-4.11).
 pub(crate) fn damaged_in_use(path: &StoredPath) -> Fault {
     let case = match path.as_str() {
-        "restoring" | "replaced" | "restoring/complete" => "left-by-a-restore",
+        "restoring" | "replaced" | "restoring/complete" | "replaced/complete" => {
+            "left-by-a-restore"
+        }
         _ => "item",
     };
     damaged(case, path)
+}
+
+/// Something in a place that only a restore needs, of a storage that is good: whoever restored a backup there would lose what was
+/// written since (STO-4.11).
+pub(crate) fn beside(path: &StoredPath) -> Fault {
+    damaged("beside-a-good-storage", path)
 }
 
 /// The disk of the storage refuses something.

@@ -509,12 +509,13 @@ fn sto_4_11_that_nothing_is_kept_is_told_only_once_it_is_on_disk() {
 #[test]
 fn sto_4_13_what_is_no_folder_in_the_place_of_what_is_kept_is_damage_for_every_order() {
     let damaged = || RestoreFailure::Storage(OpenFailure::Damaged(path("replaced")));
+    let beside = || RestoreFailure::Storage(OpenFailure::Beside(path("replaced")));
     let reason = |done: Done| done.map_err(|it| it.reason);
     let place = two_backups();
     place.write("storage/replaced", "of somebody");
     let before = place.state("storage");
     for order in [first as fn(&Place) -> Done, undone, accepted] {
-        assert_eq!(reason(order(&place)), Err(damaged()));
+        assert_eq!(reason(order(&place)), Err(beside()));
         assert!(place.state("storage") == before);
     }
     // Also in the middle of a restore, and then the start says the same.
@@ -536,7 +537,7 @@ fn sto_4_11_a_start_without_the_lock_of_the_copies_says_which_file_it_is() {
     };
     // One of its looks at the disk is that at this file.
     let refused = Err(OpenFailure::RestoreCut(Some(path("copying"))));
-    let found = (0..20).any(|looks| {
+    let found = (0..60).any(|looks| {
         let place = place.again();
         place.disk.put(Fault::BlindOnce(looks));
         open(&place) == refused

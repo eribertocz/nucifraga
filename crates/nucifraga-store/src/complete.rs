@@ -10,7 +10,7 @@ use crate::files::{Files, UNFINISHED};
 use crate::layout::{
     COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING, SOCKET, inside,
 };
-use crate::refusal::{at, is_strange};
+use crate::refusal::at;
 use crate::shown_path::encode;
 use crate::stopped::Stopped;
 
@@ -109,7 +109,7 @@ impl Complete {
     }
 
     /// Nothing, if it is not what `written` gives.
-    fn of(content: &[u8]) -> Option<Self> {
+    pub(crate) fn of(content: &[u8]) -> Option<Self> {
         let content = std::str::from_utf8(content).ok()?.strip_suffix('\n')?;
         let mut lines = content.split('\n');
         let word = lines.next()?;
@@ -179,18 +179,4 @@ pub(crate) fn entries(files: &Files, folder: &str) -> io::Result<Vec<Entry>> {
 /// The names of some entries as `complete` says them. There may be many, so each one is looked for without going through all.
 fn names(entries: &[Entry]) -> BTreeSet<&str> {
     entries.iter().map(|entry| entry.written.as_str()).collect()
-}
-
-/// What `complete` says in `restoring`. Nothing, if it is damaged or is not there.
-///
-/// # Errors
-///
-/// The disk refuses it.
-pub(crate) fn read(files: &Files) -> io::Result<Option<Complete>> {
-    // Only Nucifraga writes it, so it is read whatever its length (STO-4.11).
-    let read = match files.read(RESTORING, COMPLETE, usize::MAX) {
-        Err(failure) if is_strange(&failure) => None,
-        read => read?,
-    };
-    Ok(read.and_then(|content| Complete::of(&content)))
 }

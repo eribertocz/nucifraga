@@ -8,7 +8,8 @@ use nucifraga_ports::StoreFailure;
 
 use crate::answer::{Fault, Faults};
 use crate::broken::Broken;
-use crate::storage::{damaged_in_use, unavailable};
+use crate::restore::REPLACED;
+use crate::storage::{beside, damaged_in_use, unavailable};
 use crate::texts::{Catalog, Language, Value};
 
 /// Says things in the log.
@@ -109,6 +110,8 @@ impl Voice {
 /// What is said of something that stays closed in a storage that is open.
 pub(super) fn of_closed(closed: &StoreFailure, storage: &Path) -> Fault {
     match closed {
+        // No restore was cut, or it would not be open.
+        StoreFailure::Damaged(path) if path.as_str() == REPLACED => beside(path),
         StoreFailure::Damaged(path) => damaged_in_use(path),
         StoreFailure::Refused(path) => unavailable("access", Path::new(path.as_str())),
         StoreFailure::Unavailable | StoreFailure::TooLarge => unavailable("access", storage),

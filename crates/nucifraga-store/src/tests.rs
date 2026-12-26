@@ -23,6 +23,7 @@ mod passing;
 mod paths;
 mod restore;
 mod restore_cuts;
+mod restore_marks;
 mod restore_model;
 #[cfg(unix)]
 mod restore_strange;

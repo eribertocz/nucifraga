@@ -10,9 +10,10 @@ use crate::change::is_ours;
 use crate::cipher::InstallationKey;
 use crate::complete::{self, Complete, Way};
 use crate::copy::Copy;
+use crate::cut::{Cut, Unclear, cut};
 use crate::deletion::remove_unfinished;
 use crate::files::{Files, STORAGE, found};
-use crate::half_done::{self, Ended, Unended, discard_unfinished, has_complete, is_kept};
+use crate::half_done::{self, Ended, Unended, discard_unfinished, keeps};
 use crate::kept_room::kept_room;
 use crate::layout::{
     COMPLETE, COPYING, FORMAT, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESTORING,
@@ -79,27 +80,20 @@ fn put_in_place(
     let checked = verify::check(&source)?;
     let damaged = checked.damaged();
     opens(&source, order.key, &damaged)?;
-    if is_apart {
-        admits_apart(&files)?;
-    }
-    begin::make(&files).map_err(at(STORAGE))?;
-    let _locks = locks(&files)?;
-    if is_apart {
-        admits_apart(&files)?;
-    }
+    let (_locks, cut) = lock_and_look(&files, is_apart)?;
     let hash = Hash::of_bytes(&checked.bytes[0]);
     let is_this_one = |complete: &Complete| complete.backup.as_ref() == Some(&hash);
     // Apart, whatever ended is all that there is.
     let is_own = |complete: &Complete| is_apart || is_this_one(complete);
-    let ended = match end(&files, is_own, earlier)? {
+    let ended = match end(&files, cut, is_own, earlier)? {
         Some(ended) if is_this_one(&ended.complete) => ended,
         Some(_) if is_apart => return Err(RestoreFailure::NotEmpty.into()),
         _ => {
             let way = way(&files, &order.place)?;
             remove_unfinished(&files)?;
             clear(&files, earlier)?;
-            bring(&files, &source, &checked, way)?;
-            half_done::carry_on(&files)?
+            let cut = bring(&files, &source, &checked, way)?;
+            half_done::carry_on(&files, cut)?
         }
     };
     Ok(Restored {
@@ -123,7 +117,7 @@ fn put_back(
 ) -> Result<Undone, Stopped> {
     let _locks = locks_of_storage(files)?;
     let is_undo = |complete: &Complete| complete.way == Way::Undo;
-    let ended = end(files, is_undo, earlier)?;
+    let ended = end(files, cut(files)?, is_undo, earlier)?;
     if let Some(ended) = ended.filter(|ended| is_undo(&ended.complete)) {
         // The one that was cut was this one.
         return Ok(Undone {
@@ -133,7 +127,7 @@ fn put_back(
             left: ended.left.into_iter().collect(),
         });
     }
-    if !is_kept(files)? {
+    if !keeps(files)? {
         return Err(nothing_kept(files));
     }
     let replaced = files.elsewhere(files.at(REPLACED), FORMAT);
@@ -146,7 +140,8 @@ fn put_back(
         entries: entries.into_iter().map(|entry| entry.written).collect(),
     };
     complete.put(files, REPLACED)?;
-    let ended = half_done::carry_on(files)?;
+    let folder = REPLACED;
+    let ended = half_done::carry_on(files, Cut { folder, complete })?;
     Ok(Undone {
         closed,
         is_resumed: earlier.is_resumed,
@@ -156,8 +151,8 @@ fn put_back(
 
 fn accept(files: &Files, earlier: &mut Earlier) -> Result<Accepted, Stopped> {
     let _locks = locks_of_storage(files)?;
-    end(files, |_| false, earlier)?;
-    if !is_kept(files)? {
+    end(files, cut(files)?, |_| false, earlier)?;
+    if !keeps(files)? {
         return Err(nothing_kept(files));
     }
     let replaced = half_done::discard_replaced(files)?;
@@ -168,16 +163,19 @@ fn accept(files: &Files, earlier: &mut Earlier) -> Result<Accepted, Stopped> {
     })
 }
 
-/// Ends a restore that was cut, if there is one, and notes that it did. `is_own` says whether it is the one that was asked for: of
+/// Ends the restore that was cut, if there is one, and notes that it did. `is_own` says whether it is the one that was asked for: of
 /// any other one, once all of it is in its place, what is told is that the one that was asked for did not begin.
 fn end(
     files: &Files,
+    cut: Option<Cut>,
     is_own: impl Fn(&Complete) -> bool,
     earlier: &mut Earlier,
 ) -> Result<Option<Ended>, Stopped> {
-    match half_done::end(files) {
-        Ok(None) => Ok(None),
-        Ok(Some(ended)) => {
+    let Some(cut) = cut else {
+        return Ok(None);
+    };
+    match half_done::end(files, cut) {
+        Ok(ended) => {
             earlier.is_resumed = Resumed::Restore;
             earlier.left.clone_from(&ended.left);
             Ok(Some(ended))
@@ -216,6 +214,24 @@ fn files(storage: PathBuf, outside: Outside) -> Files {
     }
 }
 
+/// Takes the locks of where a backup is restored, and gives the restore that was cut there.
+fn lock_and_look(files: &Files, is_apart: bool) -> Result<([Lock; 2], Option<Cut>), Stopped> {
+    let look = || {
+        if is_apart {
+            cut_apart(files)
+        } else {
+            Ok(cut(files)?)
+        }
+    };
+    // Before the locks, whose files are not made where there is something else. What is damaged is told once nobody moves it.
+    if is_apart && let Err(it @ Stopped::Told(RestoreFailure::NotEmpty)) = look() {
+        return Err(it);
+    }
+    begin::make(files).map_err(at(STORAGE))?;
+    let locks = locks(files)?;
+    Ok((locks, look()?))
+}
+
 /// Nobody else uses the storage nor copies it.
 fn locks(files: &Files) -> Result<[Lock; 2], Unlocked> {
     Ok([Lock::take(files, LOCK)?, Lock::take(files, COPYING)?])
@@ -231,21 +247,23 @@ fn locks_of_storage(files: &Files) -> Result<[Lock; 2], Stopped> {
     Ok(locks(files)?)
 }
 
-/// Whether a directory has nothing, or only a restore of this kind that was cut (STO-4.11). It may be there or not.
-fn admits_apart(files: &Files) -> Result<(), Stopped> {
+/// The restore of this kind that was cut in a directory, which otherwise has nothing (STO-4.11). It may be there or not.
+fn cut_apart(files: &Files) -> Result<Option<Cut>, Stopped> {
     let files = files.elsewhere(files.storage.clone(), STORAGE);
     let Some(names) = found(files.disk.names(&files.storage)).map_err(at(STORAGE))? else {
-        return Ok(());
+        return Ok(None);
     };
-    let path = inside(RESTORING, COMPLETE);
-    let admits = if has_complete(&files, RESTORING)? {
-        let complete = complete::read(&files).map_err(at(&path))?;
-        complete.is_some_and(|complete| complete.way == Way::Apart)
-    } else {
-        let known = [LOCK, COPYING, RESTORING, OF_THE_SYSTEM];
-        names.iter().all(|name| known.iter().any(|one| name == one))
+    let known = [LOCK, COPYING, RESTORING, OF_THE_SYSTEM];
+    let cut = match cut(&files) {
+        // Nobody can say that it is of this kind.
+        Err(Unclear::Mark(_)) => return Err(RestoreFailure::NotEmpty.into()),
+        cut => cut?,
     };
-    admits.then_some(()).ok_or(RestoreFailure::NotEmpty.into())
+    let admits = match &cut {
+        Some(cut) => cut.folder == RESTORING && cut.complete.way == Way::Apart,
+        None => names.iter().all(|name| known.iter().any(|one| name == one)),
+    };
+    admits.then_some(cut).ok_or(RestoreFailure::NotEmpty.into())
 }
 
 /// Which restore it is, once none is half done.
@@ -257,7 +275,7 @@ fn way(files: &Files, place: &Place) -> Result<Way, Stopped> {
             let way = is_empty.then_some(Way::Apart);
             way.ok_or(RestoreFailure::NotEmpty.into())
         }
-        Place::Storage { kept, .. } => match (is_kept(files)?, kept) {
+        Place::Storage { kept, .. } => match (keeps(files)?, kept) {
             (false, _) => Ok(Way::First),
             (true, Kept::Stays) => Ok(Way::Again),
             (true, Kept::Prevents) => Err(RestoreFailure::RestoredBefore.into()),
@@ -267,7 +285,7 @@ fn way(files: &Files, place: &Place) -> Result<Way, Stopped> {
 
 /// Copies a backup beside what there is, and says that it is complete. After a failure nothing of it is left, if the disk
 /// lets it be deleted.
-fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<(), Stopped> {
+fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<Cut, Stopped> {
     let made = files.disk.make_folder(&files.at(RESTORING));
     made.map_err(at(RESTORING))?;
     let brought = copy(files, source, checked).and_then(|()| {
@@ -282,7 +300,9 @@ fn bring(files: &Files, source: &Files, checked: &Checked, way: Way) -> Result<(
             backup: Some(Hash::of_bytes(&checked.bytes[0])),
             entries,
         };
-        complete.put(files, RESTORING)
+        complete.put(files, RESTORING)?;
+        let folder = RESTORING;
+        Ok(Cut { folder, complete })
     });
     brought.inspect_err(|_| abandon(files))
 }

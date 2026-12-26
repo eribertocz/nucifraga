@@ -2,12 +2,13 @@
 //! on (STO-4.10, STO-4.11). `models/restore_cut.py` cuts them after each one.
 
 use std::ffi::OsStr;
-use std::io::{self, ErrorKind};
+use std::io;
 
 use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::OpenFailure;
-use crate::complete::{Complete, Entry, Way, entries, read};
+use crate::complete::{Complete, Entry, Way, entries};
+use crate::cut::{Cut, Unclear, has};
 use crate::deletion::remove_whole;
 use crate::disk::Thing;
 use crate::files::{Files, STORAGE, found};
@@ -32,50 +33,16 @@ pub(crate) fn is_kept(files: &Files) -> Result<bool, Refused> {
     Ok(!entries.is_empty())
 }
 
-/// Whether a restore was cut once all that comes in was there.
+/// Whether what there was before is kept, once no restore is half done: then the storage is good, whatever is in that place.
 ///
 /// # Errors
 ///
-/// The disk refuses to say it, and names the folder; or something else is in the place of `restoring`, or in that of `replaced` with a restore that
-/// was cut.
-pub(crate) fn is_cut(files: &Files) -> Result<bool, OpenFailure> {
-    let is_in = |folder: &str| {
-        has_complete(files, folder).map_err(|refused| match refused.damage() {
-            Some(damage) => damage.into(),
-            None => OpenFailure::restoring(folder),
-        })
-    };
-    let is_coming = is_in(RESTORING)?;
-    match is_in(REPLACED) {
-        // Without a restore that was cut nothing goes through it, and the storage is good (STO-4.13).
-        Err(OpenFailure::Damaged(_)) if !is_coming => Ok(false),
-        is_undoing => Ok(is_undoing? || is_coming),
-    }
-}
-
-pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
-    match found(files.disk.look(&files.at(path))) {
-        // What leads to it is no folder.
-        Err(failure) if failure.kind() == ErrorKind::NotADirectory => Ok(false),
-        looked => Ok(looked?.is_some()),
-    }
-}
-
-/// Whether `complete` is in one of the two folders.
-///
-/// # Errors
-///
-/// The disk refuses to say it, or there is something else in the place of the folder, which is not opened. The only copy of a
-/// part of what there was may be behind it, so nothing may be moved nor deleted as if no restore had been cut.
-pub(crate) fn has_complete(files: &Files, folder: &str) -> Result<bool, Refused> {
-    match found(files.disk.look(&files.at(folder))).map_err(at(folder))? {
-        Some(Thing::Folder) => {
-            let path = inside(folder, COMPLETE);
-            has(files, &path).map_err(at(&path))
-        }
-        Some(_) => Err(at(folder)(ErrorKind::NotADirectory.into())),
-        None => Ok(false),
-    }
+/// The disk refuses to say it, or what is there is no folder.
+pub(crate) fn keeps(files: &Files) -> Result<bool, Stopped> {
+    is_kept(files).map_err(|refused| match refused.damage() {
+        Some(StoreFailure::Damaged(path)) => OpenFailure::Beside(path).into(),
+        _ => refused.into(),
+    })
 }
 
 /// A restore that ended.
@@ -107,6 +74,17 @@ impl From<Refused> for Unended {
     }
 }
 
+impl From<Unclear> for Unended {
+    fn from(unclear: Unclear) -> Self {
+        match unclear {
+            Unclear::Unseen(_, refused) => Self::Unbegun(refused),
+            // It had begun before this one found it.
+            Unclear::Unread(refused) => Self::Cut(refused),
+            Unclear::Mark(damage) | Unclear::Damaged(damage) => Self::Damaged(damage),
+        }
+    }
+}
+
 impl From<Unended> for OpenFailure {
     fn from(unended: Unended) -> Self {
         match unended {
@@ -118,18 +96,13 @@ impl From<Unended> for OpenFailure {
     }
 }
 
-/// Ends a restore that was cut, if there is one, and says which one it was. Whoever calls has both locks.
+/// Ends a restore that was found cut, and says what is left of it. Whoever calls has both locks.
 ///
 /// # Errors
 ///
 /// Those of `Unended`.
-pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
-    // Both are always looked at: one may be damaged although `complete` is in the other one.
-    let is_coming = has_complete(files, RESTORING)?;
-    if !has_complete(files, REPLACED)? && !is_coming {
-        return Ok(None);
-    }
-    carry_on(files).map(Some).map_err(|unended| match unended {
+pub(crate) fn end(files: &Files, cut: Cut) -> Result<Ended, Unended> {
+    carry_on(files, cut).map_err(|unended| match unended {
         // It had begun before this one found it.
         Unended::Unbegun(refused) => Unended::Cut(refused),
         unended => unended,
@@ -141,14 +114,14 @@ pub(crate) fn end(files: &Files) -> Result<Option<Ended>, Unended> {
 /// # Errors
 ///
 /// Somebody copies the storage, or those of `end`.
-pub(crate) fn end_at_the_start(files: &Files) -> Result<(), OpenFailure> {
+pub(crate) fn end_at_the_start(files: &Files, cut: Cut) -> Result<(), OpenFailure> {
     let _alone = Lock::take(files, COPYING).map_err(|unlocked| match unlocked {
         Unlocked::Refused(refused) if refused.damage().is_none() => {
             OpenFailure::RestoreCut(refused.path())
         }
         unlocked => unlocked.into(),
     })?;
-    end(files)?;
+    end(files, cut)?;
     Ok(())
 }
 
@@ -157,8 +130,9 @@ pub(crate) fn end_at_the_start(files: &Files) -> Result<(), OpenFailure> {
 /// # Errors
 ///
 /// Those of `Unended`.
-pub(crate) fn carry_on(files: &Files) -> Result<Ended, Unended> {
-    if has_complete(files, REPLACED)? {
+pub(crate) fn carry_on(files: &Files, cut: Cut) -> Result<Ended, Unended> {
+    let Cut { folder, complete } = cut;
+    if folder == REPLACED {
         settle(files)?;
         // One that was never complete.
         discard_unfinished(files)?;
@@ -170,8 +144,6 @@ pub(crate) fn carry_on(files: &Files) -> Result<Ended, Unended> {
     }
     settle(files)?;
     let path = inside(RESTORING, COMPLETE);
-    let read = read(files).map_err(at(&path))?;
-    let complete = read.ok_or_else(|| Unended::Damaged(damaged(&path)))?;
     let waiting = entries(files, RESTORING).map_err(at(RESTORING))?;
     let present = entries(files, STORAGE).map_err(at(STORAGE))?;
     // One that is missing has already come in, and then nothing of before is left.
