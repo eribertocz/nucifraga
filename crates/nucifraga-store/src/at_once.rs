@@ -4,6 +4,9 @@ use std::io;
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, Builder};
 
+use crate::files::STORAGE;
+use crate::refusal::{Refused, at};
+
 /// How many are asked for at the same time (STO-4.1), as the trial of #69 measured. On macOS 8 made a copy faster, almost
 /// twice on Intel, and more than 8 gained little. On Windows any number made it slower than one by one, on a fast disk and
 /// on a slow one.
@@ -20,8 +23,8 @@ pub(crate) const fn flushes_at_once() -> usize {
 pub(crate) fn at_once<T: Send>(
     count: usize,
     things: Vec<T>,
-    act: impl Fn(T) -> io::Result<()> + Sync,
-) -> io::Result<()> {
+    act: impl Fn(T) -> Result<(), Refused> + Sync,
+) -> Result<(), Refused> {
     let others = count.min(things.len()).saturating_sub(1);
     let things = Mutex::new(things.into_iter());
     let left = || things.lock().unwrap_or_else(PoisonError::into_inner);
@@ -41,7 +44,8 @@ pub(crate) fn at_once<T: Send>(
         let mine = work();
         others.into_iter().fold(mine, |all, other| {
             let ended = other.join();
-            all.and(ended.unwrap_or_else(|_| Err(io::Error::other("one did not end"))))
+            let not_ended = |_| Err(at(STORAGE)(io::Error::other("one did not end")));
+            all.and(ended.unwrap_or_else(not_ended))
         })
     })
 }

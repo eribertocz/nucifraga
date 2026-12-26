@@ -325,7 +325,7 @@ fn sto_4_12_a_backup_whose_essential_keys_were_damaged_does_not_serve() {
             };
             let refused = RestoreFailure::Backup(VerifyFailure::Damaged(vec![path(name)]));
             let restored = restore(&order, outside(place.disk.clone()));
-            assert_eq!(restored, Err(refused), "{name}");
+            assert_eq!(restored.map_err(|it| it.reason), Err(refused), "{name}");
         }
     }
 }

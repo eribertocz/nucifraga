@@ -53,9 +53,11 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
             Fault::new(Code::StoLocked, "restore", STORAGE_PATH, Vec::new())
         }
         OpenFailure::KeyHalfChanged => of_key("half-changed"),
-        OpenFailure::Restoring => unavailable("access", Path::new("restoring")),
+        OpenFailure::RestoreCut(inside) => refused_inside("restore-cut", storage, inside),
+        OpenFailure::RestoreNotCertain(inside) => refused_inside("not-certain", storage, inside),
+        OpenFailure::Restoring(folder) => unavailable("access", Path::new(folder.as_str())),
         OpenFailure::KindOfDisk => unavailable("kind-of-disk", storage),
-        OpenFailure::Unavailable => unavailable("access", storage),
+        OpenFailure::Refused(_) | OpenFailure::Unavailable => unavailable("access", storage),
     }
 }
 
@@ -72,6 +74,22 @@ pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
 pub(crate) fn unavailable(case: &str, storage: &Path) -> Fault {
     let path = vec![("path", written(storage))];
     Fault::new(Code::StoUnavailable, case, STORAGE_PATH, path)
+}
+
+/// The same, with what it refused in it.
+pub(crate) fn refused_inside(case: &str, storage: &Path, inside: Option<StoredPath>) -> Fault {
+    let values = values_inside(storage, inside);
+    Fault::new(Code::StoUnavailable, case, STORAGE_PATH, values)
+}
+
+/// A folder and what its disk refused in it. Without a path inside, it is the folder itself (TXT-1.2).
+pub(crate) fn values_inside(
+    folder: &Path,
+    inside: Option<StoredPath>,
+) -> Vec<(&'static str, Value)> {
+    let inside = inside.map(|inside| Value::Written(inside.as_str().to_owned()));
+    let inside = inside.unwrap_or_else(|| written(folder));
+    vec![("path", written(folder)), ("inside", inside)]
 }
 
 /// That of a folder that somebody gives refuses something, or this code speaks of that folder.

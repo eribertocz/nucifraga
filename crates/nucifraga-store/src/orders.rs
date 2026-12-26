@@ -8,7 +8,7 @@ use nucifraga_contracts::UtcInstant;
 use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::cipher::InstallationKey;
-use crate::refusal::{Refused, is_full, unavailable};
+use crate::refusal::{Refused, is_full};
 use crate::{Damage, OpenFailure};
 
 /// What is copied, and where.
@@ -96,6 +96,12 @@ impl From<io::Error> for BackupFailure {
     }
 }
 
+impl From<Refused> for BackupFailure {
+    fn from(refused: Refused) -> Self {
+        io::Error::from(refused).into()
+    }
+}
+
 /// A backup that serves.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Verified {
@@ -172,6 +178,8 @@ pub struct Restored {
     pub is_resumed: Resumed,
     /// What is kept of the state of before.
     pub before: Before,
+    /// What is no longer needed and the disk does not let go. The next start deletes it.
+    pub left: Vec<StoredPath>,
 }
 
 /// What is kept of what there was before a restore. It never decides how one ended: that is known when this is looked at.
@@ -192,6 +200,17 @@ pub struct Undone {
     pub closed: Vec<StoredPath>,
     /// Whether one that had been cut was ended first.
     pub is_resumed: Resumed,
+    /// What is no longer needed and the disk does not let go. The next start deletes it.
+    pub left: Vec<StoredPath>,
+}
+
+/// What there was before a restore is no longer kept.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Accepted {
+    /// Whether one that had been cut was ended first.
+    pub is_resumed: Resumed,
+    /// What is no longer needed and the disk does not let go. The next start deletes it.
+    pub left: Vec<StoredPath>,
 }
 
 /// Whether an order ended first a restore that had been cut.
@@ -201,6 +220,30 @@ pub enum Resumed {
     Nothing,
     /// It did.
     Restore,
+}
+
+/// An order of `restore` that was not done.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Unrestored {
+    /// Why.
+    pub reason: RestoreFailure,
+    /// Whether one that had been cut was ended first.
+    pub is_resumed: Resumed,
+}
+
+/// The moment that an order of `restore` had reached when the disk refused something (STO-4.11).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Moment {
+    /// What was asked had changed nothing: what there was is in its place.
+    NotRestored,
+    /// The same, but an earlier restore had been cut, and it was finished.
+    NotBegun,
+    /// Something was moved or deleted. The same order or the next start ends it.
+    Cut,
+    /// All is in its place, and only that is not certain on the disk.
+    NotCertain,
+    /// It is not certain that what there was before is no longer kept.
+    NotAccepted,
 }
 
 /// Why an order of `restore` did not do it.
@@ -218,41 +261,7 @@ pub enum RestoreFailure {
     NotEmpty,
     /// There is no room.
     Full,
-    /// The disk refused this, inside the storage, and it was left half done: the same order or the next start ends it. Without
-    /// a path, it is the folder of the storage itself.
-    Cut(Option<StoredPath>),
-}
-
-impl From<VerifyFailure> for RestoreFailure {
-    fn from(failure: VerifyFailure) -> Self {
-        Self::Backup(failure)
-    }
-}
-
-impl From<OpenFailure> for RestoreFailure {
-    fn from(failure: OpenFailure) -> Self {
-        Self::Storage(failure)
-    }
-}
-
-impl From<StoreFailure> for RestoreFailure {
-    fn from(failure: StoreFailure) -> Self {
-        Self::Storage(failure.into())
-    }
-}
-
-impl From<Refused> for RestoreFailure {
-    fn from(refused: Refused) -> Self {
-        io::Error::from(refused).into()
-    }
-}
-
-impl From<io::Error> for RestoreFailure {
-    fn from(failure: io::Error) -> Self {
-        if is_full(&failure) {
-            Self::Full
-        } else {
-            unavailable(failure).into()
-        }
-    }
+    /// The disk refused this, inside the folder where it was restored, and at which moment. Without a path, it is that folder
+    /// itself.
+    Refused(Moment, Option<StoredPath>),
 }

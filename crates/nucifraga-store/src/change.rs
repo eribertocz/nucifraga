@@ -99,8 +99,8 @@ pub fn change_key(
         .map_err(OpenFailure::from)?;
     // Also before the lock, whose file is not made where there is no storage.
     admits_a_change(&files)?;
-    let _lock = Lock::take(&files, LOCK)?;
-    let _alone = Lock::take(&files, COPYING)?;
+    let _lock = Lock::take(&files, LOCK).map_err(OpenFailure::from)?;
+    let _alone = Lock::take(&files, COPYING).map_err(OpenFailure::from)?;
     admits_a_change(&files)?;
     let survey = Survey::of(&files, change)?;
     let mark = mark(change);

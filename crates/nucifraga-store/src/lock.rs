@@ -7,7 +7,26 @@ use std::io::ErrorKind;
 use crate::OpenFailure;
 use crate::disk::{Thing, only_ours};
 use crate::files::{Files, found};
-use crate::layout::{LOCK, damaged};
+use crate::layout::LOCK;
+use crate::refusal::{Refused, at};
+
+/// Why there is no lock.
+#[derive(Debug)]
+pub(crate) enum Unlocked {
+    /// Another one has it.
+    Held,
+    /// The disk refuses its file, or something else is in its place.
+    Refused(Refused),
+}
+
+impl From<Unlocked> for OpenFailure {
+    fn from(unlocked: Unlocked) -> Self {
+        match unlocked {
+            Unlocked::Held => Self::Locked,
+            Unlocked::Refused(refused) => refused.told().into(),
+        }
+    }
+}
 
 /// It ends when it is dropped, and with the process. The file stays.
 pub(crate) struct Lock {
@@ -40,7 +59,7 @@ impl Lock {
     /// # Errors
     ///
     /// Another one has it, or the disk refuses the file.
-    pub(crate) fn take(files: &Files, name: &str) -> Result<Self, OpenFailure> {
+    pub(crate) fn take(files: &Files, name: &str) -> Result<Self, Unlocked> {
         Self::of(files, name, File::try_lock)
     }
 
@@ -49,7 +68,7 @@ impl Lock {
     /// # Errors
     ///
     /// Somebody has it alone, or the disk refuses the file.
-    pub(crate) fn share(files: &Files, name: &str) -> Result<Self, OpenFailure> {
+    pub(crate) fn share(files: &Files, name: &str) -> Result<Self, Unlocked> {
         Self::of(files, name, File::try_lock_shared)
     }
 
@@ -57,14 +76,15 @@ impl Lock {
         files: &Files,
         name: &str,
         lock: fn(&File) -> Result<(), TryLockError>,
-    ) -> Result<Self, OpenFailure> {
+    ) -> Result<Self, Unlocked> {
         let path = files.at(name);
+        let refused = |failure| Unlocked::Refused(at(name)(failure));
         // A pipe would be waited for.
         if !matches!(
-            found(files.disk.look(&path))?,
+            found(files.disk.look(&path)).map_err(refused)?,
             None | Some(Thing::File { .. })
         ) {
-            return Err(damaged(name).into());
+            return Err(refused(ErrorKind::IsADirectory.into()));
         }
         let mut options = OpenOptions::new();
         let opened = only_ours(options.write(true).create(true).truncate(false));
@@ -72,8 +92,8 @@ impl Lock {
         let locked = opened.and_then(|file| Ok(lock(&file).map(|()| file)?));
         match locked {
             Ok(file) => Ok(Self { file }),
-            Err(held) if held.kind() == ErrorKind::WouldBlock => Err(OpenFailure::Locked),
-            Err(refused) => Err(refused.into()),
+            Err(held) if held.kind() == ErrorKind::WouldBlock => Err(Unlocked::Held),
+            Err(failure) => Err(refused(failure)),
         }
     }
 }

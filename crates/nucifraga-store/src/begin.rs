@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use nucifraga_contracts::{Text, UtcInstant, form};
-use nucifraga_ports::{StoreFailure, StoredPath};
+use nucifraga_ports::StoredPath;
 use uuid::Builder;
 
 use crate::OpenFailure;
@@ -14,9 +14,9 @@ use crate::files::{Files, STORAGE, UNFINISHED, found};
 use crate::keys::{self, DataKey, StoredKey, Wrapped, Wrapper, second_of};
 use crate::layout::{
     self, CHANGING, COPYING, FORMAT, INSTALLATION, KEYS, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES,
-    OF_THE_SYSTEM, RESERVE, Series, damaged,
+    OF_THE_SYSTEM, RESERVE, RESTORING, Series, damaged,
 };
-use crate::refusal::{is_strange, refused};
+use crate::refusal::refused;
 use crate::summed::{content, summed};
 
 /// The version of the layout that this program writes and reads.
@@ -73,17 +73,6 @@ pub(crate) fn make(files: &Files) -> io::Result<()> {
     files.disk.flush_folder(above)
 }
 
-/// Without one of the first files nothing is of use, so a disk that does not give it is not damage of the file.
-fn first_level(path: &str) -> impl Fn(io::Error) -> StoreFailure {
-    move |failure| {
-        if is_strange(&failure) {
-            damaged(path)
-        } else {
-            StoreFailure::Unavailable
-        }
-    }
-}
-
 /// Reads the version of the layout.
 ///
 /// # Errors
@@ -91,7 +80,7 @@ fn first_level(path: &str) -> impl Fn(io::Error) -> StoreFailure {
 /// It is not one that this program reads.
 pub(crate) fn format(files: &Files) -> Result<Format, OpenFailure> {
     let read = files.read(STORAGE, FORMAT, BYTES_OF_A_FIRST_FILE);
-    let Some(content) = read.map_err(first_level(FORMAT))? else {
+    let Some(content) = read.map_err(refused(FORMAT))? else {
         return Ok(Format::Missing);
     };
     match version(&content) {
@@ -132,7 +121,7 @@ pub(crate) fn identifier(object: &[u8]) -> Option<InstallationId> {
 /// It is not there, or its line does not match.
 pub(crate) fn check_installation(files: &Files) -> Result<(), OpenFailure> {
     let read = files.read(STORAGE, INSTALLATION, BYTES_OF_A_FIRST_FILE);
-    let read = read.map_err(first_level(INSTALLATION))?;
+    let read = read.map_err(refused(INSTALLATION))?;
     if read.is_some_and(|object| identifier(&object).is_some()) {
         Ok(())
     } else {
@@ -147,7 +136,7 @@ pub(crate) fn check_installation(files: &Files) -> Result<(), OpenFailure> {
 /// It does not, one is damaged, or a change of key was left half done.
 pub(crate) fn check_keys(files: &Files, key: &InstallationKey) -> Result<(), OpenFailure> {
     let changing = files.read(STORAGE, CHANGING, BYTES_OF_A_FIRST_FILE);
-    if changing.map_err(first_level(CHANGING))?.is_some() {
+    if changing.map_err(refused(CHANGING))?.is_some() {
         return Err(OpenFailure::KeyHalfChanged);
     }
     check_essential_keys(files, key)?;
@@ -221,12 +210,18 @@ pub(crate) fn begin(
 ) -> Result<(), OpenFailure> {
     let names = files.names(STORAGE)?;
     let is_known = |name: &String| {
-        name.starts_with(UNFINISHED) || BEFORE_THE_BEGINNING.contains(&name.as_str())
+        name.starts_with(UNFINISHED)
+            || name == RESTORING
+            || BEFORE_THE_BEGINNING.contains(&name.as_str())
     };
     let owners = files.names(KEYS)?;
     let has_owners = owners.iter().any(|owner| owner != "_");
     if has_owners || !names.iter().all(is_known) {
         return Err(damaged(FORMAT).into());
+    }
+    if names.iter().any(|name| name == RESTORING) {
+        // It would have another name by now if the disk had let it.
+        return Err(OpenFailure::restoring(RESTORING));
     }
     found(files.disk.remove(&files.at(INSTALLATION)))?;
     let mut random = [0; 16];

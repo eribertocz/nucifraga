@@ -6,6 +6,7 @@ use nucifraga_contracts::Code;
 use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::refusal::unavailable;
+use crate::shown_path::shown_path;
 
 /// Why the storage does not open.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -24,15 +25,27 @@ pub enum OpenFailure {
     KeyHalfChanged,
     /// A restore was left half done, and the next start or the same order ends it (STO-4.11).
     RestoreHalfDone,
-    /// The disk does not leave for certain that what a restore was bringing is no longer whole (STO-4.11).
-    Restoring,
+    /// The disk refused this, inside the storage, while a restore that was cut was being ended: the next start goes on. Without a
+    /// path, it is the folder of the storage itself (STO-4.11).
+    RestoreCut(Option<StoredPath>),
+    /// The same, once all was in its place: only that is not certain on the disk.
+    RestoreNotCertain(Option<StoredPath>),
+    /// The disk refuses this folder, and so it is not certain that no restore was left half done there (STO-4.11).
+    Restoring(StoredPath),
     /// The file system of the folder does not give two names to a file (STO-1.4).
     KindOfDisk,
+    /// The disk refuses this, without which nothing is of use.
+    Refused(StoredPath),
     /// The folder cannot be made, read or written.
     Unavailable,
 }
 
 impl OpenFailure {
+    /// That of a folder where a restore may have been left half done.
+    pub(crate) fn restoring(folder: &str) -> Self {
+        shown_path(folder).map_or(Self::Unavailable, Self::Restoring)
+    }
+
     /// The code with which it is told.
     pub fn code(&self) -> Code {
         match self {
@@ -40,7 +53,12 @@ impl OpenFailure {
             Self::Newer => Code::DelStateNewer,
             Self::Damaged(_) => Code::StoDamaged,
             Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
-            Self::Restoring | Self::KindOfDisk | Self::Unavailable => Code::StoUnavailable,
+            Self::RestoreCut(_)
+            | Self::RestoreNotCertain(_)
+            | Self::Restoring(_)
+            | Self::KindOfDisk
+            | Self::Refused(_)
+            | Self::Unavailable => Code::StoUnavailable,
         }
     }
 }
@@ -49,9 +67,8 @@ impl From<StoreFailure> for OpenFailure {
     fn from(failure: StoreFailure) -> Self {
         match failure {
             StoreFailure::Damaged(path) => Self::Damaged(path),
-            StoreFailure::Unavailable | StoreFailure::Refused(_) | StoreFailure::TooLarge => {
-                Self::Unavailable
-            }
+            StoreFailure::Refused(path) => Self::Refused(path),
+            StoreFailure::Unavailable | StoreFailure::TooLarge => Self::Unavailable,
         }
     }
 }

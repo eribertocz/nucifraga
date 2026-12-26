@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind};
 
 use nucifraga_ports::{StoreFailure, StoredPath};
 
-use crate::layout::{damaged, of_path};
+use crate::layout::{damaged, inside, of_path};
 use crate::shown_path::shown_path;
 
 /// What the disk refuses, with the path of what it refuses.
@@ -34,9 +34,29 @@ impl Refused {
         shown_path(&self.path).filter(|path| !path.as_str().is_empty())
     }
 
+    /// The same, of a path inside this folder.
+    pub(crate) fn inside(self, folder: &str) -> Self {
+        let path = if self.path.is_empty() {
+            folder.to_owned()
+        } else {
+            inside(folder, &self.path)
+        };
+        Self { path, ..self }
+    }
+
     /// Whether it is for lack of room, which the reserve can give.
     pub(crate) fn is_full(&self) -> bool {
         is_full(&self.failure)
+    }
+
+    /// The damage, if something else is in the place of a file or of a folder of the storage: it does not pass (STO-4.13).
+    pub(crate) fn damage(&self) -> Option<StoreFailure> {
+        let is_another_thing = matches!(
+            self.failure.kind(),
+            ErrorKind::NotADirectory | ErrorKind::IsADirectory
+        );
+        let path = self.path().filter(|_| is_another_thing);
+        path.map(StoreFailure::Damaged)
     }
 
     /// Whether the file system does not have what was asked of it.

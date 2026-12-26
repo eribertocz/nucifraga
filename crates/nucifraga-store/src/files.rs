@@ -179,6 +179,16 @@ impl Files {
     ///
     /// The disk refuses it. The new one was not confirmed, although it may be there.
     pub(crate) fn replace(&self, folder: &str, name: &str, content: &[u8]) -> io::Result<()> {
+        self.exchange(folder, name, content)?;
+        self.disk.flush_folder(&self.at(folder))
+    }
+
+    /// The same, but nobody has flushed yet the folder where it has its name.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses it.
+    pub(crate) fn exchange(&self, folder: &str, name: &str, content: &[u8]) -> io::Result<()> {
         if !self.has_folder(folder)? {
             return Err(ErrorKind::NotFound.into());
         }
@@ -195,8 +205,7 @@ impl Files {
             // The reason goes first: what is left is deleted at the next start.
             self.disk.remove(&unfinished).unwrap_or_default();
         }
-        replaced?;
-        self.disk.flush_folder(&folder)
+        replaced
     }
 
     /// Makes what is missing of a folder, and leaves on disk all its names and those that lead to it. A process that was

@@ -39,11 +39,12 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
     files.disk.names(&files.storage).map_err(unavailable)?;
     // Also before the lock, whose file is not made where there is no storage.
     admits_a_copy(&files)?;
-    let _shared = Lock::share(&files, COPYING)?;
+    let _shared = Lock::share(&files, COPYING).map_err(OpenFailure::from)?;
     admits_a_copy(&files)?;
     match begin::check_essential_keys(&files, order.key) {
         // It is told later, with the rest and by its path.
-        Ok(()) | Err(OpenFailure::Damaged(_) | OpenFailure::Unavailable) => {}
+        Ok(())
+        | Err(OpenFailure::Damaged(_) | OpenFailure::Refused(_) | OpenFailure::Unavailable) => {}
         closed => closed?,
     }
     let at = outside.clock.now();
@@ -76,15 +77,14 @@ pub fn back_up(order: &BackupOrder<'_>, outside: Outside) -> Result<Made, Backup
 
 /// Whether nothing was left half done in the storage (STO-4.11, FMT-5.4).
 fn admits_a_copy(files: &Files) -> Result<(), BackupFailure> {
-    if half_done::is_cut(files).map_err(unavailable)? {
+    if half_done::is_cut(files)? {
         return Err(OpenFailure::RestoreHalfDone.into());
     }
     is_ours(files).map_err(|failure| match failure {
         // It is there, and it is only this that the disk does not give.
-        OpenFailure::Unavailable if files.is_there().is_ok() => StoredPath::ours(FORMAT)
-            .map_or(OpenFailure::Unavailable.into(), |path| {
-                BackupFailure::Unfit(vec![Unfit::RefusedEssential(path)])
-            }),
+        OpenFailure::Refused(path) if files.is_there().is_ok() => {
+            BackupFailure::Unfit(vec![Unfit::RefusedEssential(path)])
+        }
         failure => failure.into(),
     })?;
     match found(files.disk.look(&files.at(CHANGING))).map_err(unavailable)? {

@@ -374,6 +374,58 @@ fn sto_4_13_a_beginning_that_fails_once_is_never_taken_for_damage() {
     assert!(started_again > 10, "{started_again}");
 }
 
+/// What the disk refuses there is not of somebody else, and it is said which one it is.
+#[test]
+fn sto_4_13_a_new_storage_that_cannot_take_away_an_unfinished_restore_says_so() {
+    let mut refused = 0;
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        fs::create_dir_all(scratch.path().join("restoring/streams")).unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
+        let opened = started(scratch.path(), disk.clone(), Chance, clock()).map(drop);
+        let has_failed = disk.failed();
+        disk.put(Fault::None);
+        match opened {
+            Ok(()) => {}
+            Err(OpenFailure::Restoring(folder)) => {
+                assert_eq!(folder, path("restoring"));
+                refused += 1;
+            }
+            Err(failure) => assert_eq!(failure, OpenFailure::Unavailable, "{calls} calls"),
+        }
+        assert!(started(scratch.path(), disk, Chance, clock()).is_ok());
+        if !has_failed {
+            break;
+        }
+    }
+    // Its flush, and its other name.
+    assert_eq!(refused, 2);
+}
+
+/// What the disk refuses once while a storage begins is tried again, when what was unfinished has gone.
+#[test]
+fn sto_4_13_a_beginning_tries_again_what_was_refused_in_one_file() {
+    let name = "keys/_/names";
+    let mut tried_again = 0;
+    for calls in 0.. {
+        let scratch = Scratch::new();
+        for folder in [".tmp-00", "keys/_"] {
+            fs::create_dir_all(scratch.path().join(folder)).unwrap();
+        }
+        fs::write(scratch.path().join(name), "of a beginning that was cut").unwrap();
+        let disk = ForgetfulDisk::over(scratch.path(), Fault::Once(calls, ErrorKind::Other));
+        let opened = started(scratch.path(), disk.clone(), Chance, clock());
+        let Some(refused) = disk.refused() else {
+            break;
+        };
+        if refused == scratch.path().join(name) {
+            assert!(opened.is_ok(), "{calls} calls");
+            tried_again += 1;
+        }
+    }
+    assert!(tried_again > 0);
+}
+
 /// Some disks need room for a new name.
 #[test]
 fn sto_4_13_what_has_no_room_for_another_name_is_deleted_where_it_is() {

@@ -825,7 +825,9 @@ fn fmt_5_4_what_was_never_whole_and_is_not_taken_away_stops_the_change() {
         disk.write(&unfinished, disk.read(&whole).unwrap());
         let earlier = content_on(&disk, scratch.path());
         disk.put(Fault::Unreadable(".tmp-1"));
-        let refused = ChangeFailure::Storage(OpenFailure::Unavailable);
+        let folder = key.rsplit_once('/').unwrap().0;
+        let refused = OpenFailure::Refused(crate::layout::path(&format!("{folder}/.tmp-1")));
+        let refused = ChangeFailure::Storage(refused);
         let answer = change(scratch.path(), disk.clone(), NEW);
         assert_eq!(answer, Err(refused), "{key}");
         disk.put(Fault::None);
