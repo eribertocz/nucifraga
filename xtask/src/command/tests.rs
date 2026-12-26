@@ -46,15 +46,6 @@ fn cin_1_1_a_part_runs_by_itself_and_its_answer_is_that_of_the_command() {
 }
 
 #[test]
-fn flu_1_5_the_command_that_publishes_asks_about_its_tag() {
-    let here = context(this_repository(), Place::Here);
-    assert_eq!(call(&["tag", "v0.1.0"], &here).0.unwrap(), Ended::Well);
-    let (ended, told) = call(&["tag", "0.1"], &here);
-    assert_eq!(ended.unwrap(), Ended::Badly);
-    assert!(told.contains("FLU-1.5"));
-}
-
-#[test]
 fn flu_1_7_the_ci_asks_whether_there_is_something_to_build() {
     let invented = Invented::new(&[("README.md", "")]);
     invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);

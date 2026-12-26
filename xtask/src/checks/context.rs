@@ -94,7 +94,7 @@ impl Context {
     }
 
     /// The owner and the name of the repository in the host.
-    pub(super) fn slug(&self) -> Result<String, Problem> {
+    pub(crate) fn slug(&self) -> Result<String, Problem> {
         let manifest: toml::Table = self.repository.read_toml("Cargo.toml")?;
         let address = manifest
             .get("workspace")

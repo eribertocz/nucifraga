@@ -1,0 +1,148 @@
+use super::{check_conditions, notes, supported};
+use crate::checks::tests::context;
+use crate::checks::{Context, Place};
+use crate::problem::Problem;
+use crate::release::Release;
+use crate::repository::Repository;
+use crate::tests::invented::{Invented, assert_one, told};
+
+const MANIFEST: &str = "[workspace.package]\nversion = \"0.1.0\"\nrepository = \"https://github.com/invented/invented\"\n";
+const CHANGES: &str =
+    "# Changes\n\n## Unreleased\n\n## 0.1.0\n\nIt starts.\n\n## 0.0.9\n\nOther.\n";
+const SECURITY: &str = "# Security\n\n**Supported versions.** The last one, 0.1.\n";
+
+/// A repository ready to publish 0.1.0.
+fn ready() -> Invented {
+    let invented = Invented::new(&[
+        ("Cargo.toml", MANIFEST),
+        ("CHANGELOG.md", CHANGES),
+        ("SECURITY.md", SECURITY),
+    ]);
+    invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    invented
+}
+
+/// How the host is asked.
+type Ask = fn(&str) -> Result<String, Problem>;
+
+const PASSED: &str = r#"[{"conclusion": "success"}]"#;
+
+/// The answer of a host in which everything passed, except the part whose address has these words.
+fn answer(address: &str, fails: &str, instead: &str) -> Result<String, Problem> {
+    let runs = if !fails.is_empty() && address.contains(fails) {
+        instead
+    } else if address.contains("/releases") {
+        r#"[{"tag_name": "v0.0.9"}]"#
+    } else {
+        PASSED
+    };
+    Ok(match address {
+        _ if address.contains("/check-runs?") => format!("{{\"check_runs\": {runs}}}"),
+        _ if address.contains("/release.yml/runs?") => format!("{{\"workflow_runs\": {runs}}}"),
+        _ if address.starts_with("repos/invented/invented/releases") => runs.to_owned(),
+        _ => return Err(Problem::new(address, "nobody asks for it")),
+    })
+}
+
+/// What is missing to publish a tag.
+fn missing(
+    invented: &Invented,
+    tag: &str,
+    ask: Ask,
+) -> Result<Vec<crate::finding::Finding>, Problem> {
+    let context = Context {
+        ask,
+        ..context(Repository::new(invented.repository.root()), Place::Ci)
+    };
+    let release = Release::read(&context.repository)?;
+    check_conditions(&context, &release, tag)
+}
+
+fn all_passed(address: &str) -> Result<String, Problem> {
+    answer(address, "", "")
+}
+
+#[test]
+fn cin_2_1_a_version_that_is_ready_has_nothing_missing() {
+    let found = missing(&ready(), "v0.1.0", all_passed).unwrap();
+    assert_eq!(told(&found), [""; 0]);
+}
+
+#[test]
+fn cin_2_1_the_tag_is_the_version_of_the_program() {
+    let found = missing(&ready(), "v0.1.1", all_passed).unwrap();
+    assert_one(&found, &["v0.1.1", "`v0.1.0`", "CIN-2.1"]);
+}
+
+#[test]
+fn flu_1_5_the_command_that_publishes_asks_about_its_tag() {
+    let found = told(&missing(&ready(), "0.1", all_passed).unwrap());
+    assert!(found.iter().any(|one| one.contains("FLU-1.5")), "{found:?}");
+}
+
+#[test]
+fn cin_2_1_a_commit_that_is_not_of_the_main_branch_is_not_published() {
+    let invented = ready();
+    invented.commit("feat: another");
+    let found = missing(&invented, "v0.1.0", all_passed).unwrap();
+    assert_one(&found, &["not of the main branch"]);
+}
+
+#[test]
+fn cin_2_1_without_its_checks_or_its_rehearsal_it_is_not_published() {
+    let without_checks: [Ask; 3] = [
+        |address| answer(address, "/check-runs", "[]"),
+        |address| answer(address, "/check-runs", r#"[{"conclusion": "failure"}]"#),
+        |address| answer(address, "/check-runs", r#"[{"conclusion": null}]"#),
+    ];
+    for ask in without_checks {
+        assert_one(&missing(&ready(), "v0.1.0", ask).unwrap(), &["`ci`"]);
+    }
+    let without_rehearsal = |address: &str| answer(address, "/runs?", "[]");
+    let found = missing(&ready(), "v0.1.0", without_rehearsal).unwrap();
+    assert_one(&found, &["not rehearsed"]);
+}
+
+#[test]
+fn cin_2_1_a_host_that_does_not_answer_is_not_taken_as_good() {
+    let silent = |address: &str| Err(Problem::new(address, "no answer"));
+    assert!(missing(&ready(), "v0.1.0", silent).is_err());
+}
+
+#[test]
+fn cin_2_2_a_version_that_exists_is_refused() {
+    let published = |address: &str| answer(address, "/releases", r#"[{"tag_name": "v0.1.0"}]"#);
+    let found = missing(&ready(), "v0.1.0", published).unwrap();
+    assert_one(&found, &["v0.1.0", "published already", "CIN-2.2"]);
+}
+
+#[test]
+fn cin_2_1_a_version_without_its_notes_is_not_published() {
+    let invented = ready();
+    invented.write(&[("CHANGELOG.md", "# Changes\n\n## Unreleased\n\nIt starts.\n")]);
+    assert_one(
+        &missing(&invented, "v0.1.0", all_passed).unwrap(),
+        &["CHANGELOG.md", "## 0.1.0"],
+    );
+    assert_eq!(notes(CHANGES, "0.1.0"), Some("It starts."));
+    assert_eq!(notes(CHANGES, "0.0.9"), Some("Other."));
+    assert_eq!(notes(CHANGES, "0.1"), None);
+    assert_eq!(notes("\n## 0.1.0\n\n## 0.0.9\n\nOther.\n", "0.1.0"), None);
+}
+
+#[test]
+fn cin_2_4_the_page_of_security_names_the_version() {
+    assert!(supported(SECURITY, "0.1.7").is_none());
+    for page in [
+        "",
+        "0.1",
+        "**Supported versions.** None yet.",
+        "**Supported versions.** Only 0.10.",
+        "**Supported versions.** Only 0.2.\n\nOther: 0.1.",
+    ] {
+        assert_one(
+            &Vec::from_iter(supported(page, "0.1.0")),
+            &["CIN-2.4", "0.1"],
+        );
+    }
+}

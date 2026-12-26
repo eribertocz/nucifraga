@@ -1,3 +1,6 @@
+mod kept;
+mod release;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::yaml::{Node, read};

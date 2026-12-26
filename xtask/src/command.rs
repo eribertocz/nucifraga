@@ -7,14 +7,14 @@ use crate::checks::{self, Check, Context, LIST, WATCH};
 use crate::contracts::write_types;
 use crate::dependencies::write_notices;
 use crate::problem::Problem;
-use crate::version::check_tag;
+use crate::release;
 
 const HELP: &str = "\
 cargo xtask check [part]...  every check, or only these parts
 cargo xtask notices          writes NOTICES again
 cargo xtask types            writes the types of the contracts again
 cargo xtask builds           whether the change has something to build, for the CI
-cargo xtask tag <tag>        whether a tag may be published
+cargo xtask release ...      what is delivered with a version; alone, its commands
 cargo xtask watch            what is looked at each week in the libraries";
 
 /// How a command ended.
@@ -40,10 +40,18 @@ pub(crate) fn run(
             let builds = change.branch == Branch::Main || !only_text(&change.files);
             write(screen, &format!("builds={builds}")).map(|()| Ended::Well)
         }
-        ["tag", tag] => match check_tag(tag) {
-            Some(finding) => write(screen, &finding.to_string()).map(|()| Ended::Badly),
-            None => Ok(Ended::Well),
-        },
+        ["release"] => write(screen, release::HELP).map(|()| Ended::Well),
+        ["release", rest @ ..] => {
+            let findings = release::run(rest, context, screen)?;
+            for finding in &findings {
+                write(screen, &finding.to_string())?;
+            }
+            Ok(if findings.is_empty() {
+                Ended::Well
+            } else {
+                Ended::Badly
+            })
+        }
         ["watch"] => verdict(&WATCH.iter().collect::<Vec<_>>(), context, screen),
         [] => write(screen, HELP).map(|()| Ended::Well),
         _ => Err(Problem::new(

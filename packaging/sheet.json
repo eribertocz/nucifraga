@@ -1,0 +1,83 @@
+{
+  "delivery_contract": "1.1",
+  "module": "nucifraga",
+  "kind": "service",
+  "programs": [{ "name": "nucifraga", "role": "main" }],
+  "commands": {
+    "start": ["serve", "--config", "{configuration}"],
+    "check_configuration": ["check", "--config", "{configuration}"],
+    "version": ["version"],
+    "backup": ["backup", "{destination}", "--with-damage", "--config", "{configuration}"],
+    "restore": ["restore", "{source}", "--again", "--config", "{configuration}"],
+    "verify_backup": ["verify-backup", "{source}"],
+    "probe": ["probe", "--config", "{configuration}"]
+  },
+  "configuration": {
+    "format": "toml",
+    "schema": null,
+    "bindings": {
+      "listen_address": "server.listen_address",
+      "listen_port": "server.listen_port",
+      "tls_certificate": "server.tls_certificate",
+      "tls_key": "server.tls_key",
+      "tls_trust_bundle": "server.tls_trust_bundle",
+      "tls_reload": "signal",
+      "public_url": "server.address",
+      "issuers": "identity.issuers",
+      "issuer_keys": {
+        "client_id": "client_id",
+        "client_secret": "client_secret",
+        "groups_claim": "groups_claim",
+        "scope_ceiling": "scopes"
+      },
+      "role_mapping": {
+        "key": "identity.role_mapping",
+        "roles": [
+          "reader",
+          "author",
+          "administrator",
+          "auditor",
+          "reader-auditor",
+          "author-auditor",
+          "administrator-auditor"
+        ]
+      },
+      "generated_secrets": [
+        { "key": "storage.key", "bytes": 32 },
+        { "key": "audit.signing_key", "bytes": 32 }
+      ],
+      "peers": {},
+      "language": "language",
+      "secret_reference": "file_table",
+      "loopback_http": true
+    }
+  },
+  "stop_seconds": 30,
+  "exit_codes": [
+    { "code": 0, "meaning": "Done, or healthy" },
+    { "code": 1, "meaning": "It could not be done; the reason is on the screen" },
+    { "code": 2, "meaning": "The command was written wrongly" },
+    { "code": 3, "meaning": "The configuration or a secret is wrong" },
+    { "code": 4, "meaning": "Storage is not available, is locked or is of a newer version" },
+    { "code": 5, "meaning": "A verification found an alteration or a difference" }
+  ],
+  "state": [
+    { "name": "storage", "places": ["directory"], "role": "durable", "configuration_key": "storage.path" }
+  ],
+  "backup": { "method": "commands", "while": "both" },
+  "upgrade": {
+    "reads_state_from": ">=0.1.0",
+    "migration": "automatic",
+    "downgrade": "restore_only",
+    "configuration_changes": []
+  },
+  "accepts": [],
+  "provides": [
+    { "name": "nucifraga.backup", "version": "1.0.0" },
+    { "name": "nucifraga.error", "version": "1.0.0" },
+    { "name": "nucifraga.report", "version": "1.0.0" }
+  ],
+  "resources": { "memory_mib": 64, "disk_mib": 256 },
+  "identity": { "several_issuers": true },
+  "fixes_advisories": []
+}

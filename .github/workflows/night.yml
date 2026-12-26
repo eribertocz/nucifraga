@@ -1,0 +1,32 @@
+# An hour of random input against the door of the service, each night (THR-4.5). The tests of each change send always the same
+# cases; here they are others each time, and the seed in the log gives them again: `cargo xtask release random`.
+name: Night
+
+on:
+  schedule:
+    # 22:37 UTC. No other module of the platform begins its heaviest runs in this hour (DEL-4.4).
+    - cron: "37 22 * * *"
+
+permissions: {}
+
+concurrency:
+  group: night
+  cancel-in-progress: true
+
+jobs:
+  random:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update --quiet
+      - run: sudo apt-get install --yes --quiet --no-install-recommends musl-tools
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo xtask release build build
+      - run: cargo xtask release random build installation 60 "$SEED"
+        env:
+          SEED: ${{ github.run_id }}

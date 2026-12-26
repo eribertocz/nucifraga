@@ -9,6 +9,8 @@ use crate::finding::Finding;
 use crate::repository::Page;
 
 pub(crate) use robot::check_robot;
+#[cfg(test)]
+use safety::names_secrets;
 use yaml::Node;
 
 const FOLDER: &str = ".github/workflows/";

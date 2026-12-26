@@ -1,0 +1,132 @@
+use crate::release::sheet;
+use crate::repository::Repository;
+use crate::tests::invented::this_repository;
+
+const LANGUAGES: [&str; 2] = ["en", "es"];
+const PAGES: [&str; 6] = [
+    "README.md",
+    "backup.md",
+    "install.md",
+    "problems.md",
+    "upgrade.md",
+    "withdraw.md",
+];
+
+/// A page of the guide in each language.
+fn both(name: &str) -> [String; 2] {
+    LANGUAGES.map(|language| {
+        let page = format!("docs/{language}/{name}");
+        this_repository().read(&page).unwrap()
+    })
+}
+
+/// The pieces that somebody copies, without the language of the example.
+fn orders(page: &str) -> Vec<String> {
+    let pieces = page.split("```").skip(1).step_by(2);
+    pieces
+        .map(|piece| piece.replace("language = \"es\"", "language = \"en\""))
+        .collect()
+}
+
+#[test]
+fn del_5_1_the_guide_gives_the_same_orders_in_both_languages() {
+    for name in PAGES {
+        let [english, spanish] = both(name);
+        assert_eq!(orders(&english), orders(&spanish), "{name}");
+        let titles = |page: &str| page.lines().filter(|line| line.starts_with('#')).count();
+        assert_eq!(titles(&english), titles(&spanish), "{name}");
+    }
+}
+
+/// The names of the systems and their column in the tables of places.
+const PLACES: [&str; 3] = [
+    "| `/usr/local/bin/nucifraga` | `/usr/local/bin/nucifraga` |",
+    "| `/var/lib/nucifraga` | `/usr/local/var/lib/nucifraga` |",
+    "| `/etc/nucifraga` | `/usr/local/etc/nucifraga` |",
+];
+
+#[test]
+fn del_5_1_the_guide_takes_away_each_thing_that_it_put() {
+    let repository = this_repository();
+    for (installs, withdraws) in both("install.md").iter().zip(both("withdraw.md")) {
+        for places in PLACES {
+            assert!(
+                installs.contains(places) && withdraws.contains(places),
+                "{places}"
+            );
+        }
+        // Each key of a place that the sheet names.
+        let sheet = sheet::fixed(&repository).unwrap();
+        let state = sheet["state"].as_array().unwrap().iter();
+        let secrets = sheet["configuration"]["bindings"]["generated_secrets"].as_array();
+        let keys = state.map(|one| &one["configuration_key"]);
+        for key in keys.chain(secrets.unwrap().iter().map(|one| &one["key"])) {
+            let key = format!("`{}`", key.as_str().unwrap());
+            assert!(withdraws.contains(&key), "{key}");
+        }
+        // Each file that an order of the installation leaves outside those folders.
+        for file in [
+            "/etc/systemd/system/nucifraga.service",
+            "/Library/LaunchDaemons/nucifraga.plist",
+            "/usr/local/var/log/nucifraga",
+            "ghcr.io/eribertocz/nucifraga:0.1.0",
+        ] {
+            assert!(
+                installs.contains(file) && withdraws.contains(file),
+                "{file}"
+            );
+        }
+    }
+}
+
+#[test]
+fn del_3_4_the_guide_says_how_a_version_is_withdrawn() {
+    for page in both("upgrade.md") {
+        for place in ["/nucifraga/releases)", "/nucifraga/security/advisories)"] {
+            assert!(page.contains(place), "{place}");
+        }
+    }
+}
+
+/// The notices are at the host, and nothing of the program names it.
+#[test]
+fn del_3_4_the_service_makes_no_connection_to_know_it() {
+    let repository = this_repository();
+    let code = repository.pages().unwrap().into_iter().filter(|page| {
+        let of_tests = page.path.contains("/tests") || page.path.contains("/benches/");
+        page.path.starts_with("crates/") && page.path.contains("/src/") && !of_tests
+    });
+    let mut read: usize = 0;
+    for page in code {
+        read += 1;
+        assert!(!page.content.contains("github.com"), "{}", page.path);
+        // The only one that goes out is `probe`, to the address where the service itself listens.
+        let connects = page.content.contains("TcpStream::connect");
+        assert!(!connects || page.path.ends_with("/ask.rs"), "{}", page.path);
+    }
+    assert!(read > 50);
+}
+
+#[test]
+fn prf_1_8_the_guide_says_how_long_a_backup_takes_and_how_to_measure_a_disk() {
+    for page in both("backup.md") {
+        assert!(page.contains("1,000,000") || page.contains("1.000.000"));
+        assert!(page.contains("perl -e") && page.contains("```powershell"));
+    }
+}
+
+#[test]
+fn del_1_4_the_guide_names_the_files_of_this_version() {
+    let manifest: toml::Table = Repository::new(this_repository().root())
+        .read_toml("Cargo.toml")
+        .unwrap();
+    let version = manifest["workspace"]["package"]["version"]
+        .as_str()
+        .unwrap();
+    for page in both("install.md") {
+        for platform in crate::release::platforms::PLATFORMS {
+            let archive = platform.archive(version);
+            assert!(page.contains(&archive), "{archive}");
+        }
+    }
+}

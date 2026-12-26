@@ -1,0 +1,136 @@
+# Back up and restore
+
+**Make a backup each day,** on another disk or another computer: what is lost with a disk is what was done after the last one.
+
+The orders of this page are written for Linux. In a container they are at [the end](#in-a-container).
+
+## Make a backup
+
+With Nucifraga running or stopped:
+
+```sh
+sudo -u nucifraga nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+sudo -u nucifraga nucifraga verify-backup /mnt/backups/2027-01-15
+```
+
+The folder has to be empty or not to exist, and the account of Nucifraga has to be able to write in the one that holds it. It
+may be on a disk of the network.
+
+- **The backup is encrypted, and does not have `storage.key`.** Keep that key apart: without it, no backup serves.
+- **If something was damaged,** it says what, makes no backup, and says how to go on: [When something fails](problems.md).
+
+To do it each night, in the file `/etc/cron.d/nucifraga`:
+
+```
+15 1 * * * nucifraga /usr/local/bin/nucifraga backup /mnt/backups/$(date +\%F) --config /etc/nucifraga/nucifraga.toml
+```
+
+Nucifraga does not delete old backups. Delete them yourself, whole folders, and never the only one that you have verified.
+
+## Rehearse a restore
+
+A backup that nobody restored is only a hope. This restores it apart, and touches nothing of what is in use, not even while
+Nucifraga runs. It also proves that your `storage.key` opens it:
+
+```sh
+sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --to /var/tmp/rehearsal --config /etc/nucifraga/nucifraga.toml
+sudo rm -r /var/tmp/rehearsal
+```
+
+## Restore
+
+**What was done after the backup is lost.** Verify it first, and stop Nucifraga:
+
+```sh
+sudo systemctl stop nucifraga
+sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+sudo systemctl start nucifraga
+```
+
+What there was before is kept, and takes space, until you decide. With Nucifraga stopped:
+
+| If | Order |
+|---|---|
+| What was restored is right: this deletes what there was before | `sudo -u nucifraga nucifraga restore --keep --config /etc/nucifraga/nucifraga.toml` |
+| It is not the right one: this brings back what there was before | `sudo -u nucifraga nucifraga restore --undo --config /etc/nucifraga/nucifraga.toml` |
+
+If it is cut in the middle, even by a power cut, start Nucifraga, which ends it, or repeat the same order. Do not delete anything
+by hand in the folder of the data.
+
+## Restore in another computer
+
+You need only the backup and the `storage.key` with which it was made. It may have another system.
+
+1. Install the same version, up to its second step: [Install](install.md).
+2. Make new keys, and put the old `storage.key` in the place of the new one:
+
+   ```sh
+   sudo nucifraga keys new /etc/nucifraga/keys
+   sudo cp storage.key /etc/nucifraga/keys/storage.key
+   sudo chown -R nucifraga:nucifraga /etc/nucifraga/keys
+   ```
+
+   The new `audit.key` serves: the old one is not needed.
+3. Write the configuration, as in the fourth step.
+4. Restore it, and start:
+
+   ```sh
+   sudo -u nucifraga nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+   sudo -u nucifraga nucifraga serve --config /etc/nucifraga/nucifraga.toml
+   ```
+
+## How long it takes
+
+It depends on the disk, because Nucifraga waits until each file is safely written. What counts is how long your disk takes to do
+that with a small file, and not how many megabytes it writes in a second.
+
+@@TIMES@@
+
+**To measure yours,** in the folder of the data or in that of the backups, on Linux and macOS. It writes 1,000 small files one by
+one, deletes them, and says the median:
+
+```sh
+perl -e '
+  use Time::HiRes "time"; use IO::Handle;
+  for (1..1000) {
+    my $begun = time;
+    open my $file, ">", "measure-$_" or die "$!\n";
+    print $file "x" x 4096; $file->flush;
+    ($^O eq "darwin" ? fcntl($file, 51, 0) : $file->sync) or die "$!\n";
+    close $file; push @times, time - $begun; unlink "measure-$_";
+  }
+  printf "%.2f ms\n", 1000 * (sort { $a <=> $b } @times)[500];'
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$times = foreach ($number in 1..1000) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $file = [IO.File]::Create("$PWD\measure-$number")
+  $file.Write([byte[]]::new(4096), 0, 4096)
+  $file.Flush($true)
+  $file.Close()
+  $clock.Elapsed.TotalMilliseconds
+  Remove-Item "measure-$number"
+}
+"{0:N2} ms" -f ($times | Sort-Object)[500]
+```
+
+## In a container
+
+With the names of [Install](install.md). The folder of the backups has to be of the user 65532:
+
+```sh
+sudo install -d -o 65532 -g 65532 /mnt/backups
+nucifraga() {
+  docker run --rm --network none --volume nucifraga:/var/lib/nucifraga --volume /etc/nucifraga:/etc/nucifraga:ro \
+    --volume /mnt/backups:/mnt/backups ghcr.io/eribertocz/nucifraga:0.1.0 "$@"
+}
+nucifraga backup /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+nucifraga verify-backup /mnt/backups/2027-01-15
+
+docker stop nucifraga
+nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/nucifraga.toml
+docker start nucifraga
+```

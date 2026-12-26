@@ -133,7 +133,7 @@ fn action(workflow: &Workflow<'_>, job: &str, step: &Node) -> Vec<Finding> {
 }
 
 /// `${{ secrets.KEY }}` in any of its forms, and `secrets: inherit`.
-fn names_secrets(content: &Node) -> bool {
+pub(super) fn names_secrets(content: &Node) -> bool {
     let texts = content.texts();
     texts.iter().any(|(key, text)| {
         *key == "secrets" || expressions(text).any(|one| one.contains("secrets"))

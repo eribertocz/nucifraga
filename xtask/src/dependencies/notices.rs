@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -52,6 +53,40 @@ struct EdgeKind {
     kind: Option<String>,
 }
 
+/// The systems whose libraries are asked for: each one brings some that the others do not.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Systems<'a> {
+    All,
+    /// The one that the compiler names so.
+    Only(&'a str),
+}
+
+/// A library of others that is inside the program.
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct Delivered {
+    pub(crate) name: String,
+    pub(crate) version: String,
+    /// As its author wrote it.
+    pub(crate) license: String,
+    /// Where its files are in this computer.
+    pub(crate) folder: PathBuf,
+}
+
+impl Delivered {
+    fn of(package: &Package) -> Self {
+        let manifest = Path::new(&package.manifest_path);
+        Self {
+            name: package.name.clone(),
+            version: package.version.clone(),
+            license: package
+                .license
+                .clone()
+                .unwrap_or_else(|| "see its files".to_owned()),
+            folder: manifest.parent().unwrap_or(manifest).to_owned(),
+        }
+    }
+}
+
 pub(crate) fn check_notices(repository: &Repository) -> Result<Option<Finding>, Problem> {
     let same = repository.read(PATH)? == notices(repository)?;
     Ok((!same).then(|| {
@@ -69,25 +104,10 @@ pub(crate) fn write_notices(repository: &Repository) -> Result<(), Problem> {
 }
 
 fn notices(repository: &Repository) -> Result<String, Problem> {
-    let text = process::read(process::cargo(repository.root()).args([
-        "metadata",
-        "--locked",
-        "--format-version=1",
-        "--all-features",
-    ]))?;
-    let metadata: Metadata =
-        serde_json::from_str(&text).map_err(|error| Problem::new("cargo metadata", error))?;
-    let delivered = delivered(&metadata);
-    let mut lines: Vec<String> = metadata
-        .packages
+    let lines: Vec<String> = delivered(repository, Systems::All)?
         .iter()
-        .filter(|package| package.source.is_some() && delivered.contains(package.id.as_str()))
-        .map(|package| {
-            let license = package.license.as_deref().unwrap_or("see its files");
-            format!("- {} {}: {license}\n", package.name, package.version)
-        })
+        .map(|one| format!("- {} {}: {}\n", one.name, one.version, one.license))
         .collect();
-    lines.sort();
     let introduction = if lines.is_empty() {
         "Nothing of others is delivered yet.\n"
     } else {
@@ -96,8 +116,37 @@ fn notices(repository: &Repository) -> Result<String, Problem> {
     Ok(format!("{BEGINNING}{introduction}{}", lines.concat()))
 }
 
+/// The libraries of others that are inside the program, in the order of their names. It fails if Cargo cannot say them.
+pub(crate) fn delivered(
+    repository: &Repository,
+    systems: Systems<'_>,
+) -> Result<Vec<Delivered>, Problem> {
+    let mut command = process::cargo(repository.root());
+    command.args([
+        "metadata",
+        "--locked",
+        "--format-version=1",
+        "--all-features",
+    ]);
+    if let Systems::Only(target) = systems {
+        command.args(["--filter-platform", target]);
+    }
+    let text = process::read(&mut command)?;
+    let metadata: Metadata =
+        serde_json::from_str(&text).map_err(|error| Problem::new("cargo metadata", error))?;
+    let brought = brought(&metadata);
+    let mut delivered: Vec<Delivered> = metadata
+        .packages
+        .iter()
+        .filter(|package| package.source.is_some() && brought.contains(package.id.as_str()))
+        .map(Delivered::of)
+        .collect();
+    delivered.sort();
+    Ok(delivered)
+}
+
 /// What the crates of the product bring, without what is only for tests or for building.
-fn delivered(metadata: &Metadata) -> BTreeSet<&str> {
+fn brought(metadata: &Metadata) -> BTreeSet<&str> {
     let nodes: BTreeMap<&str, &Node> = metadata
         .resolve
         .nodes
