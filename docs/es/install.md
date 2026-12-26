@@ -303,7 +303,12 @@ empieza por `sha256:`. En este bloque, póngalo en lugar de `image_digest`, entr
 déselo a Docker con [`skopeo`](https://github.com/containers/skopeo), en lugar de las órdenes de arriba:
 
 ```sh
-skopeo copy oci-archive:nucifraga-0.1.0-linux-x86-64.oci.tar:0.1.0 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.0
+(
+  set -ex
+  mkdir nucifraga-image-0.1.0
+  tar -xf nucifraga-0.1.0-linux-x86-64.oci.tar -C nucifraga-image-0.1.0
+  skopeo copy oci:nucifraga-image-0.1.0:0.1.0 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.0
+)
 ```
 
 `docker load --input` con ese archivo solo sirve si Docker guarda sus imágenes en el almacén de containerd. Es así si

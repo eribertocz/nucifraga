@@ -219,11 +219,13 @@ fn del_5_1_an_upgrade_ends_with_the_version_that_is_left() {
         let place = format!("docs/{language}/upgrade.md");
         let blocks = blocks();
         let blocks: Vec<_> = blocks.iter().filter(|block| block.place == place).collect();
-        // The image of the new version is brought apart, before anything is touched.
-        let (bring, change): (Vec<_>, Vec<_>) = blocks
-            .into_iter()
-            .partition(|block| block.text.contains("docker pull "));
-        assert_eq!((bring.len(), change.len()), (1, 8));
+        // The image of the new version is brought apart, from the registry or from its file, before anything is touched.
+        let (bring, change): (Vec<_>, Vec<_>) = blocks.into_iter().partition(|block| {
+            ["docker pull ", "skopeo copy "]
+                .iter()
+                .any(|one| block.text.contains(one))
+        });
+        assert_eq!((bring.len(), change.len()), (2, 8));
         for block in change {
             assert!(
                 orders(&block.text).last().unwrap().ends_with(" version"),

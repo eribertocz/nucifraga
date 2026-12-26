@@ -161,6 +161,26 @@ fn del_1_1_the_checker_looks_at_the_files_before_they_are_signed_and_after() {
     }
 }
 
+/// With a tag it stops, and a rehearsal only warns, because the correction is in another repository.
+#[test]
+fn del_1_1_the_signer_is_looked_at_before_the_approval() {
+    let release = workflow(RELEASE);
+    let steps = steps(job(&release, "files")).iter();
+    let text = |step: &Node, key: &str| step.get(key).and_then(Node::text).map(str::to_owned);
+    let looks: Vec<_> = steps
+        .filter(|step| text(step, "run").is_some_and(|run| run.contains("release signer ")))
+        .map(|step| (text(step, "if").unwrap(), text(step, "run").unwrap()))
+        .collect();
+    let order =
+        |turn: &str| format!("cargo xtask release signer checker/ornis-delivery release {turn}");
+    let expected = [
+        ("github.ref_type == 'tag'".to_owned(), order("tag")),
+        ("github.ref_type != 'tag'".to_owned(), order("rehearsal")),
+    ];
+    assert_eq!(looks, expected);
+    assert!(before(&release, "sign").contains(&"files"));
+}
+
 #[test]
 fn tec_1_1_the_program_is_started_in_an_image_with_nothing_else() {
     let release = workflow(RELEASE);

@@ -44,6 +44,7 @@ fn cin_1_1_an_order_of_the_release_that_does_not_exist_is_refused() {
         &["other"][..],
         &["ready"],
         &["check", "a", "b", "perhaps"],
+        &["signer", "a", "b", "perhaps"],
         &["send", "a"],
         &["try"],
     ] {
@@ -157,7 +158,10 @@ fn del_1_1_what_packs_says_elsewhere_that_it_is_only_of_linux() {
             elsewhere::assemble(&repository, &release, nowhere, nowhere),
         ),
         ("images", elsewhere::images(&release, nowhere, nowhere)),
-        ("contain", elsewhere::contain(&release, nowhere)),
+        (
+            "contain",
+            elsewhere::contain(&repository, &release, nowhere),
+        ),
     ];
     for (order, answer) in answers {
         let refused = answer.unwrap_err().to_string();

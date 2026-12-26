@@ -193,6 +193,12 @@ jobs:
       - run: tar --extract --gzip --file ornis-0.2.2-linux-x86-64.tar.gz --directory checker
       # Without the signatures, which are made afterwards: anything else that it finds stops here, before signing.
       - run: cargo xtask release check checker/ornis-delivery release unsigned
+      # With invented signatures, whether it accepts this repository as one that signs: after signing it would be late. A
+      # rehearsal only warns, because what corrects it is a version of `ornis`, and a change may be merged before.
+      - if: github.ref_type == 'tag'
+        run: cargo xtask release signer checker/ornis-delivery release tag
+      - if: github.ref_type != 'tag'
+        run: cargo xtask release signer checker/ornis-delivery release rehearsal
       - id: list
         run: cargo xtask release signed release >> "$GITHUB_OUTPUT"
       # 5 days, so that the maintainer may approve on another day.

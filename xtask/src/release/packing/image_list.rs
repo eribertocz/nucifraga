@@ -2,14 +2,13 @@
 //! digest is that of the sheet.
 
 use std::path::Path;
-use std::process::Command;
 
 use serde_json::{Value, json};
 
 use super::image::{INDEX, blobs, finish, keep};
 use super::names;
+use super::tools::unpack;
 use crate::problem::Problem;
-use crate::process;
 use crate::release::files::{empty, problem, read, write};
 use crate::release::image_list::manifest;
 use crate::release::platforms::{PLATFORMS, System};
@@ -23,9 +22,7 @@ pub(super) fn join(release: &Release, from: &Path, to: &Path) -> Result<(), Prob
     for platform in &PLATFORMS {
         if let System::Linux = platform.system {
             let image = from.join(names::image(platform, &release.version));
-            let mut unpack = Command::new("tar");
-            unpack.arg("--extract").arg("--file").arg(&image);
-            process::read(unpack.arg("--directory").arg(to))?;
+            unpack(&image, to)?;
             manifests.push(manifest(&to.join("index.json"))?);
         }
     }

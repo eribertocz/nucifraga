@@ -40,7 +40,7 @@ impl Asset {
 }
 
 const WHOLE: &str = "uploaded";
-const SIGNATURE: &str = ".sigstore.json";
+pub(super) const SIGNATURE: &str = ".sigstore.json";
 
 /// The files of a folder, in the order of their names. It fails if they are not those of its checksums, with their signatures.
 pub(super) fn of_the_folder(

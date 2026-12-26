@@ -88,8 +88,8 @@ fn del_3_2_the_guide_says_how_to_upgrade_and_to_go_back_on_each_system() {
         for (part, order) in [(parts[0], " check --config "), (parts[1], " restore ")] {
             // Linux, macOS, Windows and a container.
             let mut orders = orders(part);
-            // The one that only brings the image is looked at apart.
-            orders.retain(|one| !one.contains("docker pull "));
+            // Those that only bring the image are looked at apart.
+            orders.retain(|one| !one.contains("docker pull ") && !one.contains("skopeo copy "));
             assert_eq!(orders.len(), 4, "{part}");
             assert!(orders.iter().all(|one| one.contains(order)), "{orders:#?}");
         }
@@ -111,7 +111,13 @@ fn del_1_3_the_guide_brings_the_image_in_a_way_that_any_docker_reads() {
                 "\n  digest='image_digest'\n".to_owned(),
                 "  docker pull \"ghcr.io/eribertocz/nucifraga@$digest\"\n".to_owned(),
                 format!("  docker tag \"ghcr.io/eribertocz/nucifraga@$digest\" {image}\n"),
-                format!("skopeo copy oci-archive:{file}:{version} docker-daemon:{image}"),
+                // `skopeo` does not unpack it by itself with a normal account.
+                format!(
+                    "\n  mkdir nucifraga-image-{version}\n  tar -xf {file} -C nucifraga-image-{version}\n"
+                ),
+                format!(
+                    "  skopeo copy oci:nucifraga-image-{version}:{version} docker-daemon:{image}\n"
+                ),
                 // Docker brings by itself an image that is not there, without comparing it.
                 format!("set -ex\n  {before}docker image inspect --format ok {image}\n"),
                 format!(
@@ -121,7 +127,7 @@ fn del_1_3_the_guide_brings_the_image_in_a_way_that_any_docker_reads() {
                 let found = rest.split_once(&next);
                 rest = found.unwrap_or_else(|| panic!("{name}: {next}")).1;
             }
-            for forbidden in [format!("docker pull {image}"), "docker manifest".to_owned()] {
+            for forbidden in [format!("docker pull {image}"), "oci-archive:".to_owned()] {
                 assert!(!page.contains(&forbidden), "{name}: {forbidden}");
             }
             // Only one storage reads it with `docker load`, and it is said with how to know which one there is.

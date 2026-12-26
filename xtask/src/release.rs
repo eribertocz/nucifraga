@@ -32,7 +32,7 @@ use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::process;
 use crate::repository::Repository;
-use checker::Signed;
+use checker::{Signed, Turn};
 #[cfg(not(target_os = "linux"))]
 use elsewhere as packing;
 use platforms::Platform;
@@ -49,6 +49,7 @@ cargo xtask release contain <release>        starts the image of this system (on
 cargo xtask release signed <release>         which files have a signature, for the CI
 cargo xtask release images <release> <folder>  the images of all the processors under one name, to send them (only on Linux)
 cargo xtask release check <checker> <release> signed|unsigned  what the checker of C6 says
+cargo xtask release signer <checker> <release> tag|rehearsal  whether it accepts who signs, before signing
 cargo xtask release send <release> <images>  sends it to the release of its tag, once";
 
 /// The version that is delivered.
@@ -119,6 +120,14 @@ pub(crate) fn run(
             let report = repository.root().join("target").join("release-report.json");
             checker::check(Path::new(checker), Path::new(folder), &report, signed)
         }
+        ["signer", checker, folder, turn @ ("tag" | "rehearsal")] => {
+            let turn = match *turn {
+                "tag" => Turn::Tag,
+                _ => Turn::Rehearsal,
+            };
+            let work = repository.root().join("target").join("release-signer");
+            checker::signer(Path::new(checker), Path::new(folder), &work, turn, screen)
+        }
         ["send", folder, images] => {
             let release = Release::read(repository)?;
             let (folder, images) = (Path::new(folder), Path::new(images));
@@ -157,7 +166,9 @@ fn with_the_files(
             Path::new(folder),
             Path::new(to),
         ),
-        ["contain", folder] => packing::contain(&Release::read(repository)?, Path::new(folder)),
+        ["contain", folder] => {
+            packing::contain(repository, &Release::read(repository)?, Path::new(folder))
+        }
         ["signed", folder] => {
             let names = serde_json::json!(arrived::signed(Path::new(folder))?);
             writeln!(screen, "files={names}").map_err(|error| Problem::new("the screen", error))

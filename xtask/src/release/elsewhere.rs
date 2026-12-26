@@ -19,7 +19,11 @@ pub(super) fn images(_release: &Release, _from: &Path, _to: &Path) -> Result<(),
     Err(only_on_linux("images"))
 }
 
-pub(super) fn contain(_release: &Release, _folder: &Path) -> Result<(), Problem> {
+pub(super) fn contain(
+    _repository: &Repository,
+    _release: &Release,
+    _folder: &Path,
+) -> Result<(), Problem> {
     Err(only_on_linux("contain"))
 }
 

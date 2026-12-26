@@ -41,8 +41,13 @@ pub(super) fn images(release: &Release, from: &Path, to: &Path) -> Result<(), Pr
 }
 
 /// Starts the image of this computer.
-pub(super) fn contain(release: &Release, folder: &Path) -> Result<(), Problem> {
-    container::try_image(release, folder)
+pub(super) fn contain(
+    repository: &Repository,
+    release: &Release,
+    folder: &Path,
+) -> Result<(), Problem> {
+    let work = repository.root().join("target").join("release-image");
+    container::try_image(release, folder, &work)
 }
 
 /// The instant of the commit, in seconds. Everything that is packed has it, so that packing twice gives the same.

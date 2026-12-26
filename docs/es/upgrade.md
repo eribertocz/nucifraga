@@ -75,7 +75,16 @@ Los ejemplos van de la 0.1.0 a una 0.1.1 inventada. Una configuración que serv�
 )
 ```
 
-En una red cerrada, en lugar de esas órdenes, con el archivo `.oci.tar`: `skopeo copy oci-archive:nucifraga-0.1.1-linux-x86-64.oci.tar:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1`.
+En una red cerrada, en lugar de esas órdenes, desempaquete el archivo `.oci.tar` y déselo a Docker:
+
+```sh
+(
+  set -ex
+  mkdir nucifraga-image-0.1.1
+  tar -xf nucifraga-0.1.1-linux-x86-64.oci.tar -C nucifraga-image-0.1.1
+  skopeo copy oci:nucifraga-image-0.1.1:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1
+)
+```
 
 Después:
 

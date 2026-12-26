@@ -79,6 +79,15 @@ pub(super) fn tar(folder: &Path, instant: u64, owner: &str) -> Command {
     tar
 }
 
+/// Unpacks a file in a folder that is there. What it leaves belongs to whoever runs it.
+pub(super) fn unpack(file: &Path, to: &Path) -> Result<(), Problem> {
+    let mut tar = Command::new("tar");
+    tar.args(["--extract", "--no-same-owner", "--file"])
+        .arg(file);
+    process::read(tar.arg("--directory").arg(to))?;
+    Ok(())
+}
+
 /// Compresses a file into `<file>.gz`, without its name nor its date.
 pub(super) fn gzip(path: &Path) -> Result<PathBuf, Problem> {
     process::read(

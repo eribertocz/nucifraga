@@ -74,7 +74,16 @@ The examples go from 0.1.0 to an invented 0.1.1. A configuration that was good f
 )
 ```
 
-In a closed network, in place of those orders, with the file `.oci.tar`: `skopeo copy oci-archive:nucifraga-0.1.1-linux-x86-64.oci.tar:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1`.
+In a closed network, in place of those orders, unpack the file `.oci.tar` and give it to Docker:
+
+```sh
+(
+  set -ex
+  mkdir nucifraga-image-0.1.1
+  tar -xf nucifraga-0.1.1-linux-x86-64.oci.tar -C nucifraga-image-0.1.1
+  skopeo copy oci:nucifraga-image-0.1.1:0.1.1 docker-daemon:ghcr.io/eribertocz/nucifraga:0.1.1
+)
+```
 
 Then:
 
