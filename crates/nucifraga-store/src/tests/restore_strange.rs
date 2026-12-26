@@ -14,7 +14,7 @@ use super::forgetful::Fault;
 use super::invented::{Chance, KEY, Scratch, key, paths};
 use super::owned::open_as;
 use super::restore::gone_on;
-use super::state::{NEXT_YEAR, Place, outside};
+use super::state::{NEXT_YEAR, Place, outside, state_on};
 use crate::layout::path;
 use crate::{
     BackupFailure, BackupOrder, ChangeFailure, Damage, Kept, KeyChange, OpenFailure, Place as Into,
@@ -211,4 +211,20 @@ fn sto_4_13_a_pipe_a_file_or_a_link_in_the_place_of_a_restore_is_never_opened() 
 fn copy(whole: &Place, folder: &Scratch) {
     let from = whole.disk.copied();
     fs::rename(from.path().join("backup"), folder.path().join("backup")).unwrap();
+}
+
+/// The way out: in another folder a backup is restored all the same, and what is damaged stays as it is.
+#[test]
+fn sto_4_11_a_restore_apart_works_although_that_of_the_storage_is_damaged() {
+    let whole = gone_on();
+    for put in [PIPE, FILE, LINK] {
+        let (folder, other) = (copied(&whole), Scratch::new());
+        put(&folder.path().join("storage/restoring"), other.path());
+        let before = everything(&folder.path().join("storage"));
+        let apart = folder.path().join("apart");
+        assert_eq!(restored(folder.path(), Into::Apart(apart.clone())), Ok(()));
+        assert!(state_on(&SystemDisk, &apart) == whole.state("backup"));
+        assert!(open_as(&apart, SystemDisk, KEY, NEXT_YEAR).is_ok());
+        assert!(everything(&folder.path().join("storage")) == before);
+    }
 }
