@@ -881,7 +881,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | PCE-1.3 | Commands in the palette | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.4 | They use Ceyx's design tokens, themes, densities and icons, and bring no look of their… | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-1.5 | They follow the limits of the host | [`doors/pieces.md`](doors/pieces.md) |
-| PCE-1.6 | The same look, also without Ceyx | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-1.6 | The frame gives the look | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-2 | **The six places** | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-2.1 | The administrator also has "Administration" (ADM), and the auditor "Record" (AUD-3) | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-3 | **Drawing** | [`doors/pieces.md`](doors/pieces.md) |
@@ -913,9 +913,14 @@ Written by `tools/index.py`. Do not edit it by hand.
 | PCE-6.13 | The sheets of PCE-4.1 are pages of the own address, not pieces, in every case | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-7 | **The logo** | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-7.1 | One logo | [`doors/pieces.md`](doors/pieces.md) |
-| PCE-7.2 | Its colours are the only ones that Nucifraga brings | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7.2 | The colour of the logo and that of the pages are of one family, with different uses | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-7.3 | Inside a host, the menu shows it in one ink, with the colour that the host gives to… | [`doors/pieces.md`](doors/pieces.md) |
 | PCE-7.4 | The name is always beside it as text or, where it does not fit, is its accessible name | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-7.5 | It moves only where there is nothing to show yet, never beside an answer nor as an… | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-8 | **The colours of the own pages** | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-8.1 | Its own frame and the pages of the own address have these colours, and nowhere else | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-8.2 | The two scales from which another tone is taken when one is missing, never from… | [`doors/pieces.md`](doors/pieces.md) |
+| PCE-8.3 | Contrast | [`doors/pieces.md`](doors/pieces.md) |
 | PLA-1 | **What a plan is** | [`kernel/plan.md`](kernel/plan.md) |
 | PLA-1.1 | A plan is a nucifraga.plan document | [`kernel/plan.md`](kernel/plan.md) |
 | PLA-1.2 | A plan always ends | [`kernel/plan.md`](kernel/plan.md) |
