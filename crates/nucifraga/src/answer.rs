@@ -16,6 +16,8 @@ const MOST: usize = 1_000;
 pub struct Fault {
     code: Code,
     key: String,
+    /// The key of the text that says what did not happen, if it is not that of its case.
+    not_done: Option<&'static str>,
     about: String,
     values: Vec<(&'static str, Value)>,
 }
@@ -55,6 +57,7 @@ impl Fault {
         Self {
             code,
             key,
+            not_done: None,
             about: shortened(about),
             values,
         }
@@ -79,7 +82,11 @@ impl Fault {
     /// What happened with what did not, and what to do.
     pub(crate) fn said(&self, catalog: &Catalog) -> Result<(String, String), Broken> {
         let part = |part: &str| catalog.fill(&format!("{}.{part}", self.key), &self.values);
-        let message = format!("{} {}", part("happened")?, part("not_done")?);
+        let not_done = match self.not_done {
+            Some(key) => catalog.fill(key, &self.values),
+            None => part("not_done"),
+        };
+        let message = format!("{} {}", part("happened")?, not_done?);
         Ok((message, part("next")?))
     }
 
@@ -129,6 +136,17 @@ impl Faults {
         let removed = self.first.len().saturating_sub(faults.first.len());
         faults.count = faults.count.saturating_sub(removed);
         faults
+    }
+
+    /// The same, but those of these cases say this text in the place of what did not happen.
+    #[must_use]
+    pub(crate) fn saying_instead(mut self, cases: &[&str], text: &'static str) -> Self {
+        for fault in &mut self.first {
+            if cases.contains(&fault.key.as_str()) {
+                fault.not_done = Some(text);
+            }
+        }
+        self
     }
 
     /// How many were found.

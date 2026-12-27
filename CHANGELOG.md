@@ -36,5 +36,6 @@ Reviewed by its own project; without an independent outside review.
 - `nucifraga restore <source> --config <file>` puts a backup in the place of what there is, with the service stopped. What there
   was is kept until `restore --keep`, and comes back with `restore --undo`. With `--to <directory>` it is rehearsed apart. If it
   is cut at any moment, the same order or the next start ends it, and two states are never mixed.
+- If something that is not of a restore is in the place that one needs, Nucifraga says to move it out.
 - `nucifraga check` and `serve` refuse a configuration in which a folder or a key is inside another of its folders, and so do the
   commands with the places that they are given.

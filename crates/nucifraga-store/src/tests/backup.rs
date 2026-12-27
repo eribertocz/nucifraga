@@ -128,10 +128,14 @@ fn sto_4_1_a_backup_is_made_while_the_storage_is_in_use_and_the_lock_of_nobody_i
 /// Of a storage that is not one, of a later version, or in which something was left half done. Nothing is written.
 #[test]
 fn sto_4_1_a_storage_that_is_half_done_is_not_copied() {
-    let cases: [(&str, &[u8], OpenFailure); 6] = [
+    const GOOD: &[u8] = b"undo\n-\nformat\n";
+    let damaged = |name| OpenFailure::LeftByRestore(path(name));
+    let cases: [(&str, &[u8], OpenFailure); 8] = [
         ("changing", b"half", OpenFailure::KeyHalfChanged),
-        ("restoring/complete", b"", OpenFailure::RestoreHalfDone),
-        ("replaced/complete", b"", OpenFailure::RestoreHalfDone),
+        ("restoring/complete", GOOD, OpenFailure::RestoreHalfDone),
+        ("replaced/complete", GOOD, OpenFailure::RestoreHalfDone),
+        ("restoring/complete", b"", damaged("restoring/complete")),
+        ("replaced/complete", b"", damaged("replaced/complete")),
         ("format", b"nucifraga 2\n", OpenFailure::Newer),
         ("format", b"half", OpenFailure::Damaged(path("format"))),
         ("copying/a", b"", OpenFailure::Damaged(path("copying"))),
@@ -139,6 +143,10 @@ fn sto_4_1_a_storage_that_is_half_done_is_not_copied() {
     for (name, content, failure) in cases {
         let place = Place::new();
         place.write(&format!("storage/{name}"), content);
+        if content == GOOD {
+            let folder = name.trim_end_matches("complete");
+            place.write(&format!("storage/{folder}format"), "nucifraga 1\n");
+        }
         if name == "copying/a" {
             place
                 .disk

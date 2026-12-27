@@ -1,0 +1,158 @@
+//! Whether a restore was cut, and what its `complete` says (STO-4.11). It is looked at only here, before anything is moved or
+//! deleted: what is decided serves for the start, for every order of `restore`, for the copies and for the changes of key.
+
+use std::io::{self, ErrorKind};
+
+use nucifraga_ports::StoreFailure;
+
+use crate::OpenFailure;
+use crate::complete::{Complete, Entry, Way, entries, in_both};
+use crate::disk::Thing;
+use crate::files::{Files, STORAGE, found};
+use crate::layout::{COMPLETE, REPLACED, RESTORING, damaged, inside};
+use crate::refusal::{Refused, at, is_strange};
+use crate::shown_path::shown_name;
+
+/// A restore that was cut once all that comes in was there.
+#[derive(Debug)]
+pub(crate) struct Cut {
+    /// The folder that has its `complete`.
+    pub(crate) folder: &'static str,
+    pub(crate) complete: Complete,
+}
+
+/// Why it is not known whether one was cut, or how it goes on. Nothing was touched.
+#[derive(Debug)]
+pub(crate) enum Unclear {
+    /// The disk refuses to say whether `complete` is in this folder.
+    Unseen(&'static str, Refused),
+    /// It is there, and the disk refuses what is needed to go on.
+    Unread(Refused),
+    /// The only one that there is cannot be read as such, or does not agree with what there is.
+    Mark {
+        damage: StoreFailure,
+        /// Whether it says that it is of a restore apart, and is where one leaves it.
+        is_apart: bool,
+    },
+    /// There is one in both folders, or something else is in the place of a folder.
+    Damaged(StoreFailure),
+}
+
+impl From<Unclear> for OpenFailure {
+    fn from(unclear: Unclear) -> Self {
+        match unclear {
+            Unclear::Unseen(folder, _) => Self::restoring(folder),
+            Unclear::Unread(refused) => Self::RestoreCut(refused.path()),
+            Unclear::Mark { damage, .. } | Unclear::Damaged(damage) => {
+                Self::left_by_restore(damage)
+            }
+        }
+    }
+}
+
+/// The restore that was cut, if there is one.
+///
+/// # Errors
+///
+/// Those of `Unclear`. While somebody else moves the names, what is there may look damaged: only whoever has a lock can tell it.
+pub(crate) fn cut(files: &Files) -> Result<Option<Cut>, Unclear> {
+    let is_coming = has_complete(files, RESTORING)?;
+    let is_undoing = match has_complete(files, REPLACED) {
+        // Without a restore that was cut nothing goes through it, and the storage can be used (STO-4.13).
+        Err(Unclear::Damaged(_)) if !is_coming => false,
+        // One was cut, whatever the disk does not say of the other folder.
+        Err(Unclear::Unseen(_, refused)) if is_coming => return Err(Unclear::Unread(refused)),
+        looked => looked?,
+    };
+    match (is_coming, is_undoing) {
+        (false, false) => Ok(None),
+        // No one knows which of the two is good.
+        (true, true) => Err(Unclear::Damaged(damaged(&inside(REPLACED, COMPLETE)))),
+        (true, false) => read(files, RESTORING),
+        (false, true) => read(files, REPLACED),
+    }
+}
+
+/// Whether `complete` is in one of the two folders. What is in the place of the folder and is no folder is not opened: the only
+/// copy of a part of what there was may be behind it.
+fn has_complete(files: &Files, folder: &'static str) -> Result<bool, Unclear> {
+    let unseen = |path: &str, failure| {
+        let refused = at(path)(failure);
+        match refused.damage() {
+            Some(damage) => Unclear::Damaged(damage),
+            None => Unclear::Unseen(folder, refused),
+        }
+    };
+    let there = found(files.disk.look(&files.at(folder)));
+    match there.map_err(|failure| unseen(folder, failure))? {
+        Some(Thing::Folder) => {
+            let path = inside(folder, COMPLETE);
+            has(files, &path).map_err(|failure| unseen(&path, failure))
+        }
+        Some(_) => Err(unseen(folder, ErrorKind::NotADirectory.into())),
+        None => Ok(false),
+    }
+}
+
+pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
+    match found(files.disk.look(&files.at(path))) {
+        // What leads to it is no folder.
+        Err(failure) if failure.kind() == ErrorKind::NotADirectory => Ok(false),
+        looked => Ok(looked?.is_some()),
+    }
+}
+
+/// What the only `complete` that there is says. Nothing, if it was deleted meanwhile.
+fn read(files: &Files, folder: &'static str) -> Result<Option<Cut>, Unclear> {
+    let path = inside(folder, COMPLETE);
+    let unreadable = || Unclear::Mark {
+        damage: damaged(&path),
+        is_apart: false,
+    };
+    // Only Nucifraga writes it, so it is read whatever its length (STO-4.11).
+    let content = match files.read(folder, COMPLETE, usize::MAX) {
+        Err(failure) if is_strange(&failure) => return Err(unreadable()),
+        read => read.map_err(|failure| Unclear::Unread(at(&path)(failure)))?,
+    };
+    let Some(content) = content else {
+        return Ok(None);
+    };
+    let complete = Complete::of(&content).ok_or_else(unreadable)?;
+    if let Some(path) = what_disagrees(files, folder, &complete)? {
+        return Err(Unclear::Mark {
+            damage: damaged(&path),
+            is_apart: folder == RESTORING && complete.way == Way::Apart,
+        });
+    }
+    Ok(Some(Cut { folder, complete }))
+}
+
+/// The path of the first thing that is not as a restore that was cut leaves it. To go on would delete what nobody named, or write
+/// over it.
+fn what_disagrees(
+    files: &Files,
+    folder: &str,
+    complete: &Complete,
+) -> Result<Option<String>, Unclear> {
+    let of =
+        |folder| entries(files, folder).map_err(|failure| Unclear::Unread(at(folder)(failure)));
+    let [waiting, present] = [of(folder)?, of(STORAGE)?];
+    let has_none_in_place = complete.are_all_in(&waiting);
+    // What there was is still in its place. What was kept begins to come in only once it is in `restoring`.
+    let is_of_before = folder == REPLACED || has_none_in_place && complete.way != Way::Apart;
+    let in_place: &[Entry] = if is_of_before { &[] } else { &present };
+    if let Some(name) = complete.not_in_one(&waiting, in_place) {
+        return Ok(Some(inside(folder, name)));
+    }
+    let path = |folder, entry: &Entry| inside(folder, &shown_name(&entry.name));
+    if let Some(entry) = complete.unnamed(&waiting) {
+        return Ok(Some(path(folder, entry)));
+    }
+    let unread = |failure| Unclear::Unread(at(REPLACED)(failure));
+    // It is made only when the first thing goes there.
+    if complete.way == Way::First && has_none_in_place && has(files, REPLACED).map_err(unread)? {
+        let kept = of(REPLACED)?;
+        return Ok(in_both(&kept, &present).map(|entry| path(REPLACED, entry)));
+    }
+    Ok(None)
+}

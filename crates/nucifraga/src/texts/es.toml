@@ -130,6 +130,11 @@ happened = "Lo que dejó una restauración está dañado: {path}."
 not_done = "No se usó."
 next = "Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path."
 
+[nuc_sto_damaged.in-the-way-of-a-restore]
+happened = "Hay algo en un lugar que una restauración necesita: {path}."
+not_done = "No se usó ni se tocó."
+next = "Sáquelo de esta carpeta. Eso solo no pide restaurar, y hasta entonces restore no funciona aquí."
+
 [nuc_sto_damaged.folder]
 happened = "La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo."
 not_done = "No se inició ni se tocó nada."
@@ -354,6 +359,7 @@ undone-damaged = "Esta clave ya estaba dañada, o no se abría, antes de la rest
 accepted = "Queda lo restaurado, y ya no se puede volver a lo anterior."
 apart = "Se restauró aparte, en {path}. Los datos en uso no se tocaron."
 resumed = "Primero se terminó una restauración que había quedado a medias."
+earlier = "Se terminó una restauración anterior. No se tocó nada más."
 left = "El disco de {path} no dejó borrar {inside}, que ya no hace falta. Nucifraga lo borra la próxima vez que se inicie con esa carpeta."
 
 [notes]

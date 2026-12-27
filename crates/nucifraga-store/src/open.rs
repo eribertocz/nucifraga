@@ -11,6 +11,7 @@ use nucifraga_ports::{Clock, Randomness, StoreFailure, StreamName};
 
 use crate::begin::{self, Format};
 use crate::cipher::InstallationKey;
+use crate::cut::cut;
 use crate::deletion::{is_gone, remove, remove_until, remove_whole};
 use crate::directory::State;
 use crate::files::{Files, STORAGE, UNFINISHED};
@@ -82,13 +83,13 @@ impl Taken {
         };
         begin::make(&files)?;
         // Also before the lock, whose file is not made where a later version writes. A restore that was cut may have
-        // left there the one of before.
-        if !half_done::is_cut(&files)? {
+        // left there the one of before, and what is damaged is told once nobody else moves it.
+        if let Ok(None) = cut(&files) {
             begin::format(&files)?;
         }
         let lock = Lock::take(&files, LOCK)?;
-        if half_done::is_cut(&files)? {
-            half_done::end_at_the_start(&files)?;
+        if let Some(cut) = cut(&files)? {
+            half_done::end_at_the_start(&files, cut)?;
         }
         let format = begin::format(&files)?;
         Ok(Self {

@@ -130,6 +130,11 @@ happened = "What a restore left is damaged: {path}."
 not_done = "It was not used."
 next = "Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path."
 
+[nuc_sto_damaged.in-the-way-of-a-restore]
+happened = "Something is in a place that a restore needs: {path}."
+not_done = "It was not used or touched."
+next = "Move it out of this folder. That alone needs no restore, and until then restore does not work here."
+
 [nuc_sto_damaged.folder]
 happened = "The storage folder holds something that is not of Nucifraga, or lacks its first file."
 not_done = "Nothing was started or touched."
@@ -354,6 +359,7 @@ undone-damaged = "This key was already damaged, or did not open, before the rest
 accepted = "The restored state stays, and there is no way back to the one before."
 apart = "It was restored apart, in {path}. The data in use was not touched."
 resumed = "A restore that had been cut was finished first."
+earlier = "An earlier restore was finished. Nothing else was touched."
 left = "The disk of {path} did not let {inside} be deleted, which is no longer needed. Nucifraga deletes it the next time it starts with that folder."
 
 [notes]

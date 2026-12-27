@@ -44,7 +44,10 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         OpenFailure::Newer => Fault::new(Code::DelStateNewer, "", "", Vec::new()),
         // Without it, the folder is not of a storage.
         OpenFailure::Damaged(path) if path.as_str() == "format" => damaged("folder", &path),
-        OpenFailure::Damaged(path) => damaged_in_use(&path),
+        OpenFailure::Damaged(path) => damaged("item", &path),
+        // Another start or order would find it again, so its way out is another one.
+        OpenFailure::LeftByRestore(path) => damaged("left-by-a-restore", &path),
+        OpenFailure::InTheWay(path) => in_the_way(&path),
         OpenFailure::Key => of_key(""),
         OpenFailure::OneKey(path) => {
             let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
@@ -71,14 +74,10 @@ pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
     Fault::new(Code::StoDamaged, case, "", values).of_stored(path)
 }
 
-/// Something damaged in a storage that is in use, or that was going to be. Another start or order would find again what a restore
-/// left, so its way out is another one (STO-4.11).
-pub(crate) fn damaged_in_use(path: &StoredPath) -> Fault {
-    let case = match path.as_str() {
-        "restoring" | "replaced" | "restoring/complete" => "left-by-a-restore",
-        _ => "item",
-    };
-    damaged(case, path)
+/// Something in a place that only a restore needs. It does not advise restoring: over a good storage, what was written since would
+/// be lost. Nor does it say how the storage is, which nobody has looked at (STO-4.11).
+pub(crate) fn in_the_way(path: &StoredPath) -> Fault {
+    damaged("in-the-way-of-a-restore", path)
 }
 
 /// The disk of the storage refuses something.

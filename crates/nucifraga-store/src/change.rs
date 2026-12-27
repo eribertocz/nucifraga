@@ -8,9 +8,9 @@ use nucifraga_ports::{Randomness, StoreFailure, StoredPath};
 
 use crate::begin::{self, Format, above, essential, first_level_key, one_key};
 use crate::cipher::InstallationKey;
+use crate::cut::{Cut, cut};
 use crate::deletion::remove;
 use crate::files::{Files, STORAGE, UNFINISHED};
-use crate::half_done::is_cut;
 use crate::keys::{self, StoredKey, Wrapped, Wrapper};
 use crate::layout::{
     self, CHANGING, COPYING, FORMAT, KEYS_OF_NOBODY, KeyPath, LOCK, NAMES, damaged, place_of_key,
@@ -97,11 +97,13 @@ pub fn change_key(
         .disk
         .names(&files.storage)
         .map_err(OpenFailure::from)?;
-    // Also before the lock, whose file is not made where there is no storage.
-    admits_a_change(&files)?;
+    // Also before the lock, whose file is not made where there is no storage. What is damaged is told once nobody moves it.
+    if let Ok(cut) = cut(&files) {
+        admits_a_change(&files, cut.as_ref())?;
+    }
     let _lock = Lock::take(&files, LOCK).map_err(OpenFailure::from)?;
     let _alone = Lock::take(&files, COPYING).map_err(OpenFailure::from)?;
-    admits_a_change(&files)?;
+    admits_a_change(&files, cut(&files).map_err(OpenFailure::from)?.as_ref())?;
     let survey = Survey::of(&files, change)?;
     let mark = mark(change);
     survey.admits(&files, change, &mark)?;
@@ -121,8 +123,8 @@ pub fn change_key(
 }
 
 /// Before looking at `format`, which a restore that was cut may have moved (STO-4.11).
-fn admits_a_change(files: &Files) -> Result<(), OpenFailure> {
-    if is_cut(files)? {
+fn admits_a_change(files: &Files, cut: Option<&Cut>) -> Result<(), OpenFailure> {
+    if cut.is_some() {
         return Err(OpenFailure::RestoreHalfDone);
     }
     is_ours(files)

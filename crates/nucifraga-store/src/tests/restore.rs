@@ -379,12 +379,11 @@ fn sto_4_11_a_restore_whose_mark_is_damaged_touches_nothing() {
         "undo\n-\nformat",
         "undo\n-\nreserve\n",
         "undo\n-\nkeys/_\n",
-        "undo\n-\nnothing\n",
     ] {
         let place = whole.again();
         place.write("storage/restoring/complete", content);
         let before = held(&place);
-        let damaged = OpenFailure::Damaged(path("restoring/complete"));
+        let damaged = OpenFailure::LeftByRestore(path("restoring/complete"));
         let opened = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR).map(drop);
         assert_eq!(opened, Err(damaged.clone()), "{content}");
         assert_eq!(place.keep(), Err(RestoreFailure::Storage(damaged)));
@@ -401,7 +400,7 @@ fn sto_4_11_something_else_in_the_place_of_the_mark_touches_nothing() {
     let mark = place.at("storage/restoring/complete");
     place.disk.remove(&mark).unwrap();
     place.disk.make_folder(&mark).unwrap();
-    let damaged = OpenFailure::Damaged(path("restoring/complete"));
+    let damaged = OpenFailure::LeftByRestore(path("restoring/complete"));
     assert_eq!(place.undo(), Err(RestoreFailure::Storage(damaged)));
     assert!(held(&place) == before);
 }
@@ -424,7 +423,7 @@ fn sto_4_11_what_is_missing_of_what_comes_in_never_mixes_two_states() {
     let opened = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR).map(drop);
     assert_eq!(
         opened,
-        Err(OpenFailure::Damaged(path("restoring/complete")))
+        Err(OpenFailure::LeftByRestore(path("restoring/blobs")))
     );
     assert!(place.state("storage") == before);
 }

@@ -4,6 +4,7 @@
 use nucifraga_ports::{StoreFailure, StoredPath};
 
 use crate::OpenFailure;
+use crate::cut::Unclear;
 use crate::half_done::Unended;
 use crate::lock::Unlocked;
 use crate::orders::{Moment, RestoreFailure, Resumed, Unrestored, VerifyFailure};
@@ -114,7 +115,13 @@ impl From<Unended> for Stopped {
             Unended::Unbegun(refused) => Self::Unbegun(refused.path()),
             Unended::Cut(refused) => at(Moment::Cut, refused),
             Unended::NotCertain(_, refused) => at(Moment::NotCertain, refused),
-            Unended::Damaged(failure) => failure.into(),
+            Unended::Damaged(damage) => OpenFailure::left_by_restore(damage).into(),
         }
+    }
+}
+
+impl From<Unclear> for Stopped {
+    fn from(unclear: Unclear) -> Self {
+        Unended::from(unclear).into()
     }
 }

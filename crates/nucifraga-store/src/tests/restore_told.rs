@@ -508,13 +508,14 @@ fn sto_4_11_that_nothing_is_kept_is_told_only_once_it_is_on_disk() {
 /// Something else in the place of `replaced` does not pass, so nobody is told to repeat the order for ever (STO-4.13).
 #[test]
 fn sto_4_13_what_is_no_folder_in_the_place_of_what_is_kept_is_damage_for_every_order() {
-    let damaged = || RestoreFailure::Storage(OpenFailure::Damaged(path("replaced")));
+    let damaged = || RestoreFailure::Storage(OpenFailure::LeftByRestore(path("replaced")));
+    let in_the_way = || RestoreFailure::Storage(OpenFailure::InTheWay(path("replaced")));
     let reason = |done: Done| done.map_err(|it| it.reason);
     let place = two_backups();
     place.write("storage/replaced", "of somebody");
     let before = place.state("storage");
     for order in [first as fn(&Place) -> Done, undone, accepted] {
-        assert_eq!(reason(order(&place)), Err(damaged()));
+        assert_eq!(reason(order(&place)), Err(in_the_way()));
         assert!(place.state("storage") == before);
     }
     // Also in the middle of a restore, and then the start says the same.
@@ -522,7 +523,7 @@ fn sto_4_13_what_is_no_folder_in_the_place_of_what_is_kept_is_damage_for_every_o
     place.write("storage/replaced", "of somebody");
     assert_eq!(reason(first(&place)), Err(damaged()));
     let opened = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
-    let expected = OpenFailure::Damaged(path("replaced"));
+    let expected = OpenFailure::LeftByRestore(path("replaced"));
     assert_eq!(opened.map(drop).err(), Some(expected));
 }
 
@@ -536,7 +537,7 @@ fn sto_4_11_a_start_without_the_lock_of_the_copies_says_which_file_it_is() {
     };
     // One of its looks at the disk is that at this file.
     let refused = Err(OpenFailure::RestoreCut(Some(path("copying"))));
-    let found = (0..20).any(|looks| {
+    let found = (0..60).any(|looks| {
         let place = place.again();
         place.disk.put(Fault::BlindOnce(looks));
         open(&place) == refused
@@ -580,8 +581,9 @@ fn sto_4_11_many_names_in_complete_are_looked_for_in_little_time() {
             [(0, 200_000), (0, 100_000), (100_000, 200_000)].map(|(from, to)| entries(from, to));
         let is_right = complete.are_all_in(&all)
             && !complete.are_all_in(&first)
-            && complete.are_in_one(&first, &last)
-            && !complete.are_in_one(&all, &last)
+            && complete.not_in_one(&first, &last).is_none()
+            && complete.not_in_one(&all, &last) == Some("of-somebody-100000")
+            && complete.unnamed(&all).is_none()
             && complete.of_these(&last).count() == last.len();
         tell.send(is_right)
     });
