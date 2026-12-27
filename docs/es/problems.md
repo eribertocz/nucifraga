@@ -48,6 +48,8 @@ dentro de ella, la restauración puede borrarlo. Después inicie Nucifraga o rep
 nombra otra cosa, muévala también. Si falla por otro motivo, restaure la última copia de seguridad que pase la verificación en una
 carpeta vacía, con `--to`, y ponga esa carpeta en `storage.path`.
 
+Si era una restauración con `--to`, la ruta está dentro de ese directorio: sáquelo de ahí. Solo la termina la misma orden, repetida.
+
 ## Los datos están dañados
 
 El código es `NUC_STO_DAMAGED`, con la ruta de lo que está dañado. Lo dañado queda cerrado, y lo demás funciona.

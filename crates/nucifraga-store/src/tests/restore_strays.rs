@@ -107,6 +107,21 @@ fn sto_4_11_what_is_moved_out_of_the_data_is_untouched_when_the_present_state_is
     assert!(tried > 10, "{tried}");
 }
 
+/// To move something would not end the restore, so nobody is told to do it.
+#[test]
+fn sto_4_11_what_is_missing_is_told_before_what_has_to_be_moved() {
+    cuts(|place, folder, when| {
+        let mark = format!("storage/{folder}/complete");
+        let more = [&place.read(&mark)[..], b"not-there\n"].concat();
+        let copy = copied(place);
+        fs::write(copy.path().join(&mark), more).unwrap();
+        let stray = copy.path().join("storage").join(folder).join(STRAY);
+        fs::write(stray, "mine").unwrap();
+        let missing = OpenFailure::LeftByRestore(path(&format!("{folder}/not-there")));
+        assert_eq!(start(copy.path()), Err(missing), "{when}");
+    });
+}
+
 /// Only what is of a backup has an index, so an undoing never deletes one without a word.
 #[test]
 fn sto_4_11_an_index_that_an_undoing_does_not_name_is_told() {
@@ -131,7 +146,7 @@ fn sto_4_11_an_index_that_an_undoing_does_not_name_is_told() {
 /// What makes `complete` and the index disagree. It is given `restoring`.
 type Harm = fn(&Path);
 
-const HARMS: [(&str, Harm); 5] = [
+const HARMS: [(&str, Harm); 7] = [
     ("another mark", |restoring| {
         let mark = fs::read_to_string(restoring.join("complete")).unwrap();
         let hash = mark.lines().nth(1).unwrap();
@@ -141,6 +156,14 @@ const HARMS: [(&str, Harm); 5] = [
     ("another index", |restoring| {
         let other = format!("{}\n", "a".repeat(64));
         fs::write(restoring.join("backup.sha256"), other).unwrap();
+    }),
+    ("no line feed", |restoring| {
+        let hash = fs::read_to_string(restoring.join("backup.sha256")).unwrap();
+        fs::write(restoring.join("backup.sha256"), hash.trim_end()).unwrap();
+    }),
+    ("a space for the line feed", |restoring| {
+        let hash = fs::read_to_string(restoring.join("backup.sha256")).unwrap();
+        fs::write(restoring.join("backup.sha256"), hash.replace('\n', " ")).unwrap();
     }),
     ("more than the hash", |restoring| {
         let hash = fs::read_to_string(restoring.join("backup.sha256")).unwrap();

@@ -321,6 +321,21 @@ fn sto_4_11_a_mark_that_names_less_than_its_folder_has_is_damage() {
     assert!(tried > 10, "{tried}");
 }
 
+/// Only an undoing begins there: with all the rest right, to obey another word would bring back what is kept.
+#[test]
+fn sto_4_11_in_what_is_kept_a_mark_that_is_not_of_an_undoing_is_damage() {
+    let place = once_restored();
+    let hash = String::from_utf8(place.read("backup/backup.sha256")).unwrap();
+    place.write("storage/restoring/backup.sha256", &hash);
+    let names = ["blobs", "format", "installation", "keys", "streams"].join("\n");
+    for word in ["first", "again", "to"] {
+        let content = format!("{word}\n{hash}{names}\n");
+        place.write("storage/replaced/complete", content);
+        let damaged = OpenFailure::LeftByRestore(path("replaced/complete"));
+        is_said_by_everyone(&copied(&place), &damaged, false, word);
+    }
+}
+
 /// A good one of another restore, in the folder of what is kept.
 #[test]
 fn sto_4_11_the_mark_of_another_restore_is_damage_in_what_is_kept() {

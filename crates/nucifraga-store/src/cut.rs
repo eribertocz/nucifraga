@@ -120,10 +120,14 @@ fn read(files: &Files, folder: &'static str) -> Result<Option<Cut>, Unclear> {
         return Ok(None);
     };
     let complete = Complete::of(&content).ok_or_else(unreadable)?;
+    // No other order begins there.
+    if folder == REPLACED && complete.way != Way::Undo {
+        return Err(unreadable());
+    }
     if let Some(damage) = what_disagrees(files, folder, &complete)? {
         return Err(Unclear::Mark {
             damage,
-            is_apart: folder == RESTORING && complete.way == Way::Apart,
+            is_apart: complete.way == Way::Apart,
         });
     }
     Ok(Some(Cut { folder, complete }))

@@ -48,6 +48,8 @@ the restore may delete it. Then start Nucifraga or repeat the order, which finis
 that one too. If it fails for another reason, restore the last backup that verifies in an empty folder, with `--to`, and put that folder
 in `storage.path`.
 
+If it was a restore with `--to`, the path is inside that directory: move it out of there. Only the same order, repeated, finishes it.
+
 ## The data is damaged
 
 The code is `NUC_STO_DAMAGED`, with the path of what is damaged. What is damaged stays closed, and the rest works.
