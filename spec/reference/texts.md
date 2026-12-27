@@ -99,6 +99,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_DAMAGED`, left by a restore | happened | What a restore left is damaged: {path}. | Lo que dejó una restauración está dañado: {path}. |
 | | not_done | It was not used. | No se usó. |
 | | next | Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path. | Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path. |
+| `NUC_STO_DAMAGED`, not of the restore | happened | A restore was left half done, and there is something that it does not expect: {path}. | Una restauración quedó a medias, y hay algo que no espera: {path}. |
+| | not_done | It was not used or touched. | No se usó ni se tocó. |
+| | next | Move it to another folder, without deleting it, and try again. If it still fails, restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path. | Muévalo a otra carpeta, sin borrarlo, e inténtelo de nuevo. Si sigue fallando, restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path. |
 | `NUC_STO_DAMAGED`, in the way of a restore | happened | Something is in a place that a restore needs: {path}. | Hay algo en un lugar que una restauración necesita: {path}. |
 | | not_done | It was not used or touched. | No se usó ni se tocó. |
 | | next | Move it out of this folder. That alone needs no restore, and until then restore does not work here. | Sáquelo de esta carpeta. Eso solo no pide restaurar, y hasta entonces restore no funciona aquí. |
