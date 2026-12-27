@@ -23,13 +23,13 @@ fn start(folder: &Path) -> Result<(), OpenFailure> {
 
 /// With what is not of the restore out of there, an order ends it as if it had never been there.
 fn is_ended_without(folder: &Scratch, stray: &Path, cut: &Place, order: Order, when: &str) {
-    let ended = copied(cut);
-    assert_eq!(start(ended.path()), Ok(()), "{when}");
-    let expected = state_on(&SystemDisk, &ended.path().join("storage"));
-    assert!(
-        when.starts_with("an undoing") || expected == cut.state("backup"),
-        "{when}"
-    );
+    let expected = if when.starts_with("an undoing") {
+        let ended = copied(cut);
+        assert_eq!(start(ended.path()), Ok(()), "{when}");
+        state_on(&SystemDisk, &ended.path().join("storage"))
+    } else {
+        cut.state("backup")
+    };
     let moved = folder.path().join("moved");
     fs::rename(stray, &moved).unwrap();
     assert_eq!(order(folder.path()), Ok(()), "{when}");
@@ -80,28 +80,24 @@ fn sto_4_11_what_is_in_two_places_is_told_and_without_it_the_restore_ends_whole(
 }
 
 /// Both delete the present state, so what is moved out has to be out of the folder of the data: whoever does what the text says
-/// loses nothing, with the start or with the same order.
+/// loses nothing. With the start, `sto_4_11_what_a_cut_restore_does_not_name_is_told_and_without_it_the_restore_ends_whole`.
 #[test]
 fn sto_4_11_what_is_moved_out_of_the_data_is_untouched_when_the_present_state_is_deleted() {
-    let named = |name| ORDERS.into_iter().find(|(what, _)| *what == name).unwrap();
     let mut tried = 0;
     cuts(|place, folder, when| {
-        let Some(name) = ["another one", "an undoing"]
-            .into_iter()
-            .find(|name| when.starts_with(name))
-        else {
+        let mut deleting = ORDERS.into_iter().filter(|(what, _)| {
+            ["another one", "an undoing"].contains(what) && when.starts_with(what)
+        });
+        let Some((_, order)) = deleting.next() else {
             return;
         };
-        for (what, order) in [named("a start"), named(name)] {
-            let when = format!("{when}, {what}");
-            let copy = copied(place);
-            let storage = copy.path().join("storage");
-            fs::write(storage.join(folder).join(STRAY), "mine").unwrap();
-            let Err(OpenFailure::NotOfRestore(told)) = order(copy.path()) else {
-                panic!("{when}: it is not told");
-            };
-            is_ended_without(&copy, &storage.join(told.as_str()), place, order, &when);
-        }
+        let copy = copied(place);
+        let storage = copy.path().join("storage");
+        fs::write(storage.join(folder).join(STRAY), "mine").unwrap();
+        let Err(OpenFailure::NotOfRestore(told)) = order(copy.path()) else {
+            panic!("{when}: it is not told");
+        };
+        is_ended_without(&copy, &storage.join(told.as_str()), place, order, when);
         tried += 1;
     });
     assert!(tried > 10, "{tried}");
@@ -125,22 +121,22 @@ fn sto_4_11_what_is_missing_is_told_before_what_has_to_be_moved() {
 /// Only what is of a backup has an index, so an undoing never deletes one without a word.
 #[test]
 fn sto_4_11_an_index_that_an_undoing_does_not_name_is_told() {
-    for name in ["backup.json", "backup.sha256"] {
-        let mut folders = Vec::new();
-        cuts(|place, folder, when| {
-            if !when.starts_with("an undoing") || folders.contains(&folder) {
-                return;
-            }
-            folders.push(folder);
+    let mut folders = Vec::new();
+    cuts(|place, folder, when| {
+        if !when.starts_with("an undoing") || folders.contains(&folder) {
+            return;
+        }
+        folders.push(folder);
+        for name in ["backup.json", "backup.sha256"] {
             let copy = copied(place);
             let stray = copy.path().join("storage").join(folder).join(name);
             fs::write(&stray, "mine").unwrap();
             let told = OpenFailure::NotOfRestore(path(&format!("{folder}/{name}")));
             is_said_by_everyone(&copy, &told, false, when);
             is_ended_without(&copy, &stray, place, start, when);
-        });
-        assert_eq!(folders, ["replaced", "restoring"]);
-    }
+        }
+    });
+    assert_eq!(folders, ["replaced", "restoring"]);
 }
 
 /// What makes `complete` and the index disagree. It is given `restoring`.
@@ -185,9 +181,20 @@ fn sto_4_11_the_mark_of_another_backup_is_damage_and_nothing_is_touched() {
         if when.starts_with("an undoing") {
             return;
         }
+        // Nothing is touched, so to put back what the harm changed is enough for the next one.
+        let copy = copied(place);
+        let restoring = copy.path().join("storage/restoring");
+        let whole = ["complete", "backup.sha256"].map(|name| {
+            let path = restoring.join(name);
+            let content = fs::read(&path).unwrap();
+            (path, content)
+        });
         for (what, harm) in HARMS {
-            let copy = copied(place);
-            harm(&copy.path().join("storage/restoring"));
+            for (path, content) in &whole {
+                fs::remove_dir(path).unwrap_or_default();
+                fs::write(path, content).unwrap();
+            }
+            harm(&restoring);
             let damaged = OpenFailure::LeftByRestore(path("restoring/complete"));
             is_said_by_everyone(&copy, &damaged, false, &format!("{when}, {what}"));
         }

@@ -3,8 +3,9 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::OnceLock;
 
-use super::forgetful::Fault;
+use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{KEY, Scratch, key};
 use super::owned::open_as;
 use super::restore::gone_on;
@@ -55,8 +56,27 @@ fn once_restored() -> Place {
 
 const FOLDERS: [&str; 2] = ["restoring", "replaced"];
 
-/// Each moment of each restore that is cut while `complete` is there, with the folder that has it.
+/// A restore that was cut while `complete` was there.
+struct CutRestore {
+    disk: ForgetfulDisk,
+    /// The one that has `complete`.
+    folder: &'static str,
+    when: String,
+}
+
+/// Each moment of each restore that is cut while `complete` is there, with the folder that has it. They are made once for all the
+/// tests, and each test has its own copy of each one, as the cut left it, in its own folder.
 pub(super) fn cuts(mut with: impl FnMut(&Place, &'static str, &str)) {
+    static CUTS: OnceLock<Vec<CutRestore>> = OnceLock::new();
+    let own = Place::empty();
+    for cut in CUTS.get_or_init(all_cuts) {
+        let place = own.with(cut.disk.within(own.scratch.path()));
+        with(&place, cut.folder, &cut.when);
+    }
+}
+
+fn all_cuts() -> Vec<CutRestore> {
+    let mut cuts = Vec::new();
     let [first, second] = [gone_on(), once_restored()];
     let orders: [(&str, &Place, IsDone); 3] = [
         ("a restore", &first, |place| {
@@ -80,12 +100,17 @@ pub(super) fn cuts(mut with: impl FnMut(&Place, &'static str, &str)) {
             let mut folders = FOLDERS.into_iter();
             let has = |folder: &&str| place.has(&format!("storage/{folder}/complete"));
             if let Some(folder) = folders.find(has) {
-                with(&place, folder, &format!("{what}, {calls} calls"));
+                cuts.push(CutRestore {
+                    disk: place.disk,
+                    folder,
+                    when: format!("{what}, {calls} calls"),
+                });
                 tried.push(calls);
             }
         }
         assert!(tried.len() > 5, "{what}: {tried:?}");
     }
+    cuts
 }
 
 fn mark(folder: &Path, of: &str) -> std::path::PathBuf {
@@ -99,8 +124,8 @@ fn sto_4_11_two_marks_are_damage_and_nothing_is_touched() {
     cuts(|place, folder, when| {
         let good = place.read(&format!("storage/{folder}/complete"));
         is_of_undoing = is_of_undoing || folder == "replaced";
+        let copy = copied(place);
         for other in [&b"x"[..], &good] {
-            let copy = copied(place);
             for one in FOLDERS {
                 fs::create_dir_all(copy.path().join("storage").join(one)).unwrap();
                 if one != folder {
@@ -174,12 +199,12 @@ fn sto_4_11_a_damaged_mark_is_said_by_the_copies_and_the_changes_of_key_as_by_th
     cuts(|place, folder, when| {
         let good = place.read(&format!("storage/{folder}/complete"));
         let more = [&good[..], b"not-there\n"].concat();
+        let copy = copied(place);
         for (content, name) in [
             (&b"garbage"[..], "complete"),
             (b"", "complete"),
             (&more, "not-there"),
         ] {
-            let copy = copied(place);
             fs::write(mark(copy.path(), folder), content).unwrap();
             let damaged = OpenFailure::LeftByRestore(path(&format!("{folder}/{name}")));
             is_said_by_everyone(&copy, &damaged, false, when);

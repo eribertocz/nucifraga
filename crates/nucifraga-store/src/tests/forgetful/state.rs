@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::{Fault, Left};
 use crate::Created;
@@ -66,7 +67,8 @@ pub(super) enum Thing {
 
 #[derive(Clone)]
 pub(super) struct File {
-    pub(super) content: Vec<u8>,
+    /// Shared by the disks that are copies of one another: nobody writes over it.
+    pub(super) content: Arc<Vec<u8>>,
     pub(super) flushed: bool,
 }
 
@@ -114,8 +116,9 @@ impl State {
         self.seen.insert(folder.to_owned(), names);
     }
 
-    pub(super) fn add(&mut self, content: Vec<u8>, flushed: bool) -> Thing {
+    pub(super) fn add(&mut self, content: impl Into<Arc<Vec<u8>>>, flushed: bool) -> Thing {
         let file = Thing::File(self.files.len());
+        let content = content.into();
         self.files.push(File { content, flushed });
         file
     }
@@ -208,6 +211,31 @@ impl State {
         state.flushed.clone_from(&self.flushed);
         state.files.clone_from(&self.files);
         state.moves.clone_from(&self.moves);
+        state
+    }
+
+    /// The same, of another folder.
+    pub(super) fn within(&self, root: &Path) -> Self {
+        let moved = |path: &Path| -> PathBuf {
+            let inside = path.strip_prefix(&self.root).unwrap();
+            root.join(inside).components().collect()
+        };
+        let all_moved = |all: &BTreeMap<PathBuf, Names>| {
+            let folders = all.iter();
+            folders
+                .map(|(path, names)| (moved(path), names.clone()))
+                .collect()
+        };
+        let mut state = Self::new(root, Fault::None);
+        state.seen = all_moved(&self.seen);
+        state.flushed = all_moved(&self.flushed);
+        state.files.clone_from(&self.files);
+        let moves = self.moves.iter().map(|one| Move {
+            from: moved(&one.from),
+            to: moved(&one.to),
+            folders: one.folders.iter().map(|folder| moved(folder)).collect(),
+        });
+        state.moves = moves.collect();
         state
     }
 
@@ -316,12 +344,11 @@ impl State {
                 Some(Thing::File(file)) => {
                     let File { content, flushed } = &self.files[*file];
                     let is_whole = *flushed || left.takes_content(&path);
-                    let length = if is_whole {
-                        content.len()
+                    if is_whole {
+                        cut.add(Arc::clone(content), true)
                     } else {
-                        content.len() / 2
-                    };
-                    cut.add(content[..length].to_vec(), true)
+                        cut.add(content[..content.len() / 2].to_vec(), true)
+                    }
                 }
             };
             names.insert(name.clone(), thing);

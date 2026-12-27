@@ -192,6 +192,11 @@ impl ForgetfulDisk {
         Self(Arc::new(Mutex::new(self.state().as_it_is())))
     }
 
+    /// The same disk, with what is not flushed too, for a test that has another folder.
+    pub(super) fn within(&self, root: &Path) -> Self {
+        Self(Arc::new(Mutex::new(self.state().within(root))))
+    }
+
     /// A true folder with what this one shows.
     pub(super) fn copied(&self) -> Scratch {
         let scratch = Scratch::new();
@@ -203,7 +208,7 @@ impl ForgetfulDisk {
             fs::create_dir_all(&copy).unwrap();
             for (name, thing) in names {
                 if let Thing::File(file) = thing {
-                    fs::write(copy.join(name), &state.files[*file].content).unwrap();
+                    fs::write(copy.join(name), &*state.files[*file].content).unwrap();
                 }
             }
         }
@@ -400,7 +405,7 @@ impl Disk for ForgetfulDisk {
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let mut state = self.see(path)?;
-        let read = state.files[state.file(path)?].content.clone();
+        let read = state.files[state.file(path)?].content.to_vec();
         state.read = state.read.saturating_add(read.len());
         Ok(read)
     }
