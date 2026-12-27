@@ -35,6 +35,11 @@ If somebody else may have read it, change it, with Nucifraga stopped:
 Then write the new path in `storage.key` of the configuration, and start. If it is cut, the same order ends it. **Keep the old key:**
 the backups made with it still need it.
 
+## The storage is good, but something is in a place that a restore needs
+
+The code is also `NUC_STO_DAMAGED`, but the text begins with those words, and the path is `replaced`. Nothing is damaged: move what has
+that name out of the folder of the data. Nothing has to be restored, and until then `restore` does not work there.
+
 ## The data is damaged
 
 The code is `NUC_STO_DAMAGED`, with the path of what is damaged. What is damaged stays closed, and the rest works.
