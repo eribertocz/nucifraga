@@ -55,7 +55,7 @@ Decided by the maintainer for every project of the platform ([`decisions/0010`](
 
 - **DEL-6.1.** **Before 1.0 there is no backward compatibility.** What is replaced is withdrawn in the same version, and only one form is left. All its code is deleted: what reads the old form, its notices and any converter; no command to convert is made. Using the old form is an ordinary error, which says the file, the line and what to write, and the person corrects it by hand. The list of changes says what changed and how it is written now.
 - **DEL-6.2.** **From 1.0 there is.** What is replaced goes on working, with a notice that names the new form, until the next major version: what is replaced in 1.4 works in all of 1.x and is deleted in 2.0. Only a major version (X.0.0) withdraws something, and it is announced at least one minor version before. When that major version arrives, all the old code is deleted.
-- **DEL-6.3.** **Always, the data of whoever uses it is not lost:** on upgrading, it passes to the new version by itself, without a command. What is signed or chained is not written again, because its proof would be lost: it passes when it is read (STO-4.5). That reading is of data, and is not the old form of DEL-6.1.
+- **DEL-6.3.** **Always, the data of whoever uses it is not lost:** on upgrading, it passes once to the new version, by itself and without a command (STO-4.5). Afterwards nothing reads the old form, and before 1.0 the next minor version deletes that step too.
 - **DEL-6.4.** **Always, what another project reads has a version of its own:** contracts, schemas and API. It is not broken without a new version of the contract, and without telling before the projects that use it. Telling them is writing outside this repository, so the maintainer authorizes each one (FLU-2.1).
 
 ## Test cases
@@ -67,5 +67,5 @@ Decided by the maintainer for every project of the platform ([`decisions/0010`](
 | 3 | Start an earlier version over new state | `NUC_DEL_STATE_NEWER`; nothing is touched | DEL-3.2 |
 | 4 | Before 1.0, a configuration with a key that the version before had and this one replaced | An ordinary error, with the file, the line and what to write; it does not start | DEL-6.1 |
 | 5 | From 1.0, the same within one major version | It works, with a notice that names the new form | DEL-6.2 |
-| 6 | Upgrade over a storage of each earlier version | Everything is there and is read | DEL-6.3 |
+| 6 | Upgrade over a storage of the previous minor version, cut at every step | Everything is there, in the new form, and nothing works with the old one | DEL-6.3 |
 | 7 | A schema changes what was valid, without a new major version of its contract | The check fails | DEL-6.4 |

@@ -1192,7 +1192,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-4.2 | nucifraga verify-backup checks every hash, number and chain, opens no connection and… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.3 | After a restore, Nucifraga starts in read_only, and the grants of persons are asked again | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.4 | After a restore, what was removed stays removed | [`architecture/storage.md`](architecture/storage.md) |
-| STO-4.5 | Every event names its schema version | [`architecture/storage.md`](architecture/storage.md) |
+| STO-4.5 | What is kept passes to the new version on upgrading | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.6 | The previous version does not read new state | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.7 | A restore is not a cut | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.8 | An upgrade undone by ornis (UPG-1.21 of ornis) puts back the state of before without a… | [`architecture/storage.md`](architecture/storage.md) |

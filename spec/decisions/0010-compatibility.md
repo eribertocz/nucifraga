@@ -16,7 +16,12 @@
 | API-1.7 | What is withdrawn is announced one minor version before and at least 6 months | It let a minor version withdraw |
 | DEL-4.6 | The configuration of the previous minor version stays valid | Before 1.0 a key may be withdrawn; the release sheet says which |
 | CFG-1.1 | An unknown key suggests the nearest one | It did not ask for the file and the line |
+| STO-4.5 | A release reads the events of every earlier version, and converts them each time that it reads them | It kept for ever the code that reads old forms. Now what is kept passes once, on upgrading |
 
-## What stays, and why
+## What is left of the old, and until when
 
-Old events are converted when they are read (STO-4.5), before 1.0 too. They are data, and those of the record are signed and chained: to write them again would take away their proof, and to not read them would lose them. It is point 3 and not point 1. The code of 0.1 was searched for what exists only for compatibility on 2026-12-27, and nothing was found: no version was released before it.
+Only the step that passes what is kept from the minor version before, because without it data would be lost, and C6 asks for it (DLV-11.1 of `ornis`). The next minor version deletes it. Whoever skips versions goes one by one.
+
+## What is deleted in the code
+
+The conversion of events on reading (`Conversion` and `convert` of `nucifraga-store`). It was built for 0.1 and nothing uses it. Nothing else was found that exists only for compatibility.
