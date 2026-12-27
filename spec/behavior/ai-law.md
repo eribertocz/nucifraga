@@ -10,7 +10,7 @@ Regulation (EU) 2026/1744, and what each company that installs it has to do.
 ## LAW-1 What applies
 
 Read on 2026-12-23 with the [text of the law](https://artificialintelligenceact.eu/article/50/) and the guidelines of the
-Commission on article 50, C(2026) 5054 final. This is the reading of the specification and not legal advice.
+Commission on article 50, C(2026) 5054 final. They appear published later in the Official Journal as C/2026/6005; that text could not be read on 2026-12-27, and it is read, also what it says of agents, before 0.8 (LAW-1.2) [To verify]. This is the reading of the specification and not legal advice.
 
 | Text | What it asks | How it is met |
 |---|---|---|

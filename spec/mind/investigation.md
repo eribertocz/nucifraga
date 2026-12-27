@@ -30,6 +30,7 @@ can prove them wrong, and no more certainty than the evidence allows.
 | `tested` | A planned comparison with a comparable group | "Caused by", with its interval |
 
 - **INV-2.5.** The kernel assigns the grade from which tests passed. The model cannot raise it.
+- **INV-2.6.** **A comparable group is shown to be so.** Who is compared with whom is fixed before the result is seen, and by chance where the person can choose (ADV-3.3). Without chance, the two moved together before the change, over as many periods as the size of the test asks (ADV-4), and what is compared is how much each one changed, not where each one is. If they did not move together, the grade stays `supported`.
 
 ## INV-3 The challenger
 
@@ -42,12 +43,14 @@ can prove them wrong, and no more certainty than the evidence allows.
 - **INV-4.1.** Whoever looks in hundreds of places always finds something. The kernel counts every segment and hypothesis examined, and demands more evidence the more that were examined (CAL-4.2).
 - **INV-4.2.** The answer says how many places were examined.
 - **INV-4.3.** Where the data allow, a finding made in one part of the data is confirmed in another part not used to find it.
+- **INV-4.4.** **Looking again adds up.** The limit of CAL-4.2 holds for everything told over time about what is looked at again and again (rounds, watches, signals), and not only for each look. The procedure, of those that control the false findings of a sequence, is chosen with a simulation in `models/` before it is built [To verify].
 
 ## INV-5 Ending
 
 - **INV-5.1.** It ends when the change is explained to the person's need, when no available test can change the conclusion, or at its budget.
 - **INV-5.2.** The conclusion has: what happened; where; the best supported causes with their grade; what was ruled out; what remains unexplained, as a figure; and what datum would decide it.
 - **INV-5.3.** "I could not find the cause" is a valid result, with what was discarded.
+- **INV-5.4.** **Nothing found is not nothing there.** Before a cause is discarded, or something is said not to have worked, the kernel calculates how large an effect the data could have shown. If that is larger than what would matter to the person, it says that there is not enough data to know, never that it is not the cause or that it did not work.
 
 ## Test cases
 
@@ -58,3 +61,6 @@ can prove them wrong, and no more certainty than the evidence allows.
 | 3 | The rate rises in every region and falls in total | Mix reported | INV-1.5 |
 | 4 | Two events on the same day | Both `coincides`; says what would separate them | INV-2.4 |
 | 5 | The model writes "caused by" with grade `coincides` | Refused by the verifier | EVD-3.5 |
+| 6 | A test with a group that was not moving with the other before the change | The grade stays `supported` | INV-2.6 |
+| 7 | Pure noise looked at every day for 90 days | Of all that was told, false findings within the limit, not only of each day | INV-4.4 |
+| 8 | A real effect too small for the data there is | "There is not enough data to know" | INV-5.4 |

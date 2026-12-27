@@ -99,9 +99,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_STO_DAMAGED`, left by a restore | happened | What a restore left is damaged: {path}. | Lo que dejó una restauración está dañado: {path}. |
 | | not_done | It was not used. | No se usó. |
 | | next | Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path. | Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path. |
-| `NUC_STO_DAMAGED`, beside a good storage | happened | The storage is good, but something is in a place that a restore needs: {path}. | Los datos están bien, pero hay algo en un lugar que una restauración necesita: {path}. |
+| `NUC_STO_DAMAGED`, in the way of a restore | happened | Something is in a place that a restore needs: {path}. | Hay algo en un lugar que una restauración necesita: {path}. |
 | | not_done | It was not used or touched. | No se usó ni se tocó. |
-| | next | Move it out of this folder. Nothing has to be restored, and until then restore does not work here. | Sáquelo de esta carpeta. No hay que restaurar nada, y hasta entonces restore no funciona aquí. |
+| | next | Move it out of this folder. That alone needs no restore, and until then restore does not work here. | Sáquelo de esta carpeta. Eso solo no pide restaurar, y hasta entonces restore no funciona aquí. |
 | `NUC_STO_DAMAGED`, folder | happened | The storage folder holds something that is not of Nucifraga, or lacks its first file. | La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo. |
 | | not_done | Nothing was started or touched. | No se inició ni se tocó nada. |
 | | next | Check that storage.path is the right folder. For a new installation, give an empty one. | Compruebe que storage.path es la carpeta correcta. Para una instalación nueva, indique una vacía. |

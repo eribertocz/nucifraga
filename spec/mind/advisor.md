@@ -33,7 +33,7 @@ about it, and learns whether its advice was good. It is the specialist in busine
 - **ADV-3.2.** It is never compared with the bad day that caused it. It is compared with what was usual there **and** with similar places where nothing was done. Without them, the result is "it improved, I do not know if because of this".
 - **ADV-3.3.** Better still, it proposes a test: do it in some places and not in others, chosen by chance, with the size and days needed calculated before. The person decides.
 - **ADV-3.4.** It says when the test cannot answer: too few places, too little time.
-- **ADV-3.5.** Its own score is public for the person: how many pieces of advice were accepted, how many worked, did not, or are not known. The advice of a kind that fails goes down in the order.
+- **ADV-3.5.** Its own score is public for the person: how many pieces of advice were accepted, how many worked, did not, or are not known. "Did not" is said only when the data could have shown that it did (INV-5.4). The advice of a kind that fails goes down in the order.
 - **ADV-3.6.** What worked is offered as a craft of the company (CRF), with where it was tested.
 
 ## ADV-4 The analyst's trade
