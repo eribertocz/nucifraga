@@ -33,7 +33,7 @@ the codes that it can give.
 | `NUC_APR_STALE` | `conflict` | Somebody changed the target. Nothing was done | Look at the new proposal |
 | `NUC_AUD_BROKEN` | `internal` | The record was altered or is damaged. Only reading is possible | Call the administrator; `audit verify` names the place |
 | `NUC_AUD_CANNOT_RECORD` | `unavailable` | It cannot be recorded, so it was not done | Look at the storage |
-| `NUC_AUD_NO_OUTSIDE_COPY` | `unavailable` | The outside copy of the record is late. No change starts | Look at the outside place |
+| `NUC_AUD_NO_OUTSIDE_COPY` | `unavailable` | The outside copy of the record is late, or there is nowhere to make it | Look at the outside place |
 | `NUC_CAL_GRAIN` | `invalid` | The two figures have different detail | Ask for both with the same one |
 | `NUC_CAL_NOT_ADDITIVE` | `invalid` | That cannot be added | It is asked again with the right detail |
 | `NUC_CAL_NO_SKILL` | `invalid` | No projection is better than repeating the last season | The simple one is shown |

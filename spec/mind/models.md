@@ -27,7 +27,7 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 - **MOD-2.2.** Every output is validated again by the kernel against its schema, whatever the provider promises. An output cut, refused or invalid is discarded whole and nothing in it runs.
 - **MOD-2.3.** A refusal by the provider is told as such and never disguised as "no data". A reserve is used only if its data rule allows it.
 - **MOD-2.4.** Tools that run at the provider (search, code, connectors) are never enabled.
-- **MOD-2.5.** The exact model and version is recorded. When a provider changes it, it must qualify again; an alias that moves by itself is not accepted if the provider offers a fixed version.
+- **MOD-2.5.** The exact model and version is recorded. When a provider changes it, it must qualify again; an alias that moves by itself is not accepted if the provider offers a fixed version. Of a model that runs inside the company, what answers is also recorded, as far as its server says it: the hash of the weights, their compression, the template of the requests and the server with its version; a change in one of them is another model, which qualifies again. What the server does not say is shown as not known.
 
 ## MOD-3 Qualification
 
