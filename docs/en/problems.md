@@ -43,8 +43,10 @@ name out of the folder of the data. That alone needs no restore, and until then 
 ## A restore was left half done, and there is something that it does not expect
 
 The code is also `NUC_STO_DAMAGED`. Something that the restore did not put is in the folder of the data, often because the browser of
-files of the system left it. Move what the path names to a folder outside that one, without deleting it, and start Nucifraga or repeat
-the order: it finishes the restore. If it names another thing, move that one too.
+files of the system left it. Move what the path names out of the folder of the data, without deleting it: in any other place inside it,
+the restore may delete it. Then start Nucifraga or repeat the order, which finishes the restore. If another thing is named then, move
+that one too. If it fails for another reason, restore the last backup that verifies in an empty folder, with `--to`, and put that folder
+in `storage.path`.
 
 ## The data is damaged
 

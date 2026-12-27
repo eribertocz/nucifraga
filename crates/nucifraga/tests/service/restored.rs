@@ -120,7 +120,7 @@ fn sto_4_11_the_start_ends_a_restore_that_was_cut() {
     let stray = data.join("restoring/.DS_Store");
     std::fs::write(&stray, "mine").unwrap();
     let told = "A restore was left half done, and there is something that it does not expect: restoring/.DS_Store. \
-        It was not used or touched. Move it to another folder, without deleting it, and try again.";
+        It was not used or touched. Move it out of the data folder, without deleting it, and try again.";
     let (exit, lines) = folder.refused();
     assert_eq!((exit, lines.len()), (5, 1));
     assert!(lines[0].message().starts_with(told), "{lines:?}");

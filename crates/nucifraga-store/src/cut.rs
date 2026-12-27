@@ -175,7 +175,8 @@ fn what_disagrees(
     // It is made only when the first thing goes there.
     if complete.way == Way::First && has_none_in_place && has(files, REPLACED).map_err(unread)? {
         let kept = of(REPLACED)?;
-        return Ok(in_both(&kept, &present).map(|entry| stray(REPLACED, entry)));
+        // What is kept was moved there by the restore, so the other one came later.
+        return Ok(in_both(&present, &kept).map(|entry| stray(STORAGE, entry)));
     }
     Ok(None)
 }

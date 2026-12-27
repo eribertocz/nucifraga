@@ -43,8 +43,10 @@ datos lo que tiene ese nombre. Eso solo no pide restaurar, y hasta entonces `res
 ## Una restauración quedó a medias, y hay algo que no espera
 
 El código también es `NUC_STO_DAMAGED`. En la carpeta de los datos hay algo que la restauración no puso, muchas veces porque lo dejó el
-explorador de archivos del sistema. Mueva lo que nombra la ruta a una carpeta fuera de esa, sin borrarlo, e inicie Nucifraga o repita la
-orden: termina la restauración. Si nombra otra cosa, muévala también.
+explorador de archivos del sistema. Mueva lo que nombra la ruta fuera de la carpeta de los datos, sin borrarlo: en cualquier otro lugar
+dentro de ella, la restauración puede borrarlo. Después inicie Nucifraga o repita la orden, que termina la restauración. Si entonces se
+nombra otra cosa, muévala también. Si falla por otro motivo, restaure la última copia de seguridad que pase la verificación en una
+carpeta vacía, con `--to`, y ponga esa carpeta en `storage.path`.
 
 ## Los datos están dañados
 

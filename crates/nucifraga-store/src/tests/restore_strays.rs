@@ -8,7 +8,7 @@ use super::invented::{KEY, Scratch};
 use super::owned::open_as;
 use super::restore::gone_on;
 use super::restore_marks::{cuts, is_said_by_everyone};
-use super::restore_orders::copied;
+use super::restore_orders::{ORDERS, Order, copied};
 use super::state::{NEXT_YEAR, Place, state_on};
 use crate::layout::path;
 use crate::{Disk, Moment, OpenFailure, RestoreFailure, SystemDisk};
@@ -16,24 +16,26 @@ use crate::{Disk, Moment, OpenFailure, RestoreFailure, SystemDisk};
 /// What the browser of files of a system leaves in the folders that it shows.
 const STRAY: &str = ".DS_Store";
 
-fn start(folder: &Scratch) -> Result<(), OpenFailure> {
-    let storage = folder.path().join("storage");
+fn start(folder: &Path) -> Result<(), OpenFailure> {
+    let storage = folder.join("storage");
     open_as(&storage, SystemDisk, KEY, NEXT_YEAR).map(drop)
 }
 
-/// With what is not of the restore out of there, the start and an order end it as if it had never been there.
-fn is_ended_without(folder: &Scratch, stray: &Path, cut: &Place, when: &str) {
+/// With what is not of the restore out of there, an order ends it as if it had never been there.
+fn is_ended_without(folder: &Scratch, stray: &Path, cut: &Place, order: Order, when: &str) {
     let ended = copied(cut);
-    assert_eq!(start(&ended), Ok(()), "{when}");
+    assert_eq!(start(ended.path()), Ok(()), "{when}");
     let expected = state_on(&SystemDisk, &ended.path().join("storage"));
     assert!(
         when.starts_with("an undoing") || expected == cut.state("backup"),
         "{when}"
     );
-    fs::rename(stray, folder.path().join("moved")).unwrap();
-    assert_eq!(start(folder), Ok(()), "{when}");
+    let moved = folder.path().join("moved");
+    fs::rename(stray, &moved).unwrap();
+    assert_eq!(order(folder.path()), Ok(()), "{when}");
     let state = state_on(&SystemDisk, &folder.path().join("storage"));
     assert!(state == expected, "{when}");
+    assert_eq!(fs::read(moved).unwrap(), b"mine", "{when}");
 }
 
 #[test]
@@ -44,7 +46,7 @@ fn sto_4_11_what_a_cut_restore_does_not_name_is_told_and_without_it_the_restore_
         fs::write(&stray, "mine").unwrap();
         let told = OpenFailure::NotOfRestore(path(&format!("{folder}/{STRAY}")));
         is_said_by_everyone(&copy, &told, false, when);
-        is_ended_without(&copy, &stray, place, when);
+        is_ended_without(&copy, &stray, place, start, when);
     });
 }
 
@@ -64,17 +66,45 @@ fn sto_4_11_what_is_in_two_places_is_told_and_without_it_the_restore_ends_whole(
         let copy = copied(place);
         let storage = copy.path().join("storage");
         fs::create_dir_all(storage.join("replaced")).unwrap();
-        let stray = storage.join("replaced").join(STRAY);
-        for one in [&storage.join(STRAY), &stray] {
-            fs::write(one, "mine").unwrap();
-        }
-        let told = OpenFailure::NotOfRestore(path(&format!("replaced/{STRAY}")));
+        let stray = storage.join(STRAY);
+        let kept = storage.join("replaced").join(STRAY);
+        fs::write(&kept, "of before").unwrap();
+        fs::write(&stray, "mine").unwrap();
+        // What the restore moved is not what somebody left there later.
+        let told = OpenFailure::NotOfRestore(path(STRAY));
         is_said_by_everyone(&copy, &told, false, when);
-        is_ended_without(&copy, &stray, place, when);
-        // Neither of the two is lost.
-        assert!(storage.join("replaced").join(STRAY).exists(), "{when}");
+        is_ended_without(&copy, &stray, place, start, when);
+        assert_eq!(fs::read(kept).unwrap(), b"of before", "{when}");
     });
     assert!(tried > 5, "{tried}");
+}
+
+/// Both delete the present state, so what is moved out has to be out of the folder of the data: whoever does what the text says
+/// loses nothing, with the start or with the same order.
+#[test]
+fn sto_4_11_what_is_moved_out_of_the_data_is_untouched_when_the_present_state_is_deleted() {
+    let named = |name| ORDERS.into_iter().find(|(what, _)| *what == name).unwrap();
+    let mut tried = 0;
+    cuts(|place, folder, when| {
+        let Some(name) = ["another one", "an undoing"]
+            .into_iter()
+            .find(|name| when.starts_with(name))
+        else {
+            return;
+        };
+        for (what, order) in [named("a start"), named(name)] {
+            let when = format!("{when}, {what}");
+            let copy = copied(place);
+            let storage = copy.path().join("storage");
+            fs::write(storage.join(folder).join(STRAY), "mine").unwrap();
+            let Err(OpenFailure::NotOfRestore(told)) = order(copy.path()) else {
+                panic!("{when}: it is not told");
+            };
+            is_ended_without(&copy, &storage.join(told.as_str()), place, order, &when);
+        }
+        tried += 1;
+    });
+    assert!(tried > 10, "{tried}");
 }
 
 /// Only what is of a backup has an index, so an undoing never deletes one without a word.
@@ -92,7 +122,7 @@ fn sto_4_11_an_index_that_an_undoing_does_not_name_is_told() {
             fs::write(&stray, "mine").unwrap();
             let told = OpenFailure::NotOfRestore(path(&format!("{folder}/{name}")));
             is_said_by_everyone(&copy, &told, false, when);
-            is_ended_without(&copy, &stray, place, when);
+            is_ended_without(&copy, &stray, place, start, when);
         });
         assert_eq!(folders, ["replaced", "restoring"]);
     }

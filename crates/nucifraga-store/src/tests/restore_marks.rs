@@ -346,7 +346,7 @@ fn sto_4_11_a_first_restore_never_writes_over_what_is_kept() {
     let names = ["blobs", "format", "installation", "keys", "streams"].join("\n");
     let content = format!("first\n{hash}{names}\n");
     place.write("storage/restoring/complete", content);
-    let damaged = OpenFailure::NotOfRestore(path("replaced/blobs"));
+    let damaged = OpenFailure::NotOfRestore(path("blobs"));
     is_said_by_everyone(&copied(&place), &damaged, false, "over what is kept");
 }
 
