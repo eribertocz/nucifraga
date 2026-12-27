@@ -17,6 +17,8 @@ pub enum OpenFailure {
     Newer,
     /// This is damaged, or should be there and is not.
     Damaged(StoredPath),
+    /// What a restore left does not agree in this: to go on would lose what nobody named, so nothing was touched (STO-4.11).
+    LeftByRestore(StoredPath),
     /// This is in a place that only a restore needs, and it is no folder. The storage is good (STO-4.11).
     Beside(StoredPath),
     /// The installation key is not the one with which this was written.
@@ -48,12 +50,20 @@ impl OpenFailure {
         shown_path(folder).map_or(Self::Unavailable, Self::Restoring)
     }
 
+    /// The damage of what a restore left.
+    pub(crate) fn left_by_restore(damage: StoreFailure) -> Self {
+        match damage {
+            StoreFailure::Damaged(path) => Self::LeftByRestore(path),
+            failure => failure.into(),
+        }
+    }
+
     /// The code with which it is told.
     pub fn code(&self) -> Code {
         match self {
             Self::Locked | Self::RestoreHalfDone => Code::StoLocked,
             Self::Newer => Code::DelStateNewer,
-            Self::Damaged(_) | Self::Beside(_) => Code::StoDamaged,
+            Self::Damaged(_) | Self::LeftByRestore(_) | Self::Beside(_) => Code::StoDamaged,
             Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
             Self::RestoreCut(_)
             | Self::RestoreNotCertain(_)

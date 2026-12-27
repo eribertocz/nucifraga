@@ -91,7 +91,7 @@ impl From<Unended> for OpenFailure {
             Unended::Unbegun(refused) => refused.told().into(),
             Unended::Cut(refused) => Self::RestoreCut(refused.path()),
             Unended::NotCertain(_, refused) => Self::RestoreNotCertain(refused.path()),
-            Unended::Damaged(failure) => failure.into(),
+            Unended::Damaged(damage) => Self::left_by_restore(damage),
         }
     }
 }
@@ -205,8 +205,8 @@ fn take_away(files: &Files, way: Way, present: &[Entry]) -> Result<(), Refused> 
 fn bring_in(files: &Files, complete: &Complete, waiting: &[Entry]) -> Result<(), Unended> {
     let present = entries(files, STORAGE).map_err(at(STORAGE));
     let present = present.map_err(Unended::Cut)?;
-    if !complete.are_in_one(waiting, &present) {
-        return Err(Unended::Damaged(damaged(&inside(RESTORING, COMPLETE))));
+    if let Some(name) = complete.not_in_one(waiting, &present) {
+        return Err(Unended::Damaged(damaged(&inside(RESTORING, name))));
     }
     for Entry { name, .. } in complete.of_these(waiting) {
         carry(files, (RESTORING, name), (STORAGE, name)).map_err(Unended::Cut)?;

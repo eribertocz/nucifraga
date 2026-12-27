@@ -129,7 +129,7 @@ fn sto_4_1_a_backup_is_made_while_the_storage_is_in_use_and_the_lock_of_nobody_i
 #[test]
 fn sto_4_1_a_storage_that_is_half_done_is_not_copied() {
     const GOOD: &[u8] = b"undo\n-\nformat\n";
-    let damaged = |name| OpenFailure::Damaged(path(name));
+    let damaged = |name| OpenFailure::LeftByRestore(path(name));
     let cases: [(&str, &[u8], OpenFailure); 8] = [
         ("changing", b"half", OpenFailure::KeyHalfChanged),
         ("restoring/complete", GOOD, OpenFailure::RestoreHalfDone),

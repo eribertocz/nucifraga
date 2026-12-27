@@ -933,24 +933,48 @@ fn sto_4_11_what_a_restore_left_damaged_has_its_own_text() {
         let catalog = crate::texts::Catalog::of(Language::English).unwrap();
         answer.sentences(&catalog).unwrap()
     };
-    let damaged = |path| OpenFailure::Damaged(nucifraga_ports::StoredPath::ours(path).unwrap());
-    let item = "NUC_STO_DAMAGED This is damaged or missing: ";
-    let left = "NUC_STO_DAMAGED What a restore left is damaged: ";
-    for (path, start) in [
-        ("restoring", left),
-        ("replaced", left),
-        ("restoring/complete", left),
-        ("replaced/complete", left),
-        ("replaced/format", item),
-        ("copying", item),
+    let path = |path| nucifraga_ports::StoredPath::ours(path).unwrap();
+    let item = "NUC_STO_DAMAGED This is damaged or missing: replaced/format.";
+    let left = "NUC_STO_DAMAGED What a restore left is damaged: replaced/format.";
+    for (failure, start) in [
+        (OpenFailure::LeftByRestore(path("replaced/format")), left),
+        (OpenFailure::Damaged(path("replaced/format")), item),
     ] {
-        let start = format!("{start}{path}.");
-        let told = said(not_open(folder, damaged(path)).into());
-        assert!(told.starts_with(&start), "{told}");
-        let reason = || RestoreFailure::Storage(damaged(path));
+        let told = said(not_open(folder, failure.clone()).into());
+        assert!(told.starts_with(start), "{told}");
+        let reason = || RestoreFailure::Storage(failure.clone());
         assert_eq!(said(refused(file, folder, reason())), told);
         let told = said(refused_apart(file, folder, reason()));
-        assert!(told.starts_with(&format!("{item}{path}.")), "{told}");
+        assert!(told.starts_with(item), "{told}");
+    }
+}
+
+/// What it does not name would be deleted, with what there is now: as somebody who copies an older `complete` over it leaves it.
+#[test]
+fn sto_4_11_a_mark_that_names_less_than_there_is_loses_nothing() {
+    let folder = kept();
+    assert_eq!(order(&folder, &["backup", "@copy"]).exit, 0);
+    assert_eq!(order(&folder, &["restore", "@copy"]).exit, 0);
+    folder.write("data/replaced/complete", "undo\n-\nformat\n");
+    let start = "NUC_STO_DAMAGED What a restore left is damaged: replaced/installation.";
+    for words in [
+        &["restore", "--undo"][..],
+        &["restore", "--keep"],
+        &["restore", "@copy"],
+        &["restore", "@copy", "--again"],
+        &["backup", "@other"],
+    ] {
+        let refused = order(&folder, words);
+        assert_eq!(refused.exit, 5, "{words:?}");
+        assert!(refused.said.starts_with(start), "{}", refused.said);
+        for name in [
+            "installation",
+            "keys",
+            "replaced/installation",
+            "replaced/keys",
+        ] {
+            assert!(folder.path("data").join(name).exists(), "{words:?}: {name}");
+        }
     }
 }
 

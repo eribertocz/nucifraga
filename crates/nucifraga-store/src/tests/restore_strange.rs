@@ -145,7 +145,7 @@ fn is_damage_for_every_order(folder: &Scratch, name: &str, put: Put, when: &str)
         thread::spawn(move || tell.send(order(&place)));
         // A pipe would be waited for without an end.
         let told = told.recv_timeout(Duration::from_secs(20));
-        let damaged = OpenFailure::Damaged(path(name));
+        let damaged = OpenFailure::LeftByRestore(path(name));
         assert_eq!(told, Ok(Err(damaged)), "{when}, {what}");
         let after = [folder, &other].map(|it| everything(it.path()));
         assert!(after == before, "{when}, {what}: something was touched");

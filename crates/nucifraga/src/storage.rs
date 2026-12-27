@@ -44,7 +44,9 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         OpenFailure::Newer => Fault::new(Code::DelStateNewer, "", "", Vec::new()),
         // Without it, the folder is not of a storage.
         OpenFailure::Damaged(path) if path.as_str() == "format" => damaged("folder", &path),
-        OpenFailure::Damaged(path) => damaged_in_use(&path),
+        OpenFailure::Damaged(path) => damaged("item", &path),
+        // Another start or order would find it again, so its way out is another one.
+        OpenFailure::LeftByRestore(path) => damaged("left-by-a-restore", &path),
         OpenFailure::Beside(path) => beside(&path),
         OpenFailure::Key => of_key(""),
         OpenFailure::OneKey(path) => {
@@ -70,18 +72,6 @@ pub(crate) fn of_key(case: &str) -> Fault {
 pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
     let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
     Fault::new(Code::StoDamaged, case, "", values).of_stored(path)
-}
-
-/// Something damaged in a storage that is in use, or that was going to be. Another start or order would find again what a restore
-/// left, so its way out is another one (STO-4.11).
-pub(crate) fn damaged_in_use(path: &StoredPath) -> Fault {
-    let case = match path.as_str() {
-        "restoring" | "replaced" | "restoring/complete" | "replaced/complete" => {
-            "left-by-a-restore"
-        }
-        _ => "item",
-    };
-    damaged(case, path)
 }
 
 /// Something in a place that only a restore needs, of a storage that is good: whoever restored a backup there would lose what was

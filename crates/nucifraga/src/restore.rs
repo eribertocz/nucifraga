@@ -263,7 +263,9 @@ pub(crate) fn refused_apart(
             Fault::new(Code::StoUnavailable, case, &about, values).into()
         }
         // Another directory serves: nothing has to be put in the configuration.
-        RestoreFailure::Storage(OpenFailure::Damaged(path)) => damaged("item", &path).into(),
+        RestoreFailure::Storage(OpenFailure::Damaged(path) | OpenFailure::LeftByRestore(path)) => {
+            damaged("item", &path).into()
+        }
         failure => refused(configuration, directory, failure),
     }
 }

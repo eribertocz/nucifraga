@@ -8,7 +8,8 @@ use nucifraga_contracts::{Hash, Word};
 
 use crate::files::{Files, UNFINISHED};
 use crate::layout::{
-    COMPLETE, COPYING, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING, SOCKET, inside,
+    COMPLETE, COPYING, HASH_OF_INDEX, INDEX, LOCK, OF_THE_SYSTEM, REPLACED, RESERVE, RESTORING,
+    SOCKET, inside,
 };
 use crate::refusal::at;
 use crate::shown_path::encode;
@@ -94,11 +95,24 @@ impl Complete {
             .all(|name| names.contains(name.as_str()))
     }
 
-    /// Whether each entry that comes in is waiting or in its place, and not in both.
-    pub(crate) fn are_in_one(&self, waiting: &[Entry], present: &[Entry]) -> bool {
+    /// The first entry that comes in and is neither waiting nor in its place; or, if there is none, that is in both.
+    pub(crate) fn not_in_one(&self, waiting: &[Entry], present: &[Entry]) -> Option<&str> {
         let [waiting, present] = [waiting, present].map(names);
         let mut mine = self.entries.iter().map(String::as_str);
-        mine.all(|name| waiting.contains(name) != present.contains(name))
+        let nowhere = |name: &&str| !waiting.contains(name) && !present.contains(name);
+        let twice = |name: &&str| waiting.contains(name) && present.contains(name);
+        mine.clone().find(nowhere).or_else(|| mine.find(twice))
+    }
+
+    /// The first of these that it does not name. The index of a backup waits with what comes in, and stays there.
+    pub(crate) fn unnamed<'a>(&self, waiting: &'a [Entry]) -> Option<&'a Entry> {
+        let mine: BTreeSet<&str> = self.entries.iter().map(String::as_str).collect();
+        let is_index = |name| self.way != Way::Undo && [INDEX, HASH_OF_INDEX].contains(&name);
+        let mut waiting = waiting.iter();
+        waiting.find(|entry| {
+            let name = entry.written.as_str();
+            !mine.contains(name) && !is_index(name)
+        })
     }
 
     /// Which of these come in.
@@ -174,6 +188,13 @@ pub(crate) fn entries(files: &Files, folder: &str) -> io::Result<Vec<Entry>> {
         name,
     });
     Ok(entries.filter(|entry| is_entry(&entry.written)).collect())
+}
+
+/// The first of these that is also among the others.
+pub(crate) fn in_both<'a>(entries: &'a [Entry], others: &[Entry]) -> Option<&'a Entry> {
+    let others = names(others);
+    let mut entries = entries.iter();
+    entries.find(|entry| others.contains(entry.written.as_str()))
 }
 
 /// The names of some entries as `complete` says them. There may be many, so each one is looked for without going through all.
