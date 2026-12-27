@@ -19,8 +19,8 @@ pub enum OpenFailure {
     Damaged(StoredPath),
     /// What a restore left does not agree in this: to go on would lose what nobody named, so nothing was touched (STO-4.11).
     LeftByRestore(StoredPath),
-    /// This is in a place that only a restore needs, and it is no folder. The storage is good (STO-4.11).
-    Beside(StoredPath),
+    /// This is in a place that only a restore needs, and it is no folder. How the storage is, nobody has looked (STO-4.11).
+    InTheWay(StoredPath),
     /// The installation key is not the one with which this was written.
     Key,
     /// It opens the others, and not this one, which is needed for everything new.
@@ -63,7 +63,7 @@ impl OpenFailure {
         match self {
             Self::Locked | Self::RestoreHalfDone => Code::StoLocked,
             Self::Newer => Code::DelStateNewer,
-            Self::Damaged(_) | Self::LeftByRestore(_) | Self::Beside(_) => Code::StoDamaged,
+            Self::Damaged(_) | Self::LeftByRestore(_) | Self::InTheWay(_) => Code::StoDamaged,
             Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
             Self::RestoreCut(_)
             | Self::RestoreNotCertain(_)

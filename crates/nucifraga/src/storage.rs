@@ -47,7 +47,7 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         OpenFailure::Damaged(path) => damaged("item", &path),
         // Another start or order would find it again, so its way out is another one.
         OpenFailure::LeftByRestore(path) => damaged("left-by-a-restore", &path),
-        OpenFailure::Beside(path) => beside(&path),
+        OpenFailure::InTheWay(path) => in_the_way(&path),
         OpenFailure::Key => of_key(""),
         OpenFailure::OneKey(path) => {
             let values = vec![("path", Value::Whole(path.as_str().to_owned()))];
@@ -74,10 +74,10 @@ pub(crate) fn damaged(case: &str, path: &StoredPath) -> Fault {
     Fault::new(Code::StoDamaged, case, "", values).of_stored(path)
 }
 
-/// Something in a place that only a restore needs, of a storage that is good: whoever restored a backup there would lose what was
-/// written since (STO-4.11).
-pub(crate) fn beside(path: &StoredPath) -> Fault {
-    damaged("beside-a-good-storage", path)
+/// Something in a place that only a restore needs. It does not advise restoring: over a good storage, what was written since would
+/// be lost. Nor does it say how the storage is, which nobody has looked at (STO-4.11).
+pub(crate) fn in_the_way(path: &StoredPath) -> Fault {
+    damaged("in-the-way-of-a-restore", path)
 }
 
 /// The disk of the storage refuses something.

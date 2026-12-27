@@ -62,14 +62,13 @@ fn sto_4_10_a_service_is_copied_while_it_runs_and_says_what_a_restore_left() {
 
 /// The storage is good: the service starts, and what it says does not advise leaving it.
 #[test]
-fn sto_4_11_the_start_says_what_is_beside_a_good_storage_and_goes_on() {
+fn sto_4_11_the_start_says_what_is_in_the_way_of_a_restore_and_goes_on() {
     let folder = Folder::new();
     folder.start().stop_in_order();
     std::fs::write(folder.data().join("replaced"), "of somebody").unwrap();
     let is_said = |line: &Line| {
-        let start =
-            "The storage is good, but something is in a place that a restore needs: replaced.";
-        let end = "Nothing has to be restored, and until then restore does not work here.";
+        let start = "Something is in a place that a restore needs: replaced.";
+        let end = "That alone needs no restore, and until then restore does not work here.";
         line.message().starts_with(start) && line.message().ends_with(end)
     };
     let (mut service, lines) = folder.start_and_hear();

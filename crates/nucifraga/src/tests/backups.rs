@@ -980,12 +980,12 @@ fn sto_4_11_a_mark_that_names_less_than_there_is_loses_nothing() {
 
 /// Whoever restored a backup there would lose what was written since.
 #[test]
-fn sto_4_11_what_is_beside_a_good_storage_does_not_advise_restoring() {
+fn sto_4_11_what_is_in_the_way_of_a_restore_does_not_advise_restoring() {
     let folder = kept();
     assert_eq!(order(&folder, &["backup", "@copy"]).exit, 0);
     folder.write("data/replaced", "of somebody");
-    let said = "NUC_STO_DAMAGED The storage is good, but something is in a place that a restore needs: replaced. \
-        It was not used or touched. Move it out of this folder. Nothing has to be restored, and until then restore does not work here.\n";
+    let said = "NUC_STO_DAMAGED Something is in a place that a restore needs: replaced. \
+        It was not used or touched. Move it out of this folder. That alone needs no restore, and until then restore does not work here.\n";
     for words in [
         &["restore", "@copy"][..],
         &["restore", "@copy", "--again"],

@@ -255,8 +255,10 @@ fn cut_apart(files: &Files) -> Result<Option<Cut>, Stopped> {
     };
     let known = [LOCK, COPYING, RESTORING, OF_THE_SYSTEM];
     let cut = match cut(&files) {
-        // Nobody can say that it is of this kind.
-        Err(Unclear::Mark(_)) => return Err(RestoreFailure::NotEmpty.into()),
+        // It is only something that is there.
+        Err(Unclear::Mark { is_apart, .. }) if !is_apart => {
+            return Err(RestoreFailure::NotEmpty.into());
+        }
         cut => cut?,
     };
     let admits = match &cut {

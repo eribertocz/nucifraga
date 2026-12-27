@@ -35,10 +35,10 @@ Si alguien más pudo leerla, cámbiela, con Nucifraga detenido:
 Después escriba la ruta nueva en `storage.key` de la configuración, e inicie. Si se corta, la misma orden lo termina. **Conserve la clave
 anterior:** las copias hechas con ella todavía la necesitan.
 
-## Los datos están bien, pero hay algo en un lugar que una restauración necesita
+## Hay algo en un lugar que una restauración necesita
 
-El código también es `NUC_STO_DAMAGED`, pero el texto empieza con esas palabras, y la ruta es `replaced`. No hay nada dañado: saque de la
-carpeta de los datos lo que tiene ese nombre. No hay que restaurar nada, y hasta entonces `restore` no funciona ahí.
+El código también es `NUC_STO_DAMAGED`, pero el texto empieza con esas palabras, y la ruta es `replaced`. Saque de la carpeta de los
+datos lo que tiene ese nombre. Eso solo no pide restaurar, y hasta entonces `restore` no funciona ahí.
 
 ## Los datos están dañados
 

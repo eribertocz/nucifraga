@@ -15,8 +15,8 @@ use crate::files::Files;
 use crate::layout::{COPYING, LOCK, path};
 use crate::lock::Lock;
 use crate::{
-    BackupFailure, ChangeFailure, Damage, Kept, KeyChange, Moment, OpenFailure, RestoreFailure,
-    change_key,
+    BackupFailure, ChangeFailure, Damage, Disk, Kept, KeyChange, Moment, OpenFailure,
+    RestoreFailure, change_key,
 };
 
 /// What each order and the start say, and that nothing was touched.
@@ -380,4 +380,65 @@ fn sto_1_4_what_was_never_whole_beside_a_mark_is_not_damage() {
         place.write(&format!("storage/{folder}/.tmp-00"), "half");
         assert_eq!(is_cut(place), Some(true), "{when}");
     });
+}
+
+/// What was kept only comes in from `restoring`: a name that is only in the storage is not one that already came in.
+#[test]
+fn sto_4_11_a_mark_in_what_is_kept_that_names_what_is_only_in_the_storage_is_damage() {
+    let place = once_restored();
+    place
+        .disk
+        .remove(&place.at("storage/replaced/format"))
+        .unwrap();
+    let names = ["blobs", "format", "installation", "keys", "streams"].join("\n");
+    place.write("storage/replaced/complete", format!("undo\n-\n{names}\n"));
+    let damaged = OpenFailure::LeftByRestore(path("replaced/format"));
+    is_said_by_everyone(&copied(&place), &damaged, false, "only in the storage");
+}
+
+/// The restore that was cut is known, although the disk does not say whether there is another `complete`.
+#[test]
+fn sto_4_11_a_restore_that_was_cut_is_said_although_what_is_kept_cannot_be_looked_at() {
+    let mut tried = 0;
+    cuts(|place, folder, when| {
+        if folder == "replaced" || !place.has("storage/replaced") {
+            return;
+        }
+        tried += 1;
+        place.disk.put(Fault::Closed("storage/replaced"));
+        let mark = path("replaced/complete");
+        let cut = OpenFailure::RestoreCut(Some(mark.clone()));
+        let copied = place.back_up_on(place.disk.clone(), KEY, "other", Damage::Stays);
+        let expected = Err(BackupFailure::Storage(cut.clone()));
+        assert_eq!(copied, expected, "{when}");
+        let started = open_as(&place.at("storage"), place.disk.clone(), KEY, NEXT_YEAR);
+        assert_eq!(started.map(drop).err(), Some(cut), "{when}");
+        for told in [
+            place.undo().map(drop),
+            place.keep().map(drop),
+            place.restore(Kept::Stays).map(drop),
+        ] {
+            let expected = RestoreFailure::Refused(Moment::Cut, Some(mark.clone()));
+            assert_eq!(told, Err(expected), "{when}");
+        }
+    });
+    assert!(tried > 10, "{tried}");
+}
+
+/// Only one that says `to` is of a restore apart, whatever else is wrong with it.
+#[test]
+fn sto_4_11_apart_a_mark_of_another_kind_is_only_something_that_is_there() {
+    let place = gone_on();
+    let hash = String::from_utf8(place.read("backup/backup.sha256")).unwrap();
+    let damaged = OpenFailure::LeftByRestore(path("restoring/nope"));
+    for (word, expected) in [
+        ("first", RestoreFailure::NotEmpty),
+        ("again", RestoreFailure::NotEmpty),
+        ("to", RestoreFailure::Storage(damaged)),
+    ] {
+        let content = format!("{word}\n{hash}nope\n");
+        place.write("apart/restoring/complete", content);
+        assert_eq!(place.restore_apart("apart"), Err(expected), "{word}");
+        assert!(place.has("apart/restoring/complete"));
+    }
 }

@@ -153,7 +153,7 @@ fn sto_4_10_what_is_no_folder_in_the_place_of_what_is_kept_stops_only_the_orders
             let expected = match what {
                 "one apart" => continue,
                 "a start" | "a backup" | "a change of key" => Ok(()),
-                _ => Err(OpenFailure::Beside(path("replaced"))),
+                _ => Err(OpenFailure::InTheWay(path("replaced"))),
             };
             assert_eq!(order(folder.path()), expected, "{kind}, {what}");
         }

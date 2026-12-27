@@ -130,10 +130,10 @@ happened = "Lo que dejó una restauración está dañado: {path}."
 not_done = "No se usó."
 next = "Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path."
 
-[nuc_sto_damaged.beside-a-good-storage]
-happened = "Los datos están bien, pero hay algo en un lugar que una restauración necesita: {path}."
+[nuc_sto_damaged.in-the-way-of-a-restore]
+happened = "Hay algo en un lugar que una restauración necesita: {path}."
 not_done = "No se usó ni se tocó."
-next = "Sáquelo de esta carpeta. No hay que restaurar nada, y hasta entonces restore no funciona aquí."
+next = "Sáquelo de esta carpeta. Eso solo no pide restaurar, y hasta entonces restore no funciona aquí."
 
 [nuc_sto_damaged.folder]
 happened = "La carpeta de datos tiene algo que no es de Nucifraga, o le falta su primer archivo."

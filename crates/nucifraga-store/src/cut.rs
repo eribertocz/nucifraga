@@ -28,9 +28,13 @@ pub(crate) enum Unclear {
     Unseen(&'static str, Refused),
     /// It is there, and the disk refuses what is needed to go on.
     Unread(Refused),
-    /// What it says is damaged.
-    Mark(StoreFailure),
-    /// There is one in both folders, it does not agree with what there is, or something else is in the place of a folder.
+    /// The only one that there is cannot be read as such, or does not agree with what there is.
+    Mark {
+        damage: StoreFailure,
+        /// Whether it says that it is of a restore apart, and is where one leaves it.
+        is_apart: bool,
+    },
+    /// There is one in both folders, or something else is in the place of a folder.
     Damaged(StoreFailure),
 }
 
@@ -39,7 +43,9 @@ impl From<Unclear> for OpenFailure {
         match unclear {
             Unclear::Unseen(folder, _) => Self::restoring(folder),
             Unclear::Unread(refused) => Self::RestoreCut(refused.path()),
-            Unclear::Mark(damage) | Unclear::Damaged(damage) => Self::left_by_restore(damage),
+            Unclear::Mark { damage, .. } | Unclear::Damaged(damage) => {
+                Self::left_by_restore(damage)
+            }
         }
     }
 }
@@ -52,8 +58,10 @@ impl From<Unclear> for OpenFailure {
 pub(crate) fn cut(files: &Files) -> Result<Option<Cut>, Unclear> {
     let is_coming = has_complete(files, RESTORING)?;
     let is_undoing = match has_complete(files, REPLACED) {
-        // Without a restore that was cut nothing goes through it, and the storage is good (STO-4.13).
+        // Without a restore that was cut nothing goes through it, and the storage can be used (STO-4.13).
         Err(Unclear::Damaged(_)) if !is_coming => false,
+        // One was cut, whatever the disk does not say of the other folder.
+        Err(Unclear::Unseen(_, refused)) if is_coming => return Err(Unclear::Unread(refused)),
         looked => looked?,
     };
     match (is_coming, is_undoing) {
@@ -97,17 +105,24 @@ pub(crate) fn has(files: &Files, path: &str) -> io::Result<bool> {
 /// What the only `complete` that there is says. Nothing, if it was deleted meanwhile.
 fn read(files: &Files, folder: &'static str) -> Result<Option<Cut>, Unclear> {
     let path = inside(folder, COMPLETE);
+    let unreadable = || Unclear::Mark {
+        damage: damaged(&path),
+        is_apart: false,
+    };
     // Only Nucifraga writes it, so it is read whatever its length (STO-4.11).
     let content = match files.read(folder, COMPLETE, usize::MAX) {
-        Err(failure) if is_strange(&failure) => return Err(Unclear::Mark(damaged(&path))),
+        Err(failure) if is_strange(&failure) => return Err(unreadable()),
         read => read.map_err(|failure| Unclear::Unread(at(&path)(failure)))?,
     };
     let Some(content) = content else {
         return Ok(None);
     };
-    let complete = Complete::of(&content).ok_or_else(|| Unclear::Mark(damaged(&path)))?;
+    let complete = Complete::of(&content).ok_or_else(unreadable)?;
     if let Some(path) = what_disagrees(files, folder, &complete)? {
-        return Err(Unclear::Damaged(damaged(&path)));
+        return Err(Unclear::Mark {
+            damage: damaged(&path),
+            is_apart: folder == RESTORING && complete.way == Way::Apart,
+        });
     }
     Ok(Some(Cut { folder, complete }))
 }

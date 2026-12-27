@@ -33,14 +33,14 @@ pub(crate) fn is_kept(files: &Files) -> Result<bool, Refused> {
     Ok(!entries.is_empty())
 }
 
-/// Whether what there was before is kept, once no restore is half done: then the storage is good, whatever is in that place.
+/// Whether what there was before is kept, once no restore is half done: then what is there and is no folder is only in the way.
 ///
 /// # Errors
 ///
 /// The disk refuses to say it, or what is there is no folder.
 pub(crate) fn keeps(files: &Files) -> Result<bool, Stopped> {
     is_kept(files).map_err(|refused| match refused.damage() {
-        Some(StoreFailure::Damaged(path)) => OpenFailure::Beside(path).into(),
+        Some(StoreFailure::Damaged(path)) => OpenFailure::InTheWay(path).into(),
         _ => refused.into(),
     })
 }
@@ -80,7 +80,7 @@ impl From<Unclear> for Unended {
             Unclear::Unseen(_, refused) => Self::Unbegun(refused),
             // It had begun before this one found it.
             Unclear::Unread(refused) => Self::Cut(refused),
-            Unclear::Mark(damage) | Unclear::Damaged(damage) => Self::Damaged(damage),
+            Unclear::Mark { damage, .. } | Unclear::Damaged(damage) => Self::Damaged(damage),
         }
     }
 }

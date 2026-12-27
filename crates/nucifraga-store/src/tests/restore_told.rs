@@ -509,13 +509,13 @@ fn sto_4_11_that_nothing_is_kept_is_told_only_once_it_is_on_disk() {
 #[test]
 fn sto_4_13_what_is_no_folder_in_the_place_of_what_is_kept_is_damage_for_every_order() {
     let damaged = || RestoreFailure::Storage(OpenFailure::LeftByRestore(path("replaced")));
-    let beside = || RestoreFailure::Storage(OpenFailure::Beside(path("replaced")));
+    let in_the_way = || RestoreFailure::Storage(OpenFailure::InTheWay(path("replaced")));
     let reason = |done: Done| done.map_err(|it| it.reason);
     let place = two_backups();
     place.write("storage/replaced", "of somebody");
     let before = place.state("storage");
     for order in [first as fn(&Place) -> Done, undone, accepted] {
-        assert_eq!(reason(order(&place)), Err(beside()));
+        assert_eq!(reason(order(&place)), Err(in_the_way()));
         assert!(place.state("storage") == before);
     }
     // Also in the middle of a restore, and then the start says the same.

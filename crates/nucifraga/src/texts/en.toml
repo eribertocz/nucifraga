@@ -130,10 +130,10 @@ happened = "What a restore left is damaged: {path}."
 not_done = "It was not used."
 next = "Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path."
 
-[nuc_sto_damaged.beside-a-good-storage]
-happened = "The storage is good, but something is in a place that a restore needs: {path}."
+[nuc_sto_damaged.in-the-way-of-a-restore]
+happened = "Something is in a place that a restore needs: {path}."
 not_done = "It was not used or touched."
-next = "Move it out of this folder. Nothing has to be restored, and until then restore does not work here."
+next = "Move it out of this folder. That alone needs no restore, and until then restore does not work here."
 
 [nuc_sto_damaged.folder]
 happened = "The storage folder holds something that is not of Nucifraga, or lacks its first file."
