@@ -182,23 +182,19 @@ jobs:
       - run: cargo xtask release assemble builds release
       - run: cargo xtask release contain release
       - run: cargo xtask release images release images
-      # The checker of C6, as `ornis` publishes it (TEC-3.6). Its SHA-256 is that of its line in `ornis-0.2.2-sha256sums.txt`,
-      # whose signature was verified on 2026-12-26 with `gh attestation verify`: repository eribertocz/ornis, its workflow
-      # `release.yml`, tag v0.2.2. Whoever changes the version does the same with the new one.
-      - run: gh release download v0.2.2 --repo eribertocz/ornis --pattern ornis-0.2.2-linux-x86-64.tar.gz
+      # The checker of C6, as `ornis` publishes it (TEC-3.6). Its SHA-256 is that of its line in `ornis-0.2.3-sha256sums.txt`,
+      # whose signature was verified on 2026-12-27 with `gh attestation verify`: repository eribertocz/ornis, its workflow
+      # `release.yml`, tag v0.2.3. Whoever changes the version does the same with the new one.
+      - run: gh release download v0.2.3 --repo eribertocz/ornis --pattern ornis-0.2.3-linux-x86-64.tar.gz
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: sha256sum --check --strict <<< "963c9d3e81cac762aca97eafd38d303710856b3c89ccbbde7aa56f742ccf51d6  ornis-0.2.2-linux-x86-64.tar.gz"
+      - run: sha256sum --check --strict <<< "c88abfc8e3a840f33ad82f74b5ce56a2ce8a0dfb991f4c09590fe58c69a4bf6c  ornis-0.2.3-linux-x86-64.tar.gz"
       - run: mkdir checker
-      - run: tar --extract --gzip --file ornis-0.2.2-linux-x86-64.tar.gz --directory checker
+      - run: tar --extract --gzip --file ornis-0.2.3-linux-x86-64.tar.gz --directory checker
       # Without the signatures, which are made afterwards: anything else that it finds stops here, before signing.
       - run: cargo xtask release check checker/ornis-delivery release unsigned
-      # With invented signatures, whether it accepts this repository as one that signs: after signing it would be late. A
-      # rehearsal only warns, because what corrects it is a version of `ornis`, and a change may be merged before.
-      - if: github.ref_type == 'tag'
-        run: cargo xtask release signer checker/ornis-delivery release tag
-      - if: github.ref_type != 'tag'
-        run: cargo xtask release signer checker/ornis-delivery release rehearsal
+      # With invented signatures, whether it accepts this repository as one that signs: after signing it would be late.
+      - run: cargo xtask release signer checker/ornis-delivery release
       - id: list
         run: cargo xtask release signed release >> "$GITHUB_OUTPUT"
       # 5 days, so that the maintainer may approve on another day.
@@ -273,15 +269,15 @@ jobs:
           pattern: bundle-*
           merge-multiple: true
           path: release
-      # The checker of C6, as `ornis` publishes it (TEC-3.6). Its SHA-256 is that of its line in `ornis-0.2.2-sha256sums.txt`,
-      # whose signature was verified on 2026-12-26 with `gh attestation verify`: repository eribertocz/ornis, its workflow
-      # `release.yml`, tag v0.2.2. Whoever changes the version does the same with the new one.
-      - run: gh release download v0.2.2 --repo eribertocz/ornis --pattern ornis-0.2.2-linux-x86-64.tar.gz
+      # The checker of C6, as `ornis` publishes it (TEC-3.6). Its SHA-256 is that of its line in `ornis-0.2.3-sha256sums.txt`,
+      # whose signature was verified on 2026-12-27 with `gh attestation verify`: repository eribertocz/ornis, its workflow
+      # `release.yml`, tag v0.2.3. Whoever changes the version does the same with the new one.
+      - run: gh release download v0.2.3 --repo eribertocz/ornis --pattern ornis-0.2.3-linux-x86-64.tar.gz
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: sha256sum --check --strict <<< "963c9d3e81cac762aca97eafd38d303710856b3c89ccbbde7aa56f742ccf51d6  ornis-0.2.2-linux-x86-64.tar.gz"
+      - run: sha256sum --check --strict <<< "c88abfc8e3a840f33ad82f74b5ce56a2ce8a0dfb991f4c09590fe58c69a4bf6c  ornis-0.2.3-linux-x86-64.tar.gz"
       - run: mkdir checker
-      - run: tar --extract --gzip --file ornis-0.2.2-linux-x86-64.tar.gz --directory checker
+      - run: tar --extract --gzip --file ornis-0.2.3-linux-x86-64.tar.gz --directory checker
       - run: cargo xtask release check checker/ornis-delivery release signed
 
   # What the maintainer created with the tag, a pre-release without files, receives everything in one order: the image, the files

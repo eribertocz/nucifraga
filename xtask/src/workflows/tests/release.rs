@@ -161,7 +161,7 @@ fn del_1_1_the_checker_looks_at_the_files_before_they_are_signed_and_after() {
     }
 }
 
-/// With a tag it stops, and a rehearsal only warns, because the correction is in another repository.
+/// It stops a rehearsal as it stops a tag: its step has no condition.
 #[test]
 fn del_1_1_the_signer_is_looked_at_before_the_approval() {
     let release = workflow(RELEASE);
@@ -169,16 +169,30 @@ fn del_1_1_the_signer_is_looked_at_before_the_approval() {
     let text = |step: &Node, key: &str| step.get(key).and_then(Node::text).map(str::to_owned);
     let looks: Vec<_> = steps
         .filter(|step| text(step, "run").is_some_and(|run| run.contains("release signer ")))
-        .map(|step| (text(step, "if").unwrap(), text(step, "run").unwrap()))
+        .map(|step| (text(step, "if"), text(step, "run").unwrap()))
         .collect();
-    let order =
-        |turn: &str| format!("cargo xtask release signer checker/ornis-delivery release {turn}");
-    let expected = [
-        ("github.ref_type == 'tag'".to_owned(), order("tag")),
-        ("github.ref_type != 'tag'".to_owned(), order("rehearsal")),
-    ];
-    assert_eq!(looks, expected);
+    let order = "cargo xtask release signer checker/ornis-delivery release";
+    assert_eq!(looks, [(None, order.to_owned())]);
     assert!(before(&release, "sign").contains(&"files"));
+}
+
+/// Before signing and after, it is the same file, and its SHA-256 is looked at before it is opened.
+#[test]
+fn tec_3_6_both_jobs_use_the_same_checker_fixed_by_its_sha_256() {
+    let release = workflow(RELEASE);
+    let takes = |name: &str| -> Vec<String> {
+        let commands = commands(&release, name).into_iter();
+        let of_the_checker = commands.filter(|command| command.contains("ornis-0."));
+        of_the_checker.map(str::to_owned).collect()
+    };
+    let files = takes("files");
+    let [downloads, looks, opens] = &files[..] else {
+        panic!("{files:#?}");
+    };
+    assert!(downloads.starts_with("gh release download v0.2.3 --repo eribertocz/ornis "));
+    assert!(looks.starts_with("sha256sum --check --strict <<< "));
+    assert!(opens.starts_with("tar --extract "));
+    assert_eq!(files, takes("signed"));
 }
 
 #[test]

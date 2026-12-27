@@ -1,6 +1,5 @@
 //! What `ornis-delivery` says of the files of the version, before anything is published (DEL-1.1).
 
-use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
@@ -25,14 +24,6 @@ pub(super) enum Signed {
     Yes,
     /// It is a rehearsal.
     NotYet,
-}
-
-/// For what the version is prepared.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Turn {
-    /// To publish it.
-    Tag,
-    Rehearsal,
 }
 
 #[derive(Deserialize)]
@@ -83,13 +74,7 @@ fn ask(checker: &Path, folder: &Path, report: &Path) -> Result<(Vec<u8>, Ended),
 
 /// Whether the checker accepts this repository as one that signs, before signing: it is asked with invented signatures in a
 /// copy of the files, in the folder `work`. It refuses them all, and what counts is why.
-pub(super) fn signer(
-    checker: &Path,
-    folder: &Path,
-    work: &Path,
-    turn: Turn,
-    screen: &mut impl Write,
-) -> Result<Vec<Finding>, Problem> {
+pub(super) fn signer(checker: &Path, folder: &Path, work: &Path) -> Result<Vec<Finding>, Problem> {
     let copy = empty(&empty(work)?.join("files"))?;
     let files = arrived::signed(folder)?;
     for name in &files {
@@ -110,12 +95,7 @@ pub(super) fn signer(
         "it answers {UNKNOWN_SIGNER} to any signature of this repository: it needs a version of `ornis` whose table of who \
          signs (CMP-6) has its {WORKFLOW}; nothing was signed or sent"
     );
-    match turn {
-        Turn::Tag => Ok(vec![Finding::new("DEL-1.1", "the checker of C6", reason)]),
-        Turn::Rehearsal => writeln!(screen, "::warning title=The next tag will stop::{reason}")
-            .map(|()| Vec::new())
-            .map_err(|error| Problem::new("the screen", error)),
-    }
+    Ok(vec![Finding::new("DEL-1.1", "the checker of C6", reason)])
 }
 
 fn parse(report: &[u8]) -> Result<Report, Problem> {
