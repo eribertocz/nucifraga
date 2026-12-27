@@ -32,6 +32,7 @@ The brake pauses an act without changing its state (RUN-6.1, RUN-6.2). The other
 - **APR-1.7.** **No slicing.** Proposals by the same person on the same kind of target in 24 hours are counted together for impact and risk, whatever mission, program or agent they come from. A program can have at most 5 open proposals per person [Default]; the next answers `NUC_LIM_PROPOSALS`. What counts is what was approved, begun or done in the last 24 hours, plus what is being decided.
 - **APR-1.8.** While a proposal on a target is `unknown`, no other of the same capability on that target is approved, nor used by a mandate, until its outcome is known (APR-1.3). The sheet opens the place to look at.
 - **APR-1.9.** **What was prepared and not used is tidied.** When a proposal is rejected or expires, the draft or branch that Nucifraga made for it in a module is offered to be deleted. After 30 days without an answer [Default] it is reminded once, with the others. It never deletes something a person has touched since.
+- **APR-1.10.** **An `unknown` is not forgotten.** It stays in "For you" of whoever approved it, with the place to look at. They are reminded after one day and then each week, and after a week the administrators too, until it is `done` or `failed` [Default]. These reminders are not held back by WCH-2.3.
 
 ## APR-2 Who approves
 
@@ -136,3 +137,4 @@ The brake pauses an act without changing its state (RUN-6.1, RUN-6.2). The other
 | 18 | An act of two calls whose first lasts 40 minutes | Both are done with one signature | APR-4.15 |
 | 19 | The only person of a `local` installation loses passkey and code | They enter again after 72 hours | APR-4.18 |
 | 20 | An act that demands two persons; the second signs the next day | It starts after the second signature, with the permission of the second | APR-2.8 |
+| 21 | A proposal stays `unknown` for a week | Whoever approved it was reminded, and the administrators are told | APR-1.10 |

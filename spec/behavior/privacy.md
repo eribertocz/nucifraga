@@ -10,7 +10,7 @@ State what Nucifraga knows about people, for how long, and what each one control
 
 - **PRV-1.1.** The least is kept: questions, references and evidence for a time (STO-2), not copies of the data.
 - **PRV-1.2.** A conversation belongs to its person. Nobody else opens it, unless they share it.
-- **PRV-1.3.** Nobody is measured by their questions, approvals or mistakes. No screen, report or function gives that by person, not even to the administrator. A total of use, quality or oversight that comes from fewer than 5 persons [Default] is not shown: it says "too few persons to show it". It is added up over a longer period until it has 5, or it stays hidden. Consumption and errors of the service itself are not limited by this.
+- **PRV-1.3.** Nobody is measured by their questions, approvals or mistakes. No screen, report or function gives that by person, not even to the administrator. A total of use, quality or oversight that comes from fewer than 5 persons [Default] is not shown: it says "too few persons to show it". It is added up over a longer period until it has 5, or it stays hidden. Periods and groups are fixed ones of the installation, never a range or a set that whoever asks chooses, and the longer period takes the place of the shorter ones: so two totals cannot be subtracted to leave one person [Default: calendar months]. Consumption and errors of the service itself are not limited by this.
 - **PRV-1.4.** Nothing is sent to whoever makes Nucifraga: no usage, no errors, no statistics.
 - **PRV-1.5.** Nothing of the company trains a model. An outside provider is allowed only after the administrator declares that its contract says so.
 
@@ -74,3 +74,4 @@ Each owner is told. The act says how many places there were, never whose, how ma
 | 2 | An administrator looks for how many times a person was wrong | It does not exist | PRV-1.3 |
 | 3 | All outgoing connections are recorded for a week of use | Only those of the configuration | PRV-1.4 |
 | 4 | A craft proposed from a mission about one customer | The customer is a blank | PRV-3.4 |
+| 5 | Two totals of use are asked to subtract one from the other and leave one person | There are no such two totals | PRV-1.3 |

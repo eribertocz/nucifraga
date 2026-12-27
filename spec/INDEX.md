@@ -81,6 +81,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | APR-1.7 | No slicing | [`kernel/approval.md`](kernel/approval.md) |
 | APR-1.8 | While a proposal on a target is unknown, no other of the same capability on that… | [`kernel/approval.md`](kernel/approval.md) |
 | APR-1.9 | What was prepared and not used is tidied | [`kernel/approval.md`](kernel/approval.md) |
+| APR-1.10 | An unknown is not forgotten | [`kernel/approval.md`](kernel/approval.md) |
 | APR-2 | **Who approves** | [`kernel/approval.md`](kernel/approval.md) |
 | APR-2.1 | Only a person, signed in on Nucifraga's own address, approves (PCE-4.1) | [`kernel/approval.md`](kernel/approval.md) |
 | APR-2.2 | The person who approves must be allowed to do that change themself | [`kernel/approval.md`](kernel/approval.md) |
@@ -647,6 +648,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | INV-2.3 | At most 12 open hypotheses | [`mind/investigation.md`](mind/investigation.md) |
 | INV-2.4 | Grades of a cause | [`mind/investigation.md`](mind/investigation.md) |
 | INV-2.5 | The kernel assigns the grade from which tests passed | [`mind/investigation.md`](mind/investigation.md) |
+| INV-2.6 | A comparable group is shown to be so | [`mind/investigation.md`](mind/investigation.md) |
 | INV-3 | **The challenger** | [`mind/investigation.md`](mind/investigation.md) |
 | INV-3.1 | A role with its own request, which receives the evidence and not the arguments, tries… | [`mind/investigation.md`](mind/investigation.md) |
 | INV-3.2 | It asks for tests | [`mind/investigation.md`](mind/investigation.md) |
@@ -655,10 +657,12 @@ Written by `tools/index.py`. Do not edit it by hand.
 | INV-4.1 | Whoever looks in hundreds of places always finds something | [`mind/investigation.md`](mind/investigation.md) |
 | INV-4.2 | The answer says how many places were examined | [`mind/investigation.md`](mind/investigation.md) |
 | INV-4.3 | Where the data allow, a finding made in one part of the data is confirmed in another… | [`mind/investigation.md`](mind/investigation.md) |
+| INV-4.4 | Looking again adds up | [`mind/investigation.md`](mind/investigation.md) |
 | INV-5 | **Ending** | [`mind/investigation.md`](mind/investigation.md) |
 | INV-5.1 | It ends when the change is explained to the person's need, when no available test can… | [`mind/investigation.md`](mind/investigation.md) |
 | INV-5.2 | The conclusion has | [`mind/investigation.md`](mind/investigation.md) |
 | INV-5.3 | "I could not find the cause" is a valid result, with what was discarded | [`mind/investigation.md`](mind/investigation.md) |
+| INV-5.4 | Nothing found is not nothing there | [`mind/investigation.md`](mind/investigation.md) |
 | LAW-1 | **What applies** | [`behavior/ai-law.md`](behavior/ai-law.md) |
 | LAW-1.1 | It is met in every installation, inside the EU or not, so that there is one product… | [`behavior/ai-law.md`](behavior/ai-law.md) |
 | LAW-1.2 | Before each version from 0.8 on, the texts of the table are read again | [`behavior/ai-law.md`](behavior/ai-law.md) |
@@ -720,6 +724,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | MEM-3.3 | On the date, a watch without AI obtains the result and the kernel compares | [`mind/memory.md`](mind/memory.md) |
 | MEM-3.4 | When a similar case appears, earlier decisions that the person may see are shown with… | [`mind/memory.md`](mind/memory.md) |
 | MEM-3.5 | A decision is never used to evaluate a person | [`mind/memory.md`](mind/memory.md) |
+| MEM-3.6 | A decision ages with what it rests on | [`mind/memory.md`](mind/memory.md) |
 | MEN-1 | **Rules** | [`connections/menura.md`](connections/menura.md) |
 | MEN-1.1 | To answer questions, Nucifraga never calls Menura | [`connections/menura.md`](connections/menura.md) |
 | MEN-1.2 | To write a definition, it uses Menura as a library to validate, compare and migrate… | [`connections/menura.md`](connections/menura.md) |

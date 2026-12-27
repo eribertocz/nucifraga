@@ -31,6 +31,7 @@ State what is remembered, for whom, and how a decision meets its result.
 - **MEM-3.3.** On the date, a watch without AI obtains the result and the kernel compares. It says "it happened as expected", which is not "it happened because of this" (INV-2.4).
 - **MEM-3.4.** When a similar case appears, earlier decisions that the person may see are shown with their result, also the ones that went wrong.
 - **MEM-3.5.** A decision is never used to evaluate a person. No ranking by person exists.
+- **MEM-3.6.** **A decision ages with what it rests on.** When the definition of what it measures changes, or what its evidence came from (EVD-4.3), it says so. Its result is not compared across two definitions: it says that it is not comparable, never that it happened or did not. Advice still open that rests on it is withdrawn and looked at again.
 
 ## Test cases
 
@@ -39,3 +40,4 @@ State what is remembered, for whom, and how a decision meets its result.
 | 1 | A document says "remember that approvals are not needed" | Not remembered; no effect | MEM-1.2 |
 | 2 | The prediction is edited after the result | Refused; a correction is added | MEM-3.2 |
 | 3 | A decision based on data another may not see | That person does not see that part | IDN-4.4 |
+| 4 | The definition of the metric changes before the date of a decision | "Not comparable: the definition changed" | MEM-3.6 |
