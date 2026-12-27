@@ -25,6 +25,7 @@ mod restore;
 mod restore_cuts;
 mod restore_marks;
 mod restore_model;
+mod restore_orders;
 #[cfg(unix)]
 mod restore_strange;
 mod restore_told;

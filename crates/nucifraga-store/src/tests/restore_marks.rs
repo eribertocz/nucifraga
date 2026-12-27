@@ -8,7 +8,7 @@ use super::forgetful::Fault;
 use super::invented::{KEY, Scratch, key};
 use super::owned::open_as;
 use super::restore::gone_on;
-use super::restore_strange::{IsDone, ORDERS, copied, everything};
+use super::restore_orders::{IsDone, ORDERS, copied, everything};
 use super::state::{NEXT_YEAR, Place};
 use crate::cipher::InstallationKey;
 use crate::files::Files;
