@@ -36,6 +36,7 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 - **MOD-3.3.** Passing opens quality, not trust: the kernel's checks are the same for all.
 - **MOD-3.4.** A new model works first in the shadow over the exam, and the change is one act that can be undone.
 - **MOD-3.5.** **The exam has its own budget.** Before starting, it says how many cases, how long and how much it will cost, and the administrator accepts that maximum. It does not count in the limit of the day. It can be stopped and goes on where it was. A role serves as soon as it passes. Without `write`, the kernel writes with fixed sentences; without `challenge`, no cause goes above `coincides`; without `understand`, one asks by choosing (UND-1.6); without `plan`, there are no deep missions. The screen says which of these is the case.
+- **MOD-3.6.** **Whether two models understand the same.** The exam of `understand` keeps the reading that each case received (UND-1.1), and compares it, part by part, with those of the other models examined in that installation with the same cases, and with its own when the case is asked again and with other words. It gives two numbers, by language and with their margin: how often two models give the same reading, and how often one repeats its own. Two equal readings give the same figures, because no model writes them. The cases in which they differ are listed with both readings, and before a change of model (MOD-3.4) the administrator sees those of the old one and the new one. It is shown, and has no minimum: what decides is to be right (MOD-3.2), because two can agree in the same mistake. Asking again counts in the budget of MOD-3.5; comparing calls no model.
 
 ## MOD-4 Requests
 
@@ -77,3 +78,4 @@ State how any AI model is used, qualified, replaced and kept from receiving what
 | 2 | The output is cut in the middle of a plan | Discarded | MOD-2.2 |
 | 3 | The reserve may receive fewer classes than the first | It receives only its own | MOD-2.3 |
 | 4 | A model that did not pass | Cannot be assigned | MOD-3.1 |
+| 5 | Two models of different providers that read a case in different ways | The case is listed with both readings; the number of agreement says it; neither fails for that | MOD-3.6 |

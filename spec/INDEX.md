@@ -780,6 +780,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | MOD-3.3 | Passing opens quality, not trust | [`mind/models.md`](mind/models.md) |
 | MOD-3.4 | A new model works first in the shadow over the exam, and the change is one act that… | [`mind/models.md`](mind/models.md) |
 | MOD-3.5 | The exam has its own budget | [`mind/models.md`](mind/models.md) |
+| MOD-3.6 | Whether two models understand the same | [`mind/models.md`](mind/models.md) |
 | MOD-4 | **Requests** | [`mind/models.md`](mind/models.md) |
 | MOD-4.1 | Requests are built by the kernel from templates of the release, stable part first so… | [`mind/models.md`](mind/models.md) |
 | MOD-4.2 | Nothing of one person is in a request for another | [`mind/models.md`](mind/models.md) |
