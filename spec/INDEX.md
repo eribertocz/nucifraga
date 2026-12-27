@@ -66,7 +66,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | API-1.4 | What changes an existing thing carries its ETag in If-Match, and is refused if it is… | [`doors/api.md`](doors/api.md) |
 | API-1.5 | Progress is a stream of numbered events (text/event-stream, the number in id), with a… | [`doors/api.md`](doors/api.md) |
 | API-1.6 | Lists have a declared order, 50 items by default and 200 at most, and an opaque next… | [`doors/api.md`](doors/api.md) |
-| API-1.7 | Compatibility | [`doors/api.md`](doors/api.md) |
+| API-1.7 | Compatibility (DEL-6.4) | [`doors/api.md`](doors/api.md) |
 | API-1.8 | Every answer carries X-Request-Id | [`doors/api.md`](doors/api.md) |
 | API-2 | **Routes** | [`doors/api.md`](doors/api.md) |
 | API-2.1 | Scopes for programs | [`doors/api.md`](doors/api.md) |
@@ -337,6 +337,11 @@ Written by `tools/index.py`. Do not edit it by hand.
 | DEL-5.1 | The guide has the steps | [`delivery.md`](delivery.md) |
 | DEL-5.2 | Before that, one screen of the administrator, and nucifraga withdraw --list, says what… | [`delivery.md`](delivery.md) |
 | DEL-5.3 | What belongs to the company (shared decisions, words, crafts and the record) is… | [`delivery.md`](delivery.md) |
+| DEL-6 | **What is replaced** | [`delivery.md`](delivery.md) |
+| DEL-6.1 | Up to 1.0, and 1.0 included, there is no backward compatibility, without exceptions | [`delivery.md`](delivery.md) |
+| DEL-6.2 | After 1.0 there is | [`delivery.md`](delivery.md) |
+| DEL-6.3 | Always, the data of whoever uses it is not lost | [`delivery.md`](delivery.md) |
+| DEL-6.4 | Always, what another project reads has a version of its own | [`delivery.md`](delivery.md) |
 | ENG-1 | **Code** | [`engineering/standards.md`](engineering/standards.md) |
 | ENG-1.1 | One responsibility by file and by function | [`engineering/standards.md`](engineering/standards.md) |
 | ENG-1.2 | Names say what a thing is in the words of the glossary | [`engineering/standards.md`](engineering/standards.md) |
@@ -1187,7 +1192,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-4.2 | nucifraga verify-backup checks every hash, number and chain, opens no connection and… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.3 | After a restore, Nucifraga starts in read_only, and the grants of persons are asked again | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.4 | After a restore, what was removed stays removed | [`architecture/storage.md`](architecture/storage.md) |
-| STO-4.5 | Every event names its schema version | [`architecture/storage.md`](architecture/storage.md) |
+| STO-4.5 | What is kept passes to the new version on upgrading | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.6 | The previous version does not read new state | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.7 | A restore is not a cut | [`architecture/storage.md`](architecture/storage.md) |
 | STO-4.8 | An upgrade undone by ornis (UPG-1.21 of ornis) puts back the state of before without a… | [`architecture/storage.md`](architecture/storage.md) |
