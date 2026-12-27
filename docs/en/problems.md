@@ -40,6 +40,12 @@ the backups made with it still need it.
 The code is also `NUC_STO_DAMAGED`, but the text begins with those words, and the path is `replaced`. Move what has that
 name out of the folder of the data. That alone needs no restore, and until then `restore` does not work there.
 
+## A restore was left half done, and there is something that it does not expect
+
+The code is also `NUC_STO_DAMAGED`. Something that the restore did not put is in the folder of the data, often because the browser of
+files of the system left it. Move what the path names to a folder outside that one, without deleting it, and start Nucifraga or repeat
+the order: it finishes the restore. If it names another thing, move that one too.
+
 ## The data is damaged
 
 The code is `NUC_STO_DAMAGED`, with the path of what is damaged. What is damaged stays closed, and the rest works.

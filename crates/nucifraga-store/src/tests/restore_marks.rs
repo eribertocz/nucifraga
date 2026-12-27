@@ -20,7 +20,12 @@ use crate::{
 };
 
 /// What each order and the start say, and that nothing was touched.
-fn is_said_by_everyone(folder: &Scratch, expected: &OpenFailure, is_apart_too: bool, when: &str) {
+pub(super) fn is_said_by_everyone(
+    folder: &Scratch,
+    expected: &OpenFailure,
+    is_apart_too: bool,
+    when: &str,
+) {
     let before = everything(folder.path());
     for (what, order) in ORDERS {
         // Apart, what is not a restore of this kind that was cut is only something that is there.
@@ -51,7 +56,7 @@ fn once_restored() -> Place {
 const FOLDERS: [&str; 2] = ["restoring", "replaced"];
 
 /// Each moment of each restore that is cut while `complete` is there, with the folder that has it.
-fn cuts(mut with: impl FnMut(&Place, &'static str, &str)) {
+pub(super) fn cuts(mut with: impl FnMut(&Place, &'static str, &str)) {
     let [first, second] = [gone_on(), once_restored()];
     let orders: [(&str, &Place, IsDone); 3] = [
         ("a restore", &first, |place| {
@@ -309,12 +314,7 @@ fn sto_4_11_a_mark_that_names_less_than_its_folder_has_is_damage() {
         }
         let copy = copied(place);
         fs::write(mark(copy.path(), folder), format!("{rest}\n")).unwrap();
-        let damaged = OpenFailure::LeftByRestore(path(&format!("{folder}/{last}")));
-        is_said_by_everyone(&copy, &damaged, false, when);
-        // And something that somebody put there.
-        let copy = copied(place);
-        fs::write(copy.path().join("storage").join(folder).join("a"), "mine").unwrap();
-        let damaged = OpenFailure::LeftByRestore(path(&format!("{folder}/a")));
+        let damaged = OpenFailure::NotOfRestore(path(&format!("{folder}/{last}")));
         is_said_by_everyone(&copy, &damaged, false, when);
         tried += 1;
     });
@@ -330,7 +330,7 @@ fn sto_4_11_the_mark_of_another_restore_is_damage_in_what_is_kept() {
     let names = ["blobs", "format", "installation", "keys", "streams"].join("\n");
     let content = format!("first\n{hash}{names}\n");
     place.write("storage/replaced/complete", content);
-    let damaged = OpenFailure::LeftByRestore(path("replaced/of-somebody"));
+    let damaged = OpenFailure::LeftByRestore(path("replaced/complete"));
     is_said_by_everyone(&copied(&place), &damaged, false, "of another");
 }
 
@@ -342,10 +342,11 @@ fn sto_4_11_a_first_restore_never_writes_over_what_is_kept() {
         place.write(&format!("storage/restoring/{name}"), content);
     }
     let hash = String::from_utf8(place.read("backup/backup.sha256")).unwrap();
+    place.write("storage/restoring/backup.sha256", &hash);
     let names = ["blobs", "format", "installation", "keys", "streams"].join("\n");
     let content = format!("first\n{hash}{names}\n");
     place.write("storage/restoring/complete", content);
-    let damaged = OpenFailure::LeftByRestore(path("replaced/blobs"));
+    let damaged = OpenFailure::NotOfRestore(path("replaced/blobs"));
     is_said_by_everyone(&copied(&place), &damaged, false, "over what is kept");
 }
 
@@ -430,6 +431,7 @@ fn sto_4_11_a_restore_that_was_cut_is_said_although_what_is_kept_cannot_be_looke
 fn sto_4_11_apart_a_mark_of_another_kind_is_only_something_that_is_there() {
     let place = gone_on();
     let hash = String::from_utf8(place.read("backup/backup.sha256")).unwrap();
+    place.write("apart/restoring/backup.sha256", &hash);
     let damaged = OpenFailure::LeftByRestore(path("restoring/nope"));
     for (word, expected) in [
         ("first", RestoreFailure::NotEmpty),

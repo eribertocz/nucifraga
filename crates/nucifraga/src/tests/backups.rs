@@ -873,6 +873,8 @@ fn sto_4_11_a_backup_that_is_not_restored_says_that_another_one_was_ended_first(
     }
     let complete = format!("again\n{}\n{}\n", "a".repeat(64), names.join("\n"));
     folder.write("data/restoring/complete", &complete);
+    let hash = format!("{}\n", "a".repeat(64));
+    folder.write("data/restoring/backup.sha256", &hash);
     let refused = order(&folder, &["restore", "@copy"]);
     assert_eq!(refused.exit, 4);
     assert!(
@@ -936,16 +938,27 @@ fn sto_4_11_what_a_restore_left_damaged_has_its_own_text() {
     let path = |path| nucifraga_ports::StoredPath::ours(path).unwrap();
     let item = "NUC_STO_DAMAGED This is damaged or missing: replaced/format.";
     let left = "NUC_STO_DAMAGED What a restore left is damaged: replaced/format.";
-    for (failure, start) in [
-        (OpenFailure::LeftByRestore(path("replaced/format")), left),
-        (OpenFailure::Damaged(path("replaced/format")), item),
+    let stray = "NUC_STO_DAMAGED A restore was left half done, and there is something that it does not expect: replaced/format. It was not used or touched. Move it";
+    for (failure, start, apart) in [
+        (
+            OpenFailure::LeftByRestore(path("replaced/format")),
+            left,
+            item,
+        ),
+        // Whatever the folder, to move it is what ends the restore.
+        (
+            OpenFailure::NotOfRestore(path("replaced/format")),
+            stray,
+            stray,
+        ),
+        (OpenFailure::Damaged(path("replaced/format")), item, item),
     ] {
         let told = said(not_open(folder, failure.clone()).into());
         assert!(told.starts_with(start), "{told}");
         let reason = || RestoreFailure::Storage(failure.clone());
         assert_eq!(said(refused(file, folder, reason())), told);
         let told = said(refused_apart(file, folder, reason()));
-        assert!(told.starts_with(item), "{told}");
+        assert!(told.starts_with(apart), "{told}");
     }
 }
 
@@ -956,7 +969,7 @@ fn sto_4_11_a_mark_that_names_less_than_there_is_loses_nothing() {
     assert_eq!(order(&folder, &["backup", "@copy"]).exit, 0);
     assert_eq!(order(&folder, &["restore", "@copy"]).exit, 0);
     folder.write("data/replaced/complete", "undo\n-\nformat\n");
-    let start = "NUC_STO_DAMAGED What a restore left is damaged: replaced/installation.";
+    let start = "NUC_STO_DAMAGED A restore was left half done, and there is something that it does not expect: replaced/installation.";
     for words in [
         &["restore", "--undo"][..],
         &["restore", "--keep"],

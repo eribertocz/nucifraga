@@ -40,6 +40,12 @@ anterior:** las copias hechas con ella todavía la necesitan.
 El código también es `NUC_STO_DAMAGED`, pero el texto empieza con esas palabras, y la ruta es `replaced`. Saque de la carpeta de los
 datos lo que tiene ese nombre. Eso solo no pide restaurar, y hasta entonces `restore` no funciona ahí.
 
+## Una restauración quedó a medias, y hay algo que no espera
+
+El código también es `NUC_STO_DAMAGED`. En la carpeta de los datos hay algo que la restauración no puso, muchas veces porque lo dejó el
+explorador de archivos del sistema. Mueva lo que nombra la ruta a una carpeta fuera de esa, sin borrarlo, e inicie Nucifraga o repita la
+orden: termina la restauración. Si nombra otra cosa, muévala también.
+
 ## Los datos están dañados
 
 El código es `NUC_STO_DAMAGED`, con la ruta de lo que está dañado. Lo dañado queda cerrado, y lo demás funciona.

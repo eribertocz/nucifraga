@@ -130,6 +130,11 @@ happened = "What a restore left is damaged: {path}."
 not_done = "It was not used."
 next = "Keep this folder as it is. Restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path."
 
+[nuc_sto_damaged.not-of-the-restore]
+happened = "A restore was left half done, and there is something that it does not expect: {path}."
+not_done = "It was not used or touched."
+next = "Move it to another folder, without deleting it, and try again. If it still fails, restore the last backup that verifies in an empty folder, with --to, and put that folder in storage.path."
+
 [nuc_sto_damaged.in-the-way-of-a-restore]
 happened = "Something is in a place that a restore needs: {path}."
 not_done = "It was not used or touched."

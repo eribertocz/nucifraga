@@ -47,6 +47,7 @@ pub(crate) fn not_open(storage: &Path, failure: OpenFailure) -> Fault {
         OpenFailure::Damaged(path) => damaged("item", &path),
         // Another start or order would find it again, so its way out is another one.
         OpenFailure::LeftByRestore(path) => damaged("left-by-a-restore", &path),
+        OpenFailure::NotOfRestore(path) => damaged("not-of-the-restore", &path),
         OpenFailure::InTheWay(path) => in_the_way(&path),
         OpenFailure::Key => of_key(""),
         OpenFailure::OneKey(path) => {
