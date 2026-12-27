@@ -338,8 +338,8 @@ Written by `tools/index.py`. Do not edit it by hand.
 | DEL-5.2 | Before that, one screen of the administrator, and nucifraga withdraw --list, says what… | [`delivery.md`](delivery.md) |
 | DEL-5.3 | What belongs to the company (shared decisions, words, crafts and the record) is… | [`delivery.md`](delivery.md) |
 | DEL-6 | **What is replaced** | [`delivery.md`](delivery.md) |
-| DEL-6.1 | Before 1.0 there is no backward compatibility | [`delivery.md`](delivery.md) |
-| DEL-6.2 | From 1.0 there is | [`delivery.md`](delivery.md) |
+| DEL-6.1 | Up to 1.0, and 1.0 included, there is no backward compatibility, without exceptions | [`delivery.md`](delivery.md) |
+| DEL-6.2 | After 1.0 there is | [`delivery.md`](delivery.md) |
 | DEL-6.3 | Always, the data of whoever uses it is not lost | [`delivery.md`](delivery.md) |
 | DEL-6.4 | Always, what another project reads has a version of its own | [`delivery.md`](delivery.md) |
 | ENG-1 | **Code** | [`engineering/standards.md`](engineering/standards.md) |
