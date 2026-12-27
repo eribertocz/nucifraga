@@ -66,7 +66,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | API-1.4 | What changes an existing thing carries its ETag in If-Match, and is refused if it is… | [`doors/api.md`](doors/api.md) |
 | API-1.5 | Progress is a stream of numbered events (text/event-stream, the number in id), with a… | [`doors/api.md`](doors/api.md) |
 | API-1.6 | Lists have a declared order, 50 items by default and 200 at most, and an opaque next… | [`doors/api.md`](doors/api.md) |
-| API-1.7 | Compatibility | [`doors/api.md`](doors/api.md) |
+| API-1.7 | Compatibility (DEL-6.4) | [`doors/api.md`](doors/api.md) |
 | API-1.8 | Every answer carries X-Request-Id | [`doors/api.md`](doors/api.md) |
 | API-2 | **Routes** | [`doors/api.md`](doors/api.md) |
 | API-2.1 | Scopes for programs | [`doors/api.md`](doors/api.md) |
@@ -337,6 +337,11 @@ Written by `tools/index.py`. Do not edit it by hand.
 | DEL-5.1 | The guide has the steps | [`delivery.md`](delivery.md) |
 | DEL-5.2 | Before that, one screen of the administrator, and nucifraga withdraw --list, says what… | [`delivery.md`](delivery.md) |
 | DEL-5.3 | What belongs to the company (shared decisions, words, crafts and the record) is… | [`delivery.md`](delivery.md) |
+| DEL-6 | **What is replaced** | [`delivery.md`](delivery.md) |
+| DEL-6.1 | Before 1.0 there is no backward compatibility | [`delivery.md`](delivery.md) |
+| DEL-6.2 | From 1.0 there is | [`delivery.md`](delivery.md) |
+| DEL-6.3 | Always, the data of whoever uses it is not lost | [`delivery.md`](delivery.md) |
+| DEL-6.4 | Always, what another project reads has a version of its own | [`delivery.md`](delivery.md) |
 | ENG-1 | **Code** | [`engineering/standards.md`](engineering/standards.md) |
 | ENG-1.1 | One responsibility by file and by function | [`engineering/standards.md`](engineering/standards.md) |
 | ENG-1.2 | Names say what a thing is in the words of the glossary | [`engineering/standards.md`](engineering/standards.md) |

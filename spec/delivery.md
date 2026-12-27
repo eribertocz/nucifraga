@@ -34,7 +34,7 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 - **DEL-4.3.** While it listens only on the computer itself it accepts `http://localhost:<port>` for its own address and for its issuer, and declares `loopback_http` (C6 1.1); in the mode `local`, its address is that of IDN-5.8. With any other address without `https` it refuses to start. `tls_certificate` and `tls_key` go together: without them it listens only on the computer itself, and on any other address it refuses to start.
 - **DEL-4.4.** It keeps its table of what it needs from each module, and tells `ornis` the UTC hour of its nightly runs, so as not to coincide (DEP-4.3).
 - **DEL-4.5.** **The common test of the platform (C2).** Nucifraga is one of its channels: with a precise reading (UND-1.5) it gives the same canonical figure, receipt and refusal as Ceyx and Accipiter, in Spanish and English, without a model or a secret from outside.
-- **DEL-4.6.** The release sheet also states what is easy to forget: bindings and which keys, what it accepts and provides, resources, 30 seconds to stop, several issuers, an image also for ARM, the path of the workflow that signs, and that the configuration of the previous minor version stays valid.
+- **DEL-4.6.** The release sheet also states what is easy to forget: bindings and which keys, what it accepts and provides, resources, 30 seconds to stop, several issuers, an image also for ARM, the path of the workflow that signs, and each key of the configuration that was renamed or withdrawn since the previous minor version, with what is written now (DLV-11.4 of `ornis`, DEL-6).
 - **DEL-4.7.** `ornis` keeps its requests to this module in an issue of this repository. It is answered, with what is adopted and in which version, by the maintainer or with their approval.
 - **DEL-4.8.** As browsers reserve `__Host-` for `https`, with `http` on the computer itself (DEL-4.3) the cookie has a name of its own with the port in it, and everything else stays the same.
 - **DEL-4.9.** **How those orders behave** (DLV-7.9, DLV-7.10 of `ornis`, C6 1.2). `sessions end` ends the sessions, stops the running missions and pauses the mandates of each person, ends their grants, and leaves their watches asleep until they sign in and give the grant again, but it is **not a cut** (IDN-4.7): whoever still has a role signs in again. The file is read once, not copied, and refused if its `order` is not that of the command. They end with 0 only when all is done and kept; otherwise with a code of the list, and what was done stays; without the service, 6. They write nothing on the standard output, except `persons without-passkey --count`, only the number, and `enroll --link`, only the link. No log and no output names a person. Each one ends in less than 2 minutes, or goes on inside and says that it is not done yet.
@@ -49,6 +49,15 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 - **DEL-5.2.** Before that, one screen of the administrator, and `nucifraga withdraw --list`, says what stays outside: grants and clients at the provider, drafts and branches in the modules, keys accepted by hand, programs, proposals that wait and routines that will stop. With an administrator's signature, it ends the grants and mandates and withdraws the proposals.
 - **DEL-5.3.** What belongs to the company (shared decisions, words, crafts and the record) is exported whole, in an open format, by an administrator, at any time and not only on leaving.
 
+## DEL-6 What is replaced
+
+Decided by the maintainer for every project of the platform ([`decisions/0010`](decisions/0010-compatibility.md)). It is mandatory, and wins over any other rule.
+
+- **DEL-6.1.** **Before 1.0 there is no backward compatibility.** What is replaced is withdrawn in the same version, and only one form is left. All its code is deleted: what reads the old form, its notices and any converter; no command to convert is made. Using the old form is an ordinary error, which says the file, the line and what to write, and the person corrects it by hand. The list of changes says what changed and how it is written now.
+- **DEL-6.2.** **From 1.0 there is.** What is replaced goes on working, with a notice that names the new form, until the next major version: what is replaced in 1.4 works in all of 1.x and is deleted in 2.0. Only a major version (X.0.0) withdraws something, and it is announced at least one minor version before. When that major version arrives, all the old code is deleted.
+- **DEL-6.3.** **Always, the data of whoever uses it is not lost:** on upgrading, it passes to the new version by itself, without a command. What is signed or chained is not written again, because its proof would be lost: it passes when it is read (STO-4.5). That reading is of data, and is not the old form of DEL-6.1.
+- **DEL-6.4.** **Always, what another project reads has a version of its own:** contracts, schemas and API. It is not broken without a new version of the contract, and without telling before the projects that use it. Telling them is writing outside this repository, so the maintainer authorizes each one (FLU-2.1).
+
 ## Test cases
 
 | # | Case | Expected | Rule |
@@ -56,3 +65,7 @@ State what a version contains, and how it is installed, upgraded and withdrawn.
 | 1 | The checker of C6 over the files of a version | No finding | DEL-1.1 |
 | 2 | Upgrade in the middle of a mission | It ends, with no repeated effect | DEL-3.1 |
 | 3 | Start an earlier version over new state | `NUC_DEL_STATE_NEWER`; nothing is touched | DEL-3.2 |
+| 4 | Before 1.0, a configuration with a key that the version before had and this one replaced | An ordinary error, with the file, the line and what to write; it does not start | DEL-6.1 |
+| 5 | From 1.0, the same within one major version | It works, with a notice that names the new form | DEL-6.2 |
+| 6 | Upgrade over a storage of each earlier version | Everything is there and is read | DEL-6.3 |
+| 7 | A schema changes what was valid, without a new major version of its contract | The check fails | DEL-6.4 |
