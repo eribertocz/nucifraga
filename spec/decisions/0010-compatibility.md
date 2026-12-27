@@ -5,7 +5,7 @@
 ## Decision
 
 1. **Up to 1.0, and 1.0 included, without exceptions,** what is replaced is withdrawn in the same version, with all its code. There is no converter and no command to convert. The old form is an ordinary error that says the file, the line and what to write.
-2. **After 1.0,** what is replaced works, with a notice, until the next major version, which is the only one that withdraws, announced at least one minor version before.
+2. **After 1.0,** what is replaced works, with a notice, until the next major version, which is the only one that withdraws, announced at least one minor version before. 2.0.0 has one form and one version of each contract, and its tests of compatibility begin again.
 3. **Always,** the data of whoever uses it passes to the new version, and what another project reads is not broken without a new version of its contract and without telling before.
 
 ## What it corrected
