@@ -21,7 +21,7 @@ State how it is proved that Nucifraga does what this specification says.
 | Executable models | Every order of calls, failures and pauses, within bounds (RUN-3.6, APR-4.9); loom for what is concurrent |
 | Against the real code | The same sequences of the model are run in the code and must give the same |
 | Malicious input | Random and constructed, for each reader of outside bytes |
-| Contracts | Examples, invalid ones and compatibility with the previous version |
+| Contracts | Examples, invalid ones and, after 1.0, compatibility with the earlier versions of the same major version; each X.0.0 deletes those tests and begins again (DEL-6.2) |
 | Neighbors | Doubles in each change; real releases each night (CNX-1.11) |
 | Failures | Cut power, full disk, slow network, a wrong clock, storage that answers twice |
 | Attacks | The whole of THR-3, with the hostile model |
