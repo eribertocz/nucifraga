@@ -16,10 +16,12 @@ Si el lleno es el disco de las copias, borre copias antiguas enteras, pero nunca
 ## Se perdió `storage.key`
 
 **Mientras Nucifraga siga iniciado o sus datos estén ahí, busque la copia** que sacó del equipo al instalarlo, y póngala en su lugar. La
-buena es aquella con la que `nucifraga check` y el inicio no dan ningún error.
+buena es aquella con la que Nucifraga se inicia: `nucifraga check` no lo prueba.
 
 **Si no hay copia, el contenido se perdió, también el de todas las copias de seguridad.** Nadie puede abrirlo, y nosotros tampoco. Solo
 queda empezar de nuevo: guarde aparte los datos anteriores, por si aparece la clave, e instálelo con claves nuevas y una carpeta vacía.
+
+## Cambiar `storage.key`
 
 Si alguien más pudo leerla, cámbiela, con Nucifraga detenido:
 
@@ -32,8 +34,69 @@ Si alguien más pudo leerla, cámbiela, con Nucifraga detenido:
 )
 ```
 
-Después escriba la ruta nueva en `storage.key` de la configuración, e inicie. Si se corta, la misma orden lo termina. **Conserve la clave
-anterior:** las copias hechas con ella todavía la necesitan.
+Si `keys change` se corta, la misma orden lo termina. Después:
+
+1. **Antes de iniciar, copie la `storage.key` nueva fuera de este equipo.** Sin ella nadie puede abrir los datos. Esto le deja a usted una copia
+   en la carpeta `nucifraga-new-key`: llévesela, y bórrela de aquí. En Windows, copie el archivo a mano.
+
+   ```sh
+   (
+     set -ex
+     mkdir -m 700 nucifraga-new-key
+     sudo cp /etc/nucifraga/new-keys/storage.key nucifraga-new-key
+     sudo chown -R "$(id -u):$(id -g)" nucifraga-new-key
+   )
+   ```
+
+2. En la configuración, escriba `/etc/nucifraga/new-keys/storage.key` en `key` de `[storage]`. Deje en `[audit]` la `audit.key` que tenía: la
+   nueva no se usa.
+3. Inicie, y haga una copia de seguridad.
+
+**Conserve la clave anterior:** las copias hechas con ella todavía la necesitan.
+
+**Para cambiarla otra vez,** use otros nombres en lugar de `new-keys` y `nucifraga-new-key`, como `new-keys-2` y `nucifraga-new-key-2`.
+
+## Una copia de antes de un cambio de clave
+
+Al ensayarla o restaurarla dice `NUC_STO_KEY`, porque solo se abre con la clave de entonces. Haga una segunda configuración para ella:
+
+```sh
+sudo sh -c 'umask 022; set -C; cat /etc/nucifraga/nucifraga.toml > /etc/nucifraga/before-change.toml'
+```
+
+Ábrala con `sudoedit /etc/nucifraga/before-change.toml`, y escriba en `key` de `[storage]` la ruta de la clave de entonces. La de la
+instalación es `/etc/nucifraga/keys/storage.key`. En Windows, copie el archivo a mano. La configuración de siempre queda como está.
+
+Para ensayar:
+
+```sh
+(
+  set -ex
+  sudo -u nucifraga /usr/local/bin/nucifraga restore /mnt/backups/2027-01-15 --to /var/tmp/rehearsal --config /etc/nucifraga/before-change.toml
+  sudo rm -r /var/tmp/rehearsal
+)
+```
+
+Para restaurar. `keys change` pasa lo restaurado a la clave de ahora: nombre la que está en su configuración de siempre.
+
+```sh
+(
+  set -ex
+  sudo systemctl stop nucifraga
+  sudo -u nucifraga /usr/local/bin/nucifraga restore /mnt/backups/2027-01-15 --config /etc/nucifraga/before-change.toml
+  sudo -u nucifraga /usr/local/bin/nucifraga keys change /etc/nucifraga/new-keys/storage.key --config /etc/nucifraga/before-change.toml
+  sudo systemctl start nucifraga
+)
+```
+
+La pantalla dice que cambie la configuración: aquí no hace falta, porque la de siempre ya nombra esa clave.
+
+`--keep` y `--undo` van con la configuración de siempre, y no con la que nombra la pantalla de `restore`. Con Nucifraga detenido, esto devuelve
+lo que había antes:
+
+```sh
+sudo -u nucifraga /usr/local/bin/nucifraga restore --undo --config /etc/nucifraga/nucifraga.toml
+```
 
 ## Hay algo en un lugar que una restauración necesita
 
@@ -52,16 +115,12 @@ Si era una restauración con `--to`, la ruta está dentro de ese directorio: sá
 
 ## Los datos están dañados
 
-El código es `NUC_STO_DAMAGED`, con la ruta de lo que está dañado. Lo dañado queda cerrado, y lo demás funciona.
+El código es `NUC_STO_DAMAGED`, y Nucifraga no se inicia: esta versión solo guarda aquello sin lo que nada funciona. Si dice que la carpeta
+tiene algo que no es de Nucifraga, o que le falta su primer archivo, compruebe antes que `storage.path` es la carpeta correcta.
 
 1. **Deje la carpeta de los datos como está,** y no borre las copias que tenga.
 2. Revise el disco: lo que se daña una vez suele volver a dañarse.
 3. Busque la última copia que esté bien, con `nucifraga verify-backup`, y restáurela: [Copiar y restaurar](backup.md).
-4. Si prefiere conservar lo demás y perder solo lo dañado, haga una copia con `--with-damage`: lo copia todo como está y anota lo dañado.
-
-   ```sh
-   sudo -u nucifraga /usr/local/bin/nucifraga backup /mnt/backups/with-damage --with-damage --config /etc/nucifraga/nucifraga.toml
-   ```
 
 ## Una copia está dañada
 

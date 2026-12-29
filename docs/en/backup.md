@@ -17,7 +17,7 @@ inside it and use that one:
 )
 ```
 
-Each time:
+Each time. `2027-01-15` is an example, here and in the rest of the page: write the date of the day.
 
 ```sh
 (
@@ -53,6 +53,8 @@ Nucifraga runs. It also proves that your `storage.key` opens it:
 )
 ```
 
+If it says `NUC_STO_KEY`, the backup may be [from before a change of key](problems.md#a-backup-from-before-a-change-of-key).
+
 ## Restore
 
 **What was done after the backup is lost.** Verify it first, and stop Nucifraga:
@@ -67,13 +69,14 @@ Nucifraga runs. It also proves that your `storage.key` opens it:
 ```
 
 If the block stops at `restore`, Nucifraga stays stopped: correct what it says, or start it again with the last order.
+With `NUC_STO_KEY`, the backup may be [from before a change of key](problems.md#a-backup-from-before-a-change-of-key).
 
 What there was before is kept, and takes space, until you decide. With Nucifraga stopped:
 
 | If | Order |
 |---|---|
-| What was restored is right: this deletes what there was before | `sudo -u nucifraga nucifraga restore --keep --config /etc/nucifraga/nucifraga.toml` |
-| It is not the right one: this brings back what there was before | `sudo -u nucifraga nucifraga restore --undo --config /etc/nucifraga/nucifraga.toml` |
+| What was restored is right: this deletes what there was before | `sudo -u nucifraga /usr/local/bin/nucifraga restore --keep --config /etc/nucifraga/nucifraga.toml` |
+| It is not the right one: this brings back what there was before | `sudo -u nucifraga /usr/local/bin/nucifraga restore --undo --config /etc/nucifraga/nucifraga.toml` |
 
 If it is cut in the middle, even by a power cut, start Nucifraga, which ends it, or repeat the same order. Do not delete anything
 by hand in the folder of the data.

@@ -61,6 +61,8 @@ If you copied it each night, delete also `/etc/cron.d/nucifraga`.
 In a container, `docker volume rm nucifraga` deletes the data, `docker rmi ghcr.io/eribertocz/nucifraga:0.1.0` the program, and the
 keys and the configuration are in `/etc/nucifraga-container`.
 
+What you downloaded and unpacked stays where you left it, as the folder `nucifraga-0.1.0`: delete it by hand.
+
 **4. Delete also the backups,** wherever you left them, and the copies of the keys that you took out of this computer, if you do not
 want to keep anything.
 

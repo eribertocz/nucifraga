@@ -18,7 +18,7 @@ dentro y use esa:
 )
 ```
 
-Cada vez:
+Cada vez. `2027-01-15` es un ejemplo, aquí y en el resto de la página: escriba la fecha del día.
 
 ```sh
 (
@@ -54,6 +54,8 @@ Nucifraga iniciado. También prueba que su `storage.key` la abre:
 )
 ```
 
+Si dice `NUC_STO_KEY`, la copia puede ser [de antes de un cambio de clave](problems.md#una-copia-de-antes-de-un-cambio-de-clave).
+
 ## Restaurar
 
 **Lo que se hizo después de la copia se pierde.** Verifíquela primero, y detenga Nucifraga:
@@ -68,13 +70,14 @@ Nucifraga iniciado. También prueba que su `storage.key` la abre:
 ```
 
 Si el bloque se detiene en `restore`, Nucifraga queda detenido: corrija lo que dice, o inícielo de nuevo con la última orden.
+Con `NUC_STO_KEY`, la copia puede ser [de antes de un cambio de clave](problems.md#una-copia-de-antes-de-un-cambio-de-clave).
 
 Lo que había antes se conserva, y ocupa espacio, hasta que usted decida. Con Nucifraga detenido:
 
 | Si | Orden |
 |---|---|
-| Lo restaurado es correcto: esto borra lo que había antes | `sudo -u nucifraga nucifraga restore --keep --config /etc/nucifraga/nucifraga.toml` |
-| No es la correcta: esto devuelve lo que había antes | `sudo -u nucifraga nucifraga restore --undo --config /etc/nucifraga/nucifraga.toml` |
+| Lo restaurado es correcto: esto borra lo que había antes | `sudo -u nucifraga /usr/local/bin/nucifraga restore --keep --config /etc/nucifraga/nucifraga.toml` |
+| No es la correcta: esto devuelve lo que había antes | `sudo -u nucifraga /usr/local/bin/nucifraga restore --undo --config /etc/nucifraga/nucifraga.toml` |
 
 Si se corta a la mitad, incluso por un corte de luz, inicie Nucifraga, que la termina, o repita la misma orden. No borre nada a mano en
 la carpeta de los datos.

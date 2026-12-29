@@ -216,3 +216,76 @@ fn del_1_4_the_guide_names_the_files_of_this_version() {
         assert_eq!(after.collect::<BTreeSet<_>>(), expected);
     }
 }
+
+#[test]
+fn del_5_1_every_order_of_the_guide_names_the_whole_path_of_the_program() {
+    for name in PAGES {
+        for page in both(name) {
+            assert!(!page.contains("-u nucifraga nucifraga "), "{name}");
+        }
+    }
+}
+
+/// Without that copy, what is lost with the computer is also every backup that is outside it.
+#[test]
+fn del_5_1_the_guide_copies_outside_each_storage_key_that_it_makes() {
+    for (name, folder) in [("install.md", "keys"), ("problems.md", "new-keys")] {
+        for page in both(name) {
+            let makes = format!(" keys new /etc/nucifraga/{folder}\n");
+            let copies = format!("sudo cp /etc/nucifraga/{folder}/storage.key ");
+            let after = page.split_once(&makes).unwrap().1;
+            assert!(after.contains(&copies), "{name}: {copies}");
+        }
+    }
+}
+
+/// It takes the place of the `[server]` that there is: with two, the file is not valid.
+#[test]
+fn del_5_1_the_guide_leaves_the_certificate_to_the_account_that_reads_it() {
+    for page in both("install.md") {
+        let orders = orders(&page);
+        let mut files = orders.iter().filter_map(|one| one.strip_prefix("toml\n"));
+        let (whole, server) = (files.next().unwrap(), files.next().unwrap());
+        assert!(toml::from_str::<toml::Table>(&format!("{whole}\n{server}")).is_err());
+        let mut whole: toml::Table = toml::from_str(whole).unwrap();
+        let server: toml::Table = toml::from_str(server).unwrap();
+        whole.extend(server);
+        for key in ["tls_certificate", "tls_key"] {
+            let path = whole["server"][key].as_str().unwrap();
+            for order in ["chown nucifraga:nucifraga ", "chmod 600 "] {
+                let gives = |line: &str| line.contains(order) && line.contains(path);
+                let given = orders.iter().any(|one| one.lines().any(gives));
+                assert!(given, "{order}{path}");
+            }
+        }
+    }
+}
+
+/// The backup opens with the key of then, and what `--undo` brings back, with the one of now.
+#[test]
+fn del_5_1_the_guide_says_how_to_restore_a_backup_from_before_a_change_of_key() {
+    let old = "--config /etc/nucifraga/before-change.toml";
+    let anchors = [
+        "problems.md#a-backup-from-before-a-change-of-key",
+        "problems.md#una-copia-de-antes-de-un-cambio-de-clave",
+    ];
+    for page in both("problems.md") {
+        let mut rest = page.as_str();
+        for next in [
+            "> /etc/nucifraga/before-change.toml'\n".to_owned(),
+            format!(" restore /mnt/backups/2027-01-15 --to /var/tmp/rehearsal {old}\n"),
+            format!(" restore /mnt/backups/2027-01-15 {old}\n"),
+            format!(" keys change /etc/nucifraga/new-keys/storage.key {old}\n"),
+            " restore --undo --config /etc/nucifraga/nucifraga.toml".to_owned(),
+        ] {
+            let found = rest.split_once(&next);
+            rest = found.unwrap_or_else(|| panic!("{next}")).1;
+        }
+        for forbidden in ["--undo", "--keep"] {
+            assert!(!page.contains(&format!("{forbidden} {old}")));
+        }
+    }
+    for (page, anchor) in both("backup.md").iter().zip(anchors) {
+        assert_eq!(page.matches(anchor).count(), 2, "{anchor}");
+    }
+}
