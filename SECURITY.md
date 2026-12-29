@@ -6,4 +6,4 @@ data: never a real token, password or datum.
 
 It is answered within 3 working days, and a notice is published with the correction (THR-6.4).
 
-**Supported versions.** None yet: there is no release. Afterwards, those of CIN-2.4.
+**Supported versions.** 0.1. Before 1.0, only the last version receives corrections (DEL-3.3).

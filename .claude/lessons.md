@@ -21,6 +21,8 @@ One rule each. It grows; a line leaves only when it no longer holds (FLU-7.4).
 - What a neighbor offers today is not its limit: ask for what is needed, with "without it".
 - A rule that asks for the approval of another person does not work when all the agents use one account.
 - A generated list is made by its tool, never by hand.
+- The rules of an issue are those of its version, looked up in its plan: one of a later version asks for tests that cannot exist yet.
+- The guide is followed by a session without context before the version is prepared. What a page promises has to be true in that version, and not in the one that the rule describes.
 
 ## Requests to other modules
 
