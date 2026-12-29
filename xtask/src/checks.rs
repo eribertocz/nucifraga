@@ -15,7 +15,7 @@ use crate::problem::Problem;
 use crate::process;
 use crate::repository::Repository;
 use crate::source::sources;
-use crate::suite::check_suite;
+use crate::suite::{Part, check_suite};
 
 use answers::found;
 pub(crate) use answers::{Answer, run};
@@ -28,8 +28,8 @@ pub(crate) struct Check {
     judge: fn(&Context) -> Result<Answer, Problem>,
 }
 
-/// In this order: what takes less goes first.
-pub(crate) const LIST: [Check; 10] = [
+/// In this order: what takes less goes first, and the two parts of the tests go together.
+pub(crate) const LIST: [Check; 11] = [
     Check {
         name: "repository",
         judge: repository,
@@ -61,6 +61,10 @@ pub(crate) const LIST: [Check; 10] = [
     Check {
         name: "libraries",
         judge: libraries,
+    },
+    Check {
+        name: "storage",
+        judge: storage,
     },
     Check {
         name: "tests",
@@ -278,10 +282,20 @@ fn libraries(context: &Context) -> Result<Answer, Problem> {
     Ok(found("TEC-2.1", "cargo build", build.everything()))
 }
 
+/// The tests of the storage, which take longer than all the others.
+fn storage(context: &Context) -> Result<Answer, Problem> {
+    suite(context, Part::Storage)
+}
+
+/// The tests of every other crate.
 fn tests(context: &Context) -> Result<Answer, Problem> {
+    suite(context, Part::Others)
+}
+
+fn suite(context: &Context, part: Part) -> Result<Answer, Problem> {
     let repository = &context.repository;
     let sources = sources(&repository.pages()?, &change::specification(repository)?);
-    check_suite(repository, &Order::read(repository)?, &sources).map(Answer::Found)
+    check_suite(repository, &Order::read(repository)?, sources, part).map(Answer::Found)
 }
 
 fn measures(context: &Context) -> Result<Answer, Problem> {

@@ -351,6 +351,11 @@ fn cin_1_4_a_secret_in_the_history_of_a_change_is_told() {
 
 /// A repository with one crate, that builds and passes, and whatever is changed in it.
 fn small(changed: &[(&str, &str)]) -> Invented {
+    small_of("nucifraga-libraries", changed)
+}
+
+/// The same, with a crate of this name.
+fn small_of(name: &str, changed: &[(&str, &str)]) -> Invented {
     let order = this_repository().read("architecture/order.toml").unwrap();
     let invented = Invented::new(&[
         (
@@ -359,11 +364,11 @@ fn small(changed: &[(&str, &str)]) -> Invented {
         ),
         (
             "Cargo.lock",
-            "version = 4\n\n[[package]]\nname = \"nucifraga-libraries\"\nversion = \"0.0.0\"\n",
+            &format!("version = 4\n\n[[package]]\nname = \"{name}\"\nversion = \"0.0.0\"\n"),
         ),
         (
             "xtask/nucifraga-libraries/Cargo.toml",
-            "[package]\nname = \"nucifraga-libraries\"\nedition = \"2024\"\n",
+            &format!("[package]\nname = \"{name}\"\nedition = \"2024\"\n"),
         ),
         (CODE, GOOD),
         (".gitignore", "target\n"),
@@ -400,6 +405,32 @@ fn cin_1_1_each_part_that_builds_is_seen_to_fail_by_its_own_call() {
         assert!(
             told.len() == 1 && told[0].contains(words),
             "{part}: {told:?}"
+        );
+    }
+}
+
+/// The tests of the storage are a part, and those of the other crates are another one (CIN-1.6).
+#[test]
+fn cin_1_6_each_part_of_the_tests_sees_only_what_fails_in_its_crates() {
+    let fails = GOOD.replace("two(), 2", "two(), 3");
+    for (name, part, other) in [
+        ("nucifraga-store", "storage", "tests"),
+        ("nucifraga-libraries", "tests", "storage"),
+    ] {
+        let judge = |part: &str, code: &str| {
+            let invented = small_of(name, &[(CODE, code)]);
+            judge(part, &context(invented.repository.clone(), Place::Here))
+        };
+        assert_eq!(judge(part, GOOD), [""; 0], "{name}");
+        let told = judge(part, &fails);
+        assert!(
+            told.len() == 1 && told[0].contains("tests::a"),
+            "{name}: {told:?}"
+        );
+        let told = judge(other, &fails);
+        assert!(
+            told.iter().all(|one| !one.contains("tests::a")),
+            "{name}: {told:?}"
         );
     }
 }
