@@ -21,7 +21,7 @@ use crate::summed::line;
 use crate::{Disk, OpenFailure, SystemRandomness};
 
 /// `backup.sha256` has 64 digits and a line feed.
-const BYTES_OF_HASH: usize = 65;
+pub(crate) const BYTES_OF_HASH: usize = 65;
 
 /// Checks each hash, number and chain of a backup.
 ///

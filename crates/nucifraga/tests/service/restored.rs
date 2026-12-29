@@ -116,6 +116,18 @@ fn sto_4_11_the_start_ends_a_restore_that_was_cut() {
         said.starts_with("NUC_STO_LOCKED A restore was left half done."),
         "{said}"
     );
+    // The browser of files of the system leaves something there, and with it out of there the restore is ended.
+    let stray = data.join("restoring/.DS_Store");
+    std::fs::write(&stray, "mine").unwrap();
+    let told = "A restore was left half done, and there is something that it does not expect: restoring/.DS_Store. \
+        It was not used or touched. Move it out of the data folder, without deleting it, and try again.";
+    let (exit, lines) = folder.refused();
+    assert_eq!((exit, lines.len()), (5, 1));
+    assert!(lines[0].message().starts_with(told), "{lines:?}");
+    let (exit, said) = run(&folder, &["restore", "copy"]);
+    assert_eq!(exit, 5);
+    assert!(said.contains(told), "{said}");
+    std::fs::rename(&stray, folder.path.join("moved")).unwrap();
     folder.start().stop_in_order();
     assert!(!data.join("restoring").exists() && data.join("replaced/keys/_/names").exists());
     assert!(data.join("format").exists());
