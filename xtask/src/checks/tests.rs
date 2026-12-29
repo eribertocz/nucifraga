@@ -409,6 +409,19 @@ fn cin_1_1_each_part_that_builds_is_seen_to_fail_by_its_own_call() {
     }
 }
 
+/// The tests of the storage go faster, and nothing else changes: neither what they check, nor what is delivered.
+#[test]
+fn cin_1_6_only_the_crates_of_the_storage_are_optimized_for_their_tests() {
+    let manifest: toml::Table = this_repository().read_toml("Cargo.toml").unwrap();
+    let expected = toml::toml! {
+        [dev.package]
+        nucifraga-contracts = { opt-level = 1 }
+        nucifraga-ports = { opt-level = 1 }
+        nucifraga-store = { opt-level = 1 }
+    };
+    assert_eq!(manifest["profile"].as_table(), Some(&expected));
+}
+
 /// The tests of the storage are a part, and those of the other crates are another one (CIN-1.6).
 #[test]
 fn cin_1_6_each_part_of_the_tests_sees_only_what_fails_in_its_crates() {
