@@ -61,6 +61,8 @@ Si lo copiaba cada noche, borre también `/etc/cron.d/nucifraga`.
 En un contenedor, `docker volume rm nucifraga` borra los datos, `docker rmi ghcr.io/eribertocz/nucifraga:0.1.0` el programa, y las claves
 y la configuración están en `/etc/nucifraga-container`.
 
+Lo que descargó y desempaquetó sigue donde lo dejó, como la carpeta `nucifraga-0.1.0`: bórrelo a mano.
+
 **4. Borre también las copias de seguridad,** donde las dejara, y las copias de las claves que sacó de este equipo, si no quiere conservar
 nada.
 

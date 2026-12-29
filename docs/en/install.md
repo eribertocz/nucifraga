@@ -151,8 +151,21 @@ It makes two files:
 | `audit.key` | Will sign the record, from 0.2 | Another one is made |
 
 **Before the first start, copy both files outside this computer,** and never beside the backups: a backup without `storage.key`
-does not serve, and whoever has both can read everything. On Windows, look at whether only the account of Nucifraga can open
-their folder.
+does not serve, and whoever has both can read everything. Only the administrator and the account of Nucifraga can read them. This
+leaves a copy for you in the folder `nucifraga-keys`:
+
+```sh
+(
+  set -ex
+  mkdir -m 700 nucifraga-keys
+  sudo cp /etc/nucifraga/keys/storage.key /etc/nucifraga/keys/audit.key nucifraga-keys
+  sudo chown -R "$(id -u):$(id -g)" nucifraga-keys
+)
+```
+
+Take that folder to another computer or to a USB stick, and delete it from this one: `rm -r nucifraga-keys`.
+
+On Windows, copy the folder `C:\ProgramData\Nucifraga\keys`, and look at whether only the account of Nucifraga can open it.
 
 ## 4. Write its configuration
 
@@ -192,7 +205,8 @@ begins to be used in 0.3. If you do not have it yet, leave those values and writ
 On Windows, `New-Item 'C:\ProgramData\Nucifraga\client.secret' -Value later`, and write each path between single quotes: `'C:\ProgramData\Nucifraga\data'`. Every key is in
 [the reference](../../spec/reference/configuration.md).
 
-**For other computers to reach it,** it needs a certificate. Without one it only listens on the computer itself:
+**For other computers to reach it,** it needs a certificate. Without one it only listens on the computer itself. **This takes the place
+of the `[server]` that there is in the file:** with two, it is not valid.
 
 ```toml
 [server]
@@ -203,8 +217,20 @@ tls_certificate = "/etc/nucifraga/tls.crt"
 tls_key = "/etc/nucifraga/tls.key"
 ```
 
+Copy the certificate and its key to those two paths, with `sudo cp`. Then leave them to the account of Nucifraga, which has to be able to
+read them:
+
+```sh
+(
+  set -ex
+  sudo chown nucifraga:nucifraga /etc/nucifraga/tls.crt /etc/nucifraga/tls.key
+  sudo chmod 600 /etc/nucifraga/tls.crt /etc/nucifraga/tls.key
+)
+```
+
 In Linux, only the administrator may listen on a port under 1024, such as 443. If persons have to reach it without writing a port,
-put it behind the proxy of your company. When the certificate is renewed, replace its files: it is used in a minute, without stopping anything.
+put it behind the proxy of your company. When the certificate is renewed, copy the new files over those, also with
+`sudo cp`: it is used in a minute, without stopping anything.
 
 ## 5. Check it and start it
 
@@ -224,6 +250,8 @@ sudo -u nucifraga /usr/local/bin/nucifraga probe --config /etc/nucifraga/nucifra
 ```
 
 ## 6. Leave it as a service
+
+First stop with `Ctrl+C` the one that you started in the fifth step.
 
 **Linux,** with the file `nucifraga.service` that comes with the program:
 
@@ -332,8 +360,8 @@ an image that `skopeo` brought is not the one of `nucifraga-0.1.0-release.json`:
 )
 ```
 
-Write `/etc/nucifraga-container/nucifraga.toml` with `sudoedit`, with the same content as above. For something outside the container to reach it, it needs a certificate and
-`listen_address = "0.0.0.0"`.
+Write `/etc/nucifraga-container/nucifraga.toml` with `sudoedit`, with the same content as above. For something outside the container to reach it, it needs a certificate, which the
+user 65532 can read, and `listen_address = "0.0.0.0"`.
 
 ```sh
 (
