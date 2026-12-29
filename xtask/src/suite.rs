@@ -16,32 +16,67 @@ use crate::process;
 use crate::repository::Repository;
 use crate::source::Source;
 
+/// The crate whose tests take the longest: more than those of all the others together.
+const STORAGE: &str = "nucifraga-store";
+
+/// The tests of which crates. A job that does not fit in its time with all of them is divided here (CIN-1.6). Each part
+/// answers for the coverage of its crates with its own tests, and a new crate is of the others without naming it.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    Storage,
+    Others,
+}
+
+impl Part {
+    /// What Cargo is told, so that the two parts are the whole workspace.
+    fn packages(self) -> &'static [&'static str] {
+        match self {
+            Self::Storage => &["--package", STORAGE],
+            Self::Others => &["--workspace", "--exclude", STORAGE],
+        }
+    }
+
+    fn holds(self, source: &Source) -> bool {
+        let of_storage = source.owner() == Some(STORAGE);
+        match self {
+            Self::Storage => of_storage,
+            Self::Others => !of_storage,
+        }
+    }
+}
+
 /// Each process has another seed for its maps without order, so two runs are enough to see one that comes out.
 /// The second run is also the one that counts what is run, so that nothing is built a third time.
 pub(crate) fn check_suite(
     repository: &Repository,
     order: &Order,
-    sources: &[Source],
+    mut sources: Vec<Source>,
+    part: Part,
 ) -> Result<Vec<Finding>, Problem> {
-    let first = process::run(suite(&mut process::cargo(repository.root())))?;
+    sources.retain(|source| part.holds(source));
+    let packages = part.packages();
+    let first = process::run(suite(&mut process::cargo(repository.root()), packages))?;
     if !first.success {
         return Ok(vec![failed(&first)]);
     }
     let folder = Folder::new(repository)?;
-    let second = process::run(suite(&mut folder.cargo(repository)))?;
+    let second = process::run(suite(&mut folder.cargo(repository), packages))?;
     if !second.success {
         return Ok(vec![failed(&second)]);
     }
     let mut findings = output::compare(&first.output, &second.output);
-    let export = folder.export(repository)?;
-    findings.extend(coverage::check(&export, repository.root(), order, sources)?);
+    let export = folder.export(repository, packages)?;
+    findings.extend(coverage::check(
+        &export,
+        repository.root(),
+        order,
+        &sources,
+    )?);
     Ok(findings)
 }
 
-fn suite(cargo: &mut Command) -> &mut Command {
-    cargo.args([
-        "test",
-        "--workspace",
+fn suite<'a>(cargo: &'a mut Command, packages: &[&str]) -> &'a mut Command {
+    cargo.arg("test").args(packages).args([
         "--all-features",
         "--locked",
         "--no-fail-fast",
@@ -92,7 +127,7 @@ impl Folder {
     }
 
     /// What the tools of LLVM, which come with the compiler, say of each region of the code.
-    fn export(&self, repository: &Repository) -> Result<String, Problem> {
+    fn export(&self, repository: &Repository, packages: &[&str]) -> Result<String, Problem> {
         let tools = tools(repository)?;
         let entries = fs::read_dir(&self.counts)
             .map_err(|error| Problem::new("target/coverage/counts", error))?;
@@ -107,9 +142,7 @@ impl Folder {
         )?;
 
         let mut list = self.cargo(repository);
-        let built = process::read(list.args([
-            "test",
-            "--workspace",
+        let built = process::read(list.arg("test").args(packages).args([
             "--all-features",
             "--locked",
             "--no-run",
