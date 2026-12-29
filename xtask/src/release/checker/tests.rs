@@ -1,6 +1,6 @@
-use super::{Signed, findings};
 #[cfg(unix)]
-use super::{Turn, signer};
+use super::signer;
+use super::{Signed, findings};
 use crate::tests::invented::{assert_one, told};
 
 /// A report of the checker with these findings.
@@ -74,10 +74,9 @@ fn del_1_1_the_answer_of_the_checker_and_its_report_say_the_same() {
     }
 }
 
-/// What is said of the signer when the checker gives this code to each signature that it finds: how it ends, and what it
-/// writes in the screen.
+/// What is said of the signer when the checker gives this code to each signature that it finds.
 #[cfg(unix)]
-fn with_signer(code: &str, turn: Turn) -> (Result<Vec<String>, String>, String) {
+fn with_signer(code: &str) -> Result<Vec<String>, String> {
     use crate::tests::invented::Invented;
 
     let program = format!(
@@ -93,61 +92,38 @@ fn with_signer(code: &str, turn: Turn) -> (Result<Vec<String>, String>, String) 
     let root = invented.repository.root();
     let checker = root.join("checker");
     crate::process::read(std::process::Command::new("chmod").arg("+x").arg(&checker)).unwrap();
-    let mut screen = Vec::new();
     let release = root.join("release");
-    let ended = signer(&checker, &release, &root.join("work"), turn, &mut screen);
+    let ended = signer(&checker, &release, &root.join("work"));
     // It signs a copy: what is published is not touched.
     assert_eq!(
         crate::release::files::names(&release).unwrap(),
         ["a-release.json", "a.zip"]
     );
-    let ended = ended
+    ended
         .map(|found| told(&found))
-        .map_err(|problem| problem.to_string());
-    (ended, String::from_utf8(screen).unwrap())
+        .map_err(|problem| problem.to_string())
 }
 
-#[cfg(unix)]
-const MISSING: [&str; 4] = [
-    "ORN_DLV_SIGNER_UNEXPECTED",
-    ".github/workflows/release.yml",
-    "CMP-6",
-    "nothing was signed or sent",
-];
-
-/// After signing it would be late: a signature stays for ever in a public register.
+/// After signing it would be late: a signature stays for ever in a public register. A rehearsal stops too.
 #[test]
 #[cfg(unix)]
-fn del_1_1_a_tag_stops_before_signing_if_the_checker_does_not_know_who_signs() {
-    let (ended, said) = with_signer("ORN_DLV_SIGNER_UNEXPECTED", Turn::Tag);
-    let found = ended.unwrap();
+fn del_1_1_nothing_is_signed_if_the_checker_does_not_know_who_signs() {
+    let found = with_signer("ORN_DLV_SIGNER_UNEXPECTED").unwrap();
     assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        MISSING.iter().all(|part| found[0].contains(part)),
-        "{found:?}"
-    );
-    assert_eq!(said, "");
-}
-
-/// What corrects it is not in this repository, and a change may be merged before.
-#[test]
-#[cfg(unix)]
-fn del_1_1_a_rehearsal_only_warns_that_the_checker_does_not_know_who_signs() {
-    let (ended, said) = with_signer("ORN_DLV_SIGNER_UNEXPECTED", Turn::Rehearsal);
-    assert_eq!(ended, Ok(Vec::new()));
-    assert!(said.starts_with("::warning title="), "{said}");
-    assert_eq!(said.lines().count(), 1, "{said}");
-    assert!(MISSING.iter().all(|part| said.contains(part)), "{said}");
+    for part in [
+        "ORN_DLV_SIGNER_UNEXPECTED",
+        ".github/workflows/release.yml",
+        "CMP-6",
+        "nothing was signed or sent",
+    ] {
+        assert!(found[0].contains(part), "{part}: {found:?}");
+    }
 }
 
 #[test]
 #[cfg(unix)]
 fn del_1_1_an_invented_signature_that_is_only_refused_says_nothing_of_who_signs() {
-    for turn in [Turn::Tag, Turn::Rehearsal] {
-        let refused = with_signer("ORN_DLV_SIGNATURE_INVALID", turn);
-        assert_eq!(refused, (Ok(Vec::new()), String::new()));
-        // One that says nothing of an invented signature did not look at it.
-        let (ended, _) = with_signer("", turn);
-        assert!(ended.unwrap_err().contains("did not look"));
-    }
+    assert_eq!(with_signer("ORN_DLV_SIGNATURE_INVALID"), Ok(Vec::new()));
+    // One that says nothing of an invented signature did not look at it.
+    assert!(with_signer("").unwrap_err().contains("did not look"));
 }
