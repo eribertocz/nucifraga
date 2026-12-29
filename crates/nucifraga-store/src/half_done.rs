@@ -62,13 +62,13 @@ pub(crate) enum Unended {
     /// All is in its place, and it is not certain on the disk that `complete` is gone.
     NotCertain(Complete, Refused),
     /// This is damaged, and nothing was touched.
-    Damaged(StoreFailure),
+    Damaged(OpenFailure),
 }
 
 impl From<Refused> for Unended {
     fn from(refused: Refused) -> Self {
         match refused.damage() {
-            Some(damage) => Self::Damaged(damage),
+            Some(damage) => Self::Damaged(OpenFailure::left_by_restore(damage)),
             None => Self::Unbegun(refused),
         }
     }
@@ -91,7 +91,7 @@ impl From<Unended> for OpenFailure {
             Unended::Unbegun(refused) => refused.told().into(),
             Unended::Cut(refused) => Self::RestoreCut(refused.path()),
             Unended::NotCertain(_, refused) => Self::RestoreNotCertain(refused.path()),
-            Unended::Damaged(damage) => Self::left_by_restore(damage),
+            Unended::Damaged(damage) => damage,
         }
     }
 }
@@ -206,7 +206,8 @@ fn bring_in(files: &Files, complete: &Complete, waiting: &[Entry]) -> Result<(),
     let present = entries(files, STORAGE).map_err(at(STORAGE));
     let present = present.map_err(Unended::Cut)?;
     if let Some(name) = complete.not_in_one(waiting, &present) {
-        return Err(Unended::Damaged(damaged(&inside(RESTORING, name))));
+        let damage = damaged(&inside(RESTORING, name));
+        return Err(Unended::Damaged(OpenFailure::left_by_restore(damage)));
     }
     for Entry { name, .. } in complete.of_these(waiting) {
         carry(files, (RESTORING, name), (STORAGE, name)).map_err(Unended::Cut)?;

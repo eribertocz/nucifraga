@@ -115,7 +115,7 @@ impl From<Unended> for Stopped {
             Unended::Unbegun(refused) => Self::Unbegun(refused.path()),
             Unended::Cut(refused) => at(Moment::Cut, refused),
             Unended::NotCertain(_, refused) => at(Moment::NotCertain, refused),
-            Unended::Damaged(damage) => OpenFailure::left_by_restore(damage).into(),
+            Unended::Damaged(damage) => damage.into(),
         }
     }
 }

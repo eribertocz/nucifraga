@@ -19,6 +19,8 @@ pub enum OpenFailure {
     Damaged(StoredPath),
     /// What a restore left does not agree in this: to go on would lose what nobody named, so nothing was touched (STO-4.11).
     LeftByRestore(StoredPath),
+    /// A restore was cut, and it did not put this there: with it out of there, the restore is ended whole (STO-4.11).
+    NotOfRestore(StoredPath),
     /// This is in a place that only a restore needs, and it is no folder. How the storage is, nobody has looked (STO-4.11).
     InTheWay(StoredPath),
     /// The installation key is not the one with which this was written.
@@ -58,12 +60,20 @@ impl OpenFailure {
         }
     }
 
+    /// Something that a restore that was cut did not put there.
+    pub(crate) fn not_of_restore(path: &str) -> Self {
+        shown_path(path).map_or(Self::Unavailable, Self::NotOfRestore)
+    }
+
     /// The code with which it is told.
     pub fn code(&self) -> Code {
         match self {
             Self::Locked | Self::RestoreHalfDone => Code::StoLocked,
             Self::Newer => Code::DelStateNewer,
-            Self::Damaged(_) | Self::LeftByRestore(_) | Self::InTheWay(_) => Code::StoDamaged,
+            Self::Damaged(_)
+            | Self::LeftByRestore(_)
+            | Self::NotOfRestore(_)
+            | Self::InTheWay(_) => Code::StoDamaged,
             Self::Key | Self::OneKey(_) | Self::KeyHalfChanged => Code::StoKey,
             Self::RestoreCut(_)
             | Self::RestoreNotCertain(_)

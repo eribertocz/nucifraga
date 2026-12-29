@@ -130,6 +130,11 @@ happened = "Lo que dejó una restauración está dañado: {path}."
 not_done = "No se usó."
 next = "Deje esta carpeta como está. Restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path."
 
+[nuc_sto_damaged.not-of-the-restore]
+happened = "Una restauración quedó a medias, y hay algo que no espera: {path}."
+not_done = "No se usó ni se tocó."
+next = "Muévalo fuera de la carpeta de datos, sin borrarlo, e inténtelo de nuevo. Si entonces se nombra otra cosa, muévala también. Si falla por otro motivo, restaure la última copia de seguridad que pase la verificación en una carpeta vacía, con --to, y ponga esa carpeta en storage.path."
+
 [nuc_sto_damaged.in-the-way-of-a-restore]
 happened = "Hay algo en un lugar que una restauración necesita: {path}."
 not_done = "No se usó ni se tocó."
