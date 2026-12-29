@@ -45,6 +45,13 @@ proptest = "=1.12.0"
 # version = "…"
 # notice = "RUSTSEC-…"
 
+# The tests of the storage run mostly code of these three, and macOS Intel has little time for them (CIN-1.6). The checks of
+# overflow and the assertions stay, as in all this profile. The others go as they were: optimizing them costs more than it gives.
+[profile.dev.package]
+nucifraga-contracts = { opt-level = 1 }
+nucifraga-ports = { opt-level = 1 }
+nucifraga-store = { opt-level = 1 }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

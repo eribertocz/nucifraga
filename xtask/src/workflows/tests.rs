@@ -386,6 +386,8 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
             ("host", Some(open)),
             ("linux", Some("needs.text.outputs.builds == 'true'")),
             ("platforms", None),
+            ("intel", None),
+            ("storage", None),
             ("power", None),
             ("travel", None),
             ("ci", Some("always() && github.event.action != 'closed'")),
@@ -394,7 +396,7 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
     let [step] = decides.get("steps").unwrap().items() else {
         panic!("it has one step")
     };
-    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS $POWER $TRAVEL\" in\n\"success success true success success success success\") ;;\n\"success success false skipped skipped skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
+    let command = "case \"$TEXT $HOST $BUILDS $LINUX $PLATFORMS $INTEL $STORAGE $POWER $TRAVEL\" in\n\"success success true success success success success success success\") ;;\n\"success success false skipped skipped skipped skipped skipped skipped\") ;;\n*) exit 1 ;;\nesac\n";
     assert_eq!(
         step.get("run").and_then(Node::text).map(str::trim),
         Some(command.trim())
@@ -408,6 +410,8 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
             ("BUILDS", "${{ needs.text.outputs.builds }}"),
             ("LINUX", "${{ needs.linux.result }}"),
             ("PLATFORMS", "${{ needs.platforms.result }}"),
+            ("INTEL", "${{ needs.intel.result }}"),
+            ("STORAGE", "${{ needs.storage.result }}"),
             ("POWER", "${{ needs.power.result }}"),
             ("TRAVEL", "${{ needs.travel.result }}"),
         ]
@@ -427,11 +431,15 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
 }
 
 /// What each machine runs, in whichever of its jobs: dividing one leaves nothing out and repeats nothing. The two that take
-/// more than their time have `power` in a job apart.
+/// more than their time have `power` in a job apart, and macOS Intel the tests of the storage in another one.
 #[test]
 fn cin_1_6_every_machine_runs_each_of_its_checks() {
     const DENY: &str = "cargo install --locked cargo-deny@0.22.3";
-    const PLATFORM: &str = "cargo xtask check lints tests libraries";
+    const PLATFORM: &str = "cargo xtask check lints tests libraries storage";
+    const INTEL: [&str; 2] = [
+        "cargo xtask check lints tests libraries",
+        "cargo xtask check storage",
+    ];
     const TRAVEL: &str = "cargo bench --locked --package nucifraga-store --bench travel -- make ../../travel ../../own ../../target/debug/nucifraga";
     const POWER: [&str; 2] = [
         "cargo bench --locked --package nucifraga-store --bench power",
@@ -440,7 +448,7 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
     let ci = read(&this_repository().read(PATH).unwrap()).unwrap();
     let mut runs = BTreeMap::<&str, Vec<&str>>::new();
     let mut apart = BTreeSet::new();
-    for name in ["linux", "platforms", "power"] {
+    for name in ["linux", "platforms", "intel", "storage", "power"] {
         let job = ci.get("jobs").unwrap().get(name).unwrap();
         let systems = match job.get("runs-on").and_then(Node::text).unwrap() {
             "${{ matrix.system }}" => {
@@ -459,9 +467,7 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
                 let holds = match step.get("if").and_then(Node::text) {
                     None => true,
                     Some("runner.os == 'Linux'") => system.starts_with("ubuntu"),
-                    Some(
-                        "matrix.system != 'windows-2025' && matrix.system != 'macos-15-intel'",
-                    ) => !["windows-2025", "macos-15-intel"].contains(system),
+                    Some("matrix.system != 'windows-2025'") => *system != "windows-2025",
                     Some(other) => panic!("a condition that this test does not know: {other}"),
                 };
                 if holds {
@@ -489,14 +495,14 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
                 with_power(&[
                     DENY,
                     "cargo xtask check lints versions advisories",
-                    "cargo xtask check tests libraries",
+                    "cargo xtask check tests storage libraries",
                     "cargo xtask check measures",
                     TRAVEL,
                 ])
             ),
             ("ubuntu-24.04-arm", with_power(&[DENY, PLATFORM, TRAVEL])),
             ("macos-15", with_power(&[PLATFORM, TRAVEL])),
-            ("macos-15-intel", with_power(&[PLATFORM, TRAVEL])),
+            ("macos-15-intel", with_power(&[INTEL[0], INTEL[1], TRAVEL])),
             ("windows-2025", with_power(&[PLATFORM, TRAVEL])),
         ])
     );
