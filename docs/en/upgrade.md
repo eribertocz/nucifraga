@@ -1,6 +1,7 @@
 # Upgrade
 
-The examples go from 0.1.0 to an invented 0.1.1. A configuration that was good for the previous version stays good.
+The examples go from 0.1.0 to an invented 0.1.1. **A configuration that was good for the previous version may not be good for the new one.**
+Before upgrading, read in [the list of changes](../../CHANGELOG.md) what changed and how it is written now.
 
 1. **Make a backup, with the name `before-0.1.1`, and check it:** [Back up and restore](backup.md). It is the only way back.
 2. Download the new version and check it, as in the first step of [Install](install.md).

@@ -1,6 +1,7 @@
 # Actualizar
 
-Los ejemplos van de la 0.1.0 a una 0.1.1 inventada. Una configuración que servía para la versión anterior sigue sirviendo.
+Los ejemplos van de la 0.1.0 a una 0.1.1 inventada. **Una configuración que servía para la versión anterior puede no servir para la
+nueva.** Antes de actualizar, lea en [la lista de cambios](../../CHANGELOG.md) qué cambió y cómo se escribe ahora.
 
 1. **Haga una copia de seguridad, con el nombre `before-0.1.1`, y verifíquela:** [Copiar y restaurar](backup.md). Es el único camino de
    vuelta.
