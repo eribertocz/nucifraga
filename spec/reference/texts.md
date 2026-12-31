@@ -211,7 +211,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | next | Correct that line. A key is written name = value, and a text goes between quotes. | Corrija esa línea. Una clave se escribe nombre = valor, y un texto va entre comillas. |
 | `NUC_DEL_CONFIGURATION`, unknown key | happened | {file}, line {line}: the key {key} does not exist. | {file}, línea {line}: la clave {key} no existe. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
-| | next | The nearest one is {near}. Write that name, or remove the line. | La más parecida es {near}. Escriba ese nombre, o quite la línea. |
+| | next | The nearest one is {near}. Correct the name, or remove the line. | La más parecida es {near}. Corrija el nombre, o quite la línea. |
 | `NUC_DEL_CONFIGURATION`, missing | happened | {file}, line {line}: the key {key} is missing. | {file}, línea {line}: falta la clave {key}. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
 | | next | Add it. It admits this: {admitted}. | Agréguela. Admite esto: {admitted}. |
