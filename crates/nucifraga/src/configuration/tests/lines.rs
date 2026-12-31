@@ -499,6 +499,23 @@ fn cfg_1_5_the_header_of_a_table_may_come_after_that_of_one_inside_it() {
     assert_lines(&folder, &[changed(&storage, after)]);
 }
 
+/// With points, or with only a table inside it, it has no header of its own.
+#[test]
+fn cfg_1_5_a_table_without_a_header_is_where_it_is_first_named() {
+    let folder = Folder::new();
+    let server = "[server]\naddress = \"https://nucifraga.example.com\"\n";
+    let storage = format!("[storage]\npath = \"/var/lib/nucifraga\"\n{STORAGE_KEY}\n");
+    let points = "server.listen_port = 81 # here\nserver.listen_address = \"127.0.0.1\"\n";
+    let inside = "[storage.key] # here\nfile = \"/etc/nucifraga/storage.key\"\n";
+    assert_lines(
+        &folder,
+        &[
+            format!("language = \"es\"\n{points}{}", changed(server, "")),
+            changed(&storage, inside),
+        ],
+    );
+}
+
 #[test]
 fn cfg_1_5_what_does_not_agree_is_in_the_line_of_the_first_one() {
     let folder = Folder::new();
