@@ -1,12 +1,6 @@
-use std::time::Duration;
-
-use super::{Measures, Unit, check_measures, compare, read};
+use super::{Measures, Unit, check_measures, compare, read, turn};
 use crate::change::{Branch, Change};
 use crate::tests::invented::{Invented, assert_one};
-
-/// What the bench of the storage says of a turn.
-#[path = "../../../crates/nucifraga-store/benches/storage/of_95.rs"]
-mod of_95;
 
 fn measures(unit: Unit, turns: &[u64]) -> Measures {
     Measures::from([(("read".to_owned(), unit), turns.to_vec())])
@@ -30,35 +24,34 @@ fn prf_1_4_a_measure_10_percent_worse_is_refused() {
     assert!(compare(&Measures::new(), &time(&main)).is_empty());
 }
 
-/// Four rounds, one after another: each operation takes 100, and one of each so many, twice as much.
-fn rounds(operations: u32, slow: impl Fn(u32) -> bool) -> Vec<Vec<Duration>> {
-    let time = |number| Duration::from_nanos(if slow(number) { 200 } else { 100 });
-    let one = |round: u32| {
-        let first = operations.saturating_mul(round);
-        (first..first.saturating_add(operations))
-            .map(time)
-            .collect()
-    };
-    (0..4).map(one).collect()
+/// The turn of a bench of four rounds, one after another: each operation takes 100, and those that are slow, 200.
+fn turn_of(operations: usize, is_slow: impl Fn(usize) -> bool) -> u64 {
+    let times: Vec<&str> = (0..operations.saturating_mul(4))
+        .map(|number| if is_slow(number) { "200" } else { "100" })
+        .collect();
+    let rounds = times.chunks(operations);
+    let lines = rounds.map(|round| format!("measure: read {} nanoseconds\n", round.join(" ")));
+    let turn = turn(&lines.collect::<String>()).unwrap();
+    assert_eq!(turn.len(), 1);
+    turn[&("read".to_owned(), Unit::Nanoseconds)]
 }
 
 #[test]
 fn prf_1_4_what_is_slower_every_few_operations_is_seen() {
-    for operations in [25_u32, 500] {
+    for operations in [25, 500] {
         for every in 2..=12 {
-            let turn = of_95::of_95(&rounds(operations, |number| number % every == 0));
-            assert_eq!(turn.as_nanos(), 200, "1 of {every}, of {operations}");
+            let turn = turn_of(operations, |number| number % every == 0);
+            assert_eq!(turn, 200, "1 of {every}, of {operations}");
         }
     }
 }
 
 #[test]
 fn prf_1_4_a_hiccup_of_the_computer_does_not_move_a_turn() {
-    for operations in [25_u32, 500] {
-        // From the middle of the first round to the end of the third one.
-        let hiccup = operations / 2..operations.saturating_mul(3);
-        let turn = of_95::of_95(&rounds(operations, |number| hiccup.contains(&number)));
-        assert_eq!(turn.as_nanos(), 100, "of {operations}");
+    for operations in [25_usize, 500] {
+        // Only the second round is free of it.
+        let free = operations..operations.saturating_mul(2);
+        assert_eq!(turn_of(operations, |number| !free.contains(&number)), 100);
     }
 }
 
@@ -131,6 +124,8 @@ fn prf_1_4_a_line_with_another_form_is_not_a_measure() {
     );
     for line in [
         "read",
+        "read nanoseconds",
+        "read 5 five nanoseconds",
         "read five nanoseconds",
         "read 5 ms",
         "read 5 nanoseconds more",

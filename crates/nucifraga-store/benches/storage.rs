@@ -1,11 +1,11 @@
 //! Compares two builds (PRF-1.4) by what it takes to write an event, closed with a key, and to read, check and open a stream
 //! of 500. **Its numbers are only for that:** no flush is a true one, so they are not those of PRF-1.6.
 //!
-//! What the computer adds by itself is kept out: a flush has a fixed price, and of several rounds the best one counts.
+//! What the computer adds by itself is kept out: a flush has a fixed price, and there are several rounds, of which `xtask`
+//! takes the best one.
 
-/// Their files are in the folder of this one.
+/// Its file is in the folder of this one.
 mod storage {
-    pub(crate) mod of_95;
     pub(crate) mod steady_disk;
 }
 
@@ -21,7 +21,6 @@ use nucifraga_ports::{Batch, Known, NewEvent, Owner, Room, Store, StreamName};
 use nucifraga_store::{
     Directory, InstallationKey, Outside, ReserveSize, Settings, SystemRandomness,
 };
-use storage::of_95::of_95;
 use storage::steady_disk::SteadyDisk;
 
 /// Those of a stream.
@@ -73,22 +72,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         events: good!(List::new(vec![event])),
     };
 
-    let (mut writes, mut reads) = (Vec::new(), Vec::new());
     for round in 0..ROUNDS {
         one.stream = mission(round)?;
-        writes.push(write(&directory, &mut one)?);
-        reads.push(read(&directory, &one.stream)?);
+        tell("store_append_2kb", &write(&directory, &mut one)?);
+        tell("store_read_500", &read(&directory, &one.stream)?);
     }
-    println!(
-        "measure: store_append_2kb {} nanoseconds",
-        of_95(&writes).as_nanos()
-    );
-    println!(
-        "measure: store_read_500 {} nanoseconds",
-        of_95(&reads).as_nanos()
-    );
     drop(directory);
     Ok(fs::remove_dir_all(path)?)
+}
+
+/// Writes a round of a measure.
+fn tell(name: &str, times: &[Duration]) {
+    let times: Vec<String> = times.iter().map(|one| one.as_nanos().to_string()).collect();
+    println!("measure: {name} {} nanoseconds", times.join(" "));
 }
 
 fn mission(number: usize) -> Result<StreamName, Box<dyn Error>> {
