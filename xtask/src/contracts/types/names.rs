@@ -2,7 +2,7 @@
 //! no name is invented by a machine.
 
 /// The forms of `nucifraga_contracts::form`, each with its pattern.
-const FORMS: [(&str, &str); 13] = [
+const FORMS: [(&str, &str); 18] = [
     ("^[0-9a-f]{64}$", "Digest"),
     (
         "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
@@ -40,10 +40,31 @@ const FORMS: [(&str, &str); 13] = [
         "^(?!streams/feed/)(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
         "BackupPath",
     ),
+    (
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+        "StoragePath",
+    ),
+    // As many bytes as a key, and as many as a signature.
+    ("^[A-Za-z0-9_-]{43}$", "Bytes<32>"),
+    ("^[A-Za-z0-9_-]{86}$", "Bytes<64>"),
+    ("^[0-9a-f]{2}$", "TwoDigits"),
+    ("^[0-9]{4}(0[1-9]|1[0-2])$", "Month"),
 ];
 
 /// A list of words that several contracts have, by the name of its field.
-const SHARED: [(&str, &str); 2] = [("class", "Class"), ("kind", "StreamKind")];
+const SHARED: [(&str, &str); 4] = [
+    ("class", "Class"),
+    ("kind", "StreamKind"),
+    ("order", "RestoreOrder"),
+    ("place", "RestorePlace"),
+];
+
+/// The lists whose field has already given its name to another one.
+const SHARED_BESIDES: [(&str, &[&str], &str); 1] = [(
+    "kind",
+    &["proposal", "mandate", "uses", "audit"],
+    "HeadKind",
+)];
 
 /// The two sides of a field that is one of two objects, by the type that has it.
 const SIDES: [(&str, [&str; 2]); 1] = [("StoredEventBody", ["Encrypted", "Clear"])];
@@ -61,8 +82,14 @@ pub(super) fn release(major: u64) -> String {
     format!("^{major}\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
 }
 
-pub(super) fn shared(field: &str) -> Option<&'static str> {
-    of(&SHARED, field)
+/// The name of these words, which several contracts have in this field.
+pub(super) fn shared(field: &str, words: &[String]) -> Option<&'static str> {
+    let besides = SHARED_BESIDES
+        .iter()
+        .find(|(one, list, _)| *one == field && words == *list);
+    besides
+        .map(|(_, _, name)| *name)
+        .or_else(|| of(&SHARED, field))
 }
 
 pub(super) fn sides(owner: &str) -> Option<[&'static str; 2]> {
@@ -78,7 +105,7 @@ fn of<T: Copy>(table: &[(&str, T)], key: &str) -> Option<T> {
 
 /// `stored_event` or `refused-by.model`, as the name of a type.
 pub(super) fn pascal(name: &str) -> String {
-    let words = name.split(['_', '-', '.']);
+    let words = name.split(['_', '-', '.', ' ']);
     words
         .filter_map(|word| {
             let mut letters = word.chars();

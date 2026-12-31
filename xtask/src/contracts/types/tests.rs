@@ -429,3 +429,67 @@ fn con_1_3_two_lists_of_words_do_not_have_the_same_name() {
     let problem = write_types(&invented.repository).unwrap_err().to_string();
     assert!(problem.contains("already that of others"), "{problem}");
 }
+
+/// Those that the contracts of 0.2 bring.
+#[test]
+fn con_1_3_each_pattern_of_the_record_has_its_form() {
+    let inside = r"(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$";
+    let path = format!("^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$)){inside}");
+    for (pattern, most, form) in [
+        ("^[A-Za-z0-9_-]{43}$", 43, "Bytes<32>"),
+        ("^[A-Za-z0-9_-]{86}$", 86, "Bytes<64>"),
+        ("^[0-9a-f]{2}$", 2, "TwoDigits"),
+        ("^[0-9]{4}(0[1-9]|1[0-2])$", 6, "Month"),
+        (&path, 300, "StoragePath"),
+    ] {
+        let property =
+            format!("{{\"type\": \"string\", \"maxLength\": {most}, \"pattern\": \"{pattern}\"}}");
+        let code = generated(&object(&format!("{{\"a\": {property}}}"), ""));
+        let declared = format!("pub a: Text<form::{form}, 0, {most}>,");
+        assert!(code.contains(&declared), "{pattern}\n{code}");
+    }
+}
+
+#[test]
+fn con_1_3_a_word_with_a_space_has_a_name() {
+    let code = generated(&object(r#"{"a": {"enum": ["one 1", "one 2"]}}"#, ""));
+    assert!(
+        code.contains("Self::One1 => \"one 1\",") && code.contains("Self::One2 => \"one 2\","),
+        "{code}"
+    );
+}
+
+/// The same field has one list in some contracts and another one in others, and each list is one type.
+#[test]
+fn con_1_3_two_lists_of_a_field_have_two_names() {
+    let schema =
+        |field: &str, words: &str| object(&format!("{{\"{field}\": {{\"enum\": [{words}]}}}}"), "");
+    let heads = r#""proposal", "mandate", "uses", "audit""#;
+    let invented = repository(&schema("kind", heads));
+    for (contract, field, words) in [
+        ("two", "kind", heads),
+        ("three", "kind", "\"person\", \"audit\""),
+        ("four", "kind", "\"person\", \"audit\""),
+        ("five", "order", "\"first\", \"none\""),
+        ("six", "order", "\"first\", \"none\""),
+        ("seven", "order", "\"first\""),
+        ("eight", "place", "\"read\""),
+        ("nine", "place", "\"read\""),
+    ] {
+        let path = format!("contracts/schemas/invented.{contract}-1.schema.json");
+        invented.write(&[(&path, &schema(field, words))]);
+    }
+    write_types(&invented.repository).unwrap();
+    for (contract, field, of) in [
+        ("one", "kind", "crate::types::shared::HeadKind"),
+        ("two", "kind", "crate::types::shared::HeadKind"),
+        ("four", "kind", "crate::types::shared::StreamKind"),
+        ("six", "order", "crate::types::shared::RestoreOrder"),
+        ("seven", "order", "SevenOrder"),
+        ("nine", "place", "crate::types::shared::RestorePlace"),
+    ] {
+        let code = invented.repository.read(&ONE.replace("one", contract));
+        let code = code.unwrap();
+        assert!(code.contains(&format!("pub {field}: {of},")), "{code}");
+    }
+}
