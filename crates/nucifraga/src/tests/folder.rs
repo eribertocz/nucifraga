@@ -7,7 +7,8 @@ use nucifraga_api::doubles::InventedCertificate;
 
 use super::specification::{page, section};
 use crate::check::check;
-use crate::texts::{Catalog, Language};
+use crate::storage::shown;
+use crate::texts::{Catalog, Language, shortened};
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -95,14 +96,27 @@ pub(super) fn said(file: &Path) -> (u8, Vec<String>) {
     (answer.exit(), said.lines().map(str::to_owned).collect())
 }
 
-/// The first errors of a configuration, each one without its code nor what did not happen.
+/// How each error of a file begins in English, before the number of its line.
+pub(crate) fn beginning(file: &Path) -> String {
+    let file = shortened(&shown(file));
+    format!("NUC_DEL_CONFIGURATION {file}, line ")
+}
+
+/// The first errors of a configuration, each one without its code, where it is nor what did not happen.
 pub(super) fn faults(folder: &Folder, configuration: &str) -> Vec<String> {
     let (exit, said) = folder.check(configuration);
-    let faults = said
-        .iter()
-        .filter_map(|line| line.strip_prefix("NUC_DEL_CONFIGURATION "));
+    let beginning = beginning(&folder.path("nucifraga.toml"));
+    let faults = said.iter().filter(|line| line.starts_with("NUC_"));
     let faults: Vec<String> = faults
-        .map(|line| line.replace(" Nothing was started or changed.", ""))
+        .map(|line| {
+            let located = line.strip_prefix(&beginning);
+            let (number, line) = located.unwrap_or(line).split_once(": ").unwrap();
+            assert!(
+                number.parse::<usize>().is_ok_and(|line| line > 0),
+                "{said:?}"
+            );
+            line.replace(" Nothing was started or changed.", "")
+        })
         .collect();
     let end = match faults.len() {
         0 => "The configuration is right. Nothing was started.".to_owned(),

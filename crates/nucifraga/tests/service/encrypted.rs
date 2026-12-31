@@ -67,6 +67,6 @@ fn thr_4_2_with_a_certificate_that_is_not_that_of_its_key_it_does_not_start() {
     assert_eq!(exit, 3);
     assert_eq!(lines.len(), 1);
     let message = lines[0].message();
-    assert!(message.starts_with("The file of server.tls_key cannot be read,"));
+    assert!(message.contains(": the file of server.tls_key cannot be read,"));
     assert!(!folder.data().exists());
 }

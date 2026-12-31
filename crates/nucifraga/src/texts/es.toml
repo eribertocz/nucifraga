@@ -56,47 +56,47 @@ not_done = "No se inició ni se cambió nada."
 next = "Compruebe que existe y que la cuenta de Nucifraga puede leerlo."
 
 [nuc_del_configuration.form]
-happened = "El archivo de configuración no es TOML válido en la línea {line}."
+happened = "{file}, línea {line}: esto no es TOML válido."
 not_done = "No se inició ni se cambió nada."
-next = "Corrija esa línea."
+next = "Corrija esa línea. Una clave se escribe nombre = valor, y un texto va entre comillas."
 
 [nuc_del_configuration.unknown-key]
-happened = "La clave {key} no existe."
+happened = "{file}, línea {line}: la clave {key} no existe."
 not_done = "No se inició ni se cambió nada."
-next = "La más parecida es {near}. Corrija el nombre o quite la clave."
+next = "La más parecida es {near}. Escriba ese nombre, o quite la línea."
 
 [nuc_del_configuration.missing]
-happened = "Falta la clave {key}."
+happened = "{file}, línea {line}: falta la clave {key}."
 not_done = "No se inició ni se cambió nada."
 next = "Agréguela. Admite esto: {admitted}."
 
 [nuc_del_configuration.value]
-happened = "El valor de {key} no es válido."
+happened = "{file}, línea {line}: el valor de {key} no es válido."
 not_done = "No se inició ni se cambió nada."
 next = "Admite esto: {admitted}."
 
 [nuc_del_configuration.secret-as-a-value]
-happened = "{key} tiene un secreto escrito en el archivo."
+happened = "{file}, línea {line}: {key} tiene un secreto escrito en el archivo."
 not_done = "No se inició ni se cambió nada."
 next = "Ponga el secreto en un archivo aparte y escriba aquí su ruta: { file = \"ruta\" }. Si otros pudieron leer este archivo, cambie el secreto."
 
 [nuc_del_configuration.secret-file]
-happened = "El archivo de {key} no se puede leer, o no tiene la forma esperada."
+happened = "{file}, línea {line}: el archivo de {key} no se puede leer, o no tiene la forma esperada."
 not_done = "No se inició ni se cambió nada."
 next = "Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no está cortado."
 
 [nuc_del_configuration.network-disk]
-happened = "La carpeta de {key} está en un disco de red."
+happened = "{file}, línea {line}: la carpeta de {key} está en un disco de red."
 not_done = "No se inició ni se cambió nada."
 next = "Indique una carpeta en un disco de este equipo. Un disco de red sí sirve para las copias de seguridad."
 
 [nuc_del_configuration.together]
-happened = "{key} y {other} no concuerdan."
+happened = "{file}, línea {line}: {key} y {other} no concuerdan."
 not_done = "No se inició ni se cambió nada."
 next = "{reason}"
 
 [nuc_del_configuration.later]
-happened = "{key} todavía no funciona en esta versión, {version}."
+happened = "{file}, línea {line}: {key} todavía no funciona en esta versión, {version}."
 not_done = "No se inició ni se cambió nada."
 next = "Use {other}, o la versión {later}."
 

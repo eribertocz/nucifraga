@@ -134,7 +134,7 @@ fn txt_1_5_without_anything_alike_its_sentence_is_left_out() {
     let key = "nuc_del_configuration.unknown-key.next";
     assert_eq!(
         spanish.fill(key, &[("near", Value::Nothing)]).unwrap(),
-        "Corrija el nombre o quite la clave."
+        "Escriba ese nombre, o quite la línea."
     );
 }
 

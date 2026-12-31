@@ -5,13 +5,16 @@ use std::path::{Path, PathBuf};
 
 use nucifraga_api::{Certificate, CertificateFault};
 use nucifraga_contracts::Hash;
-use toml::{Table, Value as Written};
+use toml::Value as Written;
 use zeroize::Zeroizing;
 
 use super::agreement::right;
+use super::document::{Document, Position};
+use super::faults::secret_file;
 use super::files;
 use super::keys::{KEYS, Need};
 use super::names::{ADDRESS, LISTEN_ADDRESS, LISTEN_PORT, TLS_CERTIFICATE, TLS_KEY};
+use crate::answer::Fault;
 use crate::named::find;
 
 /// What a configuration says of the door.
@@ -29,7 +32,8 @@ impl Listening {
     pub(super) const KEYS: [&str; 3] = [ADDRESS, LISTEN_ADDRESS, LISTEN_PORT];
 
     /// Nothing, if one of its keys is missing or does not have its form.
-    pub(super) fn of(table: &Table) -> Option<Self> {
+    pub(super) fn of(document: &Document) -> Option<Self> {
+        let table = &document.table;
         let ip = match find(table, LISTEN_ADDRESS) {
             Some(_) => right(table, LISTEN_ADDRESS)?.as_str()?,
             None => default(LISTEN_ADDRESS)?,
@@ -41,7 +45,7 @@ impl Listening {
         Some(Self {
             address: right(table, ADDRESS)?.as_str()?.to_owned(),
             place: SocketAddr::new(ip.parse().ok()?, port),
-            files: CertificateFiles::of(table),
+            files: CertificateFiles::of(document),
         })
     }
 
@@ -76,6 +80,8 @@ fn default(name: &str) -> Option<&'static str> {
 pub(crate) struct CertificateFiles {
     certificate: PathBuf,
     key: PathBuf,
+    /// Where each one is in the configuration.
+    positions: [Position; 2],
 }
 
 /// What both held at once.
@@ -86,16 +92,24 @@ pub(crate) struct CertificateContent {
 
 impl CertificateFiles {
     /// Nothing, if one of the two is not written: that is another fault.
-    pub(super) fn of(table: &Table) -> Option<Self> {
+    pub(super) fn of(document: &Document) -> Option<Self> {
         let path = |name| {
-            find(table, name)
+            find(&document.table, name)
                 .and_then(Written::as_str)
                 .map(PathBuf::from)
         };
         Some(Self {
             certificate: path(TLS_CERTIFICATE)?,
             key: path(TLS_KEY)?,
+            positions: [TLS_CERTIFICATE, TLS_KEY].map(|name| document.position(name)),
         })
+    }
+
+    /// That one of them does not serve, by its key of the configuration.
+    pub(crate) fn fault(&self, name: &str) -> Fault {
+        let [certificate, key] = self.positions.clone();
+        let position = if name == TLS_KEY { key } else { certificate };
+        secret_file(position, name)
     }
 
     /// Reads both.

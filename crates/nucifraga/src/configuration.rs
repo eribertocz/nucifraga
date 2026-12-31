@@ -3,16 +3,20 @@
 
 mod address;
 mod agreement;
+mod document;
 mod examination;
 mod faults;
 mod files;
 mod forms;
 mod keys;
 mod kinds;
+mod lines;
 mod listening;
 mod names;
 mod parts;
 mod places;
+#[cfg(test)]
+mod tests;
 
 use std::path::{Path, PathBuf};
 
@@ -20,13 +24,14 @@ use nucifraga_contracts::Word;
 use nucifraga_store::{InstallationKey, is_of_the_network};
 use toml::Table;
 
-use crate::answer::{Fault, Faults, Note};
+use crate::answer::{Faults, Note};
 use crate::named::find;
 use crate::texts::{Language, Value};
 use crate::version::THIS;
+use document::Document;
 use examination::Examination;
 
-pub(crate) use faults::{secret_file, unreadable};
+pub(crate) use faults::unreadable;
 pub use files::{Content, installation_key};
 pub use forms::{Address, Form};
 pub use keys::{Admits, KEYS, Key, Need};
@@ -42,7 +47,8 @@ pub struct Examined {
     pub faults: Faults,
     /// What is no fault.
     pub notes: Vec<Note>,
-    table: Table,
+    /// Nothing, if it could not be read.
+    document: Option<Document>,
 }
 
 /// Where the service listens, or what has to be corrected, and the language that the file asks for.
@@ -78,7 +84,7 @@ impl Examined {
     ///
     /// What has to be corrected.
     pub(crate) fn listening(self) -> Result<Listening, Faults> {
-        match Listening::of(&self.table) {
+        match self.document.as_ref().and_then(Listening::of) {
             Some(listening) if self.faults.count() == 0 => Ok(listening),
             _ => Err(self.faults),
         }
@@ -99,12 +105,20 @@ impl Examined {
     ///
     /// What has to be corrected of the rest.
     pub(crate) fn storage_to_restore(&self) -> Result<Storage, Faults> {
-        self.storage_unless(&faults::without_file_of(&self.faults, names::SIGNING_KEY))
+        let faults = self
+            .document
+            .as_ref()
+            .map(|document| faults::without_file_of(document, &self.faults, names::SIGNING_KEY));
+        self.storage_unless(&faults.unwrap_or_else(|| self.faults.clone()))
     }
 
     /// Where the configuration says that things are kept.
     pub(crate) fn places(&self) -> Places {
-        let named = places::named(&self.table);
+        let named = self
+            .document
+            .as_ref()
+            .map(places::named)
+            .unwrap_or_default();
         let of = |is_key: bool| {
             let some = named.iter().filter(move |place| place.is_key() == is_key);
             some.map(|place| place.path.clone()).collect()
@@ -116,15 +130,20 @@ impl Examined {
     }
 
     fn storage_unless(&self, faults: &Faults) -> Result<Storage, Faults> {
-        if faults.count() > 0 {
-            return Err(faults.clone());
-        }
-        let file = find(&self.table, &format!("{STORAGE_KEY}.file")).and_then(toml::Value::as_str);
+        let document = match &self.document {
+            Some(document) if faults.count() == 0 => document,
+            _ => return Err(faults.clone()),
+        };
+        let table = &document.table;
+        let file = find(table, &format!("{STORAGE_KEY}.file")).and_then(toml::Value::as_str);
         let key = file.and_then(|file| installation_key(Path::new(file)));
-        match (storage_path(&self.table), key) {
+        match (storage_path(table), key) {
             (Some(path), Some(key)) => Ok(Storage { path, key }),
             // It was there a moment ago.
-            _ => Err(secret_file(STORAGE_KEY).into()),
+            _ => {
+                let position = document.position_of_file(STORAGE_KEY);
+                Err(faults::secret_file(position, STORAGE_KEY).into())
+            }
         }
     }
 }
@@ -137,21 +156,21 @@ impl Examined {
 ///
 /// What has to be corrected of those keys.
 pub(crate) fn find_service(file: &Path) -> Found {
-    let table = match read(file) {
-        Ok(table) => table,
+    let document = match Document::read(file) {
+        Ok(document) => document,
         Err(fault) => return (Err(fault.into()), None),
     };
-    let listening = Listening::of(&table).ok_or_else(|| {
-        let mut examination = Examination::default();
+    let listening = Listening::of(&document).ok_or_else(|| {
+        let mut examination = Examination::of(&document);
         for key in KEYS
             .iter()
             .filter(|key| Listening::KEYS.contains(&key.name))
         {
-            examination.key(key, &table);
+            examination.key(key);
         }
         examination.faults
     });
-    (listening, language(&table))
+    (listening, language(&document.table))
 }
 
 /// Reads a file of configuration and the secrets that it names. It changes nothing.
@@ -161,38 +180,46 @@ pub fn examine(file: &Path) -> Examined {
 
 /// The same, where this says which folders are on a disk of the network.
 pub(crate) fn examine_on(file: &Path, is_of_the_network: impl Fn(&Path) -> bool) -> Examined {
-    let table = match read(file) {
-        Ok(table) => table,
+    let document = match Document::read(file) {
+        Ok(document) => document,
         Err(fault) => {
             return Examined {
                 language: None,
                 faults: fault.into(),
                 notes: Vec::new(),
-                table: Table::new(),
+                document: None,
             };
         }
     };
-    let mut examination = Examination::default();
-    examination.whole(&table);
-    let mut faults = examination.faults;
-    agreement::check(&table, &mut faults);
-    if storage_path(&table).is_some_and(|path| is_of_the_network(&path)) {
-        faults.push(faults::network_disk(STORAGE_PATH));
+    let mut examination = Examination::of(&document);
+    examination.whole();
+    let Examination {
+        mut faults,
+        notes: found,
+        ..
+    } = examination;
+    let table = &document.table;
+    agreement::check(&document, &mut faults);
+    if storage_path(table).is_some_and(|path| is_of_the_network(&path)) {
+        faults.push(faults::network_disk(
+            document.position(STORAGE_PATH),
+            STORAGE_PATH,
+        ));
     }
-    places::check(&table, &mut faults);
-    if faults.count() == 0 {
-        let read = CertificateFiles::of(&table).map(|files| files.read()?.certificate());
-        if let Some(Err(name)) = read {
-            faults.push(secret_file(name));
-        }
+    places::check(&document, &mut faults);
+    if faults.count() == 0
+        && let Some(files) = CertificateFiles::of(&document)
+        && let Err(name) = files.read().and_then(|content| content.certificate())
+    {
+        faults.push(files.fault(name));
     }
-    let mut notes = notes(&table);
-    notes.extend(examination.notes);
+    let mut notes = notes(table);
+    notes.extend(found);
     Examined {
-        language: language(&table),
+        language: language(table),
         faults,
         notes,
-        table,
+        document: Some(document),
     }
 }
 
@@ -200,19 +227,6 @@ pub(crate) fn examine_on(file: &Path, is_of_the_network: impl Fn(&Path) -> bool)
 fn storage_path(table: &Table) -> Option<PathBuf> {
     let path = Path::new(find(table, STORAGE_PATH)?.as_str()?);
     path.is_absolute().then(|| path.to_owned())
-}
-
-fn read(file: &Path) -> Result<Table, Fault> {
-    let bytes = files::read(file).map_err(|_| faults::unreadable(file))?;
-    let line = |before: usize| {
-        let ends = bytes.iter().take(before).filter(|byte| **byte == b'\n');
-        faults::form(ends.count().saturating_add(1))
-    };
-    let text = std::str::from_utf8(&bytes).map_err(|error| line(error.valid_up_to()))?;
-    text.parse().map_err(|error: toml::de::Error| {
-        // The error itself is not said: it repeats the line.
-        line(error.span().map_or(0, |place| place.start))
-    })
 }
 
 fn language(table: &Table) -> Option<Language> {

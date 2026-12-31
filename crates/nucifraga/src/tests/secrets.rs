@@ -3,8 +3,11 @@ use nucifraga_contracts::Shape;
 use nucifraga_contracts::types::report_1::Report;
 use toml::Value;
 
-use super::folder::{Folder, INVENTED, REQUIRED, complete, faults, said, with_object_store};
+use super::folder::{
+    Folder, INVENTED, REQUIRED, beginning, complete, faults, said, with_object_store,
+};
 use crate::check::check;
+use crate::storage::shown;
 use crate::texts::{Catalog, Language};
 
 /// What no answer may say.
@@ -107,27 +110,33 @@ fn txt_1_2_no_answer_holds_the_value_of_a_key() {
 #[test]
 fn txt_1_2_a_file_that_is_not_toml_is_named_only_by_its_line() {
     let folder = Folder::new();
-    let line = |line: usize| {
-        [format!(
-            "The configuration file is not valid TOML at line {line}. Correct that line."
-        )]
+    let invalid = [
+        "this is not valid TOML. Correct that line. A key is written name = value, and a text goes between quotes.",
+    ];
+    let line = |file: &str| {
+        let path = folder.configured(file);
+        let (_, said) = said(&path);
+        let after = said[0].strip_prefix(&beginning(&path)).unwrap().to_owned();
+        after.split_once(':').unwrap().0.parse::<usize>().unwrap()
     };
     for (file, at) in [
         (format!("language = \"es\"\nkey = {SECRET}\n"), 2),
         (format!("a = 1\n\na = \"{SECRET}\"\n"), 3),
         (format!("\"{SECRET}"), 1),
     ] {
-        assert_eq!(faults(&folder, &file), line(at), "{file}");
+        assert_eq!(faults(&folder, &file), invalid, "{file}");
+        assert_eq!(line(&file), at, "{file}");
         assert!(!answers(&folder, &file).contains(SECRET));
     }
     std::fs::write(folder.path("bytes.toml"), b"a = 1\nb = \"\xff\"\n").unwrap();
     let (exit, said) = said(&folder.path("bytes.toml"));
     assert_eq!(exit, 3);
-    assert!(said[0].contains("at line 2."), "{said:?}");
+    assert!(said[0].contains(", line 2: "), "{said:?}");
     let deep = format!("a{} = 1", ".a".repeat(100_000));
     assert!(!faults(&folder, &deep).is_empty());
     let deep = format!("a = {}", "[".repeat(100_000));
-    assert_eq!(faults(&folder, &deep), line(1));
+    assert_eq!(faults(&folder, &deep), invalid);
+    assert_eq!(line(&deep), 1);
 }
 
 #[test]
@@ -178,7 +187,7 @@ fn cfg_1_1_the_file_of_each_secret_has_its_form() {
     ] {
         let right = std::fs::read_to_string(folder.path(file)).unwrap();
         let expected = [format!(
-            "The file of {key} cannot be read, or does not have the expected form. Check that it exists, that the account of Nucifraga can read it and that it was not cut."
+            "the file of {key} cannot be read, or does not have the expected form. Check that it exists, that the account of Nucifraga can read it and that it was not cut."
         )];
         folder.write(file, wrong);
         assert_eq!(faults(&folder, &complete), expected);
@@ -198,14 +207,14 @@ fn cfg_1_1_a_secret_says_only_its_file() {
     assert_eq!(
         faults(&folder, &key("{}")),
         [format!(
-            "The key storage.key.file is missing. Add it. {admitted}"
+            "the key storage.key.file is missing. Add it. {admitted}"
         )]
     );
     for wrong in ["5", "\"\"", "\"storage.key\"", "\"./storage.key\""] {
         assert_eq!(
             faults(&folder, &key(&format!("{{ file = {wrong} }}"))),
             [format!(
-                "The value of storage.key.file is not valid. {admitted}"
+                "the value of storage.key.file is not valid. {admitted}"
             )]
         );
     }
@@ -213,13 +222,13 @@ fn cfg_1_1_a_secret_says_only_its_file() {
     assert_eq!(
         faults(&folder, &relative),
         [
-            "The value of server.tls_key is not valid. It admits this: The complete path of a PEM file."
+            "the value of server.tls_key is not valid. It admits this: The complete path of a PEM file."
         ]
     );
     let more = key("{ file = \"/etc/nucifraga/storage.key\", value = \"a\" }");
     assert_eq!(
         faults(&folder, &more),
-        ["The key storage.key.value does not exist. Correct the name or remove the key."]
+        ["the key storage.key.value does not exist. Write that name, or remove the line."]
     );
 }
 
@@ -299,7 +308,7 @@ fn cfg_1_1_a_pipe_is_not_waited_for() {
     assert_eq!(told.recv_timeout(limit), Ok((3, 3)));
 }
 
-/// What the system says of a file, and where the file is, stay out of the answer.
+/// What the system says of a file, and where the file is, stay out of the answer. Only the configuration itself is named.
 #[test]
 fn err_1_4_no_error_holds_a_path_nor_a_text_of_the_system() {
     let folder = Folder::new();
@@ -307,12 +316,14 @@ fn err_1_4_no_error_holds_a_path_nor_a_text_of_the_system() {
     let place = place.trim_end_matches('/');
     let configuration = complete().replace("/etc/nucifraga", "/etc/nucifraga/nowhere");
     let said = answers(&folder, &configuration);
-    assert!(said.contains("The file of storage.key cannot be read"));
+    assert!(said.contains("the file of storage.key cannot be read"));
     let invalid = answers(&folder, &format!("{configuration}\n[server]\n"));
-    assert!(invalid.contains("is not valid TOML at line "));
+    assert!(invalid.contains(": this is not valid TOML."));
     let system = std::fs::read(folder.path("nowhere"))
         .unwrap_err()
         .to_string();
+    let configuration = shown(&folder.path("nucifraga.toml"));
+    let [said, invalid] = [said, invalid].map(|said| said.replace(&configuration, ""));
     for outside in [place, &system, "duplicate", "nowhere"] {
         assert!(!said.contains(outside), "{outside}: {said}");
         assert!(!invalid.contains(outside), "{outside}: {invalid}");

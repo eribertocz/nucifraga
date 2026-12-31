@@ -12,7 +12,7 @@ use tokio::time::sleep;
 use super::signals::Asks;
 use super::voice::Voice;
 use crate::answer::Fault;
-use crate::configuration::{CertificateContent, CertificateFiles, secret_file};
+use crate::configuration::{CertificateContent, CertificateFiles};
 
 /// Between two looks at the files.
 const EACH: Duration = Duration::from_secs(60);
@@ -44,8 +44,8 @@ impl Renewal {
     ///
     /// One of the files cannot be read, or does not serve.
     pub(super) fn new(files: CertificateFiles) -> Result<Self, Fault> {
-        let content = files.read().map_err(secret_file)?;
-        let used = content.certificate().map_err(secret_file)?;
+        let content = files.read().map_err(|name| files.fault(name))?;
+        let used = content.certificate().map_err(|name| files.fault(name))?;
         Ok(Self {
             files,
             seen: Ok(content.hashes()),
