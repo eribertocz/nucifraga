@@ -24,6 +24,24 @@ fn prf_1_4_a_measure_10_percent_worse_is_refused() {
     assert!(compare(&Measures::new(), &time(&main)).is_empty());
 }
 
+/// Invented turns, in microseconds, like those of the reads of #122. One turn of each had a hiccup.
+const ONE_BUILD: [u64; 10] = [
+    14_946, 14_871, 15_110, 14_802, 14_990, 21_300, 14_760, 14_930, 15_040, 14_850,
+];
+const THE_SAME_BUILD: [u64; 10] = [
+    15_068, 14_790, 14_905, 15_190, 14_840, 14_960, 14_880, 19_700, 14_770, 15_020,
+];
+
+#[test]
+fn prf_1_4_two_equal_builds_pass_and_one_10_percent_slower_fails() {
+    let time = |turns: &[u64]| measures(Unit::Nanoseconds, turns);
+    let slower = |turns: [u64; 10]| turns.map(|turn| turn * 110 / 100 + 1);
+    for (main, change) in [(ONE_BUILD, THE_SAME_BUILD), (THE_SAME_BUILD, ONE_BUILD)] {
+        assert!(compare(&time(&main), &time(&change)).is_empty());
+        assert_eq!(compare(&time(&main), &time(&slower(main))).len(), 1);
+    }
+}
+
 #[test]
 fn prf_1_4_a_measure_that_disappears_is_told() {
     let gone = compare(&measures(Unit::Nanoseconds, &[100]), &Measures::new());
