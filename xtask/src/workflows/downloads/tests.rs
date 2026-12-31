@@ -128,8 +128,8 @@ fn tec_3_7_the_compiler_does_not_run_before_it_is_compared() {
 #[test]
 fn tec_3_7_a_command_does_not_choose_another_compiler() {
     for command in [
-        "RUSTUP_TOOLCHAIN=nightly cargo xtask check text",
-        "A=1 RUSTUP_DIST_SERVER=https://example.com cargo xtask check text",
+        "RUSTUP_TOOLCHAIN=nightly cargo clippy",
+        "A=1 RUSTUP_DIST_SERVER=https://example.com cargo clippy",
         "echo RUSTUP_TOOLCHAIN=nightly >> \"$GITHUB_ENV\"",
     ] {
         assert_one(&with(command), &["TEC-3.7", "one", "`RUSTUP_"]);
@@ -140,8 +140,8 @@ fn tec_3_7_a_command_does_not_choose_another_compiler() {
 fn tec_3_7_an_environment_does_not_choose_another_compiler() {
     for name in ["RUSTUP_TOOLCHAIN", "RUSTUP_DIST_SERVER", "rustup_toolchain"] {
         let words = ["TEC-3.7", "ci.yml", &format!("`{name}`")];
-        let step = format!("run: echo done\n        env:\n          {name}: nightly\n");
-        assert_one(&after("run: echo done\n", &step), &words);
+        let step = format!("run: cargo xtask check\n        env:\n          {name}: nightly\n");
+        assert_one(&after("run: cargo xtask check\n", &step), &words);
         let job = format!("    env:\n      {name}: nightly\n    steps:\n");
         assert_one(&after("    steps:\n", &job), &words);
         let workflow = format!("env:\n  {name}: nightly\njobs:\n");
