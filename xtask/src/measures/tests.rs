@@ -43,6 +43,19 @@ fn prf_1_4_two_equal_builds_pass_and_one_10_percent_slower_fails() {
 }
 
 #[test]
+fn prf_1_3_a_measure_that_improves_does_not_excuse_another_one() {
+    let two = |read: u64, append: u64| {
+        let of = |name: &str, time| ((name.to_owned(), Unit::Nanoseconds), vec![time]);
+        Measures::from([of("read", read), of("append", append)])
+    };
+    let main = two(100, 100);
+    for change in [two(50, 110), measures(Unit::Nanoseconds, &[50])] {
+        let worse = compare(&main, &change);
+        assert!(worse.len() == 1 && worse[0].0 == "append", "{worse:?}");
+    }
+}
+
+#[test]
 fn prf_1_4_a_measure_that_disappears_is_told() {
     let gone = compare(&measures(Unit::Nanoseconds, &[100]), &Measures::new());
     assert!(
