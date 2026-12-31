@@ -1,7 +1,8 @@
 //! What it takes to write an event for certain, closed with a key, and to read, check and open a stream of 500 (PRF-1.6).
 //!
-//! They are for comparing two builds (PRF-1.4), so what the computer adds by itself is kept out: there are enough of each
-//! one for a hiccup not to move the 95 of each 100, and a flush has a fixed price.
+//! They are for comparing two builds (PRF-1.4), so what the computer adds by itself is kept out: a flush has a fixed
+//! price, and each thing is done in several rounds and counts by its best time, so that a hiccup is not taken for the
+//! program. What the program does slower in every round is seen, also if it is only in some events.
 
 /// Its file is in the folder of this one.
 mod storage {
@@ -24,10 +25,10 @@ use storage::steady_disk::SteadyDisk;
 
 /// Those of a stream.
 const EVENTS: usize = 500;
-/// Each one is written from its beginning, because it is slower to write in a long one.
-const STREAMS: usize = 4;
-/// With 20, the 95 of each 100 was the slowest one, and two identical builds differed by 10 %.
-const READS: usize = 100;
+/// Each one writes a stream from its beginning, and reads it.
+const ROUNDS: usize = 4;
+/// Those of a round.
+const READS: usize = 25;
 /// The length of a body, as in the measure of the specification.
 const BYTES: usize = 2048;
 
@@ -71,35 +72,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         events: good!(List::new(vec![event])),
     };
 
-    let mut writes = Vec::new();
-    for number in 0..STREAMS {
-        one.stream = mission(number)?;
-        one.after = Known::Nothing;
-        for _ in 0..EVENTS {
-            let begun = Instant::now();
-            good!(directory.append(&one));
-            writes.push(begun.elapsed());
-            one.after = good!(directory.read(&one.stream, one.after))
-                .last()
-                .map_or(one.after, |event| Known::UpTo(event.number));
-        }
-    }
-    let mut reads = Vec::new();
-    for _ in 0..READS {
-        let begun = Instant::now();
-        let events = good!(directory.read(&one.stream, Known::Nothing));
-        reads.push(begun.elapsed());
-        if events.len() != EVENTS {
-            return Err("it did not read them all".into());
-        }
+    let (mut writes, mut reads) = (Vec::new(), Vec::new());
+    for round in 0..ROUNDS {
+        one.stream = mission(round)?;
+        writes.push(write(&directory, &mut one)?);
+        reads.push(read(&directory, &one.stream)?);
     }
     println!(
         "measure: store_append_2kb {} nanoseconds",
-        of_95(writes).as_nanos()
+        of_95(&writes).as_nanos()
     );
     println!(
         "measure: store_read_500 {} nanoseconds",
-        of_95(reads).as_nanos()
+        of_95(&reads).as_nanos()
     );
     drop(directory);
     Ok(fs::remove_dir_all(path)?)
@@ -112,8 +97,40 @@ fn mission(number: usize) -> Result<StreamName, Box<dyn Error>> {
     })
 }
 
-/// 95 of each 100 take this or less.
-fn of_95(mut times: Vec<Duration>) -> Duration {
+/// How long each event of a new stream takes.
+fn write(directory: &Directory, one: &mut Batch) -> Result<Vec<Duration>, Box<dyn Error>> {
+    one.after = Known::Nothing;
+    let mut times = Vec::new();
+    for _ in 0..EVENTS {
+        let begun = Instant::now();
+        good!(directory.append(one));
+        times.push(begun.elapsed());
+        one.after = good!(directory.read(&one.stream, one.after))
+            .last()
+            .map_or(one.after, |event| Known::UpTo(event.number));
+    }
+    Ok(times)
+}
+
+/// How long each read of a whole stream takes.
+fn read(directory: &Directory, stream: &StreamName) -> Result<Vec<Duration>, Box<dyn Error>> {
+    let mut times = Vec::new();
+    for _ in 0..READS {
+        let begun = Instant::now();
+        let events = good!(directory.read(stream, Known::Nothing));
+        times.push(begun.elapsed());
+        if events.len() != EVENTS {
+            return Err("it did not read them all".into());
+        }
+    }
+    Ok(times)
+}
+
+/// 95 of each 100 take this or less, each one in its best round.
+fn of_95(rounds: &[Vec<Duration>]) -> Duration {
+    let count = rounds.first().map_or(0, Vec::len);
+    let best = |place| rounds.iter().filter_map(|round| round.get(place)).min();
+    let mut times: Vec<Duration> = (0..count).filter_map(best).copied().collect();
     times.sort_unstable();
     let place = times.len().saturating_mul(95) / 100;
     times.get(place).copied().unwrap_or_default()
