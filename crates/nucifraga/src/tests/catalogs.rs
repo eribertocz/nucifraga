@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use nucifraga_contracts::{Code, Word};
 
 use super::specification::{page, quoted, repository, rows, section};
@@ -48,31 +50,103 @@ fn txt_1_4_every_text_of_the_catalogs_is_read_by_its_key() {
     }
 }
 
-/// The key of a case is what the specification calls it, without commas and with `-` in the place of each space.
+/// The texts that the tables of errors of a page have for each key: that of the first version and those of later ones.
+fn texts_of_errors(page: &str) -> BTreeMap<String, Vec<[&str; 2]>> {
+    let mut texts: BTreeMap<String, Vec<[&str; 2]>> = BTreeMap::new();
+    let title = |table: &str| {
+        let cell = table.strip_prefix("| ")?.split(" |").next()?.to_owned();
+        Some(match cell.strip_prefix("From ") {
+            Some(later) => later.split_once(": ")?.1.to_owned(),
+            None => cell,
+        })
+    };
+    let is_of_errors =
+        |table: &&str| title(table).is_some_and(|title| title.eq_ignore_ascii_case("code, case"));
+    for table in page.split("\n\n").filter(is_of_errors) {
+        let mut key = String::new();
+        for row in rows(table) {
+            let [name, part, english, spanish] = row[..] else {
+                panic!("{row:?}")
+            };
+            if let Some(code) = quoted(name).first() {
+                // The case, without commas and with `-` in the place of each space.
+                let case = name
+                    .rsplit_once("`, ")
+                    .map(|(_, case)| format!(".{}", case.replace(',', "").replace(' ', "-")));
+                key = code.to_lowercase() + &case.unwrap_or_default();
+            }
+            let of_key = texts.entry(format!("{key}.{part}")).or_default();
+            of_key.push([english, spanish]);
+        }
+    }
+    texts
+}
+
+/// The errors of a catalog that this page does not have, or has with other words in every version.
+fn not_of_the_page(page: &str, language: Language, catalog: &[(String, String)]) -> Vec<String> {
+    let said = texts_of_errors(page);
+    let at = usize::from(language == Language::Spanish);
+    let errors = catalog.iter().filter(|(key, _)| key.starts_with("nuc_"));
+    let strange = errors.filter(|(key, text)| {
+        let texts = said.get(key);
+        !texts.is_some_and(|texts| texts.iter().any(|both| both[at] == text))
+    });
+    strange.map(|(key, _)| key.clone()).collect()
+}
+
+/// What the page has and the program does not yet is told by `cargo xtask check`, and refused in a release.
 #[test]
 fn txt_1_4_the_texts_of_the_errors_are_those_of_the_specification() {
     let page = page("spec/reference/texts.md");
-    let errors = section(&page, "several cases, the case.\n\n", "\n\n");
-    let catalogs = [Language::English, Language::Spanish].map(|one| Catalog::of(one).unwrap());
-    let mut key = String::new();
-    let mut read = 0;
-    for row in rows(errors) {
-        let [name, part, texts @ ..] = row.as_slice() else {
-            panic!("{row:?}")
-        };
-        if let Some(code) = quoted(name).first() {
-            let case = name
-                .rsplit_once("`, ")
-                .map(|(_, case)| case.replace(',', "").replace(' ', "-"));
-            key = code.to_lowercase() + &case.map(|case| format!(".{case}")).unwrap_or_default();
-        }
-        for (catalog, text) in catalogs.iter().zip(texts) {
-            let written = catalog.text(&format!("{key}.{part}")).unwrap();
-            assert_eq!(written, text.replace('`', ""), "{key}.{part}");
-            read += 1;
-        }
+    assert!(texts_of_errors(&page).len() > 100);
+    for &language in Language::ALL {
+        let catalog = catalog(language);
+        assert_eq!(not_of_the_page(&page, language, &catalog), [""; 0]);
+        let errors = catalog.iter().filter(|(key, _)| key.starts_with("nuc_"));
+        assert!(errors.count() > 100);
     }
-    assert!(read > 100, "{read}");
+}
+
+#[test]
+fn txt_1_4_an_error_may_be_that_of_a_later_version() {
+    const PAGE: &str = "| Code, case | Part | English | Spanish |
+|---|---|---|---|
+| `NUC_A`, one thing, new | happened | One. | Uno. |
+| | next | Two. | Dos. |
+
+**From 0.2,** these:
+
+| From 0.2: code, case | Part | English | Spanish |
+|---|---|---|---|
+| `NUC_A`, one thing, new | happened | One, later. | Uno, luego. |
+| `NUC_B` | happened | Three. | Tres. |
+
+| From 0.2: key | English | Spanish |
+|---|---|---|
+| `nuc_c` | Four. | Cuatro. |
+";
+    let strange = |key: &str, text: &str, language| {
+        let catalog = [(key.to_owned(), text.to_owned())];
+        !not_of_the_page(PAGE, language, &catalog).is_empty()
+    };
+    let key = "nuc_a.one-thing-new.happened";
+    for (key, english, spanish) in [
+        (key, "One.", "Uno."),
+        (key, "One, later.", "Uno, luego."),
+        ("nuc_b.happened", "Three.", "Tres."),
+        ("check.ok", "Of another test.", "De otra prueba."),
+    ] {
+        assert!(!strange(key, english, Language::English), "{english}");
+        assert!(!strange(key, spanish, Language::Spanish), "{spanish}");
+    }
+    for (key, text) in [
+        (key, "One, soon."),
+        (key, "Uno."),
+        ("nuc_a.happened", "One."),
+        ("nuc_c", "Four."),
+    ] {
+        assert!(strange(key, text, Language::English), "{key}: {text}");
+    }
 }
 
 #[test]

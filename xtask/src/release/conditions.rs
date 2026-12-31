@@ -1,4 +1,4 @@
-//! What has to be true before a version is published (CIN-2.1, CIN-2.2, CIN-2.4). One that is not stops it all.
+//! What has to be true before a version is published (CIN-2.1, CIN-2.2, CIN-2.4, TXT-1.4). One that is not stops it all.
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -9,6 +9,7 @@ use super::registry::{Run, check_unused};
 use super::sheet::WORKFLOW;
 use crate::checks::Context;
 use crate::finding::Finding;
+use crate::pages::missing_texts;
 use crate::problem::Problem;
 use crate::process;
 use crate::version::check_tag;
@@ -75,6 +76,7 @@ pub(super) fn check_conditions(
         findings.push(Finding::new(RULE, CHANGES, reason));
     }
     findings.extend(supported(&context.repository.read(SECURITY)?, version));
+    findings.extend(missing_texts(&context.repository, version)?);
     Ok(findings)
 }
 

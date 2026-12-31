@@ -1,9 +1,12 @@
 //! The catalogs of the program are the texts of the specification, one by one (TXT-1.4).
 
+mod page;
+
 use super::catalogs::{Texts, read};
 use crate::finding::{Difference, Finding};
 use crate::problem::Problem;
 use crate::repository::{Page, Repository};
+use page::{Said, Since};
 
 const RULE: &str = "TXT-1.4";
 const PAGE: &str = "spec/reference/texts.md";
@@ -13,43 +16,93 @@ const CATALOGS: [&str; 2] = [
     "crates/nucifraga/src/texts/es.toml",
 ];
 
-/// The title of the first cell of each table that has texts, and the group of its keys.
-const TABLES: [(&str, &str); 4] = [
-    ("Code, case", ""),
-    ("Key", ""),
-    ("Key of the configuration", "admitted."),
-    ("Argument of a command", "argument."),
-];
-
 /// The texts that only one side has, or that each has in its own way. They change first in the specification, also to
-/// be taken away, so they stop only a change that touches the catalogs (FLU-3.3). `files` are those of the change.
+/// be taken away, so they stop only a change that touches the catalogs (FLU-3.3). What the program does not have yet, or
+/// has still as an earlier version said it, stops nobody: a version is built in several changes, and its release looks
+/// at it ([`missing_texts`]). `files` are those of the change.
 pub(crate) fn compare_texts(
     repository: &Repository,
     files: &[String],
 ) -> Result<Vec<Difference>, Problem> {
-    let touched = files.iter().any(|file| CATALOGS.contains(&file.as_str()));
+    let touches = files.iter().any(|file| CATALOGS.contains(&file.as_str()));
     let mut differences = Vec::new();
     for (path, said, written) in both_sides(repository)? {
-        let of_specification = said
-            .iter()
-            .filter_map(|(key, text)| match written.get(key) {
-                Some(here) if here == text => None,
-                Some(_) => Some(format!("`{key}` is not what {PAGE} says")),
-                None => Some(format!("it does not have `{key}`, and {PAGE} does")),
-            });
-        let only_here = written.keys().filter(|key| !said.contains_key(*key));
-        let only_here = only_here.map(|key| format!("it has `{key}`, and {PAGE} does not"));
-        differences.extend(of_specification.chain(only_here).map(|reason| Difference {
-            finding: Finding::new(RULE, path, reason),
-            touched,
-        }));
+        let mut tell = |reason: String, touched: bool| {
+            let finding = Finding::new(RULE, path, reason);
+            differences.push(Difference { finding, touched });
+        };
+        for (key, texts) in &said {
+            let place = place(texts, written.get(key));
+            match (place, texts.last()) {
+                (Place::Absent, _) => {
+                    tell(format!("it does not have `{key}`, and {PAGE} does"), false)
+                }
+                (Place::Unknown, _) => tell(format!("`{key}` is not what {PAGE} says"), touches),
+                (Place::At(at), Some((last, _))) if at < *last => {
+                    tell(
+                        format!(
+                            "`{key}` is still that of before, and {PAGE} has another one from {last}"
+                        ),
+                        false,
+                    );
+                }
+                (Place::At(_), _) => {}
+            }
+        }
+        for key in written.keys().filter(|key| !said.contains_key(*key)) {
+            tell(format!("it has `{key}`, and {PAGE} does not"), touches);
+        }
     }
     Ok(differences)
 }
 
+/// The texts that this version, `0.2.0`, or one before brings and the program does not have. It fails if the version
+/// has another form.
+pub(crate) fn missing_texts(
+    repository: &Repository,
+    version: &str,
+) -> Result<Vec<Finding>, Problem> {
+    let released = Since::of_version(version)
+        .ok_or_else(|| Problem::new(version, "it is not a version, as `0.2.0`"))?;
+    let mut findings = Vec::new();
+    for (path, said, written) in both_sides(repository)? {
+        for (key, texts) in &said {
+            let of_release = texts.iter().rfind(|(since, _)| *since <= released);
+            let Some((wanted, _)) = of_release else {
+                continue;
+            };
+            let is_there = matches!(place(texts, written.get(key)), Place::At(at) if at >= *wanted);
+            if !is_there {
+                let reason = format!("`{key}` is not there as {PAGE} says for {released}");
+                findings.push(Finding::new(RULE, path, reason));
+            }
+        }
+    }
+    Ok(findings)
+}
+
+/// Where a text of the program is among those that the page has for its key.
+enum Place {
+    /// The program does not have it.
+    Absent,
+    /// It is none of them.
+    Unknown,
+    /// It is that of this version.
+    At(Since),
+}
+
+/// If two versions say the same, it is that of the last one.
+fn place(texts: &[(Since, String)], written: Option<&String>) -> Place {
+    let Some(written) = written else {
+        return Place::Absent;
+    };
+    let same = texts.iter().rfind(|(_, text)| text == written);
+    same.map_or(Place::Unknown, |(since, _)| Place::At(*since))
+}
+
 /// Each catalog with its texts in the specification and in the program. One that is not there has none.
-fn both_sides(repository: &Repository) -> Result<Vec<(&'static str, Texts, Texts)>, Problem> {
-    let said = of_specification(&repository.read(PAGE)?)?;
+fn both_sides(repository: &Repository) -> Result<Vec<(&'static str, Said, Texts)>, Problem> {
+    let said = page::read(&repository.read(PAGE)?)?;
     let mut sides = Vec::new();
     for (path, said) in CATALOGS.into_iter().zip(said) {
         let written = if repository.exists(path) {
@@ -64,86 +117,4 @@ fn both_sides(repository: &Repository) -> Result<Vec<(&'static str, Texts, Texts
         sides.push((path, said, written));
     }
     Ok(sides)
-}
-
-/// The texts of the page in each language, by the key that the catalogs give them. It fails if a row of its tables
-/// cannot be read or a key is there twice.
-fn of_specification(page: &str) -> Result<[Texts; 2], Problem> {
-    let mut texts = [Texts::new(), Texts::new()];
-    // How many cells the rows of this table have, and the group of its keys if it has texts.
-    let mut table = None;
-    let mut error = String::new();
-    for line in page.lines() {
-        let Some(row) = line.strip_prefix('|') else {
-            table = None;
-            continue;
-        };
-        let row = row.strip_suffix('|').unwrap_or(row);
-        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-        let Some((columns, group)) = table else {
-            let title = TABLES
-                .iter()
-                .find(|(title, _)| cells.first() == Some(title));
-            table = Some((cells.len(), title.map(|(_, group)| *group)));
-            continue;
-        };
-        let Some(group) = group.filter(|_| !row.starts_with("---")) else {
-            continue;
-        };
-        let bad = |reason: &str| Problem::new(PAGE, format!("{reason}: {line}"));
-        let (key, both) = Some(cells.as_slice())
-            .filter(|cells| cells.len() == columns)
-            .and_then(|cells| row_of_texts(cells, group, &mut error))
-            .ok_or_else(|| bad("this row of texts cannot be read"))?;
-        for (texts, text) in texts.iter_mut().zip(both) {
-            if texts.insert(key.clone(), text.to_owned()).is_some() {
-                return Err(bad("this text is there twice"));
-            }
-        }
-    }
-    if texts.iter().any(Texts::is_empty) {
-        return Err(Problem::new(PAGE, "it has no table of texts"));
-    }
-    Ok(texts)
-}
-
-/// The key of a row and its text in each language. `error` is the one that the rows of its parts continue.
-fn row_of_texts<'a>(
-    cells: &[&'a str],
-    group: &str,
-    error: &mut String,
-) -> Option<(String, [&'a str; 2])> {
-    if let [
-        case,
-        part @ ("happened" | "not_done" | "next"),
-        english,
-        spanish,
-    ] = cells
-    {
-        if !case.is_empty() {
-            *error = key_of_error(case);
-        }
-        return Some((format!("{error}.{part}"), [english, spanish]));
-    }
-    let [key, .., english, spanish] = cells else {
-        return None;
-    };
-    let key = key.strip_prefix('`')?.strip_suffix('`')?;
-    let key = format!("{group}{}", key.replace(' ', "-"));
-    Some((key, [english, spanish]))
-}
-
-/// `` `NUC_A`, one thing, new `` is `nuc_a.one-thing-new`.
-fn key_of_error(case: &str) -> String {
-    let (code, case) = case.split_once(',').unwrap_or((case, ""));
-    let code = code.trim_matches('`').to_lowercase();
-    let words: Vec<&str> = case
-        .split([',', ' '])
-        .filter(|one| !one.is_empty())
-        .collect();
-    if words.is_empty() {
-        code
-    } else {
-        format!("{code}.{}", words.join("-"))
-    }
 }

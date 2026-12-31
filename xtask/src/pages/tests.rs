@@ -1,6 +1,6 @@
 use super::{
     check_catalogs, check_citations, check_language, check_links, check_names, check_required,
-    check_secrets, check_secrets_of_history, compare_texts, defined_rules,
+    check_secrets, check_secrets_of_history, compare_texts, defined_rules, missing_texts,
 };
 use crate::repository::Page;
 use crate::tests::invented::{Invented, assert_one, page, told};
@@ -201,6 +201,157 @@ fn txt_1_4_a_table_that_cannot_be_read_is_never_passed_over() {
     ] {
         let invented = Invented::new(&[ENGLISH, SPANISH]);
         invented.write(&[(TEXTS.0, &TEXTS.1.replacen(from, to, 1))]);
+        let problem = compare_texts(&invented.repository, &[]).err();
+        let problem = problem.unwrap().to_string();
+        assert!(problem.contains(words), "{words}: {problem}");
+    }
+}
+
+/// The page with the tables of two later versions: a text of each table takes the place of one above, and another is new.
+fn with_later() -> String {
+    format!(
+        "{}
+**From 0.2,** these; one that is also above takes its place:
+
+| From 0.2: code, case | Part | English | Spanish |
+|---|---|---|---|
+| `NUC_A`, one thing, new | happened | One, later. | Uno, luego. |
+| | next | Two. | Dos. |
+| `NUC_C` | happened | Six. | Seis. |
+
+**From 0.2,** these:
+
+| From 0.2: key | English | Spanish |
+|---|---|---|
+| `check.ok` | Four, later. | Cuatro, luego. |
+
+**From 0.10,** these:
+
+| From 0.10: key | English | Spanish |
+|---|---|---|
+| `check.ok` | Four, much later. | Cuatro, mucho luego. |
+",
+        TEXTS.1
+    )
+}
+
+/// What a change that touches the catalogs is told, and whether each thing stops it.
+fn against_later(english: &str) -> Vec<(String, bool)> {
+    let invented = Invented::new(&[SPANISH]);
+    invented.write(&[(TEXTS.0, &with_later()), (ENGLISH.0, english)]);
+    let differences = compare_texts(&invented.repository, &[ENGLISH.0.to_owned()]).unwrap();
+    let differences = differences
+        .into_iter()
+        .map(|one| (one.finding.to_string(), one.touched));
+    differences
+        .filter(|(told, _)| told.starts_with(ENGLISH.0))
+        .collect()
+}
+
+#[test]
+fn txt_1_4_what_a_later_version_brings_is_told_and_stops_nothing() {
+    let told = against_later(ENGLISH.1);
+    assert_eq!(told.len(), 3, "{told:?}");
+    for ((told, stops), words) in told.iter().zip([
+        ["`check.ok`", "still", "0.10"],
+        ["`nuc_a.one-thing-new.happened`", "still", "0.2"],
+        ["`nuc_c.happened`", "does not have", "spec/"],
+    ]) {
+        assert!(
+            !stops && words.iter().all(|word| told.contains(word)),
+            "{told}"
+        );
+    }
+}
+
+#[test]
+fn txt_1_4_a_text_is_that_of_any_of_its_tables_and_no_other() {
+    for good in ["Four, later.", "Four, much later."] {
+        let told = against_later(&ENGLISH.1.replace("Four.", good));
+        assert!(told.iter().all(|(_, stops)| !stops), "{told:?}");
+    }
+    let brought = ENGLISH
+        .1
+        .replace("Four.", "Four, much later.")
+        .replace("One.", "One, later.")
+        + "[nuc_c]\nhappened = \"Six.\"\n";
+    assert_eq!(against_later(&brought), []);
+    for (from, to, key) in [
+        ("Four.", "Four, soon.", "`check.ok` is not"),
+        ("One.", "Four.", "`nuc_a.one-thing-new.happened` is not"),
+        ("ok =", "new = \"6\"\nok =", "it has `check.new`"),
+    ] {
+        let told = against_later(&ENGLISH.1.replacen(from, to, 1));
+        let stops: Vec<_> = told.iter().filter(|(_, stops)| *stops).collect();
+        assert!(stops.len() == 1 && stops[0].0.contains(key), "{told:?}");
+    }
+}
+
+#[test]
+fn txt_1_4_a_release_has_every_text_of_its_version_and_of_those_before() {
+    let missing = |version: &str, english: &str| {
+        let invented = Invented::new(&[SPANISH]);
+        let page = with_later().replace(
+            "| `new key file` | 0.1 |",
+            "| `kid` | 0.3 | Eight | Ocho |\n| `new key file` | 0.1 |",
+        );
+        invented.write(&[(TEXTS.0, &page), (ENGLISH.0, english)]);
+        let mut told = told(&missing_texts(&invented.repository, version).unwrap());
+        told.retain(|one| one.starts_with(ENGLISH.0));
+        told
+    };
+    assert_eq!(missing("0.1.7", ENGLISH.1), [""; 0]);
+    let without = ENGLISH.1.replace("ok =", "other =");
+    let one = missing("0.1.0", &without);
+    assert!(one.len() == 1 && one[0].contains("`check.ok`") && one[0].contains("(TXT-1.4)"));
+    let later = missing("0.2.0", ENGLISH.1);
+    assert!(
+        later.len() == 3
+            && later[0].contains("`check.ok`")
+            && later[1].contains("`nuc_a.one-thing-new.happened`")
+            && later[2].contains("`nuc_c.happened`"),
+        "{later:?}"
+    );
+    let ready = ENGLISH
+        .1
+        .replace("Four.", "Four, later.")
+        .replace("One.", "One, later.")
+        + "[nuc_c]\nhappened = \"Six.\"\n";
+    assert_eq!(missing("0.2.0", &ready), [""; 0]);
+    assert_eq!(missing("0.2.0-rc.1", &ready), [""; 0]);
+    // An argument says since when it is, and 0.10 comes after 0.9.
+    let next = missing("0.9.0", &ready);
+    assert!(
+        next.len() == 1 && next[0].contains("`argument.kid`"),
+        "{next:?}"
+    );
+    assert_eq!(missing("0.10.0", &ready).len(), 2);
+    assert!(missing_texts(&Invented::new(&[TEXTS]).repository, "one").is_err());
+}
+
+/// Passed over, its texts would be compared with nothing.
+#[test]
+fn txt_1_4_a_later_table_that_cannot_be_read_is_never_passed_over() {
+    for (from, to, words) in [
+        ("| From 0.2: key |", "| From 0.2: keys |", "From 0.2: keys"),
+        ("| From 0.2: key |", "| From soon: key |", "From soon: key"),
+        ("| From 0.2: key |", "| From 0.2 |", "From 0.2"),
+        (
+            "| Four, later. | Cuatro, luego. |",
+            "| Four, later. |",
+            "check.ok",
+        ),
+        ("From 0.10: key", "From 0.2: key", "twice"),
+        (
+            "| `new key file` | 0.1 |",
+            "| `new key file` | now |",
+            "new key file",
+        ),
+    ] {
+        let page = with_later();
+        assert!(page.contains(from), "{from}");
+        let invented = Invented::new(&[ENGLISH, SPANISH]);
+        invented.write(&[(TEXTS.0, &page.replacen(from, to, 1))]);
         let problem = compare_texts(&invented.repository, &[]).err();
         let problem = problem.unwrap().to_string();
         assert!(problem.contains(words), "{words}: {problem}");

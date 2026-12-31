@@ -6,6 +6,7 @@ use crate::process::Ended;
 use crate::release::Release;
 use crate::repository::Repository;
 use crate::tests::invented::{Invented, assert_one, told};
+use crate::tests::whole::{ENGLISH, SPANISH, TEXTS};
 
 const MANIFEST: &str = "[workspace.package]\nversion = \"0.1.0\"\nrepository = \"https://github.com/invented/invented\"\n";
 const CHANGES: &str =
@@ -18,6 +19,9 @@ fn ready() -> Invented {
         ("Cargo.toml", MANIFEST),
         ("CHANGELOG.md", CHANGES),
         ("SECURITY.md", SECURITY),
+        TEXTS,
+        ENGLISH,
+        SPANISH,
     ]);
     invented.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     invented
@@ -225,6 +229,21 @@ fn cin_2_1_a_version_without_its_notes_is_not_published() {
     assert_eq!(notes(CHANGES, "0.0.9"), Some("Other."));
     assert_eq!(notes(CHANGES, "0.1"), None);
     assert_eq!(notes("\n## 0.1.0\n\n## 0.0.9\n\nOther.\n", "0.1.0"), None);
+}
+
+/// While it was built, a text that was not there yet stopped nothing.
+#[test]
+fn txt_1_4_a_version_without_one_of_its_texts_is_not_published() {
+    let invented = ready();
+    let later = "\n| From 0.2: key | English | Spanish |\n|---|---|---|\n| `check.new` | A | B |\n";
+    invented.write(&[(TEXTS.0, &format!("{}{later}", TEXTS.1))]);
+    let found = missing(&invented, "v0.1.0", all_passed).unwrap();
+    assert_eq!(told(&found), [""; 0]);
+    invented.write(&[(ENGLISH.0, &ENGLISH.1.replace("ok =", "other ="))]);
+    assert_one(
+        &missing(&invented, "v0.1.0", all_passed).unwrap(),
+        &[ENGLISH.0, "`check.ok`", "TXT-1.4"],
+    );
 }
 
 #[test]
