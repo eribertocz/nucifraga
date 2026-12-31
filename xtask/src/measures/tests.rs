@@ -33,11 +33,13 @@ fn prf_1_4_a_measure_10_percent_worse_is_refused() {
 /// Four rounds, one after another: each operation takes 100, and one of each so many, twice as much.
 fn rounds(operations: u32, slow: impl Fn(u32) -> bool) -> Vec<Vec<Duration>> {
     let time = |number| Duration::from_nanos(if slow(number) { 200 } else { 100 });
-    let numbers: Vec<u32> = (0..operations * 4).collect();
-    let rounds = numbers.chunks(operations as usize);
-    rounds
-        .map(|round| round.iter().map(|number| time(*number)).collect())
-        .collect()
+    let one = |round: u32| {
+        let first = operations.saturating_mul(round);
+        (first..first.saturating_add(operations))
+            .map(time)
+            .collect()
+    };
+    (0..4).map(one).collect()
 }
 
 #[test]
@@ -54,7 +56,7 @@ fn prf_1_4_what_is_slower_every_few_operations_is_seen() {
 fn prf_1_4_a_hiccup_of_the_computer_does_not_move_a_turn() {
     for operations in [25, 500] {
         // From the middle of the first round to the end of the third one.
-        let hiccup = operations / 2..operations * 3;
+        let hiccup = operations / 2..operations.saturating_mul(3);
         let turn = of_95::of_95(&rounds(operations, |number| hiccup.contains(&number)));
         assert_eq!(turn.as_nanos(), 100, "of {operations}");
     }
