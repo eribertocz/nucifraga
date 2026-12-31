@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A record",
+  "description": "AUD-1.5. When it was, and in which replica, is said by the event that holds it (FMT-3.3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "act",
+    "by",
+    "authority",
+    "result",
+    "code",
+    "about"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.audit_record"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "act": {
+      "enum": [
+        "service.started",
+        "service.refused",
+        "service.stopped",
+        "key.begun",
+        "storage_key.changed",
+        "restore.done",
+        "restore.undone",
+        "restore.kept",
+        "stream.expired",
+        "damage.found",
+        "damage.ended",
+        "clock.doubted",
+        "clock.agreed",
+        "copy.late",
+        "copy.back"
+      ]
+    },
+    "by": {
+      "description": "Who.",
+      "enum": [
+        "service",
+        "command"
+      ]
+    },
+    "authority": {
+      "description": "With which authority: what the administrator wrote, or whoever may run a command in the computer.",
+      "enum": [
+        "configuration",
+        "operator"
+      ]
+    },
+    "result": {
+      "enum": [
+        "begun",
+        "done",
+        "refused",
+        "failed"
+      ]
+    },
+    "code": {
+      "description": "Which one, by the table of AUD-1.5. Otherwise, null.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^NUC_[A-Z]+(_[A-Z0-9]+)+$",
+          "maxLength": 64
+        }
+      ]
+    },
+    "about": {
+      "description": "What it was about. Which ones each act has is said by AUD-1.5.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "version": {
+          "description": "The version of Nucifraga that did it.",
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        },
+        "configuration": {
+          "description": "The SHA-256 of the bytes of the file of configuration.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 200
+        },
+        "key": {
+          "description": "The `kid` of a key that signs.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "maxLength": 43
+        },
+        "key_before": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "maxLength": 43
+        },
+        "backup": {
+          "description": "What `backup.sha256` of the backup says.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 200
+        },
+        "backup_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+          "maxLength": 200
+        },
+        "path": {
+          "description": "Inside the storage.",
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$"
+        },
+        "number": {
+          "description": "That of an event or of a seal.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 200
+        },
+        "since": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+          "maxLength": 200
+        },
+        "order": {
+          "description": "What was asked of `restore`.",
+          "enum": [
+            "first",
+            "again",
+            "undo",
+            "apart"
+          ]
+        }
+      }
+    }
+  }
+}

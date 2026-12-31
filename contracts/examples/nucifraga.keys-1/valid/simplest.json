@@ -1,0 +1,16 @@
+{
+  "contract": "nucifraga.keys",
+  "contract_version": "1.0.0",
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+      "alg": "Ed25519",
+      "use": "sig",
+      "from": "2027-01-01T00:05:00.000Z",
+      "until": null
+    }
+  ]
+}

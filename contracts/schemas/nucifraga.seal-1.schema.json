@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A seal",
+  "description": "FMT-4.3. It is the body of an event of `seals`. Its hash is without `signatures` (FMT-2.6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "installation",
+    "number",
+    "at",
+    "clock",
+    "seal_before",
+    "passkeys",
+    "chains",
+    "authority",
+    "removals",
+    "heads",
+    "heads_blob",
+    "key",
+    "key_since",
+    "key_before",
+    "restore",
+    "signatures"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.seal"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "installation": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "maxLength": 200
+    },
+    "number": {
+      "description": "One more than the greater of the seal before it and the one outside that its `restore` names. It is not the number of its event.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+      "maxLength": 200
+    },
+    "clock": {
+      "description": "FMT-3.7.",
+      "enum": [
+        "agreed",
+        "doubted"
+      ]
+    },
+    "seal_before": {
+      "description": "That of the event before it in `seals`. null: it is the first one.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 200
+        }
+      ]
+    },
+    "passkeys": {
+      "description": "Whether a passkey ever existed in this installation.",
+      "enum": [
+        "never",
+        "once"
+      ]
+    },
+    "chains": {
+      "description": "The end of the audit chain of each living replica.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "replica",
+          "first",
+          "n",
+          "hash"
+        ],
+        "properties": {
+          "replica": {
+            "type": "string",
+            "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+            "maxLength": 200
+          },
+          "first": {
+            "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "authority": {
+      "description": "The end of `authority`. null: it does not exist yet.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "n",
+            "hash"
+          ],
+          "properties": {
+            "n": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 200
+            }
+          }
+        }
+      ]
+    },
+    "removals": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "n",
+          "hash"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}(0[1-9]|1[0-2])$",
+            "maxLength": 6
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "heads": {
+      "description": "The hash of `nucifraga.heads_index`.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 200
+    },
+    "heads_blob": {
+      "description": "The name of its blob, in `seals`.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 200
+    },
+    "key": {
+      "description": "The key that signs it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kid",
+        "x"
+      ],
+      "properties": {
+        "kid": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "maxLength": 43
+        },
+        "x": {
+          "description": "The public part, as in its JWK.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "maxLength": 43
+        }
+      }
+    },
+    "key_since": {
+      "description": "The number of the seal in which that key began: this same one, if it is that.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "key_before": {
+      "description": "The key that signed the seal before, and the number of the seal in which it began. Only in the seal in which another one begins (FMT-4.5).",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kid",
+            "since"
+          ],
+          "properties": {
+            "kid": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "maxLength": 43
+            },
+            "since": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      ]
+    },
+    "restore": {
+      "description": "`nucifraga.restore`, only in the first seal after a restore or a cut.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "contract",
+            "contract_version",
+            "order",
+            "record",
+            "backup",
+            "backup_at",
+            "outside",
+            "place"
+          ],
+          "properties": {
+            "contract": {
+              "const": "nucifraga.restore"
+            },
+            "contract_version": {
+              "type": "string",
+              "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+              "maxLength": 40
+            },
+            "order": {
+              "description": "What was asked of `restore`. joined: the outside place answered again after a restore that found it silent. none: nobody restored, and what there was is behind what is outside, so it was cut or put back by hand (STO-4.7).",
+              "enum": [
+                "first",
+                "again",
+                "undo",
+                "apart",
+                "joined",
+                "none"
+              ]
+            },
+            "record": {
+              "description": "The record that the command left. null: there is none.",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "replica",
+                    "n",
+                    "hash"
+                  ],
+                  "properties": {
+                    "replica": {
+                      "type": "string",
+                      "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                      "maxLength": 200
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$",
+                      "maxLength": 200
+                    }
+                  }
+                }
+              ]
+            },
+            "backup": {
+              "description": "What `backup.sha256` of the backup says.",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "maxLength": 200
+                }
+              ]
+            },
+            "backup_at": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                  "maxLength": 200
+                }
+              ]
+            },
+            "outside": {
+              "description": "The end outside that it joins: the greatest that this line had not reached. null: it was not seen, or there was none.",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "number",
+                    "hash",
+                    "at"
+                  ],
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$",
+                      "maxLength": 200
+                    },
+                    "at": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                      "maxLength": 200
+                    }
+                  }
+                }
+              ]
+            },
+            "place": {
+              "description": "read: it answered, and no end outside is left to join. some: it answered, and there are others. silent: it did not answer. none: none is configured.",
+              "enum": [
+                "read",
+                "some",
+                "silent",
+                "none"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "signatures": {
+      "description": "FMT-2.6. Two only in a change of key signed by both.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kid",
+          "alg",
+          "value"
+        ],
+        "properties": {
+          "kid": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "maxLength": 43
+          },
+          "alg": {
+            "const": "Ed25519"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{86}$",
+            "maxLength": 86
+          }
+        }
+      }
+    }
+  }
+}

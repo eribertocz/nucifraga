@@ -1,0 +1,11 @@
+{
+  "contract": "nucifraga.audit_record",
+  "contract_version": "1.0.0",
+  "act": "damage.found",
+  "by": "service",
+  "authority": "configuration",
+  "result": "done",
+  "about": {
+    "path": "streams/audit/r0/000000000001"
+  }
+}

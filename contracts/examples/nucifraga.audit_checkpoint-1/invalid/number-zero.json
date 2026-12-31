@@ -1,0 +1,9 @@
+{
+  "contract": "nucifraga.audit_checkpoint",
+  "contract_version": "1.0.0",
+  "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+  "replica": "r1",
+  "n": 0,
+  "hash": "5760631756353905dea26526521990e046878714042b12fd66fe861b80b0f0fa",
+  "at": "2027-01-01T00:20:00.000Z"
+}

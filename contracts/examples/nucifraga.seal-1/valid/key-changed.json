@@ -1,0 +1,44 @@
+{
+  "contract": "nucifraga.seal",
+  "contract_version": "1.0.0",
+  "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+  "number": 6,
+  "at": "2027-01-01T00:22:00.000Z",
+  "clock": "agreed",
+  "seal_before": "c76025c14fa9e77a684db53e3b61be1c04c7f8afa6bf941fb1943821ff8389a9",
+  "passkeys": "never",
+  "chains": [
+    {
+      "replica": "r3",
+      "first": 1,
+      "n": 2,
+      "hash": "bf6e3e0c6e37caba8e2ca8aaba5425d4511d0048884915ccfce9e2f06e0fbd63"
+    }
+  ],
+  "authority": null,
+  "removals": [],
+  "heads": "e0021f5be3d8d962f676a7a21c1992850986c5ad42e9d5bf0b1f6a538986edce",
+  "heads_blob": "6072c78ead0b882c4faac08b2c4b63fd1e6c5bf0fa6ebbd9e752460cda333b3d",
+  "key": {
+    "kid": "aVBtapLd11SUVKIMGJfPzOEDuN0sXcmzJQNVT-_sKEU",
+    "x": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q"
+  },
+  "key_since": 6,
+  "key_before": {
+    "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+    "since": 1
+  },
+  "restore": null,
+  "signatures": [
+    {
+      "kid": "aVBtapLd11SUVKIMGJfPzOEDuN0sXcmzJQNVT-_sKEU",
+      "alg": "Ed25519",
+      "value": "QkSpxbAESQxd2GSCADRzGd0cbwG8p6wWfRga5eTKrZ3AaDdEgLhJfCfq8r1GiJj3-5Ywa15v7jKkiZDz679xBw"
+    },
+    {
+      "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+      "alg": "Ed25519",
+      "value": "xnDas2jop8BNqIJ0MAcqEySePAm2WF5BUboFoSQxHBEujO8F1LOpIRXBDEQk2L31snZu330wwFB5tdvIBaAFDQ"
+    }
+  ]
+}
