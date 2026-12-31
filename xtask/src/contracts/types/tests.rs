@@ -493,3 +493,35 @@ fn con_1_3_two_lists_of_a_field_have_two_names() {
         assert!(code.contains(&format!("pub {field}: {of},")), "{code}");
     }
 }
+
+/// A contract that goes whole inside another one is the same type, and one that is not the same is another.
+#[test]
+fn con_1_3_a_contract_inside_another_is_its_own_type() {
+    let inner = object(
+        &format!(
+            "{{\"contract\": {{\"const\": \"invented.two\"}}, \"contract_version\": {VERSION}, \"a\": {{\"type\": \"integer\", \"minimum\": 1, \"maximum\": 6}}}}"
+        ),
+        "",
+    );
+    let without_head = |schema: &str| {
+        let mut schema: serde_json::Value = serde_json::from_str(schema).unwrap();
+        let words = schema.as_object_mut().unwrap();
+        words.retain(|word, _| word != "$schema" && word != "title");
+        schema.to_string()
+    };
+    let outer = |inside: &str| {
+        let either = format!("{{\"oneOf\": [{{\"type\": \"null\"}}, {inside}]}}");
+        object(&format!("{{\"two\": {either}}}"), "")
+    };
+    for (inside, of) in [
+        (inner.clone(), "Option<crate::types::two_1::Two>"),
+        (inner.replace("6", "7"), "Option<OneTwo>"),
+    ] {
+        let invented = repository(&outer(&without_head(&inside)));
+        invented.write(&[("contracts/schemas/invented.two-1.schema.json", &inner)]);
+        write_types(&invented.repository).unwrap();
+        let code = invented.repository.read(ONE).unwrap();
+        assert!(code.contains(&format!("pub two: {of},")), "{code}");
+        assert_eq!(code.contains("pub struct OneTwo {"), of.contains("OneTwo"));
+    }
+}
