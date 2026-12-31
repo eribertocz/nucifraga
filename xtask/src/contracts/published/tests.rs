@@ -243,3 +243,104 @@ fn eng_3_2_every_kept_example_is_read() {
         }
     }
 }
+
+/// The place of what a schema no longer admits is told, with the schema.
+#[test]
+fn del_6_4_what_admits_more_passes_and_its_contrary_does_not() {
+    let closed = |properties: &str, required: &str| {
+        format!(
+            "{{\"additionalProperties\": false, \"properties\": {{{properties}}}, \"required\": [{required}]}}"
+        )
+    };
+    let (two, both) = (
+        r#""two": {"const": 2}"#,
+        r#""two": {"const": 2}, "new": {"const": 3}"#,
+    );
+    for (less, more, place) in [
+        (
+            r#"{"const": "a"}"#.to_owned(),
+            r#"{"enum": ["a", "b"]}"#.to_owned(),
+            "/enum/\"b\"",
+        ),
+        (
+            r#"{"enum": ["a"]}"#.to_owned(),
+            r#"{"enum": ["b", "a"]}"#.to_owned(),
+            "/enum/\"b\"",
+        ),
+        (
+            r#"{"maximum": 8}"#.to_owned(),
+            r#"{"maximum": 9}"#.to_owned(),
+            "/maximum",
+        ),
+        (closed(two, ""), closed(both, ""), "/properties/new"),
+    ] {
+        assert_eq!(changed(&less, &more), [], "{less}");
+        let place = format!("`/properties/one{place}`");
+        assert_one(&changed(&more, &less), &[PATH, "v0.1.0", &place]);
+    }
+    // A field that begins to be required, and a new one that is.
+    for (before, after) in [
+        (closed(both, "\"two\""), closed(both, "\"two\", \"new\"")),
+        (closed(two, "\"two\""), closed(both, "\"two\", \"new\"")),
+    ] {
+        assert_one(
+            &changed(&before, &after),
+            &[PATH, "v0.1.0", "`/properties/one/required`"],
+        );
+    }
+}
+
+/// One value and a list of one are the same, and a value that is not in the list was taken away.
+#[test]
+fn del_6_4_a_constant_is_a_list_of_one_value() {
+    for (before, after) in [
+        (r#"{"const": "a"}"#, r#"{"enum": ["a"]}"#),
+        (r#"{"enum": ["a"]}"#, r#"{"const": "a"}"#),
+    ] {
+        assert_eq!(changed(before, after), [], "{before}");
+    }
+    for (before, after, place) in [
+        (r#"{"const": "a"}"#, r#"{"enum": ["b", "c"]}"#, "/const"),
+        (r#"{"const": "a"}"#, r#"{"enum": []}"#, "/const"),
+        (r#"{"const": 1}"#, r#"{"enum": ["1"]}"#, "/const"),
+        (
+            r#"{"enum": ["a", "b"]}"#,
+            r#"{"const": "a"}"#,
+            "/enum/\"b\"",
+        ),
+        (
+            r#"{"not": {"const": "a"}}"#,
+            r#"{"not": {"enum": ["a", "b"]}}"#,
+            "/not",
+        ),
+        (
+            r#"{"oneOf": [{"const": "a"}, {"const": "b"}]}"#,
+            r#"{"oneOf": [{"enum": ["a", "b"]}, {"const": "b"}]}"#,
+            "/oneOf/0",
+        ),
+    ] {
+        let place = format!("`/properties/one{place}`");
+        assert_one(&changed(before, after), &[PATH, "v0.1.0", &place]);
+    }
+}
+
+/// What `nucifraga.backup` changes in 0.2.
+#[test]
+fn del_6_4_a_backup_may_have_another_layout() {
+    let layout = |words: &str| {
+        format!(
+            "{{\"additionalProperties\": false, \"properties\": {{\"layout\": {{{words}}}}}, \"required\": [\"layout\"]}}"
+        )
+    };
+    let before = layout(r#""const": "nucifraga 1""#);
+    let after = layout(r#""description": "One.", "enum": ["nucifraga 1", "nucifraga 2"]"#);
+    assert_eq!(changed(&before, &after), []);
+    assert_one(
+        &changed(&after, &before),
+        &[
+            "ENG-3.1",
+            PATH,
+            "`/properties/one/properties/layout/enum/\"nucifraga 2\"`",
+        ],
+    );
+}

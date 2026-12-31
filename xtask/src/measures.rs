@@ -1,7 +1,9 @@
 //! A change that makes a measure 10 % worse stops until somebody explains it (PRF-1.4).
 //!
-//! A measure is a line `measure: <name> <number> <unit>` that a bench of a crate writes. The unit is `nanoseconds` or
-//! `instructions`. Less is always better.
+//! A measure is a line `measure: <name> <numbers> <unit>` that a bench of a crate writes. The unit is `nanoseconds` or
+//! `instructions`. Less is always better. The numbers are those of a round, and 95 of each 100 count. If a bench writes
+//! several rounds, the best one is that of the turn: a hiccup of the computer spoils one and not all, and what the program
+//! does slower every few operations is in all of them.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -91,29 +93,45 @@ fn measure(repository: &Repository, measures: &mut Measures) -> Result<(), Probl
         "--benches",
         "--quiet",
     ]))?;
+    for (name, number) in turn(&output)? {
+        measures.entry(name).or_default().push(number);
+    }
+    Ok(())
+}
+
+/// Each measure of a turn, by its best round.
+fn turn(output: &str) -> Result<BTreeMap<Name, u64>, Problem> {
+    let mut best = BTreeMap::new();
     for line in output
         .lines()
         .filter_map(|line| line.strip_prefix("measure: "))
     {
         let (name, number) = read(line)
             .ok_or_else(|| Problem::new("cargo bench", format!("it is not a measure: `{line}`")))?;
-        measures.entry(name).or_default().push(number);
+        let known = best.entry(name).or_insert(number);
+        *known = number.min(*known);
     }
-    Ok(())
+    Ok(best)
 }
 
+/// What a line says of its round.
 fn read(line: &str) -> Option<(Name, u64)> {
-    let mut words = line.split(' ');
-    let (name, number, unit) = (words.next()?, words.next()?.parse().ok()?, words.next()?);
+    let (name, rest) = line.split_once(' ')?;
+    let (numbers, unit) = rest.rsplit_once(' ')?;
     let unit = match unit {
         "instructions" => Unit::Instructions,
         "nanoseconds" => Unit::Nanoseconds,
         _ => return None,
     };
-    words
-        .next()
-        .is_none()
-        .then(|| ((name.to_owned(), unit), number))
+    let numbers = numbers.split(' ').map(|number| number.parse().ok());
+    let number = of_95(numbers.collect::<Option<_>>()?)?;
+    Some(((name.to_owned(), unit), number))
+}
+
+/// 95 of each 100 are this or less.
+fn of_95(mut numbers: Vec<u64>) -> Option<u64> {
+    numbers.sort_unstable();
+    numbers.get(numbers.len().saturating_mul(95) / 100).copied()
 }
 
 /// The names of those that are worse or that disappear, with why. One that the main branch does not have is new, and is

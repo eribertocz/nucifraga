@@ -668,12 +668,24 @@ fn with_a_new_text() -> String {
 #[test]
 fn flu_3_3_a_text_changes_first_in_the_specification() {
     let other = changed(TEXTS.1, CHECK_OK, "| `check.ok` | Six. | Cuatro. |");
-    for (table, name) in [(with_a_new_text(), "`check.new`"), (other, "`check.ok`")] {
-        // Either of the two catalogs, alone.
-        for (path, text) in [ENGLISH, SPANISH] {
-            let touched = format!("# One.\n{text}");
-            assert_goes_first((TEXTS.0, &table), (path, &touched), name);
-        }
+    // Either of the two catalogs, alone.
+    for (path, text) in [ENGLISH, SPANISH] {
+        let touched = format!("# One.\n{text}");
+        assert_goes_first((TEXTS.0, &other), (path, &touched), "`check.ok`");
+    }
+}
+
+/// While a version is being built, its texts arrive in several changes, and each one touches the catalogs.
+#[test]
+fn txt_1_4_a_change_of_the_catalogs_may_leave_texts_for_another_one() {
+    let table = with_a_new_text();
+    for (path, text) in [ENGLISH, SPANISH] {
+        let touched = format!("# One.\n{text}");
+        let (passes, told) = judged(Some("issue-3-a"), &[(TEXTS.0, &table)], &[(path, &touched)]);
+        assert!(
+            passes && told.iter().any(|one| one.contains("`check.new`")),
+            "{told:#?}"
+        );
     }
 }
 

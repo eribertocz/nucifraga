@@ -540,15 +540,18 @@ fn copy_inside(from: &Path, to: &Path) {
 }
 
 /// In the middle of a stream too, where in the other storage it is alive. The one file is the instant between looking and
-/// deleting, as in any write.
+/// deleting, as in any write. Each event is in a file of its own, so that losing them all is seen in each part.
 #[cfg(unix)]
 #[test]
 fn sto_1_9_a_deletion_ends_when_the_storage_is_moved_in_the_middle_of_it() {
+    const EVENTS: i64 = 3;
     const BLOBS: u8 = 6;
     let made = [(); 2].map(|()| {
         let scratch = Scratch::new();
         let directory = open(scratch.path()).unwrap();
-        written(&directory, "m1", 0, &["a"]);
+        for event in 0..EVENTS {
+            written(&directory, "m1", event, &["a"]);
+        }
         for blob in 0..BLOBS {
             Stored::keep(&directory, &stream("m1"), Room::Common, &[blob]).unwrap();
         }
