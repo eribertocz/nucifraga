@@ -27,7 +27,7 @@ use storage::steady_disk::SteadyDisk;
 /// Those of a stream.
 const EVENTS: usize = 500;
 /// Each one writes a stream from its beginning, and reads it.
-const ROUNDS: usize = 4;
+const ROUNDS: usize = 6;
 /// Those of a round.
 const READS: usize = 25;
 /// The length of a body, as in the measure of the specification.

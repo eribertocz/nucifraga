@@ -44,7 +44,7 @@ fn rounds(operations: u32, slow: impl Fn(u32) -> bool) -> Vec<Vec<Duration>> {
 
 #[test]
 fn prf_1_4_what_is_slower_every_few_operations_is_seen() {
-    for operations in [25, 500] {
+    for operations in [25_u32, 500] {
         for every in 2..=12 {
             let turn = of_95::of_95(&rounds(operations, |number| number % every == 0));
             assert_eq!(turn.as_nanos(), 200, "1 of {every}, of {operations}");
@@ -54,7 +54,7 @@ fn prf_1_4_what_is_slower_every_few_operations_is_seen() {
 
 #[test]
 fn prf_1_4_a_hiccup_of_the_computer_does_not_move_a_turn() {
-    for operations in [25, 500] {
+    for operations in [25_u32, 500] {
         // From the middle of the first round to the end of the third one.
         let hiccup = operations / 2..operations.saturating_mul(3);
         let turn = of_95::of_95(&rounds(operations, |number| hiccup.contains(&number)));
