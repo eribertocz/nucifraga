@@ -39,7 +39,7 @@ jobs:
             ~/.cargo/registry
             target
           key: tools-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: python3 -m pip install --quiet jsonschema==4.26.0
+      - run: python3 xtask/downloads.py compiler jsonschema
       - run: cargo xtask check repository specification
       - id: change
         run: cargo xtask builds >> "$GITHUB_OUTPUT"
@@ -62,6 +62,7 @@ jobs:
             ~/.cargo/registry
             target
           key: tools-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       - run: cargo xtask check host
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,8 +86,9 @@ jobs:
             ~/.cargo/registry
             target
           key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       # Built each time: a program that comes from a cache may have been changed.
-      - run: cargo install --locked cargo-deny@0.22.3
+      - run: python3 xtask/downloads.py cargo-deny
       - run: cargo xtask check lints versions advisories
       - run: cargo xtask check tests storage libraries
       - run: cargo xtask check measures
@@ -134,9 +136,10 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       # The tests of the notices and the licenses run on every Linux.
       - if: runner.os == 'Linux'
-        run: cargo install --locked cargo-deny@0.22.3
+        run: python3 xtask/downloads.py cargo-deny
       # Windows keeps its folder for what passes on a slow disk, where the storage takes long to flush (CIN-1.6). This one is
       # on the disk of the repository. The other systems do not read `TMP`.
       - run: cargo xtask check lints tests libraries storage
@@ -185,6 +188,7 @@ jobs:
             ~/.cargo/registry
             target
           key: macos-15-intel-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       - run: cargo xtask check lints tests libraries
       # A backup of this platform for the others, with its key apart, and the program of the tests that made it, which this
       # platform uses again. All that it keeps is invented (DLV-10.3 of `ornis`).
@@ -219,6 +223,7 @@ jobs:
             ~/.cargo/registry
             target
           key: storage-macos-15-intel-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       - run: cargo xtask check storage
 
   # What `platforms` leaves out in Windows and `intel` in macOS Intel, beside them (CIN-1.6). From nothing, macOS Intel does
@@ -244,6 +249,7 @@ jobs:
             ~/.cargo/registry
             target
           key: power-${{ matrix.system }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       - run: cargo clippy --locked --package nucifraga-store --bench power -- --deny warnings
       - run: cargo bench --locked --package nucifraga-store --bench power
 

@@ -1,0 +1,284 @@
+# What a machine of the CI downloads and runs, with the SHA-256 that `xtask/downloads.py` compares before opening it
+# (TEC-3.7). `for` is the word with which a workflow asks for it. A file that is the same in every platform is `any`.
+#
+# Whoever changes a version takes the new values from where `source` says, and writes there how they were really obtained.
+
+[[download]]
+name = "cargo"
+version = "1.100.1"
+for = "compiler"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "f0a81f7ea2e3238e85fadb3b9f5bc03111ed368697a04dd350567f6ed836d638"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "c1996df187de68a3b637a211424ad17988c78eed483199067333081f38989ee9"
+
+[download.files.macos-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-aarch64-apple-darwin.tar.xz"
+sha256 = "cac3f5071773bce283547d7077c6503762d416f30eaf6cfdb0fca7664bd1887f"
+
+[download.files.macos-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-apple-darwin.tar.xz"
+sha256 = "fdca44fb047b4a105cdf507c5698fa880990d7130edeb7ba21dcf017c4c560ba"
+
+[download.files.windows-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-pc-windows-msvc.tar.xz"
+sha256 = "2b11b1e1838b7a4725d3a1c9a8ada9224725a288a7aefaa2f63a172f2428fc1c"
+
+[[download]]
+name = "clippy-preview"
+version = "1.100.1"
+for = "compiler"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/clippy-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "b52b5e99cefde12a46f861c39f335a4fc441e5c56bddf1f4884536ebf29a6fd7"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/clippy-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "36a39a923464d01444ec50b61704abbeefff2f226ad1b0b12e3081f6852aad9c"
+
+[download.files.macos-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/clippy-1.100.1-aarch64-apple-darwin.tar.xz"
+sha256 = "0eb73a6b5b7c6cbf44da39f0da017b23442a500b4ba565ea880af48df10bde82"
+
+[download.files.macos-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/clippy-1.100.1-x86_64-apple-darwin.tar.xz"
+sha256 = "8ba8851420710e0359caceeda1a4e050194bd61a49ad2c6b9c54b642ff51166b"
+
+[download.files.windows-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/clippy-1.100.1-x86_64-pc-windows-msvc.tar.xz"
+sha256 = "78502889fbea917ea9facd92a7a6dda57126740da06b3ebab67fb1ad6e4bfb57"
+
+[[download]]
+name = "llvm-tools-preview"
+version = "1.100.1"
+for = "compiler"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/llvm-tools-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "0b5daa0ac9606041741552495a5bd8824623afe723a05d7f5deb657264c696bd"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/llvm-tools-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "9d5ffafd47bbdc409ec6e8ae7c8ed12f9b056da495d4af9d1d0ebd9f7e6ca9fa"
+
+[download.files.macos-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/llvm-tools-1.100.1-aarch64-apple-darwin.tar.xz"
+sha256 = "82033b7ab7a1dfbf4a34e7520cc8d1c743561db5ddd26b0c555bf624dc30790f"
+
+[download.files.macos-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/llvm-tools-1.100.1-x86_64-apple-darwin.tar.xz"
+sha256 = "a92c8f17729a5e2f56df2fe5b385325e9a7f3d355c6c233d904c2eeb02cffa2f"
+
+[download.files.windows-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/llvm-tools-1.100.1-x86_64-pc-windows-msvc.tar.xz"
+sha256 = "04288c9e0a7193a46adde2bdecaa8130fd51d60beb7c5aadb5b21b476ca7ce67"
+
+[[download]]
+name = "rust-std"
+version = "1.100.1"
+for = "compiler"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26"
+
+[download.files.macos-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-aarch64-apple-darwin.tar.xz"
+sha256 = "8095a1b29a4ea8cc9233515a47aacc7708c2ff79a5b9b914242ce4dff1627b84"
+
+[download.files.macos-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-apple-darwin.tar.xz"
+sha256 = "c3e882195d02fc6af0444a67e2929431f041d867ca1018a853acb61052108c4c"
+
+[download.files.windows-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-pc-windows-msvc.tar.xz"
+sha256 = "d0c5ef973943cc926f5d57716ffbaec82f94f30557da4607a668ba9b09b922a6"
+
+[[download]]
+name = "rustc"
+version = "1.100.1"
+for = "compiler"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40"
+
+[download.files.macos-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-aarch64-apple-darwin.tar.xz"
+sha256 = "48a4996564c1abca4cc127fb6c4a074fa3f30a5a4e28541352410507dd994201"
+
+[download.files.macos-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-apple-darwin.tar.xz"
+sha256 = "443b5a764d1d9ab3ccd3b21d21a9fb24068efa5165eb6e202c6b53277b50db7b"
+
+[download.files.windows-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz"
+sha256 = "89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c"
+
+[[download]]
+name = "rustfmt-preview"
+version = "1.100.1"
+for = "compiler"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustfmt-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "26c96dbf9253c9be9c340233d91ca9e385095335fd8a97a2698373e188620461"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustfmt-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "c6a64e6b7fd254fb1aa30c64dc41df583f55a3366f42831b1a2d3103701eeea4"
+
+[download.files.macos-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustfmt-1.100.1-aarch64-apple-darwin.tar.xz"
+sha256 = "714c9d5f41eaaaf4b436b0880eec137a19daf98966514eeba435fdb040ea18e1"
+
+[download.files.macos-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustfmt-1.100.1-x86_64-apple-darwin.tar.xz"
+sha256 = "6f48ad9b244211d5c1001d7550e549371a6cf1a0ed6c209cc8aec57272a2842f"
+
+[download.files.windows-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rustfmt-1.100.1-x86_64-pc-windows-msvc.tar.xz"
+sha256 = "da68c5a10f0dab0bdedde5f7772b146b3baf5fdfa2418a61624157a3995eba5f"
+
+[[download]]
+name = "rust-std"
+version = "1.100.1"
+for = "musl"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-aarch64-unknown-linux-musl.tar.xz"
+sha256 = "af15016b12ee0e63c54c6142c4dd141a6cdbd98cba2ccecbc1e1ab22eadc7353"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-aarch64-unknown-linux-musl.tar.xz"
+sha256 = "af15016b12ee0e63c54c6142c4dd141a6cdbd98cba2ccecbc1e1ab22eadc7353"
+
+[[download]]
+name = "rust-std"
+version = "1.100.1"
+for = "musl"
+source = "The manifest channel-rust-1.100.1.toml that rustup took by HTTPS on one machine. Its signature was not verified"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-unknown-linux-musl.tar.xz"
+sha256 = "077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad"
+
+[download.files.linux-arm64]
+address = "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-unknown-linux-musl.tar.xz"
+sha256 = "077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad"
+
+[[download]]
+name = "cargo-deny"
+version = "0.22.3"
+for = "cargo-deny"
+source = "The index of crates.io, which has no signature, and the same in the file that Cargo downloaded on one machine"
+day = 2026-12-31
+
+[download.files.any]
+address = "https://static.crates.io/crates/cargo-deny/0.22.3/download"
+sha256 = "39c10a2c29076ff15e0d74433ec96de99e81b24b8d96d1d45dd9cea2b6cfd506"
+
+[[download]]
+name = "attrs"
+version = "26.1.0"
+for = "jsonschema"
+source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+day = 2026-12-31
+
+[download.files.any]
+address = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl"
+sha256 = "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+
+[[download]]
+name = "jsonschema"
+version = "4.26.0"
+for = "jsonschema"
+source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+day = 2026-12-31
+
+[download.files.any]
+address = "https://files.pythonhosted.org/packages/69/90/f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee/jsonschema-4.26.0-py3-none-any.whl"
+sha256 = "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
+
+[[download]]
+name = "jsonschema-specifications"
+version = "2025.9.1"
+for = "jsonschema"
+source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+day = 2026-12-31
+
+[download.files.any]
+address = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl"
+sha256 = "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
+
+[[download]]
+name = "referencing"
+version = "0.37.0"
+for = "jsonschema"
+source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+day = 2026-12-31
+
+[download.files.any]
+address = "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl"
+sha256 = "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+
+[[download]]
+name = "rpds-py"
+version = "2026.9.1"
+for = "jsonschema"
+source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+day = 2026-12-31
+
+[download.files.linux-x86-64]
+address = "https://files.pythonhosted.org/packages/1d/6d/b26eb1e75395925b3a142ed351cbed2ec8212f5c9d937aee3df32c701baa/rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+sha256 = "addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab"
+
+[[download]]
+name = "typing-extensions"
+version = "4.16.0"
+for = "jsonschema"
+source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+day = 2026-12-31
+
+[download.files.any]
+address = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+sha256 = "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+
+[[download]]
+name = "ornis-delivery"
+version = "0.2.3"
+for = "ornis-delivery"
+source = "ornis-0.2.3-sha256sums.txt, whose signature was verified on 2026-12-27 with `gh attestation verify`: repository eribertocz/ornis, its workflow release.yml, tag v0.2.3. Moved here from release.yml"
+day = 2026-12-27
+
+[download.files.linux-x86-64]
+address = "https://github.com/eribertocz/ornis/releases/download/v0.2.3/ornis-0.2.3-linux-x86-64.tar.gz"
+sha256 = "c88abfc8e3a840f33ad82f74b5ce56a2ce8a0dfb991f4c09590fe58c69a4bf6c"

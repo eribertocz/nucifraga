@@ -95,8 +95,8 @@ fn cin_2_1_what_writes_runs_only_for_a_tag() {
 #[test]
 fn tec_3_6_another_action_or_another_tool_is_refused() {
     let action = after(
-        "- run: rustup target",
-        &format!("- uses: a/b@{HASH}\n      - run: rustup target"),
+        "- run: python3 xtask/downloads.py compiler musl",
+        &format!("- uses: a/b@{HASH}\n      - run: python3 xtask/downloads.py compiler musl"),
     );
     assert_one(&action, &["TEC-3.6", "linux", "a/b"]);
     for command in [
@@ -124,20 +124,19 @@ fn tec_3_6_an_action_without_its_commit_is_refused() {
 
 #[test]
 fn tec_3_6_a_program_that_is_downloaded_is_compared_with_its_sha_256() {
-    for without in [
-        "- run: sha256sum --check --strict <<< \"0  ornis.tar.gz\"",
-        "- run: tar --version",
+    // Both jobs that use the checker: to look at the files before signing them, and after.
+    for (job, asked) in [
+        ("files", "ornis-delivery"),
+        ("signed", "compiler ornis-delivery"),
     ] {
-        let content = this_repository().read(RELEASE).unwrap();
-        let compares = |line: &&str| line.contains("sha256sum --check");
-        let line = content.lines().find(compares).unwrap().trim().to_owned();
-        let findings = told(&after(&line, without));
-        // It is downloaded twice: to look at the files before signing them, and after.
-        assert_eq!(findings.len(), 2, "{findings:#?}");
-        assert!(
-            findings
-                .iter()
-                .all(|one| one.contains("TEC-3.6") && one.contains("SHA-256"))
-        );
+        for without in [
+            "gh release download v0.2.3 --repo eribertocz/ornis",
+            "tar --extract --file ornis.tar.gz",
+            "rustup target add x86_64-unknown-linux-musl",
+        ] {
+            let line = format!("- run: python3 xtask/downloads.py {asked}\n");
+            let findings = after(&line, &format!("- run: {without}\n"));
+            assert_one(&findings, &["TEC-3.6", job, without]);
+        }
     }
 }
