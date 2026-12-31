@@ -1,6 +1,12 @@
+use std::time::Duration;
+
 use super::{Measures, Unit, check_measures, compare, read};
 use crate::change::{Branch, Change};
 use crate::tests::invented::{Invented, assert_one};
+
+/// What the bench of the storage says of a turn.
+#[path = "../../../crates/nucifraga-store/benches/storage/of_95.rs"]
+mod of_95;
 
 fn measures(unit: Unit, turns: &[u64]) -> Measures {
     Measures::from([(("read".to_owned(), unit), turns.to_vec())])
@@ -22,6 +28,36 @@ fn prf_1_4_a_measure_10_percent_worse_is_refused() {
         "its best turn is as good as the main branch"
     );
     assert!(compare(&Measures::new(), &time(&main)).is_empty());
+}
+
+/// Four rounds, one after another: each operation takes 100, and one of each so many, twice as much.
+fn rounds(operations: u32, slow: impl Fn(u32) -> bool) -> Vec<Vec<Duration>> {
+    let time = |number| Duration::from_nanos(if slow(number) { 200 } else { 100 });
+    let numbers: Vec<u32> = (0..operations * 4).collect();
+    let rounds = numbers.chunks(operations as usize);
+    rounds
+        .map(|round| round.iter().map(|number| time(*number)).collect())
+        .collect()
+}
+
+#[test]
+fn prf_1_4_what_is_slower_every_few_operations_is_seen() {
+    for operations in [25, 500] {
+        for every in 2..=12 {
+            let turn = of_95::of_95(&rounds(operations, |number| number % every == 0));
+            assert_eq!(turn.as_nanos(), 200, "1 of {every}, of {operations}");
+        }
+    }
+}
+
+#[test]
+fn prf_1_4_a_hiccup_of_the_computer_does_not_move_a_turn() {
+    for operations in [25, 500] {
+        // From the middle of the first round to the end of the third one.
+        let hiccup = operations / 2..operations * 3;
+        let turn = of_95::of_95(&rounds(operations, |number| hiccup.contains(&number)));
+        assert_eq!(turn.as_nanos(), 100, "of {operations}");
+    }
 }
 
 /// Invented turns, in microseconds, like those of the reads of #122. One turn of each had a hiccup.

@@ -1,11 +1,11 @@
-//! What it takes to write an event for certain, closed with a key, and to read, check and open a stream of 500 (PRF-1.6).
+//! Compares two builds (PRF-1.4) by what it takes to write an event, closed with a key, and to read, check and open a stream
+//! of 500. **Its numbers are only for that:** no flush is a true one, so they are not those of PRF-1.6.
 //!
-//! They are for comparing two builds (PRF-1.4), so what the computer adds by itself is kept out: a flush has a fixed
-//! price, and each thing is done in several rounds and counts by its best time, so that a hiccup is not taken for the
-//! program. What the program does slower in every round is seen, also if it is only in some events.
+//! What the computer adds by itself is kept out: a flush has a fixed price, and of several rounds the best one counts.
 
-/// Its file is in the folder of this one.
+/// Their files are in the folder of this one.
 mod storage {
+    pub(crate) mod of_95;
     pub(crate) mod steady_disk;
 }
 
@@ -21,6 +21,7 @@ use nucifraga_ports::{Batch, Known, NewEvent, Owner, Room, Store, StreamName};
 use nucifraga_store::{
     Directory, InstallationKey, Outside, ReserveSize, Settings, SystemRandomness,
 };
+use storage::of_95::of_95;
 use storage::steady_disk::SteadyDisk;
 
 /// Those of a stream.
@@ -124,14 +125,4 @@ fn read(directory: &Directory, stream: &StreamName) -> Result<Vec<Duration>, Box
         }
     }
     Ok(times)
-}
-
-/// 95 of each 100 take this or less, each one in its best round.
-fn of_95(rounds: &[Vec<Duration>]) -> Duration {
-    let count = rounds.first().map_or(0, Vec::len);
-    let best = |place| rounds.iter().filter_map(|round| round.get(place)).min();
-    let mut times: Vec<Duration> = (0..count).filter_map(best).copied().collect();
-    times.sort_unstable();
-    let place = times.len().saturating_mul(95) / 100;
-    times.get(place).copied().unwrap_or_default()
 }
