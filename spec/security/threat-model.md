@@ -47,8 +47,8 @@ In this order: the company's data; the truth of what is shown; the changes; the 
 
 ## THR-4 General defenses
 
-- **THR-4.1.** **Outgoing network.** Only to the addresses of the configuration: provider, modules, models, storage, outside copy of the seals, and measures. Redirects are not followed. The address is resolved once per connection, and loopback and link-local are refused unless declared. An address of loopback or of the local network is declared by writing it in the configuration as that of a model or a module, and serves only for that one.
-- **THR-4.2.** TLS 1.3, or 1.2 with modern suites. There is no option to turn off the verification.
+- **THR-4.1.** **Outgoing network.** Only to the addresses of the configuration: provider, modules, models, storage, outside copy of the seals, and measures. Redirects are not followed. The address is resolved once per connection, and loopback and link-local are refused unless declared. An address of loopback or of the local network is declared by writing it in the configuration as that of a model, a module, the measures or the outside copy, and serves only for that one. Loopback and link-local are declared only as an IP or as `localhost`: a name that resolves to one of them is refused. An outside address through the proxy is resolved by the proxy, and only it is called.
+- **THR-4.2.** TLS 1.3, or 1.2 with modern suites. There is no option to turn off the verification. **Which authorities it believes, on going out:** those of the system in which it runs, and those of `server.tls_trust_bundle`; none is inside the program. The image has no system (DEL-1.3), so there they are only those of that file, and without it nothing with `https` answers: the error says so.
 - **THR-4.3.** **Browser.** Strict content policy without inline script, `__Host-` cookies (DEL-4.8), `Cross-Origin-Opener-Policy`, anti-forgery header, origin check, and nothing from other sites. **No page of the own address can be framed by anyone;** only the files of the pieces can, by the declared hosts. "Approve" works only after the sheet has been visible and with the focus for one second.
 - **THR-4.4.** Text of others is shown as text, with its direction isolated and invisible characters made visible.
 - **THR-4.5.** Every reader of outside bytes has a limit of size, depth and time, and is tested with random and malicious input. For HTTP [Default]: 100 heads, 32 KiB of heads, 8 KiB of address, 10 seconds to receive the heads, the body of LIM-3.2 and 30 seconds for it. TLS has 10 seconds, and the first heads the 10 that follow; a connection that is not answering anything and receives nothing is closed after 60. There are 500 connections at once at most [Default], so that they never take the files that the storage needs; whoever comes next waits for a place, and while there is none each answer is the last one of its connection, so that nobody keeps a place by asking without end. If the system lets it open fewer files than those places and 64 more, there are fewer places, and the log says so when it starts.
@@ -104,7 +104,8 @@ person (IDN-3.6). That of `ornis` asks for the passkey each time, except for a m
 | Govern the policy as a new administrator | administrator's device; or machine + sign-in provider; or recovery code + sign-in provider; or service + a person signing now |
 | Read what is kept | host; or sign-in provider; or service; or person's device; or storage + installation key |
 | Read a locked conversation | person's device; or service + a person signing now |
-| Cut or rewrite the record unnoticed | service + outside copy; or storage + signing key + outside copy |
+| Cut the end of the record unnoticed | service + outside copy; or storage + outside copy |
+| Rewrite the record unnoticed | service + outside copy; or storage + signing key + outside copy |
 
 Whoever controls the service while a person signs can show one thing and give another to sign, even a
 passkey of their own, and keep the power. That is why the short code is compared between screens when

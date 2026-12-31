@@ -19,10 +19,12 @@ for line in t.splitlines():
 for k,v in parts.items():
     if v!=['happened','not_done','next']: bad.append(f'{k}: parts {v}')
     if re.match(r'`(\w+)`',k)[1] not in known: bad.append(f'{k}: unknown code')
+for page in re.split(r'^\*\*From .*$',t,flags=re.M):   # a later version may write a text again
+    seen=set(); [bad.append(f'{k}: twice') for k in re.findall(r'^\| (`[a-z.-]+`) \| [^|]+ \| [^|]+ \|$',page,re.M) if '.' in k and (k in seen or seen.add(k))]
 have={re.match(r'`(\w+)`',k)[1] for k in parts}
-plan=set(re.findall(r'NUC_[A-Z_]+',open('plans/0.1.md').read()))
-bad+=[f'{c}: named by plans/0.1.md, without text' for c in sorted(plan-have)]
-rules=set(re.findall(r'[A-Z]{3}-\d+\.\d+',open('coverage/0.1.md').read()))
+done=('0.1','0.2'); plan=set(re.findall(r'NUC_[A-Z_]+',''.join(open(f'plans/{v}.md').read() for v in done)))
+bad+=[f'{c}: named by the plan of a version, without text' for c in sorted(plan-have)]
+rules=set(re.findall(r'[A-Z]{3}-\d+\.\d+',''.join(open(f'coverage/{v}.md').read() for v in done)))
 import glob
 for f in glob.glob('spec/**/*.md',recursive=True):
     if f.endswith('texts.md') or '/requests' in f: continue

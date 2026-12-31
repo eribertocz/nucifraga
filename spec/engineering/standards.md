@@ -35,7 +35,7 @@ State how code is written so that anybody can change it without fear.
 | `.claude/`, `.github/` | How agents work here, templates and CI |
 | `crates/` | One folder by crate (ARC-2) |
 | `pieces/` | Screens |
-| `architecture/` | The order of the crates and its lists (ARC-2) |
+| `architecture/` | The order of the crates and its lists (ARC-2), and what the CI downloads (TEC-3.7) |
 | `docs/` | The guide, in both languages |
 | `packaging/` | What makes the archives and the image (DEL-1) |
 | `contracts/` | Schemas, examples and test kit |

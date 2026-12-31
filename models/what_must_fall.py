@@ -21,7 +21,8 @@ RULES={
  'Govern the policy as a new administrator':[{A},{'recovery code',I},{'machine',I},{S,N}],
  'Read what is kept':[{S},{'host'},{I},{D},{'storage','installation key'}],
  'Read a locked conversation':[{D},{S,N}],
- 'Cut or rewrite the record unnoticed':[{'outside copy',S},{'outside copy','storage','signing key'}]}
+ 'Cut the end of the record unnoticed':[{'outside copy',S},{'outside copy','storage'}],
+ 'Rewrite the record unnoticed':[{'outside copy',S},{'outside copy','storage','signing key'}]}
 def smallest(rules):
     m=[]
     for k in range(1,4):
