@@ -125,10 +125,16 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
+            "first",
             "n",
             "hash"
           ],
           "properties": {
+            "first": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
             "n": {
               "type": "integer",
               "minimum": 1,
@@ -151,6 +157,7 @@
         "additionalProperties": false,
         "required": [
           "month",
+          "first",
           "n",
           "hash"
         ],
@@ -159,6 +166,11 @@
             "type": "string",
             "pattern": "^[0-9]{4}(0[1-9]|1[0-2])$",
             "maxLength": 6
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
           },
           "n": {
             "type": "integer",

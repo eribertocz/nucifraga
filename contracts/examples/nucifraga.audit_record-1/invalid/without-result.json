@@ -4,7 +4,7 @@
   "act": "damage.found",
   "by": "service",
   "authority": "configuration",
-  "code": null,
+  "code": "NUC_AUD_BROKEN",
   "about": {
     "path": "streams/audit/r0/000000000001"
   }

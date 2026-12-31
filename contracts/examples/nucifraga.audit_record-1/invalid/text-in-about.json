@@ -5,7 +5,7 @@
   "by": "service",
   "authority": "configuration",
   "result": "done",
-  "code": null,
+  "code": "NUC_AUD_BROKEN",
   "about": {
     "path": "streams/audit/r0/000000000001",
     "text": "the sales of May"

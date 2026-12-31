@@ -9,7 +9,7 @@
       "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
       "alg": "Ed25519",
       "use": "sig",
-      "from": "2027-01-01T00:05:00.000Z",
+      "from": "2027-01-01T00:04:00.000Z",
       "until": null
     }
   ]

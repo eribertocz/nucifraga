@@ -193,11 +193,12 @@ def ends(r):                                                               # FMT
 mark = lambda b: {'number': b['number'], 'hash': H(b), 'at': b['at']}
 def restored(s, backup, hand=False, place=None, order='first'):            # what is in place is `backup`; `s.out` goes on
     r = copy.deepcopy(backup); r.key = s.key; r.old = None; r.out = copy.deepcopy(s.out); r.place = place or s.place; r.minute = s.minute; r.waiting = []; rec = None; c = f'c{s.minute}'
-    if not hand: rec = r.command(c, 'restore.done', version='0.2.0', order='first', backup=sha(b'index'), backup_at='2027-01-01T00:09:00.000Z')
+    of = dict(backup=sha(b'index'), backup_at='2027-01-01T00:09:00.000Z'); said = dict(backup=None, backup_at=None) if hand or order == 'undo' else of
+    if not hand: rec = r.command(c, 'restore.undone', version='0.2.0', order='undo') if order == 'undo' else r.command(c, 'restore.done', version='0.2.0', order=order, **of)
     r.start(f'r{s.minute}'); there = {H(f['seal']['body']): f['seal']['body'] for f in r.out.values()}; named = {h for b in there.values() for h in links(b)}
     e = sorted((b for h, b in there.items() if h not in named), key=lambda b: (-b['number'], H(b))) if r.place == 'read' else []
-    r.seal(restore=doc('restore', order='none' if hand else order, record=rec and {'replica': c, 'n': rec['n'], 'hash': H(rec)}, backup=None if hand else sha(b'index'),
-        backup_at=None if hand else '2027-01-01T00:09:00.000Z', outside=mark(e[0]) if e else None, place='some' if e[1:] else r.place))
+    r.seal(restore=doc('restore', order='none' if hand else order, record=rec and {'replica': c, 'n': rec['n'], 'hash': H(rec)}, **said,
+        outside=mark(e[0]) if e else None, place='some' if e[1:] else r.place))
     if e[1:]: join(r)
     return r
 def join(r, most=99, order='joined'):                                      # the place answers again (FMT-4.8)
@@ -306,7 +307,7 @@ def main():
         seal = s.seals[-1]['body']; i = s.blobs[seal['heads_blob']]
         found = {'seal': seal, 'heads_index': i, 'heads': s.blobs[i['parts'][0]['blob']], 'outside_seal': s.out[at(s, 5)], 'audit_start': s.chains['r1'][0]['body'], 'audit_record': s.chains['r1'][3]['body'],
                  'audit_checkpoint': e.points['r1'], 'restore': r.seals[-2]['body']['restore'], 'work': doc('work', state='ended', found=['streams/audit/r0/000000000001']),
-                 'keys': doc('keys', keys=[{'kty': 'OKP', 'crv': 'Ed25519', 'x': x(key(1)), 'kid': k1, 'alg': 'Ed25519', 'use': 'sig', 'from': s.seals[0]['at'], 'until': None}])}
+                 'keys': doc('keys', keys=[{'kty': 'OKP', 'crv': 'Ed25519', 'x': x(key(1)), 'kid': k1, 'alg': 'Ed25519', 'use': 'sig', 'from': s.seals[0]['body']['at'], 'until': None}])}
         more = {('seal', 'first'): s.seals[0]['body'], ('seal', 'key-changed'): changed.seals[-2]['body'], ('seal', 'restored'): r.seals[-2]['body']}
         import os
         for (n, w), d in ({(n, 'simplest'): d for n, d in found.items()} | more).items():

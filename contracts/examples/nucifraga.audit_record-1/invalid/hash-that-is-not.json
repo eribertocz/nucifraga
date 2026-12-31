@@ -1,13 +1,14 @@
 {
   "contract": "nucifraga.audit_record",
   "contract_version": "1.0.0",
-  "act": "damage.found",
+  "act": "stream.expired",
   "by": "service",
   "authority": "configuration",
-  "result": "done",
+  "result": "begun",
   "code": null,
   "about": {
-    "path": "streams/audit/r0/000000000001",
+    "path": "streams/mission/m1",
+    "number": 1,
     "hash": "the sales of May"
   }
 }
