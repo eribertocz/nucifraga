@@ -202,6 +202,83 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | not_done | Nothing was started or touched. | No se inició ni se tocó nada. |
 | | next | Use a disk with ext4, XFS, APFS or NTFS. Those of many USB sticks, exFAT and FAT32, do not serve. | Use un disco con ext4, XFS, APFS o NTFS. Los de muchas memorias USB, exFAT y FAT32, no sirven. |
 
+**From 0.2,** these; one that is also above takes its place:
+
+| From 0.2: code, case | Part | English | Spanish |
+|---|---|---|---|
+| `NUC_DEL_CONFIGURATION`, form | happened | {file}, line {line}: this is not valid TOML. | {file}, línea {line}: esto no es TOML válido. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Correct that line. A key is written name = value, and a text goes between quotes. | Corrija esa línea. Una clave se escribe nombre = valor, y un texto va entre comillas. |
+| `NUC_DEL_CONFIGURATION`, unknown key | happened | {file}, line {line}: the key {key} does not exist. | {file}, línea {line}: la clave {key} no existe. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | The nearest one is {near}. Write that name, or remove the line. | La más parecida es {near}. Escriba ese nombre, o quite la línea. |
+| `NUC_DEL_CONFIGURATION`, missing | happened | {file}, line {line}: the key {key} is missing. | {file}, línea {line}: falta la clave {key}. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Add it. It admits this: {admitted}. | Agréguela. Admite esto: {admitted}. |
+| `NUC_DEL_CONFIGURATION`, value | happened | {file}, line {line}: the value of {key} is not valid. | {file}, línea {line}: el valor de {key} no es válido. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | It admits this: {admitted}. | Admite esto: {admitted}. |
+| `NUC_DEL_CONFIGURATION`, secret as a value | happened | {file}, line {line}: {key} holds a secret written in the file. | {file}, línea {line}: {key} tiene un secreto escrito en el archivo. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Put the secret in a file of its own and write here its path: { file = "path" }. If others could read this file, change the secret. | Ponga el secreto en un archivo aparte y escriba aquí su ruta: { file = "ruta" }. Si otros pudieron leer este archivo, cambie el secreto. |
+| `NUC_DEL_CONFIGURATION`, secret file | happened | {file}, line {line}: the file of {key} cannot be read, or does not have the expected form. | {file}, línea {line}: el archivo de {key} no se puede leer, o no tiene la forma esperada. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Check that it exists, that the account of Nucifraga can read it and that it was not cut. | Compruebe que existe, que la cuenta de Nucifraga puede leerlo y que no está cortado. |
+| `NUC_DEL_CONFIGURATION`, network disk | happened | {file}, line {line}: the folder of {key} is on a disk of the network. | {file}, línea {line}: la carpeta de {key} está en un disco de red. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Give a folder on a disk of this computer. A disk of the network does serve for the backups. | Indique una carpeta en un disco de este equipo. Un disco de red sí sirve para las copias de seguridad. |
+| `NUC_DEL_CONFIGURATION`, together | happened | {file}, line {line}: {key} and {other} do not agree. | {file}, línea {line}: {key} y {other} no concuerdan. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | {reason} | {reason} |
+| `NUC_DEL_CONFIGURATION`, later | happened | {file}, line {line}: {key} does not work yet in this version, {version}. | {file}, línea {line}: {key} todavía no funciona en esta versión, {version}. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Use {other}, or version {later}. | Use {other}, o la versión {later}. |
+| `NUC_DEL_CONFIGURATION`, place of another | happened | {file}, line {line}: the outside place of {key} belongs to another installation. | {file}, línea {line}: el lugar externo de {key} es de otra instalación. |
+| | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
+| | next | Give a place of its own for this installation. If you restored a copy apart, give it another one, or none. | Indique un lugar propio para esta instalación. Si restauró una copia aparte, dele otro, o ninguno. |
+| `NUC_AUD_BROKEN`, altered | happened | The record was altered or is damaged here: {path}. | El registro fue alterado o está dañado aquí: {path}. |
+| | not_done | What comes after that place in the same part was not checked. | No se comprobó lo que sigue a ese lugar en la misma parte. |
+| | next | Keep the data and the outside copy as they are, and tell whoever is responsible for them. The guide says what to do. | Deje los datos y la copia externa como están, y avise a quien responde por ellos. La guía dice qué hacer. |
+| `NUC_AUD_BROKEN`, missing | happened | A part of the record is missing: {path}. | Falta una parte del registro: {path}. |
+| | not_done | What comes after that place in the same part was not checked. | No se comprobó lo que sigue a ese lugar en la misma parte. |
+| | next | Keep the data and the outside copy as they are, and tell whoever is responsible for them. The guide says what to do. | Deje los datos y la copia externa como están, y avise a quien responde por ellos. La guía dice qué hacer. |
+| `NUC_AUD_BROKEN`, cut | happened | The record goes back to seal {number}, and the outside copy has up to {outside}. Nobody restored a backup. | El registro vuelve al sello {number}, y la copia externa llega hasta el {outside}. Nadie restauró una copia de seguridad. |
+| | not_done | What was done between the two is only in the outside copy. | Lo que se hizo entre los dos solo está en la copia externa. |
+| | next | Find out who put back the data. If it was ornis, undoing an upgrade, its note is in the outside place. | Averigüe quién volvió a poner esos datos. Si fue ornis, al deshacer una actualización, su nota está en el lugar externo. |
+| `NUC_AUD_BROKEN`, key | happened | Seal {number} is signed with a key that you did not accept: {kid}. | El sello {number} está firmado con una clave que usted no aceptó: {kid}. |
+| | not_done | From there on nothing was checked. | Desde ahí no se comprobó nada. |
+| | next | If that key is yours, and you know why it changed, repeat it adding --key with it. If not, treat the record as altered. | Si esa clave es suya, y sabe por qué cambió, repítalo agregando --key con ella. Si no, trate el registro como alterado. |
+| `NUC_AUD_BROKEN`, two copies | happened | Another Nucifraga with these same data is writing in the same outside place: {path}. | Otro Nucifraga con estos mismos datos escribe en el mismo lugar externo: {path}. |
+| | not_done | Nothing more is sealed, copied or deleted by its age. What is done is still recorded. | No se sella, copia ni borra nada más por antigüedad. Lo que se hace se sigue registrando. |
+| | next | Stop the one that is not the good one. Then give the good one another audit.outside_copy, empty, and start it again. Keep the old place. | Detenga el que no sea el bueno. Después dele al bueno otro audit.outside_copy, vacío, y vuelva a iniciarlo. Conserve el lugar anterior. |
+| `NUC_AUD_CANNOT_RECORD` | happened | It cannot be written in the record. | No se puede escribir en el registro. |
+| | not_done | What could not be recorded was not done. | Lo que no se pudo registrar no se hizo. |
+| | next | Check that the disk of storage.path is connected, has space and lets this account write. | Compruebe que el disco de storage.path está conectado, tiene espacio y deja escribir a esta cuenta. |
+| `NUC_AUD_CANNOT_RECORD`, done | happened | It was done, but that it ended could not be written in the record. | Se hizo, pero no se pudo escribir en el registro que terminó. |
+| | not_done | Nothing has to be repeated. | No hay que repetir nada. |
+| | next | Check that the disk of storage.path is connected and has space before starting Nucifraga. | Compruebe que el disco de storage.path está conectado y tiene espacio antes de iniciar Nucifraga. |
+| `NUC_AUD_NO_OUTSIDE_COPY`, late | happened | The record has not been copied outside since {date}: the place does not answer or refuses it. | El registro no se copia fuera desde el {date}: el lugar no responde o lo rechaza. |
+| | not_done | Nothing was lost: what is missing is kept here and is copied when it answers. | No se perdió nada: lo que falta se guarda aquí y se copia cuando responda. |
+| | next | Check that the place of audit.outside_copy is connected, has space and admits its keys. | Compruebe que el lugar de audit.outside_copy está conectado, tiene espacio y admite sus claves. |
+| `NUC_AUD_NO_OUTSIDE_COPY`, looking | happened | The outside place of the record does not answer. | El lugar externo del registro no responde. |
+| | not_done | The outside copy was not checked. | No se comprobó la copia externa. |
+| | next | Check that the place of audit.outside_copy is connected and admits its keys, and try again. | Compruebe que el lugar de audit.outside_copy está conectado y admite sus claves, e inténtelo de nuevo. |
+| `NUC_STO_NOT_CONDITIONAL` | happened | The object store of audit.outside_copy lets a file be written over. | El almacén de objetos de audit.outside_copy deja escribir encima de un archivo. |
+| | not_done | It was not used, and nothing was started. | No se usó, y no se inició nada. |
+| | next | Use a store that admits If-None-Match when writing, or a folder. The guide says which one was tried. | Use un almacén que admita If-None-Match al escribir, o una carpeta. La guía dice cuál se probó. |
+| `NUC_DEL_NOT_ANSWERING`, measures | happened | The place of the measures does not answer: telemetry.otlp_endpoint. | El lugar de las medidas no responde: telemetry.otlp_endpoint. |
+| | not_done | Nothing was changed. | No se cambió nada. |
+| | next | Check that address. Nucifraga works the same without it. | Compruebe esa dirección. Nucifraga funciona igual sin ella. |
+| `NUC_DEL_COMMAND`, folders | happened | This command needs one folder at least to look at. | Esta orden necesita al menos una carpeta que mirar. |
+| | not_done | Nothing was checked. | No se comprobó nada. |
+| | next | Give --storage with the data or a backup, or --outside with the outside copy, or both. | Indique --storage con los datos o una copia de seguridad, o --outside con la copia externa, o los dos. |
+| `NUC_STO_KEY`, of a backup | happened | The key does not open this backup. | La clave no abre esta copia de seguridad. |
+| | not_done | Nothing was touched. | No se tocó nada. |
+| | next | If the backup is from before a change of key, add --old-key with the file of that time. The configuration stays as it is. | Si la copia es de antes de un cambio de clave, agregue --old-key con el archivo de entonces. La configuración se queda como está. |
+| `NUC_DEL_CONFIGURATION`, measures | happened | The place of the measures answers, and does not accept them: telemetry.otlp_endpoint. | El lugar de las medidas responde, pero no las acepta: telemetry.otlp_endpoint. |
+| | not_done | Nothing was changed. | No se cambió nada. |
+| | next | Check that it admits OTLP over HTTP with Protobuf, and that address. Nucifraga works the same without it. | Compruebe que admite OTLP sobre HTTP con Protobuf, y esa dirección. Nucifraga funciona igual sin ella. |
+
 `{reason}` of the case "together" is one of these:
 
 | Key | English | Spanish |
@@ -211,6 +288,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `together.sessions` | The time without use cannot be longer than the longest one of a session. | El tiempo sin uso no puede ser mayor que el máximo de una sesión. |
 | `together.repeated` | They are the same, and each one needs its own name. | Son iguales, y cada uno necesita su propio nombre. |
 | `together.outside` | A model that is outside needs an https address. | Un modelo de fuera necesita una dirección https. |
+| `together.keys` | They are the same key. Remove audit.previous_signing_key once the change is done. | Son la misma clave. Quite audit.previous_signing_key cuando el cambio esté hecho. |
 | `together.inside` | One cannot be inside the other: use folders apart. | Uno no puede estar dentro del otro: use carpetas aparte. |
 
 ## TXT-3 What the commands of 0.1 say
@@ -258,7 +336,54 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `restore.resumed` | A restore that had been cut was finished first. | Primero se terminó una restauración que había quedado a medias. |
 | `restore.earlier` | An earlier restore was finished. Nothing else was touched. | Se terminó una restauración anterior. No se tocó nada más. |
 
-`version` writes only the name and the number, `nucifraga 0.1.0`, the same in both languages.
+**From 0.2,** these; one that is also above takes its place:
+
+| From 0.2: key | English | Spanish |
+|---|---|---|
+| `check.note.signing-key` | The record is signed with the key {kid}. Whoever audits needs that number: keep it outside this computer. | El registro se firma con la clave {kid}. Quien audite necesita ese número: guárdelo fuera de este equipo. |
+| `check.note.no-outside-copy` | The record has no copy outside this computer (audit.outside_copy): whoever controls its disk could cut the end of it without being noticed. | El registro no tiene una copia fuera de este equipo (audit.outside_copy): quien controle su disco podría cortarle el final sin que se note. |
+| `check.note.backups` | What is deleted can still be opened from a backup during {count} days (retention.backups). | Lo que se borra todavía se puede abrir desde una copia de seguridad durante {count} días (retention.backups). |
+| `connections.storage` | The storage opens. It takes {size}. | Los datos se abren. Ocupan {size}. |
+| `connections.kind` | {kind}: {size}, {count} files. | {kind}: {size}, {count} archivos. |
+| `connections.storage-new` | There is no data yet: it is made at the first start. | Todavía no hay datos: se crean en el primer inicio. |
+| `connections.outside` | The outside place answers. Its last seal is number {number}, of {date}. | El lugar externo responde. Su último sello es el número {number}, del {date}. |
+| `connections.outside-new` | The outside place answers and is empty. | El lugar externo responde y está vacío. |
+| `connections.condition` | Whether it prevents writing over a file is tried at the start. | Si impide escribir encima de un archivo se prueba al iniciar. |
+| `connections.measures` | The place of the measures answers. | El lugar de las medidas responde. |
+| `connections.ok` | All that is configured answers. Nothing was started or changed. | Todo lo configurado responde. No se inició ni se cambió nada. |
+| `serve.upgraded` | The data of version {version} is used now by this one. To go back, restore the backup made before. | Los datos de la versión {version} los usa ahora esta. Para volver atrás, restaure la copia hecha antes. |
+| `serve.record-begins` | From now on what Nucifraga does is recorded. Of before there is no record. | Desde ahora se registra lo que hace Nucifraga. De antes no hay registro. |
+| `serve.no-outside-copy` | The record has no copy outside this computer (audit.outside_copy). | El registro no tiene una copia fuera de este equipo (audit.outside_copy). |
+| `serve.key-changed` | The record is signed from now on with the key {kid}. The old key signed the change. Remove audit.previous_signing_key now. | El registro se firma desde ahora con la clave {kid}. La clave anterior firmó el cambio. Quite ahora audit.previous_signing_key. |
+| `check.note.previous-key` | audit.previous_signing_key is no longer needed. Remove it: whoever had that key could use it to alter the record. | audit.previous_signing_key ya no hace falta. Quítela: quien tuviera esa clave podría usarla para alterar el registro. |
+| `serve.key-replaced` | The record is signed from now on with the key {kid}, and the old one did not sign the change: whoever audits has to accept both. | El registro se firma desde ahora con la clave {kid}, y la anterior no firmó el cambio: quien audite tiene que aceptar las dos. |
+| `serve.clock` | The date is earlier than that of the last seal, or more than two days later. Until somebody confirms it, nothing is deleted because of its age. | La fecha es anterior a la del último sello, o más de dos días posterior. Hasta que alguien la confirme, no se borra nada por antigüedad. |
+| `serve.copied` | The outside copy of the record is up to date again. It was late from {date} to {until}. | La copia externa del registro está otra vez al día. Estuvo retrasada del {date} al {until}. |
+| `serve.checked` | All that is kept was checked: {count} items, {damaged} damaged. | Se comprobó todo lo guardado: {count} elementos, {damaged} dañados. |
+| `serve.restored` | A restore was recorded. What was done between {date} and {until} is only in the outside copy. | Se registró una restauración. Lo que se hizo entre el {date} y el {until} solo está en la copia externa. |
+| `keys.new.kid` | The record will be signed with the key {kid}. Whoever audits needs that number: keep it outside this computer. | El registro se firmará con la clave {kid}. Quien audite necesita ese número: guárdelo fuera de este equipo. |
+| `restore.old-key` | The backup was made with the old key. What was restored opens now with storage.key. | La copia se hizo con la clave anterior. Lo restaurado se abre ahora con storage.key. |
+| `audit.ok` | The record is whole and unaltered, from {date} to {until}: {count} records, {seals} seals. | El registro está completo y sin alteraciones, del {date} al {until}: {count} registros, {seals} sellos. |
+| `audit.failed` | Alterations or gaps found: {count}. | Alteraciones o faltas encontradas: {count}. |
+| `audit.none` | There is no record here yet. | Aquí todavía no hay registro. |
+| `audit.storage-only` | The outside copy was not looked at: if the end of the record was cut, this does not show it. | No se miró la copia externa: si se cortó el final del registro, esto no lo muestra. |
+| `audit.outside-only` | Only the outside copy was looked at: its seals follow one another, and what each record says was not seen. | Solo se miró la copia externa: sus sellos se siguen unos a otros, y no se vio lo que dice cada registro. |
+| `audit.unsealed` | Records too new to have a seal yet: {count}. | Registros demasiado nuevos para tener sello: {count}. |
+| `audit.key-changed` | In seal {number}, of {date}, the key changed to {kid}, signed by both. | En el sello {number}, del {date}, la clave cambió a {kid}, firmado por las dos. |
+| `audit.key-replaced` | In seal {number}, of {date}, the key changed to {kid}, and the old one did not sign it. | En el sello {number}, del {date}, la clave cambió a {kid}, y la anterior no lo firmó. |
+| `audit.restored` | In seal {number}, of {date}, a backup was restored. The outside copy had up to seal {outside}. | En el sello {number}, del {date}, se restauró una copia de seguridad. La copia externa llegaba hasta el sello {outside}. |
+| `audit.restored-unknown` | In seal {number}, of {date}, a backup was restored, and it is not known what there was outside. | En el sello {number}, del {date}, se restauró una copia de seguridad, y no se sabe qué había fuera. |
+| `audit.joined` | In seal {number}, of {date}, the outside place answered again after a restore. | En el sello {number}, del {date}, el lugar externo volvió a responder después de una restauración. |
+| `audit.expired` | The record begins on {date}: what came before expired. | El registro empieza el {date}: lo anterior venció. |
+| `audit.outside-begins` | The outside copy begins with seal {number}, of {date}: it does not have the one before. | La copia externa empieza en el sello {number}, del {date}: no tiene el anterior. |
+| `audit.outside-behind` | The outside copy does not have the last seal yet: it has up to seal {outside}. | La copia externa todavía no tiene el último sello: llega hasta el {outside}. |
+| `audit.not-joined` | There are seals outside that the record does not have yet: it was restored without seeing the outside place. The next seal joins them: {count}. | Hay sellos externos que el registro todavía no tiene: se restauró sin ver el lugar externo. El próximo sello los une: {count}. |
+| `audit.no-list` | Seals outside whose list is not there, because the place was away too long: {count}. Their signature was checked. | Sellos externos sin su lista, porque el lugar faltó demasiado tiempo: {count}. Se comprobó su firma. |
+
+{date} and {until} are written `2027-01-05 14:03 UTC` in both languages. `nucifraga-verify` has inside the texts that begin with `audit.`
+and those of the errors that it can give, with the same words; a check compares them with this file.
+
+`version` writes only the name and the number, `nucifraga 0.2.0`, the same in both languages.
 
 ## TXT-4 Keys and commands
 
@@ -323,6 +448,7 @@ What goes inside a table has its own words, by its form:
 | `inside.currency` | Three capital letters, such as EUR | Tres letras mayúsculas, como EUR |
 | `inside.price` | A figure in text, such as "0.25" | Una cifra en texto, como "0.25" |
 | `inside.amount` | A figure in text, greater than 0, such as "200" | Una cifra en texto, mayor que 0, como "200" |
+| `inside.store-address` | An https address; or http on this computer | Una dirección https; o http en este equipo |
 | `inside.object-store` | A table with bucket, region, access_key_id and secret_access_key | Una tabla con bucket, region, access_key_id y secret_access_key |
 | `inside.prices` | A table with currency, input_per_million and output_per_million | Una tabla con currency, input_per_million y output_per_million |
 | `inside.kind` | A table with time, tokens or calls | Una tabla con time, tokens o calls |
@@ -332,6 +458,10 @@ What goes inside a table has its own words, by its form:
 | `new key file` | 0.1 | A file made by nucifraga keys new | Un archivo creado por nucifraga keys new |
 | `source` | 0.1 | The folder of a backup | La carpeta de una copia de seguridad |
 | `directory` | 0.1 | An empty folder, or one that does not exist yet | Una carpeta vacía, o una que todavía no exista |
+| `old key file` | 0.2 | The file that storage.key had when the backup was made | El archivo que tenía storage.key cuando se hizo la copia |
+| `kid` | 0.2 | The number of a key, of 43 characters, as nucifraga check says it | El número de una clave, de 43 caracteres, como lo dice nucifraga check |
+| `storage folder` | 0.2 | The folder of the data, or of a backup | La carpeta de los datos, o de una copia de seguridad |
+| `outside folder` | 0.2 | The folder of the outside copy | La carpeta de la copia externa |
 | `destination` | 0.1 | An empty folder, or one that does not exist yet | Una carpeta vacía, o una que todavía no exista |
 
 - **TXT-4.2.** The commands that come later, for `NUC_DEL_COMMAND_LATER`: `audit verify`, 0.2; `enroll`, `brake`, `sessions`, `aliases`, `persons`, `support`, `withdraw` and `verify-authority`, 0.3; `replay`, 0.4; `recalculate`, 0.6; `exam`, 0.7. And `check --connections`, 0.2.

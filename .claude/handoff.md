@@ -12,20 +12,20 @@ backup, rehearsal, restore and withdraw. All went well.
 
 ## What comes
 
-0.2, Record: `plans/0.2.md`, **a draft that nobody has approved.** Its first work is to close the ten points of "To decide before the
-issues". None of its nine issues is open. The maintainer approves the plan and gives the day.
+0.2, Record: `plans/0.2.md`, reviewed, with its ten points closed (`spec/decisions/0011`). The maintainer approved it on 2026-12-31. Its
+issues are opened as the plan says.
 
 Open from before, and all inside that plan: #95, #115, #122, #128 and #131. #1 is the request of `ornis`, already answered.
 
 ## Neighbors
 
-`spec/roadmap.md`, RDM-1.10. 0.2 needs none. Seen on 2026-12-29: Ornis 0.2.3, Mergus 0.9.1, Menura 1.8.0, Accipiter 0.9.0, Ceyx 0.4.0.
+`spec/roadmap.md`, RDM-1.10. 0.2 needs none, but for the checker `ornis-delivery` of Ornis 0.2.3 on publishing. Seen on 2026-12-31: Ornis 0.2.3, Mergus 0.9.1, Menura 1.8.0, Accipiter 0.9.0, Ceyx 0.4.0.
 
 ## Requests to the modules
 
 `spec/requests.md`: all answered. The format FMT-6 is awaited by Ornis, Mergus, Accipiter and Ceyx, and is published in 0.5.
 
-- **`pauta-spec`, change 2,** proposes the mark of personal data in the definitions. It waits for the maintainer to merge it.
+- **`pauta-spec`, change 2,** the mark of personal data in the definitions, is merged since 2026-12-29.
 - **Mergus:** the maintainer has a text with 14 points on its stores, to give to its session, which asks them for each one.
 
 ## Decisions pending

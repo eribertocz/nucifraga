@@ -12,6 +12,7 @@ State every key that the administrator writes before the start. What is governed
 - **CFG-1.2.** Each key says its default and limits; what it admits, in words, and the version from which it has effect are in TXT-4. All need a restart except the certificate, its key, the authorities and the secrets of issuers, modules and models: they are read again on `SIGHUP`, and every 60 seconds if the file changed, so on Windows too. If the new one is wrong, the old one goes on and the log says it. `storage.key` and `audit.signing_key` are read only at the start. This table is generated from the code, and the CI compares it. Every version accepts the whole file and checks its form; `check` lists the keys that have no effect yet in that version. Of `time_zone`, whether that zone exists is looked at from the version in which it has effect; before, only its form. The file, and each one that it names, has at most 1 MiB: a larger one counts as one that cannot be read.
 - **CFG-1.3.** With only the required ones, everything is safe: nothing leaves and nothing changes without asking.
 - **CFG-1.4.** Here is only what must be known before starting. What an administrator signs while running (which classes a model may receive, its role, levels, allowances of persons and roles, mandates, programs, and models connected on the screen) is policy (ADM-1.1) and has no key here, so that whoever edits a file cannot lower a protection. Of what is here, ADM-1.1 only shows it: the limit of the installation, the MCP door and the outside copy. The last configuration accepted is in `authority` (FMT-4.6). If a file changes the outside copy, the issuers, the groups or a signing key, raises that limit, opens that door, adds a model from outside or shortens what is kept, it starts in `read_only` until an administrator signs the difference. What `ornis` changes goes the same way. The first configuration is accepted with `enroll`.
+- **CFG-1.5.** **Where an error of the file is.** The line is that in which the key is written, counting from 1; for what is wrong inside a value of several lines, that of the part. For a key that is missing, the line of the header of its table (of that element, in a list of tables), or 1 if the table is not there or is the first level. When two do not agree, that of the first one named. A file that cannot be read has no line. `about` in a report goes on being the key.
 
 ## CFG-2 Keys
 
@@ -21,7 +22,7 @@ State every key that the administrator writes before the start. What is governed
 | `server.previous_address` | none | The one before, for 30 days (APR-4.17) |
 | `server.listen_address`, `server.listen_port` | `127.0.0.1`, `47403` | Where it listens |
 | `server.tls_certificate`, `server.tls_key` | none | Own certificate and its key; both or neither (DEL-4.3) |
-| `server.tls_trust_bundle` | none | Additional authorities |
+| `server.tls_trust_bundle` | none | Authorities besides those of the system (THR-4.2). In the image, the only ones |
 | `storage.path` | required | Absolute path of a directory |
 | `storage.key` | required | Installation key; `ornis` or `nucifraga keys new` makes it (FMT-5.5) |
 | `audit.signing_key` | required | Signs the seals; generated, and kept apart from the storage |
@@ -35,7 +36,7 @@ State every key that the administrator writes before the start. What is governed
 | `modules.accipiter`, `.ceyx`, `.mergus`, `.ornis` | none | Address of each one. Without any, `check` says it as a note |
 | `modules.menura_project` | none | Where the definitions are kept |
 | `models[]` | none; they can also be connected on the screen (ADM-1.6) | Name, its own; address, which is `https` if it is outside; format, key file, inside or outside, and price if any |
-| `network.proxy` | none | Proxy for what goes outside: models, object store, measures. An `https` address without user or password. Also for a provider of the company that is outside. Never for the other modules, the provider that `ornis` includes or the computer itself |
+| `network.proxy` | none | Proxy for what goes outside: models, object store, measures. An `https` address without user or password. Also for a provider of the company that is outside. An address of the computer itself, or written as an IP of a private network, never goes through it. Never for the other modules, the provider that `ornis` includes or the computer itself |
 | `mcp.enabled` | `false` | Opens the door for agents |
 | `sessions.idle`, `sessions.longest` | `30m`, `12h` | From 5 minutes to 8 hours; from 1 to 24 hours. The first is not longer than the second |
 | `retention.conversations`, `retention.evidence` | `180d`, `30d` | From 30 to 1,095 days; from 1 to 400 |
@@ -44,8 +45,8 @@ State every key that the administrator writes before the start. What is governed
 | `notices.per_day` | `3` | From 0 to 10 |
 | `limits.tokens_per_day` | required if there is a model; if none is in the file, it is asked with the first one that is connected on the screen (ADM-1.6) | Of the whole installation |
 | `limits.missions_per_person`, `limits.missions_per_replica` | `3`, `50` | From 1 to 20; from 1 to 500 |
-| `audit.outside_copy` | none, with a permanent notice | Directory or object store for the seals (FMT-4.5). Of the object store, `bucket`, `region`, `access_key_id` and `secret_access_key` are required; without `prefix` it begins at the root, and without `endpoint` it is that of the region |
-| `telemetry.otlp_endpoint` | none | Where measures are sent |
+| `audit.outside_copy` | none, with a permanent notice | Directory or object store for the seals (FMT-4.5). Of the object store, `bucket`, `region`, `access_key_id` and `secret_access_key` are required; without `prefix` it begins at the root, and without `endpoint` it is that of the region. `endpoint` is an `https` address, or `http` on the computer itself. `path` is the complete path of a folder that exists |
+| `telemetry.otlp_endpoint` | none | Where measures are sent, by OTLP over HTTP with Protobuf, each minute; `/v1/metrics` is added to it |
 | `limits.kinds` | those of LIM-1.1 | For each kind of mission, `time`, `tokens` and `calls`, each one optional: between a tenth, rounded up, and ten times. The kinds are `answer`, `project`, `guide`, `diagnose`, `investigate`, `build`, `operate`, `round`, `watch` and `routine`. Where LIM-1.1 gives two amounts, it changes the greater one: that of `round` with advice, of a `watch` that found something, and of a `routine` with `read` or `judge` |
 
 ## CFG-3 A complete file

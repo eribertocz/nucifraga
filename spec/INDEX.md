@@ -168,12 +168,14 @@ Written by `tools/index.py`. Do not edit it by hand.
 | AUD-1.2 | Each record says who, for whom, what, when, with which authority, the result, and the… | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-1.3 | It holds no figure, text of the question, token or secret | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-1.4 | If it cannot be recorded, it is not done | [`behavior/audit.md`](behavior/audit.md) |
+| AUD-1.5 | The form of a record is nucifraga.audit_record | [`behavior/audit.md`](behavior/audit.md) |
+| AUD-1.6 | What a command does is recorded by the command | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-2 | **That nobody can alter it unnoticed** | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-2.1 | Each record carries the hash of the previous one, by replica | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-2.2 | Every minute with activity, and with each change, the chain is sealed with a signing… | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-2.3 | Each seal is also copied outside | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-2.4 | A change is presented as finished only when its seal was written and copied outside | [`behavior/audit.md`](behavior/audit.md) |
-| AUD-2.5 | nucifraga audit verify checks it without the service | [`behavior/audit.md`](behavior/audit.md) |
+| AUD-2.5 | nucifraga audit verify [--key <kid>] --config <file> checks it without the service,… | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-2.6 | What was recorded after the last outside copy and then lost cannot be noticed | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-3 | **Reading it** | [`behavior/audit.md`](behavior/audit.md) |
 | AUD-3.1 | Auditor | [`behavior/audit.md`](behavior/audit.md) |
@@ -252,6 +254,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | CFG-1.2 | Each key says its default and limits | [`reference/configuration.md`](reference/configuration.md) |
 | CFG-1.3 | With only the required ones, everything is safe | [`reference/configuration.md`](reference/configuration.md) |
 | CFG-1.4 | Here is only what must be known before starting | [`reference/configuration.md`](reference/configuration.md) |
+| CFG-1.5 | Where an error of the file is | [`reference/configuration.md`](reference/configuration.md) |
 | CFG-2 | **Keys** | [`reference/configuration.md`](reference/configuration.md) |
 | CFG-3 | **A complete file** | [`reference/configuration.md`](reference/configuration.md) |
 | CFG-3.1 | These are the exact names, also of what goes inside each table | [`reference/configuration.md`](reference/configuration.md) |
@@ -569,14 +572,15 @@ Written by `tools/index.py`. Do not edit it by hand.
 | FMT-4 | **The record** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.1 | A record is an event of audit/<replica> whose body is nucifraga.audit_record | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.2 | A replica is a random identifier made at each start | [`architecture/formats.md`](architecture/formats.md) |
-| FMT-4.3 | A seal (nucifraga.seal) holds the installation, its number, the instant, the hash of… | [`architecture/formats.md`](architecture/formats.md) |
-| FMT-4.4 | What expires leaves a signed checkpoint (nucifraga.audit_checkpoint), with the number… | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-4.3 | A seal (nucifraga.seal) holds the installation, its number, the instant and whether… | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-4.4 | What expires at the beginning of a chain is said by the seals | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.5 | The outside copy is a directory or an object store (audit.outside_copy) | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.6 | The stream authority holds what decides who may do what | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.7 | At start, every hour, and with a mandate before each use, the end of these streams is… | [`architecture/formats.md`](architecture/formats.md) |
-| FMT-4.8 | After a restore, the next seal continues from the last outside number, and names its… | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-4.8 | What is outside and this storage does not know is joined, and never followed | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.9 | The outside place has one owner | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-4.10 | Contents removed are in removals/<yyyymm>, which is sealed and copied outside as… | [`architecture/formats.md`](architecture/formats.md) |
+| FMT-4.11 | How the record is verified, the same in every program that does it | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5 | **Encryption** | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5.1 | Everything uses AES-256-GCM, with keys of 32 random bytes | [`architecture/formats.md`](architecture/formats.md) |
 | FMT-5.2 | The associated data is a text in UTF-8, with a byte 0 between its parts | [`architecture/formats.md`](architecture/formats.md) |
@@ -866,12 +870,14 @@ Written by `tools/index.py`. Do not edit it by hand.
 | OPS-1.1 | Exit codes, the same for all commands | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-1.2 | probe asks for /readyz and answers 0 if it is 200, or 1, within 5 seconds, also if a… | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-1.3 | Every command has --json | [`engineering/operations.md`](engineering/operations.md) |
+| OPS-1.4 | check --connections does what check does and, if that passes, tries each thing that is… | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2 | **What it measures** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.1 | Names begin with nucifraga_ | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.2 | It alerts the administrator, inside Nucifraga, and by the lasting notices of Ceyx when… | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.3 | A log line has timestamp, level, code, message, request_id, trace_id, mission and replica | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.4 | An alert also leaves the screen | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-2.5 | What it aspires to | [`engineering/operations.md`](engineering/operations.md) |
+| OPS-2.6 | The names, a closed list that each version makes longer | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3 | **Recovering** | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.1 | What can be lost is what happened after the last backup | [`engineering/operations.md`](engineering/operations.md) |
 | OPS-3.2 | To be working again after a restore of 10 GB in 1,000,000 objects | [`engineering/operations.md`](engineering/operations.md) |
@@ -1172,7 +1178,7 @@ Written by `tools/index.py`. Do not edit it by hand.
 | STO-1.10 | Room for the last acts | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.11 | The catalog of a person | [`architecture/storage.md`](architecture/storage.md) |
 | STO-1.12 | How a replica learns what the others do | [`architecture/storage.md`](architecture/storage.md) |
-| STO-1.13 | Work of one replica at a time (expiry, checking, sealing, packing, building a catalog… | [`architecture/storage.md`](architecture/storage.md) |
+| STO-1.13 | Work of one replica at a time (expiry, checking, packing, building a catalog again) is… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-2 | **What is kept** | [`architecture/storage.md`](architecture/storage.md) |
 | STO-2.1 | Values obtained from a module are kept in evidence blobs for 30 days [Default], so… | [`architecture/storage.md`](architecture/storage.md) |
 | STO-2.2 | A result larger than 1 MiB [Default] is never kept | [`architecture/storage.md`](architecture/storage.md) |
@@ -1219,6 +1225,8 @@ Written by `tools/index.py`. Do not edit it by hand.
 | TEC-3.4 | Storage | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-3.5 | Search in memory and map | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-3.6 | Tools of the release | [`engineering/technology.md`](engineering/technology.md) |
+| TEC-3.7 | What a machine of the CI downloads and runs has its SHA-256 kept in the repository,… | [`engineering/technology.md`](engineering/technology.md) |
+| TEC-3.8 | Against what the object store is tried | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4 | **Dependencies** | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4.1 | The list of direct ones is closed | [`engineering/technology.md`](engineering/technology.md) |
 | TEC-4.2 | Exact versions with their hash | [`engineering/technology.md`](engineering/technology.md) |

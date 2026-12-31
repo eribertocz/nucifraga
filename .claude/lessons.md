@@ -21,6 +21,8 @@ One rule each. It grows; a line leaves only when it no longer holds (FLU-7.4).
 - What a neighbor offers today is not its limit: ask for what is needed, with "without it".
 - A rule that asks for the approval of another person does not work when all the agents use one account.
 - A generated list is made by its tool, never by hand.
+- A design that needs one exception after another is wrong at its root. The record was right only when branches were taken out, and then a model that makes histories at random found nothing more.
+- The tests of the program read the pages of the specification. Before sending a change of texts or contracts, run them on it: what is new goes in a table of its own until the program has it.
 - The rules of an issue are those of its version, looked up in its plan: one of a later version asks for tests that cannot exist yet.
 - The guide is followed by a session without context before the version is prepared. What a page promises has to be true in that version, and not in the one that the rule describes.
 
