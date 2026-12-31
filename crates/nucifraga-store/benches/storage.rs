@@ -1,4 +1,13 @@
-//! What it takes to write an event for certain, closed with a key, and to read, check and open a stream of 500 (PRF-1.6).
+//! Compares two builds (PRF-1.4) by what it takes to write an event, closed with a key, and to read, check and open a stream
+//! of 500. **Its numbers are only for that:** no flush is a true one, so they are not those of PRF-1.6.
+//!
+//! What the computer adds by itself is kept out: a flush has a fixed price, and there are several rounds, of which `xtask`
+//! takes the best one.
+
+/// Its file is in the folder of this one.
+mod storage {
+    pub(crate) mod steady_disk;
+}
 
 use std::error::Error;
 use std::fs;
@@ -10,10 +19,16 @@ use nucifraga_contracts::{Identifier, Json, List, Object, UtcInstant, Whole};
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{Batch, Known, NewEvent, Owner, Room, Store, StreamName};
 use nucifraga_store::{
-    Directory, InstallationKey, Outside, ReserveSize, Settings, SystemDisk, SystemRandomness,
+    Directory, InstallationKey, Outside, ReserveSize, Settings, SystemRandomness,
 };
+use storage::steady_disk::SteadyDisk;
 
+/// Those of a stream.
 const EVENTS: usize = 500;
+/// Each one writes a stream from its beginning, and reads it.
+const ROUNDS: usize = 6;
+/// Those of a round.
+const READS: usize = 25;
 /// The length of a body, as in the measure of the specification.
 const BYTES: usize = 2048;
 
@@ -39,61 +54,71 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let now = good!(UtcInstant::ours("2026-12-23T10:00:00.000Z"));
     let outside = Outside {
-        disk: Box::new(SystemDisk),
+        disk: Box::new(SteadyDisk),
         clock: Box::new(FixedClock::at(now)),
         randomness: Box::new(SystemRandomness),
     };
     let directory = good!(Directory::open(settings, outside)).directory;
-    let stream = StreamName {
-        kind: StreamKind::Mission,
-        id: good!(Identifier::ours("m1")),
-    };
     let body = Object::new(vec![("said".to_owned(), Json::Text("a".repeat(BYTES)))]);
     let event = NewEvent {
         schema_version: good!(Whole::new(1)),
         body: good!(StoredEventBodyClear::new(body.unwrap_or_default())),
     };
     let mut one = Batch {
-        stream: stream.clone(),
+        stream: mission(0)?,
         after: Known::Nothing,
         owner: Owner::Company,
         room: Room::Common,
         events: good!(List::new(vec![event])),
     };
 
-    let mut writes = Vec::new();
-    for _ in 0..EVENTS {
-        let begun = Instant::now();
-        good!(directory.append(&one));
-        writes.push(begun.elapsed());
-        one.after = good!(directory.read(&stream, one.after))
-            .last()
-            .map_or(one.after, |event| Known::UpTo(event.number));
+    for round in 0..ROUNDS {
+        one.stream = mission(round)?;
+        tell("store_append_2kb", &write(&directory, &mut one)?);
+        tell("store_read_500", &read(&directory, &one.stream)?);
     }
-    let mut reads = Vec::new();
-    for _ in 0..20 {
-        let begun = Instant::now();
-        let events = good!(directory.read(&stream, Known::Nothing));
-        reads.push(begun.elapsed());
-        if events.len() != EVENTS {
-            return Err("it did not read them all".into());
-        }
-    }
-    println!(
-        "measure: store_append_2kb {} nanoseconds",
-        of_95(writes).as_nanos()
-    );
-    println!(
-        "measure: store_read_500 {} nanoseconds",
-        of_95(reads).as_nanos()
-    );
     drop(directory);
     Ok(fs::remove_dir_all(path)?)
 }
 
-/// 95 of each 100 take this or less.
-fn of_95(mut times: Vec<Duration>) -> Duration {
-    times.sort_unstable();
-    let place = times.len().saturating_mul(95) / 100;
-    times.get(place).copied().unwrap_or_default()
+/// Writes a round of a measure.
+fn tell(name: &str, times: &[Duration]) {
+    let times: Vec<String> = times.iter().map(|one| one.as_nanos().to_string()).collect();
+    println!("measure: {name} {} nanoseconds", times.join(" "));
+}
+
+fn mission(number: usize) -> Result<StreamName, Box<dyn Error>> {
+    Ok(StreamName {
+        kind: StreamKind::Mission,
+        id: good!(Identifier::ours(&format!("m{number}"))),
+    })
+}
+
+/// How long each event of a new stream takes.
+fn write(directory: &Directory, one: &mut Batch) -> Result<Vec<Duration>, Box<dyn Error>> {
+    one.after = Known::Nothing;
+    let mut times = Vec::new();
+    for _ in 0..EVENTS {
+        let begun = Instant::now();
+        good!(directory.append(one));
+        times.push(begun.elapsed());
+        one.after = good!(directory.read(&one.stream, one.after))
+            .last()
+            .map_or(one.after, |event| Known::UpTo(event.number));
+    }
+    Ok(times)
+}
+
+/// How long each read of a whole stream takes.
+fn read(directory: &Directory, stream: &StreamName) -> Result<Vec<Duration>, Box<dyn Error>> {
+    let mut times = Vec::new();
+    for _ in 0..READS {
+        let begun = Instant::now();
+        let events = good!(directory.read(stream, Known::Nothing));
+        times.push(begun.elapsed());
+        if events.len() != EVENTS {
+            return Err("it did not read them all".into());
+        }
+    }
+    Ok(times)
 }

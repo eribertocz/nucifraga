@@ -1,4 +1,4 @@
-use super::{Measures, Unit, check_measures, compare, read};
+use super::{Measures, Unit, check_measures, compare, read, turn};
 use crate::change::{Branch, Change};
 use crate::tests::invented::{Invented, assert_one};
 
@@ -22,6 +22,68 @@ fn prf_1_4_a_measure_10_percent_worse_is_refused() {
         "its best turn is as good as the main branch"
     );
     assert!(compare(&Measures::new(), &time(&main)).is_empty());
+}
+
+/// The turn of a bench of four rounds, one after another: each operation takes 100, and those that are slow, 200.
+fn turn_of(operations: usize, is_slow: impl Fn(usize) -> bool) -> u64 {
+    let times: Vec<&str> = (0..operations.saturating_mul(4))
+        .map(|number| if is_slow(number) { "200" } else { "100" })
+        .collect();
+    let rounds = times.chunks(operations);
+    let lines = rounds.map(|round| format!("measure: read {} nanoseconds\n", round.join(" ")));
+    let turn = turn(&lines.collect::<String>()).unwrap();
+    assert_eq!(turn.len(), 1);
+    turn[&("read".to_owned(), Unit::Nanoseconds)]
+}
+
+#[test]
+fn prf_1_4_what_is_slower_every_few_operations_is_seen() {
+    for operations in [25, 500] {
+        for every in 2..=12 {
+            let turn = turn_of(operations, |number| number % every == 0);
+            assert_eq!(turn, 200, "1 of {every}, of {operations}");
+        }
+    }
+}
+
+#[test]
+fn prf_1_4_a_hiccup_of_the_computer_does_not_move_a_turn() {
+    for operations in [25_usize, 500] {
+        // Only the second round is free of it.
+        let free = operations..operations.saturating_mul(2);
+        assert_eq!(turn_of(operations, |number| !free.contains(&number)), 100);
+    }
+}
+
+/// Invented turns, in microseconds, like those of the reads of #122. One turn of each had a hiccup.
+const ONE_BUILD: [u64; 10] = [
+    14_946, 14_871, 15_110, 14_802, 14_990, 21_300, 14_760, 14_930, 15_040, 14_850,
+];
+const THE_SAME_BUILD: [u64; 10] = [
+    15_068, 14_790, 14_905, 15_190, 14_840, 14_960, 14_880, 19_700, 14_770, 15_020,
+];
+
+#[test]
+fn prf_1_4_two_equal_builds_pass_and_one_10_percent_slower_fails() {
+    let time = |turns: &[u64]| measures(Unit::Nanoseconds, turns);
+    let slower = |turns: [u64; 10]| turns.map(|turn| turn * 110 / 100 + 1);
+    for (main, change) in [(ONE_BUILD, THE_SAME_BUILD), (THE_SAME_BUILD, ONE_BUILD)] {
+        assert!(compare(&time(&main), &time(&change)).is_empty());
+        assert_eq!(compare(&time(&main), &time(&slower(main))).len(), 1);
+    }
+}
+
+#[test]
+fn prf_1_3_a_measure_that_improves_does_not_excuse_another_one() {
+    let two = |read: u64, append: u64| {
+        let of = |name: &str, time| ((name.to_owned(), Unit::Nanoseconds), vec![time]);
+        Measures::from([of("read", read), of("append", append)])
+    };
+    let main = two(100, 100);
+    for change in [two(50, 110), measures(Unit::Nanoseconds, &[50])] {
+        let worse = compare(&main, &change);
+        assert!(worse.len() == 1 && worse[0].0 == "append", "{worse:?}");
+    }
 }
 
 #[test]
@@ -62,6 +124,8 @@ fn prf_1_4_a_line_with_another_form_is_not_a_measure() {
     );
     for line in [
         "read",
+        "read nanoseconds",
+        "read 5 five nanoseconds",
         "read five nanoseconds",
         "read 5 ms",
         "read 5 nanoseconds more",
