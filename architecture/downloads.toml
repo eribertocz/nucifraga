@@ -199,7 +199,7 @@ sha256 = "077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad"
 name = "cargo-deny"
 version = "0.22.3"
 for = "cargo-deny"
-source = "The index of crates.io, which has no signature, and the same in the file that Cargo downloaded on one machine"
+source = "The index of crates.io, which has no signature, and the same in the file downloaded twice, from two machines: with Cargo on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.any]
@@ -210,7 +210,7 @@ sha256 = "39c10a2c29076ff15e0d74433ec96de99e81b24b8d96d1d45dd9cea2b6cfd506"
 name = "attrs"
 version = "26.1.0"
 for = "jsonschema"
-source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+source = "The index of PyPI, which has no signature of this list, and the same in the file downloaded twice, from two machines: with pip on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.any]
@@ -221,7 +221,7 @@ sha256 = "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
 name = "jsonschema"
 version = "4.26.0"
 for = "jsonschema"
-source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+source = "The index of PyPI, which has no signature of this list, and the same in the file downloaded twice, from two machines: with pip on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.any]
@@ -232,7 +232,7 @@ sha256 = "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
 name = "jsonschema-specifications"
 version = "2025.9.1"
 for = "jsonschema"
-source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+source = "The index of PyPI, which has no signature of this list, and the same in the file downloaded twice, from two machines: with pip on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.any]
@@ -243,7 +243,7 @@ sha256 = "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
 name = "referencing"
 version = "0.37.0"
 for = "jsonschema"
-source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+source = "The index of PyPI, which has no signature of this list, and the same in the file downloaded twice, from two machines: with pip on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.any]
@@ -254,7 +254,7 @@ sha256 = "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
 name = "rpds-py"
 version = "2026.9.1"
 for = "jsonschema"
-source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+source = "The index of PyPI, which has no signature of this list, and the same in the file downloaded twice, from two machines: with pip on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.linux-x86-64]
@@ -265,7 +265,7 @@ sha256 = "addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab"
 name = "typing-extensions"
 version = "4.16.0"
 for = "jsonschema"
-source = "The index of PyPI, which has no signature of this list, and the same in the file that pip downloaded on one machine"
+source = "The index of PyPI, which has no signature of this list, and the same in the file downloaded twice, from two machines: with pip on that of a session, and by the CI"
 day = 2026-12-31
 
 [download.files.any]

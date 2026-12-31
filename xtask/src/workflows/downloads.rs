@@ -56,6 +56,10 @@ const KNOWN: [&[&str]; 18] = [
 /// Those that admit nothing after them.
 const WHOLE: &str = "apt-get";
 
+/// What begins the variables of rustup: with one, `cargo` would bring another compiler. Only [`PROGRAM`] sets them, inside.
+const OF_RUSTUP: &str = "RUSTUP_";
+const ANOTHER: &str = "may choose a compiler that is not compared";
+
 /// The actions that bring nothing to run. Each one is fixed by its commit (CIN-1.2).
 const ACTIONS: [&str; 5] = [
     "actions/attest-build-provenance",
@@ -99,6 +103,8 @@ pub(crate) fn check_downloads(pages: &[Page]) -> Vec<Finding> {
             path: &page.path,
             content,
         };
+        let reasons = chosen(&workflow.content).into_iter();
+        findings.extend(reasons.map(|reason| workflow.finding(RULE, "", reason)));
         for (name, job) in workflow.jobs() {
             let reasons = Job::new(job, &list).check().into_iter();
             findings.extend(reasons.map(|reason| workflow.finding(RULE, name, reason)));
@@ -135,7 +141,9 @@ impl<'a> Job<'a> {
                 self.reasons.push(reason);
             }
         }
+        self.reasons.extend(chosen(self.node));
         for step in steps(self.node) {
+            self.reasons.extend(chosen(step));
             let action = step.get("uses").and_then(Node::text).unwrap_or_default();
             let name = action.split('@').next().unwrap_or_default();
             if !name.is_empty() && !ACTIONS.contains(&name) {
@@ -145,6 +153,10 @@ impl<'a> Job<'a> {
             let Some(run) = step.get("run").and_then(Node::text) else {
                 continue;
             };
+            if run.contains(OF_RUSTUP) {
+                self.reasons
+                    .push(format!("`{OF_RUSTUP}…` in a command {ANOTHER}"));
+            }
             match commands::read(run) {
                 Ok(commands) => {
                     let condition = step.get("if").and_then(Node::text);
@@ -205,6 +217,15 @@ impl<'a> Job<'a> {
             ));
         }
     }
+}
+
+/// The variables of rustup in the `env` of a workflow, a job or a step. Windows does not tell capitals apart.
+fn chosen(node: &Node) -> Vec<String> {
+    let variables = node.get("env").map_or(&[][..], Node::entries).iter();
+    variables
+        .filter(|(name, _)| name.to_uppercase().starts_with(OF_RUSTUP))
+        .map(|(name, _)| format!("`{name}` in `env` {ANOTHER}"))
+        .collect()
 }
 
 /// The machines of a job: one, or those of its matrix.
