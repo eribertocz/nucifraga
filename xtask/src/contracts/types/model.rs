@@ -22,6 +22,7 @@ pub(super) struct Model {
 }
 
 /// A member of an object.
+#[derive(Eq, PartialEq)]
 pub(super) struct Field {
     pub(super) name: String,
     pub(super) about: Option<String>,
@@ -38,6 +39,7 @@ pub(super) enum Presence {
 }
 
 /// What a value may be.
+#[derive(Eq, PartialEq)]
 pub(super) enum Form {
     Constant(String),
     Words(Vec<String>),

@@ -18,7 +18,7 @@ impl Shared {
                 seen.push(words);
             } else if !shared.iter().any(|(_, known)| known == words) {
                 let problem = |reason| Problem::new(format!("the words of `{field}`"), reason);
-                let name = names::shared(field)
+                let name = names::shared(field, words)
                     .ok_or_else(|| problem("two contracts have them, and they have no name"))?;
                 if shared.iter().any(|(known, _)| *known == name) {
                     return Err(problem("their name is already that of others"));

@@ -8,11 +8,13 @@ use super::shared::Shared;
 use super::{names, parts};
 use crate::problem::Problem;
 
-pub(super) fn code(model: &Model, shared: &Shared) -> Result<Code, Problem> {
+/// `models` are those of every contract, because one may go whole inside another.
+pub(super) fn code(model: &Model, models: &[Model], shared: &Shared) -> Result<Code, Problem> {
     let name = model.type_name();
     let mut writer = Writer {
         contract: &model.contract,
         major: model.major,
+        models,
         shared,
         definitions: Vec::new(),
     };
@@ -38,6 +40,7 @@ pub(super) fn code(model: &Model, shared: &Shared) -> Result<Code, Problem> {
 struct Writer<'a> {
     contract: &'a str,
     major: u64,
+    models: &'a [Model],
     shared: &'a Shared,
     definitions: Vec<String>,
 }
@@ -80,6 +83,11 @@ impl Writer<'_> {
                 None => self.define(name, parts::words(name, "One of these words.", words)),
             },
             Form::Object(fields) => {
+                let whole = self.models.iter().find(|model| model.fields == *fields);
+                if let Some(whole) = whole {
+                    let (module, name) = (whole.module(), whole.type_name());
+                    return Ok(format!("crate::types::{module}::{name}"));
+                }
                 self.object(name, "An object of the contract.", fields)?;
                 name.to_owned()
             }

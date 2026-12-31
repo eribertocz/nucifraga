@@ -30,8 +30,15 @@ fn schemas(before: &Value, after: &Value, at: &str, less: &mut Vec<Less>) {
     let is_closed = [old, new]
         .iter()
         .all(|schema| schema.get("additionalProperties") == Some(&Value::Bool(false)));
+    let lists = values(before).zip(values(after));
+    if let Some((old, new)) = &lists {
+        listed(old, new, at, less);
+    }
     let words: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
     for word in words {
+        if lists.is_some() && matches!(word.as_str(), "const" | "enum") {
+            continue;
+        }
         let (old, new) = (old.get(word), new.get(word));
         if old == new || WORDS_OF_TEXT.contains(&word.as_str()) {
             continue;
@@ -43,10 +50,6 @@ fn schemas(before: &Value, after: &Value, at: &str, less: &mut Vec<Less>) {
                 let added = if is_closed { Added::More } else { Added::Less };
                 names(old, new, added, &place, less);
             }
-            ("enum", Some(Value::Array(old)), Some(Value::Array(new))) => {
-                let gone = old.iter().filter(|value| !new.contains(value));
-                less.extend(gone.map(|value| Less::Removed(format!("{place}/{value}"))));
-            }
             ("items", Some(old), Some(new)) => schemas(old, new, &place, less),
             ("oneOf", Some(Value::Array(old)), Some(Value::Array(new)))
                 if old.len() == new.len() =>
@@ -55,6 +58,38 @@ fn schemas(before: &Value, after: &Value, at: &str, less: &mut Vec<Less>) {
             }
             (_, old, new) if admits_more(word, old, new) => {}
             _ => less.push(Less::Changed(place)),
+        }
+    }
+}
+
+/// The only values that a schema admits, if it says which.
+enum Values<'a> {
+    Constant(&'a Value),
+    List(&'a [Value]),
+}
+
+fn values(schema: &Value) -> Option<Values<'_>> {
+    match (schema.get("const"), schema.get("enum")) {
+        (Some(value), None) => Some(Values::Constant(value)),
+        (None, Some(Value::Array(list))) => Some(Values::List(list)),
+        _ => None,
+    }
+}
+
+/// A constant is a list of one value. More values take nothing away; each one that is no longer there does.
+fn listed(before: &Values<'_>, after: &Values<'_>, at: &str, less: &mut Vec<Less>) {
+    let stays = |value: &Value| match after {
+        Values::Constant(one) => *one == value,
+        Values::List(list) => list.contains(value),
+    };
+    match before {
+        Values::Constant(value) if !stays(value) => {
+            less.push(Less::Changed(format!("{at}/const")));
+        }
+        Values::Constant(_) => {}
+        Values::List(list) => {
+            let gone = list.iter().filter(|value| !stays(value));
+            less.extend(gone.map(|value| Less::Removed(format!("{at}/enum/{value}"))));
         }
     }
 }
