@@ -101,11 +101,13 @@ def verify(s, *accepted, storage=True, outside=True):
         if r and r['order'] == 'none': return f'{at}: cut'
         if up and (b['key_before']['kid'] if b['key_before'] else b['key']['kid']) != up['key']['kid']: return f'{at}: a change of key that it does not say'
         if (up or not b['seal_before']) and b['number'] != max(up['number'] if up else 0, o['number'] if o else 0) + 1: return f'{at}: its number'
-    previous = H(doc('stream_start', kind='seals', id='_')); before = None; seals_bad = []
+    previous = H(doc('stream_start', kind='seals', id='_')); before = None; seals_bad = []; since = ''
     for i, e in enumerate(stored):                                         # 2: the seals, in order
         b = e['body']; at = f"seal {b['number']}"; r = b['restore']; bad = alone(b, at)
         if e['n'] != i + 1 or e['previous'] != previous: bad = f'{at}: its place'
         elif b['seal_before'] != (H(before) if before else None): bad = f'{at}: does not follow'
+        elif r and r['order'] == 'joined' and r['outside']['at'] > since: bad = f'{at}: it joins what came after the restore'
+        if r and r['order'] != 'joined': since = b['at']
         if bad: seals_bad.append(bad)
         if b['key_before']: told.append(f"{at}: change of key{'' if len(b['signatures']) == 2 else ', which the old one did not sign'}")
         if r: told.append(f"{at}: {r['order']}")
@@ -168,7 +170,7 @@ def verify(s, *accepted, storage=True, outside=True):
         def explained(end, lost):                                          # those that the last restore of this line could not see: they do not come from it
             b = end
             while b and (not b['restore'] or b['restore']['order'] == 'joined'): b = everything.get(b['seal_before'])
-            return {h for h in lost if b and b['restore']['place'] != 'read' and H(b) not in reached([h])}
+            return {h for h in lost if b and b['restore']['place'] != 'read' and everything[h]['at'] <= b['at'] and H(b) not in reached([h])}
         if storage: lost = there - reached([H(e['body']) for e in stored]); fine = explained(before, lost)
         else:                                                              # any of the ends may be the one in use
             tries = [(t, there - reached([t])) for t in there - named]; tries = [(explained(everything[t], l), l) for t, l in tries]; fine, lost = min(tries, key=lambda t: (len(t[1] - t[0]), len(t[1])))
@@ -193,17 +195,19 @@ def ends(r):                                                               # FMT
 mark = lambda b: {'number': b['number'], 'hash': H(b), 'at': b['at']}
 def restored(s, backup, hand=False, place=None, order='first'):            # what is in place is `backup`; `s.out` goes on
     r = copy.deepcopy(backup); r.key = s.key; r.old = None; r.out = copy.deepcopy(s.out); r.place = place or s.place; r.minute = s.minute; r.waiting = []; rec = None; c = f'c{s.minute}'
-    if not hand: rec = r.command(c, 'restore.done', version='0.2.0', order='first', backup=sha(b'index'), backup_at='2027-01-01T00:09:00.000Z')
+    of = dict(backup=sha(b'index'), backup_at='2027-01-01T00:09:00.000Z'); said = dict(backup=None, backup_at=None) if hand or order == 'undo' else of
+    if not hand: rec = r.command(c, 'restore.undone', version='0.2.0', order='undo') if order == 'undo' else r.command(c, 'restore.done', version='0.2.0', order=order, **of)
     r.start(f'r{s.minute}'); there = {H(f['seal']['body']): f['seal']['body'] for f in r.out.values()}; named = {h for b in there.values() for h in links(b)}
     e = sorted((b for h, b in there.items() if h not in named), key=lambda b: (-b['number'], H(b))) if r.place == 'read' else []
-    r.seal(restore=doc('restore', order='none' if hand else order, record=rec and {'replica': c, 'n': rec['n'], 'hash': H(rec)}, backup=None if hand else sha(b'index'),
-        backup_at=None if hand else '2027-01-01T00:09:00.000Z', outside=mark(e[0]) if e else None, place='some' if e[1:] else r.place))
+    r.seal(restore=doc('restore', order='none' if hand else order, record=rec and {'replica': c, 'n': rec['n'], 'hash': H(rec)}, **said,
+        outside=mark(e[0]) if e else None, place='some' if e[1:] else r.place))
     if e[1:]: join(r)
     return r
-def join(r, most=99, order='joined'):                                      # the place answers again (FMT-4.8)
+def join(r, most=99):                                      # the place answers again (FMT-4.8)
     r.place = 'read'; r.copy()
     while most and (e := ends(r)):
-        most -= 1; r.seal(restore=doc('restore', order=order, record=None, backup=None, backup_at=None, outside=mark(e[0]), place='some' if e[1:] else 'read'))
+        most -= 1; since = max((b['at'] for b in (f['body'] for f in r.seals) if b['restore'] and b['restore']['order'] != 'joined'), default='')
+        r.seal(restore=doc('restore', order='joined' if e[0]['at'] <= since else 'none', record=None, backup=None, backup_at=None, outside=mark(e[0]), place='some' if e[1:] else 'read'))
 def random_histories(many, seed=1):
     """Honest ones: whatever is ordered, and whenever the place answers, all of it verifies in the three ways, with only the key of
     now. What is outside does not know a key that began while it did not answer: there, with all of them."""
@@ -226,7 +230,8 @@ def random_histories(many, seed=1):
             for way in ways:
                 if way.get('storage', True) or s.out: known = [kid(s.key)] if way.get('storage', True) or not s.waiting and not ends(s) else [kid(key(i)) for i in range(1, 5)]; got, told = verify(s, *known, **way); assert not got, (said, way, got, told)
         if not s.waiting and not ends(s) and len(s.seals) > 1:             # and with its end cut only in the storage, none does
-            s.seals = s.seals[:d.randint(1, len(s.seals) - 1)]; assert verify(s, *map(kid, map(key, range(1, 5))))[0], ('cut', said)
+            every = [kid(key(i)) for i in range(1, 5)]; s.seals = s.seals[:d.randint(1, len(s.seals) - 1)]; assert verify(s, *every)[0], ('cut', said)
+            s.start(f'r{s.minute}'); s.seal(); join(s); assert verify(s, *every)[0], ('cut, and the service went on', said)
 
 def main():
     k1, k2 = kid(key(1)), kid(key(2)); s = history(); shown = 0
@@ -296,17 +301,19 @@ def main():
     a = copy.deepcopy(s); a.place = 'silent'; a.act('damage.found', code='NUC_AUD_BROKEN', path='format'); a.seal(); b = copy.deepcopy(a); a = restored(a, old, place='read'); a = restored(a, b, order='undo'); expect('a restore undone, with a seal that was not outside', a, False); expect('the same, from outside', a, False, storage=False)
     a = restored(s2, old, place='silent'); a.key, a.old = key(2), key(1); a.start('r7'); a.seal(); join(a); expect('the key changed between the silence and joining', a, False, k2); expect('the same, from outside', a, False, k2, storage=False)
     r3 = restored(changed, old); expect('a backup from before the change of key, without looking outside', r3, False, k2, outside=False)
-    a = copy.deepcopy(old); a.out = copy.deepcopy(s2.out); a.place = 'silent'; a.start('r8'); a.seal(); join(a, order='none'); expect('put back by hand in silence, and it answers', a, True)
+    a = copy.deepcopy(old); a.out = copy.deepcopy(s2.out); a.place = 'silent'; a.start('r8'); a.seal(); join(a); expect('put back by hand in silence, and it answers', a, True)
     a = copy.deepcopy(s); a.act('service.stopped'); a.seal(); a.act('damage.ended', path='format'); expect('a record added after the stop', a, True)
     a = copy.deepcopy(s); a.place = 'silent'; a.act('damage.found', code='NUC_AUD_BROKEN', path='format'); a.seal(); a.lists[H(a.seals[-1]['body'])] = None; a.act('damage.found', code='NUC_AUD_BROKEN', path='format'); a.seal(); a.place = 'read'; a.copy(); expect('the place was away for more than 90 days', a, False); expect('the same, from outside', a, False, storage=False)
     a = copy.deepcopy(s); a.out = {}; a.act('damage.found', code='NUC_AUD_BROKEN', path='format'); a.seal(); expect('the place was emptied', a, False)
+    b = Nucifraga(key(1)); b.start('r1'); b.seal(); old1 = copy.deepcopy(b); b = restored(b, old1, place='none'); b.start('r7'); b.seal(); b = restored(b, copy.deepcopy(b), place='none', order='undo'); join(b); expect('restored twice without a place, which is given later', b, False)
+    a = copy.deepcopy(b); a.seals = a.seals[:2]; expect('the same, cut until its first restore', a, True); a.start('r8'); a.seal(); join(a); expect('the same, and the service went on', a, True)
     random_histories(int(sys.argv[sys.argv.index('--random') + 1]) if '--random' in sys.argv else 300, int(sys.argv[-1]) if '--random' in sys.argv else 1)
     print(shown, 'cases')
     if '--examples' in sys.argv:
         seal = s.seals[-1]['body']; i = s.blobs[seal['heads_blob']]
         found = {'seal': seal, 'heads_index': i, 'heads': s.blobs[i['parts'][0]['blob']], 'outside_seal': s.out[at(s, 5)], 'audit_start': s.chains['r1'][0]['body'], 'audit_record': s.chains['r1'][3]['body'],
                  'audit_checkpoint': e.points['r1'], 'restore': r.seals[-2]['body']['restore'], 'work': doc('work', state='ended', found=['streams/audit/r0/000000000001']),
-                 'keys': doc('keys', keys=[{'kty': 'OKP', 'crv': 'Ed25519', 'x': x(key(1)), 'kid': k1, 'alg': 'Ed25519', 'use': 'sig', 'from': s.seals[0]['at'], 'until': None}])}
+                 'keys': doc('keys', keys=[{'kty': 'OKP', 'crv': 'Ed25519', 'x': x(key(1)), 'kid': k1, 'alg': 'Ed25519', 'use': 'sig', 'from': s.seals[0]['body']['at'], 'until': None}])}
         more = {('seal', 'first'): s.seals[0]['body'], ('seal', 'key-changed'): changed.seals[-2]['body'], ('seal', 'restored'): r.seals[-2]['body']}
         import os
         for (n, w), d in ({(n, 'simplest'): d for n, d in found.items()} | more).items():

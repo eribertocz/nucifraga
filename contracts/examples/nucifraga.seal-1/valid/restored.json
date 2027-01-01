@@ -1,0 +1,53 @@
+{
+  "contract": "nucifraga.seal",
+  "contract_version": "1.0.0",
+  "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+  "number": 8,
+  "at": "2027-01-01T00:31:00.000Z",
+  "clock": "agreed",
+  "seal_before": "c76025c14fa9e77a684db53e3b61be1c04c7f8afa6bf941fb1943821ff8389a9",
+  "passkeys": "never",
+  "chains": [
+    {
+      "replica": "r26",
+      "first": 1,
+      "n": 2,
+      "hash": "f219818603ebcdad695f83a31a743a47a7c2eb14d47eca52ffad26757a024d04"
+    }
+  ],
+  "authority": null,
+  "removals": [],
+  "heads": "1a38c188466401ce6633539e8d1df37e65ff64cd22e5e9fad6720997a1a34406",
+  "heads_blob": "01eff25a61797404a2edda545603ed24f22ef9bee7e0ae280e155cdc8e0e8eaf",
+  "key": {
+    "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+    "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+  },
+  "key_since": 1,
+  "key_before": null,
+  "restore": {
+    "contract": "nucifraga.restore",
+    "contract_version": "1.0.0",
+    "order": "first",
+    "record": {
+      "replica": "c26",
+      "n": 2,
+      "hash": "1337543eb403be4abf5efd8f7e1c47df1f93cb99deb3087637012d41bfc06180"
+    },
+    "backup": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+    "backup_at": "2027-01-01T00:09:00.000Z",
+    "outside": {
+      "number": 7,
+      "hash": "17c0f4142ce32047d25ff929c9754f1f58f1036a9763b37e92c36a9ee4e2db95",
+      "at": "2027-01-01T00:25:00.000Z"
+    },
+    "place": "read"
+  },
+  "signatures": [
+    {
+      "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+      "alg": "Ed25519",
+      "value": "yI0vLwW2MwNUOA_G3SAnomn-6QnrYPuNPSEEgVNc235S3rB78tWCnc3_2mQ7cgsPB4z1E_cTSSvXoeyzcA4PBQ"
+    }
+  ]
+}

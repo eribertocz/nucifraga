@@ -1,0 +1,36 @@
+{
+  "contract": "nucifraga.seal",
+  "contract_version": "1.0.0",
+  "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+  "number": 1,
+  "at": "2027-01-01T00:04:00.000Z",
+  "clock": "agreed",
+  "seal_before": null,
+  "passkeys": "never",
+  "chains": [
+    {
+      "replica": "r1",
+      "first": 1,
+      "n": 3,
+      "hash": "8a8eb4eb0ffa5be3ed846f27c81dfa58005024c27f8452c7cda53f485cb2b10e"
+    }
+  ],
+  "authority": null,
+  "removals": [],
+  "heads": "ca86ea1bc4eecc3981a50f132ffd05057acb30a849ee40d8e15aa3ec0de4c05e",
+  "heads_blob": "b534534d103caa75a693734aa79ba8825132d2ad26cbbde9123d0f10ad71d105",
+  "key": {
+    "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+    "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+  },
+  "key_since": 1,
+  "key_before": null,
+  "restore": null,
+  "signatures": [
+    {
+      "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+      "alg": "Ed25519",
+      "value": "uTUfuqYj2KFbSAz3CTGPc3SVOeq3GLGW3WUjZ1XVeKiqxNdCF6a60aYnWQVtMi5iFYjeIvsr9HSb2wI8V1uzCw"
+    }
+  ]
+}

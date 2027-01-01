@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A part of the list of heads",
+  "description": "FMT-4.3. `lines` is in the order of the bytes of `kind` and then of `id`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "part",
+    "lines"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.heads"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "part": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{2}$",
+      "maxLength": 2
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id",
+          "first",
+          "n",
+          "hash"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "proposal",
+              "mandate",
+              "uses",
+              "audit"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+            "maxLength": 200
+          },
+          "first": {
+            "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  }
+}

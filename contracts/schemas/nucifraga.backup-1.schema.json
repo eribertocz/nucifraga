@@ -41,10 +41,14 @@
       "maxLength": 200
     },
     "layout": {
-      "const": "nucifraga 1"
+      "description": "nucifraga 1 is that of 0.1.",
+      "enum": [
+        "nucifraga 1",
+        "nucifraga 2"
+      ]
     },
     "seal": {
-      "description": "The last seal it holds. null: there was none yet.",
+      "description": "The last seal it holds: its number, and its hash without its signatures (FMT-2.6). null: there was none yet.",
       "oneOf": [
         {
           "type": "null"
