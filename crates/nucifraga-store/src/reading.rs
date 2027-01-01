@@ -58,7 +58,6 @@ pub(crate) fn events(
     after: Known,
 ) -> Result<Vec<StoredEvent>, Unread> {
     let batches = Batches::of(files, stream)?;
-    let after = after.max(batches.begins_after.map_or(Known::Nothing, Known::UpTo));
     let known = batches
         .from
         .partition_point(|from| Known::UpTo(*from) <= after);

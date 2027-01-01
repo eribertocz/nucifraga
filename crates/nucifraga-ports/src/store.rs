@@ -244,13 +244,15 @@ pub enum Kept {
     KeyDestroyed,
 }
 
-/// What became of saying where a chain begins.
+/// What became of saying where a chain is going to begin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Begun {
-    /// It is on disk: the chain begins after that event, or later.
-    Said,
-    /// Nothing was written: no event follows that one. A chain that ended and has nothing left is deleted whole (FMT-4.4).
-    NothingFollows,
+    /// It is on disk: once its beginning is deleted, the chain begins after this event, which is the one that was asked for
+    /// or an earlier one, because what was written together goes together.
+    After(EventNumber),
+    /// Nothing was written, because nothing would go; or because no event follows the one that was asked for: a chain that
+    /// ended and has nothing left is deleted whole (FMT-4.4).
+    NothingGoes,
 }
 
 /// Keeps streams and blobs. What it confirms is still there after a cut of the power.
@@ -292,22 +294,23 @@ pub trait Store: Send + Sync {
     /// The storage cannot be written. The deletion may have begun, and is to be asked for again.
     fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure>;
 
-    /// Says that the `audit` chain of a replica begins after this event, which is the first of the two steps with which it
-    /// loses its beginning (FMT-4.4). From then on nobody reads what goes before, which is still kept: between both, whoever
-    /// asks has it sealed. Saying it twice, or of an event that is already before the beginning, changes nothing.
+    /// Says that the `audit` chain of a replica is going to begin after this event: the first of the two steps with which it
+    /// loses its beginning (FMT-4.4). Until the second one everything is still read from where it was: between both, whoever
+    /// asks has it sealed. Saying it twice is the same as once.
     ///
     /// # Errors
     ///
     /// The storage cannot be written, or the chain is damaged. It may have been said.
     fn begin_after(&self, replica: &Identifier, last: EventNumber) -> Result<Begun, StoreFailure>;
 
-    /// The second step: deletes what the chain has before where it begins. What was written together with an event that
-    /// stays goes with that one. Deleting it twice is the same as once.
+    /// The second step: deletes the chain up to the event that `begin_after` gave, if another one follows it. If it is cut,
+    /// what is left is whole from its first event on. Deleting it twice is the same as once.
     ///
     /// # Errors
     ///
     /// The storage cannot be written, or the chain is damaged. The deletion may have begun, and is to be asked for again.
-    fn delete_beginning(&self, replica: &Identifier) -> Result<(), StoreFailure>;
+    fn delete_beginning(&self, replica: &Identifier, last: EventNumber)
+    -> Result<(), StoreFailure>;
 
     /// Keeps a blob, and gives the name with which its stream reads it. The name depends on the owner: it is not to be
     /// calculated from the content.

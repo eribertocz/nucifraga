@@ -31,6 +31,7 @@ enum Fault {
     ListsAll,
     KeepsTheBeginning,
     BeginsNowhere,
+    BeginsTooSoon,
     DeletesEveryBlob,
     /// The disk stops answering after so many calls.
     FailsAfter(usize),
@@ -108,19 +109,26 @@ impl Store for BrokenStore {
 
     fn begin_after(&self, replica: &Identifier, last: EventNumber) -> Result<Begun, StoreFailure> {
         self.answers()?;
-        if self.has(Fault::KeepsTheBeginning) {
-            return Ok(Begun::Said);
-        }
         let begun = self.store.begin_after(replica, last)?;
+        if self.has(Fault::BeginsTooSoon) {
+            self.store.delete_beginning(replica, last)?;
+        }
         if self.has(Fault::BeginsNowhere) {
-            return Ok(Begun::Said);
+            return Ok(Begun::After(last));
         }
         Ok(begun)
     }
 
-    fn delete_beginning(&self, replica: &Identifier) -> Result<(), StoreFailure> {
+    fn delete_beginning(
+        &self,
+        replica: &Identifier,
+        last: EventNumber,
+    ) -> Result<(), StoreFailure> {
         self.answers()?;
-        self.store.delete_beginning(replica)
+        if self.has(Fault::KeepsTheBeginning) {
+            return Ok(());
+        }
+        self.store.delete_beginning(replica, last)
     }
 
     fn append(&self, batch: &Batch) -> Result<Appended, StoreFailure> {
@@ -215,6 +223,7 @@ fn sto_1_1_the_suite_notices_a_store_that_breaks_a_promise() {
         (Fault::BeginsAnywhere, "nothing else begins"),
         (Fault::ListsAll, "are listed"),
         (Fault::KeepsTheBeginning, "loses its beginning"),
+        (Fault::BeginsTooSoon, "loses its beginning"),
         (Fault::BeginsNowhere, "never left without"),
         (Fault::DeletesEveryBlob, "deleted alone"),
     ] {

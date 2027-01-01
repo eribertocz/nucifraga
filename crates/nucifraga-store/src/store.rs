@@ -75,11 +75,15 @@ impl Store for Directory {
     }
 
     fn begin_after(&self, replica: &Identifier, last: EventNumber) -> Result<Begun, StoreFailure> {
-        self.leave_checkpoint(&mut self.state(), replica, last)
+        self.say_beginning(&mut self.state(), &StreamName::audit(replica), last)
     }
 
-    fn delete_beginning(&self, replica: &Identifier) -> Result<(), StoreFailure> {
-        self.delete_before_checkpoint(&mut self.state(), &StreamName::audit(replica))
+    fn delete_beginning(
+        &self,
+        replica: &Identifier,
+        last: EventNumber,
+    ) -> Result<(), StoreFailure> {
+        self.delete_up_to(&mut self.state(), &StreamName::audit(replica), last)
     }
 
     fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {

@@ -102,8 +102,8 @@ fn numbers(directory: &Directory) -> Result<Vec<i64>, StoreFailure> {
 /// The two steps, which the seal goes between.
 fn shorten(directory: &Directory, last: i64) -> Result<(), StoreFailure> {
     let begun = directory.begin_after(&replica(), number(last))?;
-    assert_eq!(begun, Begun::Said);
-    directory.delete_beginning(&replica())
+    assert_eq!(begun, Begun::After(number(last)));
+    directory.delete_beginning(&replica(), number(last))
 }
 
 fn in_chain(names: &[&str]) -> Vec<String> {
@@ -145,49 +145,51 @@ fn fmt_4_4_a_chain_that_loses_its_beginning_leaves_its_checkpoint() {
     assert_eq!(numbers(&directory), Ok(vec![4, 5, 6, 7]));
 }
 
-/// What was written with an event that stays goes with it, and nobody reads it meanwhile.
+/// What was written with an event that stays does too, and the chain begins with it.
 #[test]
-fn fmt_4_4_a_batch_stays_while_one_of_its_events_does() {
+fn fmt_4_4_a_batch_goes_whole_or_stays() {
     let scratch = Scratch::new();
     let directory = open(scratch.path()).unwrap();
     write_chain(&directory);
-    for (last, left) in [
-        (2, &["000000000002", "000000000004", "000000000005"][..]),
-        (5, &["000000000005"]),
-    ] {
-        shorten(&directory, last).unwrap();
-        let mut left = in_chain(left);
-        left.push(format!("{FOLDER}/checkpoint-00000000000{last}"));
-        assert_eq!(kept(paths(scratch.path())), left);
-        let expected: Vec<i64> = (last + 1..=6).collect();
-        assert_eq!(numbers(&directory), Ok(expected));
+    for (asked, last) in [(2, Some(1)), (2, None), (5, Some(4)), (6, None)] {
+        let begun = directory.begin_after(&replica(), number(asked)).unwrap();
+        let expected = last.map_or(Begun::NothingGoes, |last| Begun::After(number(last)));
+        assert_eq!(begun, expected, "{asked}");
+        directory
+            .delete_beginning(&replica(), number(asked))
+            .unwrap();
     }
+    assert_eq!(numbers(&directory), Ok(vec![5, 6]));
+    let left = ["000000000005", "checkpoint-000000000004"];
+    assert_eq!(kept(paths(scratch.path())), in_chain(&left));
 }
 
-/// What a cut left: the chain begins where it did or after the event that was said, whole, and asking again ends it.
+/// What a cut left: a chain that is whole from where it begins, and asking again ends it.
 fn check_cut(storage: &Path, disk: &ForgetfulDisk, was_said: bool, when: &str) {
     let directory = open_on(storage, disk.clone()).unwrap();
     let found = numbers(&directory).unwrap();
-    let begins_later = found == [4, 5, 6];
-    assert!(
-        begins_later || found == [2, 3, 4, 5, 6],
-        "{when}: {found:?}"
-    );
-    assert!(begins_later || !was_said, "{when}");
+    // Until it is deleted it begins where it did, and then loses one batch after another.
+    let whole: [&[i64]; 3] = [&[2, 3, 4, 5, 6], &[4, 5, 6], &[5, 6]];
+    let admitted = if was_said { &whole[..] } else { &whole[..1] };
+    assert!(admitted.contains(&&*found), "{when}: {found:?}");
     let first = directory.first(&chain()).unwrap();
     assert_eq!(
         first.map(EventNumber::get),
         found.first().copied(),
         "{when}"
     );
-    shorten(&directory, 3).unwrap();
-    assert_eq!(numbers(&directory), Ok(vec![4, 5, 6]), "{when}");
-    let left = ["000000000004", "000000000005", "checkpoint-000000000003"];
+    if found != [5, 6] {
+        shorten(&directory, 4).unwrap();
+    }
+    directory.delete_beginning(&replica(), number(4)).unwrap();
+    assert_eq!(numbers(&directory), Ok(vec![5, 6]), "{when}");
+    let left = ["000000000005", "checkpoint-000000000004"];
     assert_eq!(kept(paths_on(disk, storage)), in_chain(&left), "{when}");
 }
 
 #[test]
 fn fmt_4_4_a_beginning_whose_deletion_is_cut_after_each_step_loses_nothing_more() {
+    let mut halfway = 0;
     for calls in 0.. {
         let scratch = Scratch::new();
         let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
@@ -195,18 +197,43 @@ fn fmt_4_4_a_beginning_whose_deletion_is_cut_after_each_step_loses_nothing_more(
         write_chain(&directory);
         shorten(&directory, 1).unwrap();
         disk.put(Fault::Cut(calls));
-        let was_said = directory.begin_after(&replica(), number(3)) == Ok(Begun::Said);
-        let ended = was_said && directory.delete_beginning(&replica()).is_ok();
+        let was_said = directory.begin_after(&replica(), number(4)).is_ok();
+        let ended = was_said && directory.delete_beginning(&replica(), number(4)).is_ok();
         drop(directory);
-        for left in Left::ALL {
+        for left in Left::ALL.into_iter().chain((3..9).map(Left::Some)) {
             let found = disk.after_a_cut(left);
+            let seen = open_on(scratch.path(), disk.after_a_cut(left)).unwrap();
+            halfway += i32::from(numbers(&seen) == Ok(vec![4, 5, 6]));
+            drop(seen);
+            // Whoever is told that it is said has it sealed.
+            let checkpoint = format!("{FOLDER}/checkpoint-000000000004");
+            let is_there = paths_on(&found, scratch.path()).contains(&checkpoint);
+            assert!(is_there || !was_said, "{calls} calls, {left:?}");
             let when = format!("{calls} calls, {left:?}");
             check_cut(scratch.path(), &found, was_said, &when);
         }
         if ended {
-            assert!(calls > 6, "{calls}");
+            assert!(halfway > 0);
             return;
         }
+    }
+}
+
+/// An expiry that was cut before its seal: everything is still read from the old beginning, also by the next process.
+#[test]
+fn fmt_4_4_a_cut_between_the_checkpoint_and_the_deletion_changes_nothing_that_is_read() {
+    let scratch = Scratch::new();
+    let mut directory = open(scratch.path()).unwrap();
+    write_chain(&directory);
+    for begins in [1, 2] {
+        let begun = directory.begin_after(&replica(), number(4)).unwrap();
+        assert_eq!(begun, Begun::After(number(4)));
+        assert_eq!(numbers(&directory), Ok((begins..=6).collect()));
+        drop(directory);
+        directory = open(scratch.path()).unwrap();
+        assert_eq!(numbers(&directory), Ok((begins..=6).collect()));
+        assert_eq!(directory.first(&chain()), Ok(Some(number(begins))));
+        directory.delete_beginning(&replica(), number(1)).unwrap();
     }
 }
 
@@ -267,17 +294,19 @@ fn fmt_4_4_a_chain_without_its_beginning_nor_its_checkpoint_is_damaged() {
     assert_eq!(numbers(&directory), Err(damaged));
 }
 
-/// The greatest one whose next event is there is believed, and no other.
+/// One of a later number is not looked at, whatever it says, and what follows it does not matter.
 #[test]
-fn fmt_4_4_a_checkpoint_after_which_there_is_nothing_says_nothing() {
+fn fmt_4_4_a_checkpoint_of_a_later_number_says_nothing() {
     let scratch = Scratch::new();
     let directory = open(scratch.path()).unwrap();
     write_chain(&directory);
     shorten(&directory, 3).unwrap();
-    for last in ["000000000006", "000000000900"] {
+    for last in ["000000000004", "000000000006", "000000000900"] {
         let place = scratch.path().join(FOLDER);
         fs::write(place.join(format!("checkpoint-{last}")), "").unwrap();
     }
+    assert_eq!(numbers(&directory), Ok(vec![4, 5, 6]));
+    directory.delete_beginning(&replica(), number(3)).unwrap();
     assert_eq!(numbers(&directory), Ok(vec![4, 5, 6]));
 }
 

@@ -1,14 +1,15 @@
-//! Where what is kept of a stream begins: with its first event or, in a chain of `audit` that lost its beginning, after the
-//! last event that its checkpoint names (FMT-4.4). A checkpoint only says where to begin reading: that nothing more is
-//! missing is proved by the seals.
+//! Where what is kept of a stream begins: with its first event or, in a chain of `audit` that lost its beginning, with the
+//! first one that is there, which follows the one that its checkpoint names (FMT-4.4). A checkpoint proves nothing: that no
+//! more is missing is proved by the seals.
 
 use nucifraga_contracts::types::audit_checkpoint_1::AuditCheckpoint;
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
-use nucifraga_contracts::{Hash, Identifier, Shape, Text, hash};
+use nucifraga_contracts::{Shape, Text};
 use nucifraga_ports::{Begun, EventNumber, Known, StoreFailure, StreamName};
 
 use crate::Directory;
+use crate::batch::End;
 use crate::begin;
 use crate::directory::State;
 use crate::files::{Files, STORAGE};
@@ -21,16 +22,16 @@ use crate::summed::{content, summed};
 /// The most that the object of a checkpoint has: several times what its contract admits.
 const BYTES_OF_CHECKPOINT: usize = 4_096;
 
-/// The batches of a stream from where it begins.
+/// The batches of a stream.
 pub(crate) struct Batches {
     /// The number of the first event of each one, in their order.
     pub(crate) from: Vec<EventNumber>,
-    /// The last event before the first one that is read. Nothing, if that is the first one of the stream.
-    pub(crate) begins_after: Option<EventNumber>,
+    /// The event before the first one that is there. Nothing, if that is the first one of the stream.
+    begins_after: Option<EventNumber>,
 }
 
 impl Batches {
-    /// Those that a stream has. If it does not begin with its first event, a checkpoint has to say it.
+    /// Those that a stream has. If it does not begin with its first event, a checkpoint has to name the one before.
     ///
     /// # Errors
     ///
@@ -38,47 +39,29 @@ impl Batches {
     pub(crate) fn of(files: &Files, stream: &StreamName) -> Result<Self, Unread> {
         let folder = layout::stream(stream);
         let names = files.names(&folder).map_err(refused(&folder))?;
-        let numbers = |number: fn(&str) -> Option<EventNumber>| {
-            let mut numbers: Vec<_> = names.iter().filter_map(|name| number(name)).collect();
-            numbers.sort_unstable();
-            numbers
-        };
-        let mut from = numbers(layout::number_of_batch);
-        // Those of other streams say something else, and one of `mandate` would be false (STO-1.7).
-        let checkpoints = if stream.kind == StreamKind::Audit {
-            numbers(layout::number_of_checkpoint)
-        } else {
-            Vec::new()
-        };
-        for last in checkpoints.into_iter().rev() {
-            if let Some(holder) = holder_of_next(files, stream, &from, last)? {
-                return Ok(Self {
-                    from: from.split_off(holder),
-                    begins_after: Some(last),
-                });
+        let from = names
+            .iter()
+            .filter_map(|name| layout::number_of_batch(name));
+        let from: Vec<EventNumber> = from.collect();
+        let begins_after = from.first().and_then(|first| before(*first));
+        if let Some(last) = begins_after {
+            // Those of other streams say something else, and one of `mandate` would be false (STO-1.7).
+            let has_checkpoint =
+                stream.kind == StreamKind::Audit && names.contains(&layout::checkpoint(last));
+            if !has_checkpoint {
+                let first = EventNumber::new(1).unwrap_or(last);
+                return Err(wrong(&path_of(stream, first)));
             }
         }
-        match from.first() {
-            Some(first) if first.get() != 1 => {
-                let first = EventNumber::new(1).unwrap_or(*first);
-                Err(wrong(&path_of(stream, first)))
-            }
-            _ => Ok(Self {
-                from,
-                begins_after: None,
-            }),
-        }
+        Ok(Self { from, begins_after })
     }
 
-    /// The number of the first event that is read.
+    /// The number of the first event.
     pub(crate) fn first(&self) -> Option<EventNumber> {
-        match self.begins_after {
-            Some(last) => following(last),
-            None => self.from.first().copied(),
-        }
+        self.from.first().copied()
     }
 
-    /// Sees that the first event that is read, if it is one of these, follows the one that the checkpoint names.
+    /// Sees that the first event, if it is the first one of these, follows the one that the checkpoint names.
     ///
     /// # Errors
     ///
@@ -89,11 +72,8 @@ impl Batches {
         stream: &StreamName,
         events: &[StoredEvent],
     ) -> Result<(), Unread> {
-        let Some(last) = self.begins_after else {
-            return Ok(());
-        };
-        let first = following(last);
-        let Some(first) = events.iter().find(|event| Some(event.n) == first) else {
+        let first = events.first().filter(|event| Some(event.n) == self.first());
+        let Some((last, first)) = self.begins_after.zip(first) else {
             return Ok(());
         };
         let (folder, name) = (layout::stream(stream), layout::checkpoint(last));
@@ -108,34 +88,19 @@ impl Batches {
         });
         if agrees { Ok(()) } else { Err(wrong(&path)) }
     }
+
+    /// Those that end at this event or before, each one with the first number of the one that follows it. The last one of
+    /// the stream is never among them.
+    fn up_to(&self, last: EventNumber) -> impl Iterator<Item = (EventNumber, EventNumber)> {
+        let pairs = self.from.iter().zip(self.from.iter().skip(1));
+        let pairs = pairs.map(|(from, next)| (*from, *next));
+        pairs.take_while(move |(_, next)| before(*next) <= Some(last))
+    }
 }
 
-fn following(number: EventNumber) -> Option<EventNumber> {
-    EventNumber::new(number.get().saturating_add(1)).ok()
-}
-
-/// Which of these batches has the event that follows this one, by its place. Nothing, if it is not there.
-fn holder_of_next(
-    files: &Files,
-    stream: &StreamName,
-    batches: &[EventNumber],
-    last: EventNumber,
-) -> Result<Option<usize>, Unread> {
-    let Some(next) = following(last) else {
-        return Ok(None);
-    };
-    let before = batches.partition_point(|from| *from <= next);
-    let Some((holder, from)) = before.checked_sub(1).zip(batches.get(..before)) else {
-        return Ok(None);
-    };
-    let Some(from) = from.last() else {
-        return Ok(None);
-    };
-    // One that another follows reaches up to it. Of the last one, only itself says where it ends.
-    let is_there = *from == next
-        || before < batches.len()
-        || reading::batch(files, stream, *from, None)?.end.last >= Known::UpTo(next);
-    Ok(is_there.then_some(holder))
+/// The number before this one. Nothing, before the first one.
+fn before(number: EventNumber) -> Option<EventNumber> {
+    EventNumber::new(number.get().saturating_sub(1)).ok()
 }
 
 /// What the object of a checkpoint says. Nothing, if it is damaged.
@@ -146,58 +111,114 @@ fn read(object: &[u8]) -> Option<AuditCheckpoint> {
 }
 
 impl Directory {
-    /// Leaves said on disk that a chain begins after this event.
+    /// Leaves the checkpoint with which a chain is going to begin after this event, or after the end of the last batch that
+    /// goes whole.
     ///
     /// # Errors
     ///
     /// The storage cannot be written, or the chain is damaged.
-    pub(crate) fn leave_checkpoint(
+    pub(crate) fn say_beginning(
         &self,
         state: &mut State,
-        replica: &Identifier,
+        stream: &StreamName,
         last: EventNumber,
     ) -> Result<Begun, StoreFailure> {
-        let stream = &StreamName::audit(replica);
+        let batches = self.batches_before(state, stream, last)?;
+        let Some((from, next)) = batches.last() else {
+            return Ok(Begun::NothingGoes);
+        };
+        let last = self.leave_checkpoint(state, stream, *from, *next)?;
+        Ok(Begun::After(last))
+    }
+
+    /// Deletes the batches that end at this event or before, the oldest first, and then the checkpoints of before. Each one
+    /// goes once the checkpoint of its end is on disk: so, wherever it is cut, the first event that is there has its own.
+    ///
+    /// # Errors
+    ///
+    /// The storage cannot be written, or the chain is damaged.
+    pub(crate) fn delete_up_to(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+        last: EventNumber,
+    ) -> Result<(), StoreFailure> {
+        for (from, next) in self.batches_before(state, stream, last)? {
+            self.leave_checkpoint(state, stream, from, next)?;
+            self.take_from_chain(state, stream, &|name| {
+                layout::number_of_batch(name) == Some(from)
+            })?;
+        }
+        let Some(first) = self.first_stored(state, stream)? else {
+            return Ok(());
+        };
+        self.take_from_chain(state, stream, &|name| {
+            layout::number_of_checkpoint(name).is_some_and(|other| Some(other) < before(first))
+        })
+    }
+
+    /// The batches that go if a chain loses what it has up to this event. None, if nothing follows it.
+    fn batches_before(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+        last: EventNumber,
+    ) -> Result<Vec<(EventNumber, EventNumber)>, StoreFailure> {
         let end = self.look(state, stream)?;
         if end.is_none_or(|end| end.last <= Known::UpTo(last)) {
-            return Ok(Begun::NothingFollows);
+            return Ok(Vec::new());
         }
-        if self.first_stored(state, stream)? > Some(last) {
-            return Ok(Begun::Said);
-        }
-        let hash = self.hash_of(state, stream, last)?;
+        let batches = Batches::of(&self.files, stream);
+        let batches = batches.map_err(|unread| state.streams.unread(stream, unread))?;
+        Ok(batches.up_to(last).collect())
+    }
+
+    /// Leaves on disk the checkpoint of the end of a batch, before the one that follows it, and gives its number.
+    fn leave_checkpoint(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+        from: EventNumber,
+        next: EventNumber,
+    ) -> Result<EventNumber, StoreFailure> {
+        let read = reading::batch(&self.files, stream, from, None);
+        let read = read.map_err(|unread| state.streams.unread(stream, unread))?;
+        let End { last, hash } = read.end;
+        let last = before(next).filter(|number| Known::UpTo(*number) == last);
+        let last = last.ok_or_else(|| {
+            // Between both there is a hole.
+            let hole = wrong(&path_of(stream, next));
+            state.streams.unread(stream, hole)
+        })?;
         let checkpoint = AuditCheckpoint {
             at: self.clock.now(),
             contract_version: Text::ours("1.0.0").map_err(|_| StoreFailure::Unavailable)?,
             hash,
             installation: self.installation()?,
             n: last,
-            replica: replica.clone(),
+            replica: stream.id.clone(),
         };
         let object = summed(&checkpoint.to_json().canonical());
-        // If it fails it may be seen and not be on disk: whoever looks next flushes it.
-        state.streams.forget(stream);
         let (folder, name) = (layout::stream(stream), layout::checkpoint(last));
         self.write(state, Need::Upkeep, &folder, || {
             self.files.replace(&folder, &name, &object)
         })?;
-        Ok(Begun::Said)
+        Ok(last)
     }
 
-    /// The hash of an event that is there.
-    fn hash_of(
+    /// Takes away the files of a chain with one of these names, and leaves it so on disk.
+    fn take_from_chain(
         &self,
         state: &mut State,
         stream: &StreamName,
-        number: EventNumber,
-    ) -> Result<Hash, StoreFailure> {
-        let before = EventNumber::new(number.get().saturating_sub(1));
-        let before = before.map_or(Known::Nothing, Known::UpTo);
-        let events = self.read_stored(state, stream, before)?;
-        let event = events.first().filter(|event| event.n == number);
-        event
-            .map(hash)
-            .ok_or_else(|| damaged(&layout::stream(stream)))
+        is_one: &dyn Fn(&str) -> bool,
+    ) -> Result<(), StoreFailure> {
+        let folder = layout::stream(stream);
+        self.upkeep(state, || {
+            self.remove(&folder, is_one)?;
+            let flushed = self.files.disk.flush_folder(&self.files.at(&folder));
+            flushed.map_err(at(&folder))
+        })
     }
 
     fn installation(&self) -> Result<begin::InstallationId, StoreFailure> {
@@ -205,40 +226,5 @@ impl Directory {
         let object = object.map_err(refused(INSTALLATION))?;
         let identifier = object.and_then(|object| begin::identifier(&object));
         identifier.ok_or_else(|| damaged(INSTALLATION))
-    }
-
-    /// Deletes the batches before where a chain begins and, once they are gone, the checkpoints of before.
-    ///
-    /// # Errors
-    ///
-    /// The storage cannot be written, or the chain is damaged.
-    pub(crate) fn delete_before_checkpoint(
-        &self,
-        state: &mut State,
-        stream: &StreamName,
-    ) -> Result<(), StoreFailure> {
-        if self.look(state, stream)?.is_none() {
-            return Ok(());
-        }
-        let batches = Batches::of(&self.files, stream);
-        let batches = batches.map_err(|unread| state.streams.unread(stream, unread))?;
-        let Some((first, last)) = batches.from.first().zip(batches.begins_after) else {
-            return Ok(());
-        };
-        let folder = layout::stream(stream);
-        let flush = || {
-            let flushed = self.files.disk.flush_folder(&self.files.at(&folder));
-            flushed.map_err(at(&folder))
-        };
-        self.upkeep(state, || {
-            self.remove(&folder, |name| {
-                layout::number_of_batch(name).is_some_and(|from| from < *first)
-            })?;
-            flush()?;
-            self.remove(&folder, |name| {
-                layout::number_of_checkpoint(name).is_some_and(|other| other < last)
-            })?;
-            flush()
-        })
     }
 }

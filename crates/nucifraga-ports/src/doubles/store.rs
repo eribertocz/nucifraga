@@ -34,8 +34,6 @@ struct Everything {
 #[derive(Default)]
 struct Stream {
     events: Vec<(Owner, Event)>,
-    /// The last event before where it begins, if it was said.
-    begins_after: Option<EventNumber>,
     blobs: BTreeMap<Hash, (Owner, Content<Vec<u8>>)>,
 }
 
@@ -72,10 +70,8 @@ impl<C> MemoryStore<C> {
 }
 
 impl Stream {
-    /// Those that are read.
     fn events(&self) -> impl Iterator<Item = &Event> {
-        let events = self.events.iter().map(|(_, event)| event);
-        events.filter(|event| Some(event.number) > self.begins_after)
+        self.events.iter().map(|(_, event)| event)
     }
 
     fn last(&self) -> Option<EventNumber> {
@@ -189,21 +185,24 @@ impl<C: Clock> Store for MemoryStore<C> {
     }
 
     fn begin_after(&self, replica: &Identifier, last: EventNumber) -> Result<Begun, StoreFailure> {
-        let mut kept = self.kept();
-        let chain = kept.streams.get_mut(&StreamName::audit(replica));
-        let Some(chain) = chain.filter(|chain| chain.last() > Some(last)) else {
-            return Ok(Begun::NothingFollows);
-        };
-        chain.begins_after = chain.begins_after.max(Some(last));
-        Ok(Begun::Said)
+        let kept = self.kept();
+        let chain = kept.streams.get(&StreamName::audit(replica));
+        let numbers = chain.and_then(|chain| Some((chain.events().next()?.number, chain.last()?)));
+        Ok(match numbers {
+            Some((first, end)) if first <= last && last < end => Begun::After(last),
+            _ => Begun::NothingGoes,
+        })
     }
 
-    fn delete_beginning(&self, replica: &Identifier) -> Result<(), StoreFailure> {
+    fn delete_beginning(
+        &self,
+        replica: &Identifier,
+        last: EventNumber,
+    ) -> Result<(), StoreFailure> {
         let mut kept = self.kept();
-        if let Some(chain) = kept.streams.get_mut(&StreamName::audit(replica)) {
-            let last = chain.begins_after;
-            let stays = |(_, event): &(Owner, Event)| Some(event.number) > last;
-            chain.events.retain(stays);
+        let chain = kept.streams.get_mut(&StreamName::audit(replica));
+        if let Some(chain) = chain.filter(|chain| chain.last() > Some(last)) {
+            chain.events.retain(|(_, event)| event.number > last);
         }
         Ok(())
     }

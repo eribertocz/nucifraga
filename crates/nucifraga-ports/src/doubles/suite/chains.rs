@@ -203,31 +203,44 @@ pub(super) fn loses_its_beginning(store: &dyn Store) -> Result<(), Broken> {
     let (replica, mut hashes) = five(store, "shortened")?;
     let stream = StreamName::audit(&replica);
     begins_after(store, &stream, 0, &hashes)?;
-    // To the end of what was written together, and to the middle of it.
-    for (said, gone) in [(2, 2), (1, 2), (3, 3), (3, 3)] {
-        let begun = store.begin_after(&replica, EventNumber::new(said)?)?;
-        let promise = "it is said where a chain begins if something follows";
-        equal(&begun, &Begun::Said, promise)?;
+    // All that was written together goes.
+    let second = EventNumber::new(2)?;
+    for _ in ["the first time", "again"] {
+        let begun = store.begin_after(&replica, second)?;
+        let promise = "it is said where a chain is going to begin";
+        equal(&begun, &Begun::After(second), promise)?;
+        begins_after(store, &stream, 0, &hashes)?;
+    }
+    for _ in ["the first time", "again"] {
+        store.delete_beginning(&replica, second)?;
+        begins_after(store, &stream, 2, &hashes)?;
+    }
+    // In the middle of it, it is of the store whether a part goes.
+    let mut gone = 2;
+    if let Begun::After(last) = store.begin_after(&replica, EventNumber::new(4)?)? {
+        let is_earlier = (3..=4).contains(&last.get());
+        equal(&is_earlier, &true, "no more goes than what was asked for")?;
         begins_after(store, &stream, gone, &hashes)?;
-        store.delete_beginning(&replica)?;
-        begins_after(store, &stream, gone, &hashes)?;
+        store.delete_beginning(&replica, last)?;
+        gone = usize::try_from(last.get()).unwrap_or_default();
     }
     hashes.extend(written(append(store, &stream, 5, events(&["e"])?)?)?.hashes);
-    begins_after(store, &stream, 3, &hashes)
+    begins_after(store, &stream, gone, &hashes)
 }
 
 pub(super) fn keeps_an_event(store: &dyn Store) -> Result<(), Broken> {
     let promise = "a chain never begins where nothing follows";
     let (replica, hashes) = five(store, "never-empty")?;
     for last in [5, 6] {
-        let begun = store.begin_after(&replica, EventNumber::new(last)?)?;
-        equal(&begun, &Begun::NothingFollows, promise)?;
+        let last = EventNumber::new(last)?;
+        let begun = store.begin_after(&replica, last)?;
+        equal(&begun, &Begun::NothingGoes, promise)?;
+        store.delete_beginning(&replica, last)?;
+        begins_after(store, &StreamName::audit(&replica), 0, &hashes)?;
     }
-    store.delete_beginning(&replica)?;
-    begins_after(store, &StreamName::audit(&replica), 0, &hashes)?;
-    let nobody = Identifier::ours("never-was")?;
-    let begun = store.begin_after(&nobody, EventNumber::new(1)?)?;
-    equal(&begun, &Begun::NothingFollows, promise)?;
-    store.delete_beginning(&nobody)?;
+    let (nobody, last) = (Identifier::ours("never-was")?, EventNumber::new(1)?);
+    let begun = store.begin_after(&nobody, last)?;
+    equal(&begun, &Begun::NothingGoes, promise)?;
+    store.delete_beginning(&nobody, last)?;
     equal(&store.first(&StreamName::audit(&nobody))?, &None, promise)
 }
