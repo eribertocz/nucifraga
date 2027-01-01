@@ -145,7 +145,7 @@ fn sto_4_14_a_service_whose_places_are_one_inside_another_does_not_start() {
     std::fs::write(&file, written.replace("[audit]", &outside)).unwrap();
     let (exit, lines) = folder.refused();
     assert_eq!((exit, lines.len()), (3, 1));
-    let said = "audit.outside_copy.path and storage.path do not agree.";
-    assert!(lines[0].message().starts_with(said), "{lines:?}");
+    let said = ": audit.outside_copy.path and storage.path do not agree.";
+    assert!(lines[0].message().contains(said), "{lines:?}");
     assert!(!folder.data().exists());
 }

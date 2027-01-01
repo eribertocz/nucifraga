@@ -133,12 +133,12 @@ fn cfg_3_1_what_goes_inside_each_table_has_its_form() {
         assert_eq!(
             faults(&folder, &file),
             [format!(
-                "The value of {key} is not valid. It admits this: {admitted}."
+                "the value of {key} is not valid. It admits this: {admitted}."
             )]
         );
     }
     for empty in ["models = []", "models = [5]", "models = 5"] {
         let said = faults(&folder, &with("", empty));
-        assert!(said[0].starts_with("The value of models"), "{said:?}");
+        assert!(said[0].starts_with("the value of models"), "{said:?}");
     }
 }

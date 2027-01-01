@@ -56,47 +56,47 @@ not_done = "Nothing was started or changed."
 next = "Check that it exists and that the account of Nucifraga can read it."
 
 [nuc_del_configuration.form]
-happened = "The configuration file is not valid TOML at line {line}."
+happened = "{file}, line {line}: this is not valid TOML."
 not_done = "Nothing was started or changed."
-next = "Correct that line."
+next = "Correct that line. A key is written name = value, and a text goes between quotes."
 
 [nuc_del_configuration.unknown-key]
-happened = "The key {key} does not exist."
+happened = "{file}, line {line}: the key {key} does not exist."
 not_done = "Nothing was started or changed."
-next = "The nearest one is {near}. Correct the name or remove the key."
+next = "The nearest one is {near}. Correct the name, or remove the line."
 
 [nuc_del_configuration.missing]
-happened = "The key {key} is missing."
+happened = "{file}, line {line}: the key {key} is missing."
 not_done = "Nothing was started or changed."
 next = "Add it. It admits this: {admitted}."
 
 [nuc_del_configuration.value]
-happened = "The value of {key} is not valid."
+happened = "{file}, line {line}: the value of {key} is not valid."
 not_done = "Nothing was started or changed."
 next = "It admits this: {admitted}."
 
 [nuc_del_configuration.secret-as-a-value]
-happened = "{key} holds a secret written in the file."
+happened = "{file}, line {line}: {key} holds a secret written in the file."
 not_done = "Nothing was started or changed."
 next = "Put the secret in a file of its own and write here its path: { file = \"path\" }. If others could read this file, change the secret."
 
 [nuc_del_configuration.secret-file]
-happened = "The file of {key} cannot be read, or does not have the expected form."
+happened = "{file}, line {line}: the file of {key} cannot be read, or does not have the expected form."
 not_done = "Nothing was started or changed."
 next = "Check that it exists, that the account of Nucifraga can read it and that it was not cut."
 
 [nuc_del_configuration.network-disk]
-happened = "The folder of {key} is on a disk of the network."
+happened = "{file}, line {line}: the folder of {key} is on a disk of the network."
 not_done = "Nothing was started or changed."
 next = "Give a folder on a disk of this computer. A disk of the network does serve for the backups."
 
 [nuc_del_configuration.together]
-happened = "{key} and {other} do not agree."
+happened = "{file}, line {line}: {key} and {other} do not agree."
 not_done = "Nothing was started or changed."
 next = "{reason}"
 
 [nuc_del_configuration.later]
-happened = "{key} does not work yet in this version, {version}."
+happened = "{file}, line {line}: {key} does not work yet in this version, {version}."
 not_done = "Nothing was started or changed."
 next = "Use {other}, or version {later}."
 

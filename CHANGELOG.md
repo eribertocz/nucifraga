@@ -4,6 +4,13 @@ Written for whoever uses Nucifraga. Versions follow [semantic versioning](https:
 
 ## Unreleased
 
+- Every error of the configuration file says the file, the line and what to write: `/etc/nucifraga/nucifraga.toml, line 12: the value
+  of server.listen_port is not valid.` Before, only one of a file that is not TOML said its line.
+- **What was replaced, and how it is written now.** The sentences of `NUC_DEL_CONFIGURATION`, but that of a file that cannot be read,
+  begin with the file and the line, `{file}, line {line}: `, or `{file}, línea {line}: ` in Spanish, and what comes after begins with a
+  small letter. `The configuration file is not valid TOML at line 3.` is now `{file}, line 3: this is not valid TOML.` The code,
+  `about` in the report of `--json` and the code of exit are the same. No key of the configuration changed.
+
 ## 0.1.0
 
 The first version. It is installed, checked, backed up, restored and withdrawn. It starts, answers whether it is ready and stops in

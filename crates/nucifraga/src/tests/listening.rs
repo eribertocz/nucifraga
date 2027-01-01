@@ -93,9 +93,8 @@ fn sto_1_4_check_and_serve_refuse_a_storage_on_a_disk_of_the_network() {
         let answer = Answer::new("check", faults, Vec::new());
         assert_eq!(answer.exit(), 3);
         let said = answer.sentences(&Catalog::of(Language::English).unwrap());
-        let begins =
-            "NUC_DEL_CONFIGURATION The folder of storage.path is on a disk of the network.";
-        assert!(said.unwrap().starts_with(begins));
+        let network = ": the folder of storage.path is on a disk of the network.";
+        assert!(said.unwrap().contains(network));
     }
 }
 

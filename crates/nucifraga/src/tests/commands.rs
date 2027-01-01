@@ -253,8 +253,8 @@ fn del_2_3_the_texts_are_in_the_language_of_the_configuration() {
     assert!(said(&of("es"), Language::English).ends_with(spanish));
     assert!(said(&of("en"), Language::Spanish).ends_with(english));
     assert!(said(REQUIRED, Language::Spanish).ends_with(spanish));
-    assert!(said(&of("fr"), Language::Spanish).contains("El valor de language no es válido."));
-    assert!(said("=", Language::Spanish).contains("en la línea 1."));
+    assert!(said(&of("fr"), Language::Spanish).contains("el valor de language no es válido."));
+    assert!(said("=", Language::Spanish).contains(", línea 1: esto no es TOML válido."));
 }
 
 #[test]

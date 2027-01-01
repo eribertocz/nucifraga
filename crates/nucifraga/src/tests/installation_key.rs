@@ -158,8 +158,9 @@ fn fmt_5_7_a_file_that_is_not_a_key_is_refused_and_changes_nothing() {
         );
         let ended = change(&folder, &configuration, "new.key");
         assert_eq!(ended.exit, 3);
-        let said = "NUC_DEL_CONFIGURATION The file of storage.key cannot be read, or does not have";
-        assert!(ended.said.starts_with(said), "{}", ended.said);
+        assert!(ended.said.starts_with("NUC_DEL_CONFIGURATION "));
+        let said = ": the file of storage.key cannot be read, or does not have";
+        assert!(ended.said.contains(said), "{}", ended.said);
     }
     assert!(open(&folder, "storage.key").is_ok());
 }

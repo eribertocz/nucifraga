@@ -190,7 +190,7 @@ fn cfg_1_2_a_key_out_of_its_limits_is_refused_by_name() {
         assert_eq!(said.len(), 1, "{key} = {wrong}: {said:?}");
         assert!(
             said[0].starts_with(&format!(
-                "The value of {key} is not valid. It admits this: "
+                "the value of {key} is not valid. It admits this: "
             )),
             "{said:?}"
         );
@@ -203,7 +203,7 @@ fn cfg_1_1_an_unknown_key_suggests_the_nearest_one() {
     let misspelled = REQUIRED.replace("[storage]\npath", "[storge]\npath");
     let said = faults(&folder, &misspelled);
     assert!(said.contains(
-        &"The key storge.path does not exist. The nearest one is storage.path. Correct the name or remove the key."
+        &"the key storge.path does not exist. The nearest one is storage.path. Correct the name, or remove the line."
             .to_owned()
     ));
     for (table, line, key, near) in [
@@ -245,7 +245,7 @@ fn cfg_1_1_an_unknown_key_suggests_the_nearest_one() {
         assert_eq!(
             faults(&folder, &with(table, line)),
             [format!(
-                "The key {key} does not exist. {near}Correct the name or remove the key."
+                "the key {key} does not exist. {near}Correct the name, or remove the line."
             )]
         );
     }
@@ -271,7 +271,7 @@ fn cfg_1_2_a_key_that_is_missing_is_named_with_what_it_admits() {
     assert_eq!(
         said(&format!("{REQUIRED}{model}")),
         [
-            "The key limits.tokens_per_day is missing. Add it. It admits this: A whole number, from 1000."
+            "the key limits.tokens_per_day is missing. Add it. It admits this: A whole number, from 1000."
         ]
     );
     let model = format!("{model}[limits]\ntokens_per_day = 1000\n");
@@ -281,7 +281,7 @@ fn cfg_1_2_a_key_that_is_missing_is_named_with_what_it_admits() {
     assert_eq!(
         said(&REQUIRED.replace("id = \"company\"\n", "")),
         [format!(
-            "The key identity.issuers[1].id is missing. Add it. {text}"
+            "the key identity.issuers[1].id is missing. Add it. {text}"
         )]
     );
     for (here, there, words) in [
@@ -295,7 +295,7 @@ fn cfg_1_2_a_key_that_is_missing_is_named_with_what_it_admits() {
         assert_eq!(
             said(&with("identity.issuers]", here)),
             [format!(
-                "The key identity.issuers[1].{there} is missing. Add it. {words}"
+                "the key identity.issuers[1].{there} is missing. Add it. {words}"
             )]
         );
     }
@@ -401,7 +401,7 @@ fn cfg_1_2_an_object_store_says_what_it_lacks() {
     ]
     .map(|(name, admitted)| {
         format!(
-            "The key audit.outside_copy.s3.{name} is missing. Add it. It admits this: {admitted}."
+            "the key audit.outside_copy.s3.{name} is missing. Add it. It admits this: {admitted}."
         )
     });
     assert_eq!(said, missing);

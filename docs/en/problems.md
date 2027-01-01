@@ -1,7 +1,7 @@
 # When something fails
 
 Each error says what happened, what was not done and what to do now. Begin there. `nucifraga check` looks at the configuration and
-the keys, and the last line of the log says why it did not start.
+the keys, and says the file, the line and what to write there. The last line of the log says why it did not start.
 
 ## The disk is full
 

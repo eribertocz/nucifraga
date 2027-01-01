@@ -1,7 +1,7 @@
 # Cuando algo falla
 
-Cada error dice qué pasó, qué no se hizo y qué hacer ahora. Empiece por ahí. `nucifraga check` revisa la configuración y las claves, y la
-última línea del registro dice por qué no se inició.
+Cada error dice qué pasó, qué no se hizo y qué hacer ahora. Empiece por ahí. `nucifraga check` revisa la configuración y las claves, y
+dice el archivo, la línea y qué escribir ahí. La última línea del registro dice por qué no se inició.
 
 ## El disco está lleno
 

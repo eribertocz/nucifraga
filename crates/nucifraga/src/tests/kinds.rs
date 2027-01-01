@@ -91,7 +91,7 @@ fn cfg_1_2_an_amount_goes_from_a_tenth_rounded_up_to_ten_times() {
         assert_eq!(
             said(wrong),
             [format!(
-                "The value of limits.kinds.answer.{name} is not valid. It admits this: A time such as \"20m\", or a number of tokens or calls, between a tenth and ten times the default value."
+                "the value of limits.kinds.answer.{name} is not valid. It admits this: A time such as \"20m\", or a number of tokens or calls, between a tenth and ten times the default value."
             )],
             "{wrong}"
         );
