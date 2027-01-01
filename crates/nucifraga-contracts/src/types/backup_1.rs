@@ -1,7 +1,7 @@
 //! Written by `cargo xtask types` from `contracts/schemas/`. Not edited by hand (CON-1.3).
 
 use crate::{
-    Contract, DistinctList, Json, List, Refusal, Shape, Text, Whole, fields::Fields,
+    Contract, DistinctList, Json, List, Refusal, Shape, Text, Whole, Word, fields::Fields,
     fields::Members, form,
 };
 
@@ -18,11 +18,13 @@ pub struct Backup {
     pub files: List<BackupFile, 2, 100000000>,
     /// `installation`.
     pub installation: Text<form::Uuid, 0, 200>,
+    /// nucifraga 1 is that of 0.1.
+    pub layout: BackupLayout,
     /// Streams that expired or were deleted while it was being made (STO-4.1).
     pub left_out: DistinctList<Text<form::StreamPath, 0, 200>, 0, 1000000>,
     /// `made_by`.
     pub made_by: Text<form::Version, 0, 40>,
-    /// The last seal it holds. null: there was none yet.
+    /// The last seal it holds: its number, and its hash without its signatures (FMT-2.6). null: there was none yet.
     pub seal: Option<BackupSeal>,
 }
 
@@ -35,7 +37,7 @@ impl Shape for Backup {
         let damaged = fields.required("damaged")?;
         let files = fields.required("files")?;
         let installation = fields.required("installation")?;
-        fields.constant("layout", "nucifraga 1")?;
+        let layout = fields.required("layout")?;
         let left_out = fields.required("left_out")?;
         let made_by = fields.required("made_by")?;
         let seal = fields.required("seal")?;
@@ -46,6 +48,7 @@ impl Shape for Backup {
             damaged,
             files,
             installation,
+            layout,
             left_out,
             made_by,
             seal,
@@ -60,7 +63,7 @@ impl Shape for Backup {
         members.add("damaged", Some(&self.damaged));
         members.add("files", Some(&self.files));
         members.add("installation", Some(&self.installation));
-        members.constant("layout", "nucifraga 1");
+        members.add("layout", Some(&self.layout));
         members.add("left_out", Some(&self.left_out));
         members.add("made_by", Some(&self.made_by));
         members.add("seal", Some(&self.seal));
@@ -95,6 +98,26 @@ impl Shape for BackupFile {
         members.add("sha256", Some(&self.sha256));
         members.add("size", Some(&self.size));
         members.json()
+    }
+}
+
+/// One of these words.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum BackupLayout {
+    /// `nucifraga 1`.
+    Nucifraga1,
+    /// `nucifraga 2`.
+    Nucifraga2,
+}
+
+impl Word for BackupLayout {
+    const ALL: &'static [Self] = &[Self::Nucifraga1, Self::Nucifraga2];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Nucifraga1 => "nucifraga 1",
+            Self::Nucifraga2 => "nucifraga 2",
+        }
     }
 }
 

@@ -11,6 +11,12 @@ pub enum Code {
     ApiInternal,
     /// `NUC_API_ROUTE`.
     ApiRoute,
+    /// `NUC_AUD_BROKEN`.
+    AudBroken,
+    /// `NUC_AUD_CANNOT_RECORD`.
+    AudCannotRecord,
+    /// `NUC_AUD_NO_OUTSIDE_COPY`.
+    AudNoOutsideCopy,
     /// `NUC_DEL_COMMAND`.
     DelCommand,
     /// `NUC_DEL_COMMAND_LATER`.
@@ -33,6 +39,8 @@ pub enum Code {
     StoLocked,
     /// `NUC_STO_NOTHING_KEPT`.
     StoNothingKept,
+    /// `NUC_STO_NOT_CONDITIONAL`.
+    StoNotConditional,
     /// `NUC_STO_NOT_EMPTY`.
     StoNotEmpty,
     /// `NUC_STO_UNAVAILABLE`.
@@ -43,14 +51,19 @@ impl Code {
     /// What kind of error it is (ERR-1.2).
     pub fn class(self) -> Class {
         match self {
-            Self::ApiInternal | Self::StoDamaged => Class::Internal,
+            Self::ApiInternal | Self::AudBroken | Self::StoDamaged => Class::Internal,
             Self::ApiRoute => Class::NotFound,
             Self::DelCommand
             | Self::DelCommandLater
             | Self::DelConfiguration
             | Self::LimTooLarge
-            | Self::StoKey => Class::Invalid,
-            Self::DelListen | Self::DelNotAnswering | Self::StoUnavailable => Class::Unavailable,
+            | Self::StoKey
+            | Self::StoNotConditional => Class::Invalid,
+            Self::AudCannotRecord
+            | Self::AudNoOutsideCopy
+            | Self::DelListen
+            | Self::DelNotAnswering
+            | Self::StoUnavailable => Class::Unavailable,
             Self::DelStateNewer | Self::StoLocked | Self::StoNothingKept | Self::StoNotEmpty => {
                 Class::Conflict
             }
@@ -67,6 +80,9 @@ impl Word for Code {
     const ALL: &'static [Self] = &[
         Self::ApiInternal,
         Self::ApiRoute,
+        Self::AudBroken,
+        Self::AudCannotRecord,
+        Self::AudNoOutsideCopy,
         Self::DelCommand,
         Self::DelCommandLater,
         Self::DelConfiguration,
@@ -78,6 +94,7 @@ impl Word for Code {
         Self::StoKey,
         Self::StoLocked,
         Self::StoNothingKept,
+        Self::StoNotConditional,
         Self::StoNotEmpty,
         Self::StoUnavailable,
     ];
@@ -86,6 +103,9 @@ impl Word for Code {
         match self {
             Self::ApiInternal => "NUC_API_INTERNAL",
             Self::ApiRoute => "NUC_API_ROUTE",
+            Self::AudBroken => "NUC_AUD_BROKEN",
+            Self::AudCannotRecord => "NUC_AUD_CANNOT_RECORD",
+            Self::AudNoOutsideCopy => "NUC_AUD_NO_OUTSIDE_COPY",
             Self::DelCommand => "NUC_DEL_COMMAND",
             Self::DelCommandLater => "NUC_DEL_COMMAND_LATER",
             Self::DelConfiguration => "NUC_DEL_CONFIGURATION",
@@ -97,6 +117,7 @@ impl Word for Code {
             Self::StoKey => "NUC_STO_KEY",
             Self::StoLocked => "NUC_STO_LOCKED",
             Self::StoNothingKept => "NUC_STO_NOTHING_KEPT",
+            Self::StoNotConditional => "NUC_STO_NOT_CONDITIONAL",
             Self::StoNotEmpty => "NUC_STO_NOT_EMPTY",
             Self::StoUnavailable => "NUC_STO_UNAVAILABLE",
         }

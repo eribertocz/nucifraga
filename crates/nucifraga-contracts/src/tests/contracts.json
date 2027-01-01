@@ -153,6 +153,490 @@
       }
     }
   },
+  "nucifraga.audit_checkpoint-1": {
+    "invalid": {
+      "number-zero": {
+        "document": {
+          "at": "2027-01-01T00:20:00.000Z",
+          "contract": "nucifraga.audit_checkpoint",
+          "contract_version": "1.0.0",
+          "hash": "5760631756353905dea26526521990e046878714042b12fd66fe861b80b0f0fa",
+          "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+          "n": 0,
+          "replica": "r1"
+        },
+        "expected": {
+          "at": "/n",
+          "keyword": "minimum"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-4.4. It says where the chain begins; what proves it is the seal.",
+      "properties": {
+        "at": {
+          "maxLength": 200,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+          "type": "string"
+        },
+        "contract": {
+          "const": "nucifraga.audit_checkpoint"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "hash": {
+          "description": "The hash of that record, which the next one names in `previous`.",
+          "maxLength": 200,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "installation": {
+          "maxLength": 200,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "n": {
+          "description": "The number of the last record deleted.",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "replica": {
+          "maxLength": 200,
+          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "installation",
+        "replica",
+        "n",
+        "hash",
+        "at"
+      ],
+      "title": "What remains of what expired of a chain",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "at": "2027-01-01T00:20:00.000Z",
+        "contract": "nucifraga.audit_checkpoint",
+        "contract_version": "1.0.0",
+        "hash": "5760631756353905dea26526521990e046878714042b12fd66fe861b80b0f0fa",
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "n": 2,
+        "replica": "r1"
+      }
+    }
+  },
+  "nucifraga.audit_record-1": {
+    "invalid": {
+      "hash-that-is-not": {
+        "document": {
+          "about": {
+            "hash": "the sales of May",
+            "number": 1,
+            "path": "streams/mission/m1"
+          },
+          "act": "stream.expired",
+          "authority": "configuration",
+          "by": "service",
+          "code": null,
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "begun"
+        },
+        "expected": {
+          "at": "/about/hash",
+          "keyword": "pattern"
+        }
+      },
+      "text-in-about": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001",
+            "text": "the sales of May"
+          },
+          "act": "damage.found",
+          "authority": "configuration",
+          "by": "service",
+          "code": "NUC_AUD_BROKEN",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "/about",
+          "keyword": "additionalProperties"
+        }
+      },
+      "unknown-act": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001"
+          },
+          "act": "something",
+          "authority": "configuration",
+          "by": "service",
+          "code": null,
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "/act",
+          "keyword": "enum"
+        }
+      },
+      "without-about": {
+        "document": {
+          "act": "damage.found",
+          "authority": "configuration",
+          "by": "service",
+          "code": "NUC_AUD_BROKEN",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      },
+      "without-act": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001"
+          },
+          "authority": "configuration",
+          "by": "service",
+          "code": "NUC_AUD_BROKEN",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      },
+      "without-authority": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001"
+          },
+          "act": "damage.found",
+          "by": "service",
+          "code": "NUC_AUD_BROKEN",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      },
+      "without-by": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001"
+          },
+          "act": "damage.found",
+          "authority": "configuration",
+          "code": "NUC_AUD_BROKEN",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      },
+      "without-code": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001"
+          },
+          "act": "damage.found",
+          "authority": "configuration",
+          "by": "service",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0",
+          "result": "done"
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      },
+      "without-result": {
+        "document": {
+          "about": {
+            "path": "streams/audit/r0/000000000001"
+          },
+          "act": "damage.found",
+          "authority": "configuration",
+          "by": "service",
+          "code": "NUC_AUD_BROKEN",
+          "contract": "nucifraga.audit_record",
+          "contract_version": "1.0.0"
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "AUD-1.5. When it was, and in which replica, is said by the event that holds it (FMT-3.3).",
+      "properties": {
+        "about": {
+          "additionalProperties": false,
+          "description": "What it was about. Which ones each act has is said by AUD-1.5.",
+          "properties": {
+            "backup": {
+              "description": "What `backup.sha256` of the backup says.",
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "backup_at": {
+              "maxLength": 200,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+              "type": "string"
+            },
+            "configuration": {
+              "description": "The SHA-256 of the bytes of the file of configuration.",
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "hash": {
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "key": {
+              "description": "The `kid` of a key that signs.",
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            },
+            "key_before": {
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            },
+            "number": {
+              "description": "That of an event or of a seal.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "order": {
+              "description": "What was asked of `restore`.",
+              "enum": [
+                "first",
+                "again",
+                "undo",
+                "apart"
+              ]
+            },
+            "path": {
+              "description": "Inside the storage.",
+              "maxLength": 300,
+              "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+              "type": "string"
+            },
+            "since": {
+              "maxLength": 200,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version of Nucifraga that did it.",
+              "maxLength": 40,
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "act": {
+          "enum": [
+            "service.started",
+            "service.refused",
+            "service.stopped",
+            "key.begun",
+            "storage_key.changed",
+            "restore.done",
+            "restore.undone",
+            "restore.kept",
+            "stream.expired",
+            "damage.found",
+            "damage.ended",
+            "clock.doubted",
+            "clock.agreed",
+            "copy.late",
+            "copy.back"
+          ]
+        },
+        "authority": {
+          "description": "With which authority: what the administrator wrote, or whoever may run a command in the computer.",
+          "enum": [
+            "configuration",
+            "operator"
+          ]
+        },
+        "by": {
+          "description": "Who.",
+          "enum": [
+            "service",
+            "command"
+          ]
+        },
+        "code": {
+          "description": "Which one, by the table of AUD-1.5. Otherwise, null.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxLength": 64,
+              "pattern": "^NUC_[A-Z]+(_[A-Z0-9]+)+$",
+              "type": "string"
+            }
+          ]
+        },
+        "contract": {
+          "const": "nucifraga.audit_record"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "begun",
+            "done",
+            "refused",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "act",
+        "by",
+        "authority",
+        "result",
+        "code",
+        "about"
+      ],
+      "title": "A record",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "about": {
+          "path": "streams/audit/r0/000000000001"
+        },
+        "act": "damage.found",
+        "authority": "configuration",
+        "by": "service",
+        "code": "NUC_AUD_BROKEN",
+        "contract": "nucifraga.audit_record",
+        "contract_version": "1.0.0",
+        "result": "done"
+      }
+    }
+  },
+  "nucifraga.audit_start-1": {
+    "invalid": {
+      "without-installation": {
+        "document": {
+          "contract": "nucifraga.audit_start",
+          "contract_version": "1.0.0",
+          "replica": "r1",
+          "seal": null
+        },
+        "expected": {
+          "at": "",
+          "keyword": "required"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-4.1. It is the body of the first event of the chain, and its hash is the `previous` of that event.",
+      "properties": {
+        "contract": {
+          "const": "nucifraga.audit_start"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "installation": {
+          "maxLength": 200,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "replica": {
+          "maxLength": 200,
+          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+          "type": "string"
+        },
+        "seal": {
+          "description": "That of the last seal known (FMT-2.6). null: there was none.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "installation",
+        "replica",
+        "seal"
+      ],
+      "title": "The start of a chain",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "contract": "nucifraga.audit_start",
+        "contract_version": "1.0.0",
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "replica": "r1",
+        "seal": null
+      }
+    }
+  },
   "nucifraga.backup-1": {
     "invalid": {
       "includes-feed": {
@@ -242,14 +726,14 @@
             }
           ],
           "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
-          "layout": "nucifraga 2",
+          "layout": "nucifraga 3",
           "left_out": [],
           "made_by": "0.1.0",
           "seal": null
         },
         "expected": {
           "at": "/layout",
-          "keyword": "const"
+          "keyword": "enum"
         }
       },
       "path-that-leaves": {
@@ -387,7 +871,11 @@
           "type": "string"
         },
         "layout": {
-          "const": "nucifraga 1"
+          "description": "nucifraga 1 is that of 0.1.",
+          "enum": [
+            "nucifraga 1",
+            "nucifraga 2"
+          ]
         },
         "left_out": {
           "description": "Streams that expired or were deleted while it was being made (STO-4.1).",
@@ -406,7 +894,7 @@
           "type": "string"
         },
         "seal": {
-          "description": "The last seal it holds. null: there was none yet.",
+          "description": "The last seal it holds: its number, and its hash without its signatures (FMT-2.6). null: there was none yet.",
           "oneOf": [
             {
               "type": "null"
@@ -450,6 +938,32 @@
       "type": "object"
     },
     "valid": {
+      "of-0-2": {
+        "at": "2026-12-23T10:00:00.000Z",
+        "contract": "nucifraga.backup",
+        "contract_version": "1.1.0",
+        "damaged": [],
+        "files": [
+          {
+            "path": "format",
+            "sha256": "abababababababababababababababababababababababababababababababab",
+            "size": 12
+          },
+          {
+            "path": "installation",
+            "sha256": "abababababababababababababababababababababababababababababababab",
+            "size": 102
+          }
+        ],
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "layout": "nucifraga 2",
+        "left_out": [],
+        "made_by": "0.2.0",
+        "seal": {
+          "hash": "abababababababababababababababababababababababababababababababab",
+          "number": 4
+        }
+      },
       "simplest": {
         "at": "2026-12-23T10:00:00.000Z",
         "contract": "nucifraga.backup",
@@ -683,6 +1197,910 @@
       }
     }
   },
+  "nucifraga.heads-1": {
+    "invalid": {
+      "empty": {
+        "document": {
+          "contract": "nucifraga.heads",
+          "contract_version": "1.0.0",
+          "lines": [],
+          "part": "05"
+        },
+        "expected": {
+          "at": "/lines",
+          "keyword": "minItems"
+        }
+      },
+      "unknown-kind": {
+        "document": {
+          "contract": "nucifraga.heads",
+          "contract_version": "1.0.0",
+          "lines": [
+            {
+              "first": 1,
+              "hash": "9bf3c526a2599ddc0aad294bef3654d15817f000803401889c4738f68fb4c566",
+              "id": "c1",
+              "kind": "mission",
+              "n": 2
+            }
+          ],
+          "part": "05"
+        },
+        "expected": {
+          "at": "/lines/0/kind",
+          "keyword": "enum"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-4.3. `lines` is in the order of the bytes of `kind` and then of `id`.",
+      "properties": {
+        "contract": {
+          "const": "nucifraga.heads"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hash": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 200,
+                "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "proposal",
+                  "mandate",
+                  "uses",
+                  "audit"
+                ]
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "first",
+              "n",
+              "hash"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000000,
+          "minItems": 1,
+          "type": "array"
+        },
+        "part": {
+          "maxLength": 2,
+          "pattern": "^[0-9a-f]{2}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "part",
+        "lines"
+      ],
+      "title": "A part of the list of heads",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "contract": "nucifraga.heads",
+        "contract_version": "1.0.0",
+        "lines": [
+          {
+            "first": 1,
+            "hash": "9bf3c526a2599ddc0aad294bef3654d15817f000803401889c4738f68fb4c566",
+            "id": "c1",
+            "kind": "audit",
+            "n": 2
+          }
+        ],
+        "part": "05"
+      }
+    }
+  },
+  "nucifraga.heads_index-1": {
+    "invalid": {
+      "part-not-hexadecimal": {
+        "document": {
+          "contract": "nucifraga.heads_index",
+          "contract_version": "1.0.0",
+          "parts": [
+            {
+              "blob": "67b2478228159e8800a1ba4577d6e74dd1a033b6e69470f902cf20819e102228",
+              "hash": "1e6c57e1ee2c2fa43e24ef7150c7d0342ee3e5478c3e84912b04b0cc23846dd5",
+              "part": "0g"
+            },
+            {
+              "blob": "2c08ba9c38e46c4c491bdfda91e6100c56bad0ac2a2578048ff0e0cea1d6df6c",
+              "hash": "2da9f3dd263cd78effe1bbfaef875e4f0ea910851cc4b4cd8bb5c5fdf1efe790",
+              "part": "77"
+            }
+          ]
+        },
+        "expected": {
+          "at": "/parts/0/part",
+          "keyword": "pattern"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-4.3. `parts` is in the order of `part`, and has none that is empty.",
+      "properties": {
+        "contract": {
+          "const": "nucifraga.heads_index"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blob": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "hash": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "part": {
+                "maxLength": 2,
+                "pattern": "^[0-9a-f]{2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "part",
+              "hash",
+              "blob"
+            ],
+            "type": "object"
+          },
+          "maxItems": 256,
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "parts"
+      ],
+      "title": "The index of the list of heads",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "contract": "nucifraga.heads_index",
+        "contract_version": "1.0.0",
+        "parts": [
+          {
+            "blob": "fa00063aaad4b143c68e430e2d8ced2eb21273b5ce422c80c09cb89e43abf8f9",
+            "hash": "9d588c479fc8009d5e930ba80ab0604c9e6a6af70394b83ecdbd3ba3d1cc461a",
+            "part": "05"
+          },
+          {
+            "blob": "01c7f69101c4950e9a54e943801cf3aefebec9433046b4ed3aa39a1e7b7a1319",
+            "hash": "17a44f85cae7bb53fe202dac3230d1b7e99365b1f1316d33ca983c6c7a917810",
+            "part": "77"
+          }
+        ]
+      }
+    }
+  },
+  "nucifraga.keys-1": {
+    "invalid": {
+      "private-part": {
+        "document": {
+          "contract": "nucifraga.keys",
+          "contract_version": "1.0.0",
+          "keys": [
+            {
+              "alg": "Ed25519",
+              "crv": "Ed25519",
+              "d": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "from": "2027-01-01T00:05:00.000Z",
+              "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+              "kty": "OKP",
+              "until": null,
+              "use": "sig",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ]
+        },
+        "expected": {
+          "at": "/keys/0",
+          "keyword": "additionalProperties"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-2.2. It is also a JWK Set (RFC 7517). The newest one goes first.",
+      "properties": {
+        "contract": {
+          "const": "nucifraga.keys"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "alg": {
+                "const": "Ed25519"
+              },
+              "crv": {
+                "const": "Ed25519"
+              },
+              "from": {
+                "description": "The instant of the first seal that it signed.",
+                "maxLength": 200,
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                "type": "string"
+              },
+              "kid": {
+                "maxLength": 43,
+                "pattern": "^[A-Za-z0-9_-]{43}$",
+                "type": "string"
+              },
+              "kty": {
+                "const": "OKP"
+              },
+              "until": {
+                "description": "The instant in which another one began. null: it is the one in use.",
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "maxLength": 200,
+                    "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                    "type": "string"
+                  }
+                ]
+              },
+              "use": {
+                "const": "sig"
+              },
+              "x": {
+                "maxLength": 43,
+                "pattern": "^[A-Za-z0-9_-]{43}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kty",
+              "crv",
+              "x",
+              "kid",
+              "alg",
+              "use",
+              "from",
+              "until"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "keys"
+      ],
+      "title": "The public keys that sign the seals",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "contract": "nucifraga.keys",
+        "contract_version": "1.0.0",
+        "keys": [
+          {
+            "alg": "Ed25519",
+            "crv": "Ed25519",
+            "from": "2027-01-01T00:04:00.000Z",
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "kty": "OKP",
+            "until": null,
+            "use": "sig",
+            "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+          }
+        ]
+      }
+    }
+  },
+  "nucifraga.outside_seal-1": {
+    "invalid": {
+      "text-in-an-event": {
+        "document": {
+          "authority": [
+            {
+              "at": "2027-01-01T00:19:00.000Z",
+              "body": {},
+              "contract": "nucifraga.stored_event",
+              "contract_version": "1.0.0",
+              "kind": "authority",
+              "n": 1,
+              "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+              "replica": "r2",
+              "schema_version": 1,
+              "text": "the sales of May"
+            }
+          ],
+          "contract": "nucifraga.outside_seal",
+          "contract_version": "1.0.0",
+          "left": [],
+          "lines": [
+            {
+              "first": 1,
+              "hash": "9bf3c526a2599ddc0aad294bef3654d15817f000803401889c4738f68fb4c566",
+              "id": "c1",
+              "kind": "audit",
+              "n": 2
+            }
+          ],
+          "list": "changes",
+          "removals": [],
+          "seal": {
+            "at": "2027-01-01T00:19:00.000Z",
+            "body": {
+              "at": "2027-01-01T00:18:00.000Z",
+              "authority": null,
+              "chains": [
+                {
+                  "first": 1,
+                  "hash": "2ef6218dd3f11957d12fa61e550bb55add085e738230bc0711597e35f29d3c75",
+                  "n": 2,
+                  "replica": "r2"
+                }
+              ],
+              "clock": "agreed",
+              "contract": "nucifraga.seal",
+              "contract_version": "1.0.0",
+              "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+              "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+              "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+              "key": {
+                "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+                "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+              },
+              "key_before": null,
+              "key_since": 1,
+              "number": 5,
+              "passkeys": "never",
+              "removals": [],
+              "restore": null,
+              "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+              "signatures": [
+                {
+                  "alg": "Ed25519",
+                  "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+                  "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+                }
+              ]
+            },
+            "contract": "nucifraga.stored_event",
+            "contract_version": "1.0.0",
+            "kind": "seals",
+            "n": 5,
+            "previous": "c46ba4240a7b64da4bf4e9f08c239384e9a76ce06e49e056b8e4582b81822e60",
+            "replica": "r2",
+            "schema_version": 1
+          }
+        },
+        "expected": {
+          "at": "/authority/0",
+          "keyword": "additionalProperties"
+        }
+      },
+      "unknown-list": {
+        "document": {
+          "authority": [],
+          "contract": "nucifraga.outside_seal",
+          "contract_version": "1.0.0",
+          "left": [],
+          "lines": [
+            {
+              "first": 1,
+              "hash": "9bf3c526a2599ddc0aad294bef3654d15817f000803401889c4738f68fb4c566",
+              "id": "c1",
+              "kind": "audit",
+              "n": 2
+            }
+          ],
+          "list": "other",
+          "removals": [],
+          "seal": {
+            "at": "2027-01-01T00:19:00.000Z",
+            "body": {
+              "at": "2027-01-01T00:18:00.000Z",
+              "authority": null,
+              "chains": [
+                {
+                  "first": 1,
+                  "hash": "2ef6218dd3f11957d12fa61e550bb55add085e738230bc0711597e35f29d3c75",
+                  "n": 2,
+                  "replica": "r2"
+                }
+              ],
+              "clock": "agreed",
+              "contract": "nucifraga.seal",
+              "contract_version": "1.0.0",
+              "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+              "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+              "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+              "key": {
+                "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+                "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+              },
+              "key_before": null,
+              "key_since": 1,
+              "number": 5,
+              "passkeys": "never",
+              "removals": [],
+              "restore": null,
+              "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+              "signatures": [
+                {
+                  "alg": "Ed25519",
+                  "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+                  "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+                }
+              ]
+            },
+            "contract": "nucifraga.stored_event",
+            "contract_version": "1.0.0",
+            "kind": "seals",
+            "n": 5,
+            "previous": "c46ba4240a7b64da4bf4e9f08c239384e9a76ce06e49e056b8e4582b81822e60",
+            "replica": "r2",
+            "schema_version": 1
+          }
+        },
+        "expected": {
+          "at": "/list",
+          "keyword": "enum"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-4.5.",
+      "properties": {
+        "authority": {
+          "description": "The stored events of `authority` since the file before.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "maxLength": 200,
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                "type": "string"
+              },
+              "body": {
+                "not": {
+                  "required": [
+                    "key",
+                    "data"
+                  ]
+                },
+                "type": "object"
+              },
+              "contract": {
+                "const": "nucifraga.stored_event"
+              },
+              "contract_version": {
+                "maxLength": 40,
+                "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                "type": "string"
+              },
+              "kind": {
+                "const": "authority"
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "previous": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "replica": {
+                "maxLength": 200,
+                "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              "schema_version": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "contract",
+              "contract_version",
+              "n",
+              "kind",
+              "schema_version",
+              "at",
+              "replica",
+              "body",
+              "previous"
+            ],
+            "type": "object"
+          },
+          "maxItems": 100000,
+          "type": "array"
+        },
+        "contract": {
+          "const": "nucifraga.outside_seal"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "left": {
+          "description": "Those that left the list since the file before.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hash": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 200,
+                "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "proposal",
+                  "mandate",
+                  "uses",
+                  "audit"
+                ]
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "why": {
+                "enum": [
+                  "expired",
+                  "forgotten",
+                  "taken"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "first",
+              "n",
+              "hash",
+              "why"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000000,
+          "type": "array"
+        },
+        "lines": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hash": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 200,
+                "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "proposal",
+                  "mandate",
+                  "uses",
+                  "audit"
+                ]
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "first",
+              "n",
+              "hash"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000000,
+          "type": "array"
+        },
+        "list": {
+          "description": "whole: `lines` is the whole list of heads. changes: only what changed since the file of the seal before. none: the storage no longer has that list, and `lines` and `left` are empty.",
+          "enum": [
+            "whole",
+            "changes",
+            "none"
+          ]
+        },
+        "removals": {
+          "description": "Those of `removals`.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "maxLength": 200,
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                "type": "string"
+              },
+              "body": {
+                "not": {
+                  "required": [
+                    "key",
+                    "data"
+                  ]
+                },
+                "type": "object"
+              },
+              "contract": {
+                "const": "nucifraga.stored_event"
+              },
+              "contract_version": {
+                "maxLength": 40,
+                "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                "type": "string"
+              },
+              "kind": {
+                "const": "removals"
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "previous": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "replica": {
+                "maxLength": 200,
+                "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              "schema_version": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "contract",
+              "contract_version",
+              "n",
+              "kind",
+              "schema_version",
+              "at",
+              "replica",
+              "body",
+              "previous"
+            ],
+            "type": "object"
+          },
+          "maxItems": 100000,
+          "type": "array"
+        },
+        "seal": {
+          "additionalProperties": false,
+          "description": "The stored event of the seal (`nucifraga.stored_event`), as it is in the storage. Its body is `nucifraga.seal`, and whoever reads it checks it with that schema.",
+          "properties": {
+            "at": {
+              "maxLength": 200,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+              "type": "string"
+            },
+            "body": {
+              "not": {
+                "required": [
+                  "key",
+                  "data"
+                ]
+              },
+              "type": "object"
+            },
+            "contract": {
+              "const": "nucifraga.stored_event"
+            },
+            "contract_version": {
+              "maxLength": 40,
+              "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "seals"
+            },
+            "n": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "previous": {
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "replica": {
+              "maxLength": 200,
+              "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "schema_version": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "contract",
+            "contract_version",
+            "n",
+            "kind",
+            "schema_version",
+            "at",
+            "replica",
+            "body",
+            "previous"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "seal",
+        "list",
+        "lines",
+        "left",
+        "authority",
+        "removals"
+      ],
+      "title": "A file of the outside copy",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "authority": [],
+        "contract": "nucifraga.outside_seal",
+        "contract_version": "1.0.0",
+        "left": [],
+        "lines": [
+          {
+            "first": 1,
+            "hash": "9bf3c526a2599ddc0aad294bef3654d15817f000803401889c4738f68fb4c566",
+            "id": "c1",
+            "kind": "audit",
+            "n": 2
+          }
+        ],
+        "list": "changes",
+        "removals": [],
+        "seal": {
+          "at": "2027-01-01T00:19:00.000Z",
+          "body": {
+            "at": "2027-01-01T00:18:00.000Z",
+            "authority": null,
+            "chains": [
+              {
+                "first": 1,
+                "hash": "2ef6218dd3f11957d12fa61e550bb55add085e738230bc0711597e35f29d3c75",
+                "n": 2,
+                "replica": "r2"
+              }
+            ],
+            "clock": "agreed",
+            "contract": "nucifraga.seal",
+            "contract_version": "1.0.0",
+            "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+            "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+            "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+            "key": {
+              "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            },
+            "key_before": null,
+            "key_since": 1,
+            "number": 5,
+            "passkeys": "never",
+            "removals": [],
+            "restore": null,
+            "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+            "signatures": [
+              {
+                "alg": "Ed25519",
+                "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+                "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+              }
+            ]
+          },
+          "contract": "nucifraga.stored_event",
+          "contract_version": "1.0.0",
+          "kind": "seals",
+          "n": 5,
+          "previous": "c46ba4240a7b64da4bf4e9f08c239384e9a76ce06e49e056b8e4582b81822e60",
+          "replica": "r2",
+          "schema_version": 1
+        }
+      }
+    }
+  },
   "nucifraga.report-1": {
     "invalid": {
       "exit-code-of-nobody": {
@@ -827,6 +2245,920 @@
         ],
         "notes": [],
         "version": "0.1.0"
+      }
+    }
+  },
+  "nucifraga.restore-1": {
+    "invalid": {
+      "unknown-order": {
+        "document": {
+          "backup": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+          "backup_at": "2027-01-01T00:09:00.000Z",
+          "contract": "nucifraga.restore",
+          "contract_version": "1.0.0",
+          "order": "other",
+          "outside": {
+            "at": "2027-01-01T00:25:00.000Z",
+            "hash": "17c0f4142ce32047d25ff929c9754f1f58f1036a9763b37e92c36a9ee4e2db95",
+            "number": 7
+          },
+          "place": "read",
+          "record": {
+            "hash": "1337543eb403be4abf5efd8f7e1c47df1f93cb99deb3087637012d41bfc06180",
+            "n": 2,
+            "replica": "c26"
+          }
+        },
+        "expected": {
+          "at": "/order",
+          "keyword": "enum"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "STO-4.7, FMT-4.8. It goes inside the first seal after it, which signs it.",
+      "properties": {
+        "backup": {
+          "description": "What `backup.sha256` of the backup says.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          ]
+        },
+        "backup_at": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxLength": 200,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+              "type": "string"
+            }
+          ]
+        },
+        "contract": {
+          "const": "nucifraga.restore"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "order": {
+          "description": "What was asked of `restore`. joined: the outside place answered again after a restore that found it silent. none: nobody restored, and what there was is behind what is outside, so it was cut or put back by hand (STO-4.7).",
+          "enum": [
+            "first",
+            "again",
+            "undo",
+            "apart",
+            "joined",
+            "none"
+          ]
+        },
+        "outside": {
+          "description": "The end outside that it joins: the greatest that this line had not reached. null: it was not seen, or there was none.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "maxLength": 200,
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                  "type": "string"
+                },
+                "hash": {
+                  "maxLength": 200,
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "number": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "number",
+                "hash",
+                "at"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "place": {
+          "description": "read: it answered, and no end outside is left to join. some: it answered, and there are others. silent: it did not answer. none: none is configured.",
+          "enum": [
+            "read",
+            "some",
+            "silent",
+            "none"
+          ]
+        },
+        "record": {
+          "description": "The record that the command left. null: there is none.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "hash": {
+                  "maxLength": 200,
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "n": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "replica": {
+                  "maxLength": 200,
+                  "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "replica",
+                "n",
+                "hash"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "order",
+        "record",
+        "backup",
+        "backup_at",
+        "outside",
+        "place"
+      ],
+      "title": "A restore",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "backup": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+        "backup_at": "2027-01-01T00:09:00.000Z",
+        "contract": "nucifraga.restore",
+        "contract_version": "1.0.0",
+        "order": "first",
+        "outside": {
+          "at": "2027-01-01T00:25:00.000Z",
+          "hash": "17c0f4142ce32047d25ff929c9754f1f58f1036a9763b37e92c36a9ee4e2db95",
+          "number": 7
+        },
+        "place": "read",
+        "record": {
+          "hash": "1337543eb403be4abf5efd8f7e1c47df1f93cb99deb3087637012d41bfc06180",
+          "n": 2,
+          "replica": "c26"
+        }
+      }
+    }
+  },
+  "nucifraga.seal-1": {
+    "invalid": {
+      "another-algorithm": {
+        "document": {
+          "at": "2027-01-01T00:18:00.000Z",
+          "authority": null,
+          "chains": [
+            {
+              "first": 1,
+              "hash": "2ef6218dd3f11957d12fa61e550bb55add085e738230bc0711597e35f29d3c75",
+              "n": 2,
+              "replica": "r2"
+            }
+          ],
+          "clock": "agreed",
+          "contract": "nucifraga.seal",
+          "contract_version": "1.0.0",
+          "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+          "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+          "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+          "key": {
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+          },
+          "key_before": null,
+          "key_since": 1,
+          "number": 5,
+          "passkeys": "never",
+          "removals": [],
+          "restore": null,
+          "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+          "signatures": [
+            {
+              "alg": "RS256",
+              "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+              "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+            }
+          ]
+        },
+        "expected": {
+          "at": "/signatures/0/alg",
+          "keyword": "const"
+        }
+      },
+      "number-zero": {
+        "document": {
+          "at": "2027-01-01T00:18:00.000Z",
+          "authority": null,
+          "chains": [
+            {
+              "first": 1,
+              "hash": "2ef6218dd3f11957d12fa61e550bb55add085e738230bc0711597e35f29d3c75",
+              "n": 2,
+              "replica": "r2"
+            }
+          ],
+          "clock": "agreed",
+          "contract": "nucifraga.seal",
+          "contract_version": "1.0.0",
+          "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+          "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+          "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+          "key": {
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+          },
+          "key_before": null,
+          "key_since": 1,
+          "number": 0,
+          "passkeys": "never",
+          "removals": [],
+          "restore": null,
+          "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+              "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+            }
+          ]
+        },
+        "expected": {
+          "at": "/number",
+          "keyword": "minimum"
+        }
+      },
+      "without-chains": {
+        "document": {
+          "at": "2027-01-01T00:18:00.000Z",
+          "authority": null,
+          "chains": [],
+          "clock": "agreed",
+          "contract": "nucifraga.seal",
+          "contract_version": "1.0.0",
+          "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+          "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+          "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+          "key": {
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+          },
+          "key_before": null,
+          "key_since": 1,
+          "number": 5,
+          "passkeys": "never",
+          "removals": [],
+          "restore": null,
+          "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+          "signatures": [
+            {
+              "alg": "Ed25519",
+              "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+              "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+            }
+          ]
+        },
+        "expected": {
+          "at": "/chains",
+          "keyword": "minItems"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "FMT-4.3. It is the body of an event of `seals`. Its hash is without `signatures` (FMT-2.6).",
+      "properties": {
+        "at": {
+          "maxLength": 200,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+          "type": "string"
+        },
+        "authority": {
+          "description": "The end of `authority`. null: it does not exist yet.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "first": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "hash": {
+                  "maxLength": 200,
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "n": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "first",
+                "n",
+                "hash"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "chains": {
+          "description": "The end of the audit chain of each living replica.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hash": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "replica": {
+                "maxLength": 200,
+                "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "replica",
+              "first",
+              "n",
+              "hash"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "type": "array"
+        },
+        "clock": {
+          "description": "FMT-3.7.",
+          "enum": [
+            "agreed",
+            "doubted"
+          ]
+        },
+        "contract": {
+          "const": "nucifraga.seal"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "heads": {
+          "description": "The hash of `nucifraga.heads_index`.",
+          "maxLength": 200,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "heads_blob": {
+          "description": "The name of its blob, in `seals`.",
+          "maxLength": 200,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "installation": {
+          "maxLength": 200,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "key": {
+          "additionalProperties": false,
+          "description": "The key that signs it.",
+          "properties": {
+            "kid": {
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            },
+            "x": {
+              "description": "The public part, as in its JWK.",
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kid",
+            "x"
+          ],
+          "type": "object"
+        },
+        "key_before": {
+          "description": "The key that signed the seal before, and the number of the seal in which it began. Only in the seal in which another one begins (FMT-4.5).",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kid": {
+                  "maxLength": 43,
+                  "pattern": "^[A-Za-z0-9_-]{43}$",
+                  "type": "string"
+                },
+                "since": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kid",
+                "since"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "key_since": {
+          "description": "The number of the seal in which that key began: this same one, if it is that.",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "number": {
+          "description": "One more than the greater of the seal before it and the one outside that its `restore` names. It is not the number of its event.",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "passkeys": {
+          "description": "Whether a passkey ever existed in this installation.",
+          "enum": [
+            "never",
+            "once"
+          ]
+        },
+        "removals": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "first": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hash": {
+                "maxLength": 200,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "month": {
+                "maxLength": 6,
+                "pattern": "^[0-9]{4}(0[1-9]|1[0-2])$",
+                "type": "string"
+              },
+              "n": {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "month",
+              "first",
+              "n",
+              "hash"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "type": "array"
+        },
+        "restore": {
+          "description": "`nucifraga.restore`, only in the first seal after a restore or a cut.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "backup": {
+                  "description": "What `backup.sha256` of the backup says.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "maxLength": 200,
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "backup_at": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "maxLength": 200,
+                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "contract": {
+                  "const": "nucifraga.restore"
+                },
+                "contract_version": {
+                  "maxLength": 40,
+                  "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                  "type": "string"
+                },
+                "order": {
+                  "description": "What was asked of `restore`. joined: the outside place answered again after a restore that found it silent. none: nobody restored, and what there was is behind what is outside, so it was cut or put back by hand (STO-4.7).",
+                  "enum": [
+                    "first",
+                    "again",
+                    "undo",
+                    "apart",
+                    "joined",
+                    "none"
+                  ]
+                },
+                "outside": {
+                  "description": "The end outside that it joins: the greatest that this line had not reached. null: it was not seen, or there was none.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "maxLength": 200,
+                          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+                          "type": "string"
+                        },
+                        "hash": {
+                          "maxLength": 200,
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "number": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "hash",
+                        "at"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "place": {
+                  "description": "read: it answered, and no end outside is left to join. some: it answered, and there are others. silent: it did not answer. none: none is configured.",
+                  "enum": [
+                    "read",
+                    "some",
+                    "silent",
+                    "none"
+                  ]
+                },
+                "record": {
+                  "description": "The record that the command left. null: there is none.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "hash": {
+                          "maxLength": 200,
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "n": {
+                          "maximum": 9007199254740991,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "replica": {
+                          "maxLength": 200,
+                          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "replica",
+                        "n",
+                        "hash"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "contract",
+                "contract_version",
+                "order",
+                "record",
+                "backup",
+                "backup_at",
+                "outside",
+                "place"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "seal_before": {
+          "description": "That of the event before it in `seals`. null: it is the first one.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxLength": 200,
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          ]
+        },
+        "signatures": {
+          "description": "FMT-2.6. Two only in a change of key signed by both.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "alg": {
+                "const": "Ed25519"
+              },
+              "kid": {
+                "maxLength": 43,
+                "pattern": "^[A-Za-z0-9_-]{43}$",
+                "type": "string"
+              },
+              "value": {
+                "maxLength": 86,
+                "pattern": "^[A-Za-z0-9_-]{86}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kid",
+              "alg",
+              "value"
+            ],
+            "type": "object"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "installation",
+        "number",
+        "at",
+        "clock",
+        "seal_before",
+        "passkeys",
+        "chains",
+        "authority",
+        "removals",
+        "heads",
+        "heads_blob",
+        "key",
+        "key_since",
+        "key_before",
+        "restore",
+        "signatures"
+      ],
+      "title": "A seal",
+      "type": "object"
+    },
+    "valid": {
+      "first": {
+        "at": "2027-01-01T00:04:00.000Z",
+        "authority": null,
+        "chains": [
+          {
+            "first": 1,
+            "hash": "8a8eb4eb0ffa5be3ed846f27c81dfa58005024c27f8452c7cda53f485cb2b10e",
+            "n": 3,
+            "replica": "r1"
+          }
+        ],
+        "clock": "agreed",
+        "contract": "nucifraga.seal",
+        "contract_version": "1.0.0",
+        "heads": "ca86ea1bc4eecc3981a50f132ffd05057acb30a849ee40d8e15aa3ec0de4c05e",
+        "heads_blob": "b534534d103caa75a693734aa79ba8825132d2ad26cbbde9123d0f10ad71d105",
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "key": {
+          "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+          "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+        },
+        "key_before": null,
+        "key_since": 1,
+        "number": 1,
+        "passkeys": "never",
+        "removals": [],
+        "restore": null,
+        "seal_before": null,
+        "signatures": [
+          {
+            "alg": "Ed25519",
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "value": "uTUfuqYj2KFbSAz3CTGPc3SVOeq3GLGW3WUjZ1XVeKiqxNdCF6a60aYnWQVtMi5iFYjeIvsr9HSb2wI8V1uzCw"
+          }
+        ]
+      },
+      "key-changed": {
+        "at": "2027-01-01T00:22:00.000Z",
+        "authority": null,
+        "chains": [
+          {
+            "first": 1,
+            "hash": "bf6e3e0c6e37caba8e2ca8aaba5425d4511d0048884915ccfce9e2f06e0fbd63",
+            "n": 2,
+            "replica": "r3"
+          }
+        ],
+        "clock": "agreed",
+        "contract": "nucifraga.seal",
+        "contract_version": "1.0.0",
+        "heads": "e0021f5be3d8d962f676a7a21c1992850986c5ad42e9d5bf0b1f6a538986edce",
+        "heads_blob": "6072c78ead0b882c4faac08b2c4b63fd1e6c5bf0fa6ebbd9e752460cda333b3d",
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "key": {
+          "kid": "aVBtapLd11SUVKIMGJfPzOEDuN0sXcmzJQNVT-_sKEU",
+          "x": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q"
+        },
+        "key_before": {
+          "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+          "since": 1
+        },
+        "key_since": 6,
+        "number": 6,
+        "passkeys": "never",
+        "removals": [],
+        "restore": null,
+        "seal_before": "c76025c14fa9e77a684db53e3b61be1c04c7f8afa6bf941fb1943821ff8389a9",
+        "signatures": [
+          {
+            "alg": "Ed25519",
+            "kid": "aVBtapLd11SUVKIMGJfPzOEDuN0sXcmzJQNVT-_sKEU",
+            "value": "QkSpxbAESQxd2GSCADRzGd0cbwG8p6wWfRga5eTKrZ3AaDdEgLhJfCfq8r1GiJj3-5Ywa15v7jKkiZDz679xBw"
+          },
+          {
+            "alg": "Ed25519",
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "value": "xnDas2jop8BNqIJ0MAcqEySePAm2WF5BUboFoSQxHBEujO8F1LOpIRXBDEQk2L31snZu330wwFB5tdvIBaAFDQ"
+          }
+        ]
+      },
+      "restored": {
+        "at": "2027-01-01T00:31:00.000Z",
+        "authority": null,
+        "chains": [
+          {
+            "first": 1,
+            "hash": "f219818603ebcdad695f83a31a743a47a7c2eb14d47eca52ffad26757a024d04",
+            "n": 2,
+            "replica": "r26"
+          }
+        ],
+        "clock": "agreed",
+        "contract": "nucifraga.seal",
+        "contract_version": "1.0.0",
+        "heads": "1a38c188466401ce6633539e8d1df37e65ff64cd22e5e9fad6720997a1a34406",
+        "heads_blob": "01eff25a61797404a2edda545603ed24f22ef9bee7e0ae280e155cdc8e0e8eaf",
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "key": {
+          "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+          "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+        },
+        "key_before": null,
+        "key_since": 1,
+        "number": 8,
+        "passkeys": "never",
+        "removals": [],
+        "restore": {
+          "backup": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+          "backup_at": "2027-01-01T00:09:00.000Z",
+          "contract": "nucifraga.restore",
+          "contract_version": "1.0.0",
+          "order": "first",
+          "outside": {
+            "at": "2027-01-01T00:25:00.000Z",
+            "hash": "17c0f4142ce32047d25ff929c9754f1f58f1036a9763b37e92c36a9ee4e2db95",
+            "number": 7
+          },
+          "place": "read",
+          "record": {
+            "hash": "1337543eb403be4abf5efd8f7e1c47df1f93cb99deb3087637012d41bfc06180",
+            "n": 2,
+            "replica": "c26"
+          }
+        },
+        "seal_before": "c76025c14fa9e77a684db53e3b61be1c04c7f8afa6bf941fb1943821ff8389a9",
+        "signatures": [
+          {
+            "alg": "Ed25519",
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "value": "yI0vLwW2MwNUOA_G3SAnomn-6QnrYPuNPSEEgVNc235S3rB78tWCnc3_2mQ7cgsPB4z1E_cTSSvXoeyzcA4PBQ"
+          }
+        ]
+      },
+      "simplest": {
+        "at": "2027-01-01T00:18:00.000Z",
+        "authority": null,
+        "chains": [
+          {
+            "first": 1,
+            "hash": "2ef6218dd3f11957d12fa61e550bb55add085e738230bc0711597e35f29d3c75",
+            "n": 2,
+            "replica": "r2"
+          }
+        ],
+        "clock": "agreed",
+        "contract": "nucifraga.seal",
+        "contract_version": "1.0.0",
+        "heads": "222688552ca617084cd17fd0df544fd2287fb2d2fc5a8f11e7697818cf2d98d1",
+        "heads_blob": "baacacdfe0e060cc752b6ffde1392989e1160ea7da780104ac0a13cf2efff673",
+        "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d",
+        "key": {
+          "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+          "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+        },
+        "key_before": null,
+        "key_since": 1,
+        "number": 5,
+        "passkeys": "never",
+        "removals": [],
+        "restore": null,
+        "seal_before": "241cda40fb81101e658f7b4dae36ffed255bf49b98bd493b220042982c7aac90",
+        "signatures": [
+          {
+            "alg": "Ed25519",
+            "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4",
+            "value": "R1plLNcGmL09GyXbw7-KSCjm63qbjS--QX2Z8XH0DLBTbvn0RKqnW1GVyra-osZ8dcJNIlfvzFDjmHZ5Ns0SAA"
+          }
+        ]
       }
     }
   },
@@ -1152,6 +3484,74 @@
         "contract_version": "1.0.0",
         "id": "_",
         "kind": "models"
+      }
+    }
+  },
+  "nucifraga.work-1": {
+    "invalid": {
+      "path-that-leaves": {
+        "document": {
+          "contract": "nucifraga.work",
+          "contract_version": "1.0.0",
+          "found": [
+            "../x"
+          ],
+          "state": "ended"
+        },
+        "expected": {
+          "at": "/found/0",
+          "keyword": "pattern"
+        }
+      }
+    },
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "STO-1.13. The body of an event of `work`.",
+      "properties": {
+        "contract": {
+          "const": "nucifraga.work"
+        },
+        "contract_version": {
+          "maxLength": 40,
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "found": {
+          "description": "In the end of `check`, the first ones of what is damaged.",
+          "items": {
+            "maxLength": 300,
+            "pattern": "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "state": {
+          "enum": [
+            "begun",
+            "ended"
+          ]
+        }
+      },
+      "required": [
+        "contract",
+        "contract_version",
+        "state",
+        "found"
+      ],
+      "title": "What is done by one replica at a time",
+      "type": "object"
+    },
+    "valid": {
+      "simplest": {
+        "contract": "nucifraga.work",
+        "contract_version": "1.0.0",
+        "found": [
+          "streams/audit/r0/000000000001"
+        ],
+        "state": "ended"
       }
     }
   }

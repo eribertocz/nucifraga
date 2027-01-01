@@ -4,29 +4,50 @@ use serde_json::{Value, json};
 
 use super::altered::{Alterations, places};
 use crate::form::{
-    BackupPath, Base64url, Digest, ErrorCode, Form, FunctionName, Identifier, KeyPath, ModuleName,
-    Moment, ObjectPath, Release, StreamPath, Uuid, Version,
+    BackupPath, Base64url, Bytes, Digest, ErrorCode, Form, FunctionName, Identifier, KeyPath,
+    ModuleName, Moment, Month, ObjectPath, Release, StoragePath, StreamPath, TwoDigits, Uuid,
+    Version,
 };
 use crate::types::{
+    audit_checkpoint_1::AuditCheckpoint,
+    audit_record_1::AuditRecord,
+    audit_start_1::AuditStart,
     backup_1::Backup,
     error_1::Error,
     functions_1::Functions,
+    heads_1::Heads,
+    heads_index_1::HeadsIndex,
+    keys_1::Keys,
+    outside_seal_1::OutsideSeal,
     report_1::Report,
+    restore_1::Restore,
+    seal_1::Seal,
     stored_event_1::{StoredEvent, StoredEventBody, StoredEventBodyClear},
     stream_start_1::StreamStart,
+    work_1::Work,
 };
 use crate::{Contract, Json, List, Refusal, Shape, hash};
 
 /// Reads a document in its type, and writes it again.
 type Through = fn(&[u8]) -> Result<Vec<u8>, Refusal>;
 
-const TYPES: [(&str, Through); 6] = [
+const TYPES: [(&str, Through); 16] = [
     ("module.functions-1", through::<Functions>),
+    ("nucifraga.audit_checkpoint-1", through::<AuditCheckpoint>),
+    ("nucifraga.audit_record-1", through::<AuditRecord>),
+    ("nucifraga.audit_start-1", through::<AuditStart>),
     ("nucifraga.backup-1", through::<Backup>),
     ("nucifraga.error-1", through::<Error>),
+    ("nucifraga.heads-1", through::<Heads>),
+    ("nucifraga.heads_index-1", through::<HeadsIndex>),
+    ("nucifraga.keys-1", through::<Keys>),
+    ("nucifraga.outside_seal-1", through::<OutsideSeal>),
     ("nucifraga.report-1", through::<Report>),
+    ("nucifraga.restore-1", through::<Restore>),
+    ("nucifraga.seal-1", through::<Seal>),
     ("nucifraga.stored_event-1", through::<StoredEvent>),
     ("nucifraga.stream_start-1", through::<StreamStart>),
+    ("nucifraga.work-1", through::<Work>),
 ];
 
 /// How many texts are compared with each pattern.
@@ -99,7 +120,7 @@ fn con_1_3_every_invalid_example_is_refused_where_it_says() {
 type Admits = fn(&str) -> bool;
 
 /// Each pattern of the schemas, with the form that says the same in the code.
-const FORMS: [(&str, Admits); 14] = [
+const FORMS: [(&str, Admits); 19] = [
     ("^[0-9a-f]{64}$", Digest::admits),
     (
         "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
@@ -144,11 +165,19 @@ const FORMS: [(&str, Admits); 14] = [
         "^(?!streams/feed/)(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
         BackupPath::admits,
     ),
+    (
+        "^(?!.*/(con|prn|aux|nul|(com|lpt)[0-9])(/|$))(format|installation|(blobs|streams|keys)/[a-z0-9_-]+(/[a-z0-9_-]+)+)$",
+        StoragePath::admits,
+    ),
+    ("^[A-Za-z0-9_-]{43}$", Bytes::<32>::admits),
+    ("^[A-Za-z0-9_-]{86}$", Bytes::<64>::admits),
+    ("^[0-9a-f]{2}$", TwoDigits::admits),
+    ("^[0-9]{4}(0[1-9]|1[0-2])$", Month::admits),
 ];
 
-/// What FMT-1.4 asks of two of them besides, said here in another way than in the code: the day exists, and there are no
+/// What FMT-1.4 asks of some of them besides, said here in another way than in the code: the day exists, and there are no
 /// bits left over.
-const STRICTER: [(&str, &str); 2] = [
+const STRICTER: [(&str, &str); 4] = [
     (
         "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
         "^(?!.{5}(02-3|0[469]-31|11-31))((?!.{5}02-29)|(?=[0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00))[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
@@ -157,9 +186,14 @@ const STRICTER: [(&str, &str); 2] = [
         "^[A-Za-z0-9_-]+$",
         "^(?!$)([A-Za-z0-9_-]{4})*([A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])?$",
     ),
+    (
+        "^[A-Za-z0-9_-]{43}$",
+        "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$",
+    ),
+    ("^[A-Za-z0-9_-]{86}$", "^[A-Za-z0-9_-]{85}[AQgw]$"),
 ];
 
-/// The same schema, with those two patterns.
+/// The same schema, with those patterns.
 fn stricter(mut schema: Value) -> Value {
     for place in places(&schema) {
         let Some(Value::String(text)) = schema.pointer_mut(&place) else {
@@ -194,8 +228,11 @@ fn con_1_3_a_form_admits_exactly_what_its_pattern_admits() {
             "{pattern}"
         );
     }
-    let examples = TYPES.map(|(contract, _)| source(contract)["valid"].take());
     for (pattern, admits) in FORMS {
+        // Only those of the contracts that have it: among the texts of all, few would be near.
+        let of_pattern = TYPES.iter().map(|(contract, _)| source(contract));
+        let of_pattern = of_pattern.filter(|one| patterns(one).contains(&pattern));
+        let examples: Vec<Value> = of_pattern.map(|mut one| one["valid"].take()).collect();
         let validator = jsonschema::validator_for(&stricter(json!({"pattern": pattern}))).unwrap();
         let mut alterations = Alterations::of(&examples);
         let mut admitted = 0;
@@ -216,7 +253,7 @@ fn con_1_3_a_form_admits_exactly_what_its_pattern_admits() {
 
 /// Where a name goes in each form of the storage: the contract, the place of its schema that has the form, and texts in
 /// which `*` is the name.
-const NAMED: [(&str, &str, Admits, &[&str]); 5] = [
+const NAMED: [(&str, &str, Admits, &[&str]); 6] = [
     (
         "nucifraga.stream_start-1",
         "/properties/id",
@@ -239,6 +276,12 @@ const NAMED: [(&str, &str, Admits, &[&str]); 5] = [
         "nucifraga.backup-1",
         "/properties/damaged/items",
         ObjectPath::admits,
+        &["blobs/*/a/b", "blobs/a/*/b", "blobs/a/b/*"],
+    ),
+    (
+        "nucifraga.audit_record-1",
+        "/properties/about/properties/path",
+        StoragePath::admits,
         &["blobs/*/a/b", "blobs/a/*/b", "blobs/a/b/*"],
     ),
     (
@@ -302,9 +345,17 @@ fn con_1_3_a_type_admits_exactly_what_its_schema_admits() {
     }
 }
 
+/// What a contract leaves open, because what goes there has a schema of its own.
+fn is_open(contract: &str, place: &str) -> bool {
+    contract == "nucifraga.outside_seal-1" && place.starts_with("/seal/body")
+}
+
 /// The document with one more field in each of its objects, one at a time.
-fn with_unknown_fields(document: &Value) -> Vec<Value> {
+fn with_unknown_fields(contract: &str, document: &Value) -> Vec<Value> {
     let altered = |place: &String| {
+        if is_open(contract, place) {
+            return None;
+        }
         let mut altered = document.clone();
         let object = altered.pointer_mut(place)?.as_object_mut()?;
         object.insert("unknown".to_owned(), Value::Null);
@@ -321,7 +372,7 @@ fn con_1_1_an_unknown_field_is_refused_in_each_schema() {
             if contract.contains("stored_event") && document["body"].get("data").is_none() {
                 document["body"] = json!({"key": "keys/_/a", "data": "A".repeat(38)});
             }
-            for altered in with_unknown_fields(&document) {
+            for altered in with_unknown_fields(contract, &document) {
                 let refused = matches!(through(&bytes(&altered)), Err(Refusal::OutOfSchema { .. }));
                 assert!(refused, "{contract}, {name}: {altered}");
             }
@@ -329,7 +380,7 @@ fn con_1_1_an_unknown_field_is_refused_in_each_schema() {
     }
 }
 
-/// The body of an event is the only part that a contract leaves open.
+/// The body of an event is the only part that the contracts leave open.
 #[test]
 fn fmt_1_5_what_is_accepted_alone_is_read_again_inside_its_batch() {
     let event = &source("nucifraga.stored_event-1")["valid"]["simplest"];

@@ -20,6 +20,51 @@ happened = "What was sent is larger than what is admitted: {limit}."
 not_done = "It was not read and nothing was changed."
 next = "Send less, or send it in parts."
 
+[nuc_aud_broken.altered]
+happened = "The record was altered or is damaged here: {path}."
+not_done = "What comes after that place in the same part was not checked."
+next = "Keep the data and the outside copy as they are, and tell whoever is responsible for them. The guide says what to do."
+
+[nuc_aud_broken.missing]
+happened = "A part of the record is missing: {path}."
+not_done = "What comes after that place in the same part was not checked."
+next = "Keep the data and the outside copy as they are, and tell whoever is responsible for them. The guide says what to do."
+
+[nuc_aud_broken.cut]
+happened = "The record goes back to seal {number}, and the outside copy has up to {outside}. Nobody restored a backup."
+not_done = "What was done between the two is only in the outside copy."
+next = "Find out who put back the data. If it was ornis, undoing an upgrade, its note is in the outside place."
+
+[nuc_aud_broken.key]
+happened = "Seal {number} is signed with a key that you did not accept: {kid}."
+not_done = "From there on nothing was checked."
+next = "If that key is yours, and you know why it changed, repeat it adding --key with it. If not, treat the record as altered."
+
+[nuc_aud_broken.two-copies]
+happened = "Another Nucifraga with these same data is writing in the same outside place: {path}."
+not_done = "Nothing more is sealed, copied or deleted by its age. What is done is still recorded."
+next = "Stop the one that is not the good one. Then give the good one another audit.outside_copy, empty, and start it again. Keep the old place."
+
+[nuc_aud_cannot_record]
+happened = "It cannot be written in the record."
+not_done = "What could not be recorded was not done."
+next = "Check that the disk of storage.path is connected, has space and lets this account write."
+
+[nuc_aud_cannot_record.done]
+happened = "It was done, but that it ended could not be written in the record."
+not_done = "Nothing has to be repeated."
+next = "Check that the disk of storage.path is connected and has space before starting Nucifraga."
+
+[nuc_aud_no_outside_copy.late]
+happened = "The record has not been copied outside since {date}: the place does not answer or refuses it."
+not_done = "Nothing was lost: what is missing is kept here and is copied when it answers."
+next = "Check that the place of audit.outside_copy is connected, has space and admits its keys."
+
+[nuc_aud_no_outside_copy.looking]
+happened = "The outside place of the record does not answer."
+not_done = "The outside copy was not checked."
+next = "Check that the place of audit.outside_copy is connected and admits its keys, and try again."
+
 [nuc_del_command.unknown]
 happened = "The command {command} does not exist."
 not_done = "Nothing was done."
@@ -219,6 +264,11 @@ next = "To go back: {undo}. If what was restored is right, first run {keep}, and
 happened = "Another Nucifraga is using the same data."
 not_done = "Nothing was touched."
 next = "Wait until it ends, or stop it, and try again."
+
+[nuc_sto_not_conditional]
+happened = "The object store of audit.outside_copy lets a file be written over."
+not_done = "It was not used, and nothing was started."
+next = "Use a store that admits If-None-Match when writing, or a folder. The guide says which one was tried."
 
 [nuc_sto_not_empty.folder]
 happened = "The folder {path} is not empty."
