@@ -5,7 +5,7 @@
 use nucifraga_contracts::types::audit_checkpoint_1::AuditCheckpoint;
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
-use nucifraga_contracts::{Shape, Text};
+use nucifraga_contracts::{Hash, Shape, Text};
 use nucifraga_ports::{Begun, EventNumber, Known, StoreFailure, StreamName};
 
 use crate::Directory;
@@ -89,13 +89,45 @@ impl Batches {
         if agrees { Ok(()) } else { Err(wrong(&path)) }
     }
 
-    /// Those that end at this event or before, each one with the first number of the one that follows it. The last one of
-    /// the stream is never among them.
-    fn up_to(&self, last: EventNumber) -> impl Iterator<Item = (EventNumber, EventNumber)> {
-        let pairs = self.from.iter().zip(self.from.iter().skip(1));
-        let pairs = pairs.map(|(from, next)| (*from, *next));
-        pairs.take_while(move |(_, next)| before(*next) <= Some(last))
+    /// Those that end at this event or before, which the last one of the stream never does. They are followed from the first
+    /// one to the one that stays: what is altered in them could not be seen once they are gone.
+    ///
+    /// # Errors
+    ///
+    /// The disk refuses one, or one does not follow the one before it.
+    fn going(
+        &self,
+        files: &Files,
+        stream: &StreamName,
+        last: EventNumber,
+    ) -> Result<Vec<Going>, Unread> {
+        let others = self.from.iter().skip(1);
+        let count = others
+            .take_while(|next| before(**next) <= Some(last))
+            .count();
+        let mut going = Vec::new();
+        if count == 0 {
+            return Ok(going);
+        }
+        let mut end: Option<End> = None;
+        for from in self.from.iter().take(count.saturating_add(1)) {
+            let read = reading::batch(files, stream, *from, end.as_ref())?;
+            self.check(files, stream, &read.events)?;
+            if let Some(hash) = end.map(|end| end.hash)
+                && let Some(last) = before(*from)
+            {
+                going.push(Going { last, hash });
+            }
+            end = Some(read.end);
+        }
+        Ok(going)
     }
+}
+
+/// A batch that goes, by the last of its events.
+struct Going {
+    last: EventNumber,
+    hash: Hash,
 }
 
 /// The number before this one. Nothing, before the first one.
@@ -123,11 +155,12 @@ impl Directory {
         stream: &StreamName,
         last: EventNumber,
     ) -> Result<Begun, StoreFailure> {
-        let batches = self.batches_before(state, stream, last)?;
-        let Some((from, next)) = batches.last() else {
+        let mut going = self.going(state, stream, last)?;
+        let Some(batch) = going.pop() else {
             return Ok(Begun::NothingGoes);
         };
-        let last = self.leave_checkpoint(state, stream, *from, *next)?;
+        let last = batch.last;
+        self.leave_checkpoint(state, stream, batch)?;
         Ok(Begun::After(last))
     }
 
@@ -143,10 +176,11 @@ impl Directory {
         stream: &StreamName,
         last: EventNumber,
     ) -> Result<(), StoreFailure> {
-        for (from, next) in self.batches_before(state, stream, last)? {
-            self.leave_checkpoint(state, stream, from, next)?;
+        for batch in self.going(state, stream, last)? {
+            let last = batch.last;
+            self.leave_checkpoint(state, stream, batch)?;
             self.take_from_chain(state, stream, &|name| {
-                layout::number_of_batch(name) == Some(from)
+                layout::number_of_batch(name).is_some_and(|from| from <= last)
             })?;
         }
         let Some(first) = self.first_stored(state, stream)? else {
@@ -158,38 +192,28 @@ impl Directory {
     }
 
     /// The batches that go if a chain loses what it has up to this event. None, if nothing follows it.
-    fn batches_before(
+    fn going(
         &self,
         state: &mut State,
         stream: &StreamName,
         last: EventNumber,
-    ) -> Result<Vec<(EventNumber, EventNumber)>, StoreFailure> {
+    ) -> Result<Vec<Going>, StoreFailure> {
         let end = self.look(state, stream)?;
         if end.is_none_or(|end| end.last <= Known::UpTo(last)) {
             return Ok(Vec::new());
         }
         let batches = Batches::of(&self.files, stream);
-        let batches = batches.map_err(|unread| state.streams.unread(stream, unread))?;
-        Ok(batches.up_to(last).collect())
+        let going = batches.and_then(|batches| batches.going(&self.files, stream, last));
+        going.map_err(|unread| state.streams.unread(stream, unread))
     }
 
-    /// Leaves on disk the checkpoint of the end of a batch, before the one that follows it, and gives its number.
+    /// Leaves on disk the checkpoint of the end of a batch.
     fn leave_checkpoint(
         &self,
         state: &mut State,
         stream: &StreamName,
-        from: EventNumber,
-        next: EventNumber,
-    ) -> Result<EventNumber, StoreFailure> {
-        let read = reading::batch(&self.files, stream, from, None);
-        let read = read.map_err(|unread| state.streams.unread(stream, unread))?;
-        let End { last, hash } = read.end;
-        let last = before(next).filter(|number| Known::UpTo(*number) == last);
-        let last = last.ok_or_else(|| {
-            // Between both there is a hole.
-            let hole = wrong(&path_of(stream, next));
-            state.streams.unread(stream, hole)
-        })?;
+        Going { last, hash }: Going,
+    ) -> Result<(), StoreFailure> {
         let checkpoint = AuditCheckpoint {
             at: self.clock.now(),
             contract_version: Text::ours("1.0.0").map_err(|_| StoreFailure::Unavailable)?,
@@ -202,8 +226,7 @@ impl Directory {
         let (folder, name) = (layout::stream(stream), layout::checkpoint(last));
         self.write(state, Need::Upkeep, &folder, || {
             self.files.replace(&folder, &name, &object)
-        })?;
-        Ok(last)
+        })
     }
 
     /// Takes away the files of a chain with one of these names, and leaves it so on disk.

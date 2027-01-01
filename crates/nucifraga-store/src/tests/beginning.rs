@@ -311,6 +311,67 @@ fn fmt_4_4_a_damaged_checkpoint_deletes_nothing_more_nor_damages_the_chain() {
     }
 }
 
+/// Changes something of a chain that is whole, and then asks for each step in a process that has read nothing. Both say this
+/// damage, and nothing is written nor deleted.
+fn is_refused(begins: i64, alter: impl Fn(&Path), damaged: &str) {
+    for is_deletion in [false, true] {
+        let scratch = Scratch::new();
+        let directory = open(scratch.path()).unwrap();
+        write_chain(&directory);
+        if begins > 1 {
+            shorten(&directory, begins.saturating_sub(1)).unwrap();
+        }
+        drop(directory);
+        alter(&scratch.path().join(FOLDER));
+        let directory = open(scratch.path()).unwrap();
+        let before = kept(paths(scratch.path()));
+        let refused = if is_deletion {
+            directory.delete_beginning(&replica(), number(4))
+        } else {
+            directory.begin_after(&replica(), number(4)).map(drop)
+        };
+        let expected = StoreFailure::Damaged(path(&format!("{FOLDER}/{damaged}")));
+        assert_eq!(refused, Err(expected), "{damaged}, {is_deletion}");
+        assert_eq!(kept(paths(scratch.path())), before, "{damaged}");
+    }
+}
+
+/// So what was altered is still there to be looked at. The line of its object is right, as whoever alters it would leave it.
+#[test]
+fn aud_2_2_an_altered_chain_does_not_lose_its_beginning() {
+    for (altered, damaged) in [
+        ("000000000001", "000000000002"),
+        ("000000000002", "000000000002"),
+        // The last one that goes: the one that stays says it.
+        ("000000000004", "000000000005"),
+    ] {
+        let alter = |folder: &Path| {
+            let place = folder.join(altered);
+            let object = fs::read(&place).unwrap();
+            let text = String::from_utf8(content(&object).unwrap().to_vec()).unwrap();
+            let other = text.replacen("T10:00:00.000Z", "T11:00:00.000Z", 1);
+            assert_ne!(text, other);
+            fs::write(&place, summed(other.as_bytes())).unwrap();
+        };
+        is_refused(1, alter, damaged);
+    }
+}
+
+#[test]
+fn fmt_4_4_a_chain_with_a_hole_does_not_lose_its_beginning() {
+    for hole in ["000000000002", "000000000004"] {
+        let alter = |folder: &Path| fs::remove_file(folder.join(hole)).unwrap();
+        is_refused(1, alter, hole);
+    }
+}
+
+#[test]
+fn fmt_4_4_a_chain_whose_own_checkpoint_is_damaged_does_not_lose_its_beginning() {
+    let checkpoint = "checkpoint-000000000001";
+    let alter = |folder: &Path| fs::write(folder.join(checkpoint), "").unwrap();
+    is_refused(2, alter, checkpoint);
+}
+
 /// An expiry that was cut before its seal: everything is still read from the old beginning, also by the next process.
 #[test]
 fn fmt_4_4_a_cut_between_the_checkpoint_and_the_deletion_changes_nothing_that_is_read() {
@@ -424,6 +485,12 @@ fn sto_1_7_a_checkpoint_outside_the_record_is_ignored() {
     fs::write(folder.join("checkpoint-000000000001"), "").unwrap();
     assert_eq!(super::invented::said(&directory, "m1").unwrap(), ["1", "2"]);
     assert_eq!(directory.first(&stream("m1")), Ok(Some(number(1))));
+    // Nor does it serve for what is missing.
+    drop(directory);
+    fs::remove_file(folder.join("000000000001")).unwrap();
+    let directory = open(scratch.path()).unwrap();
+    let missing = StoreFailure::Damaged(path("streams/mission/m1/000000000001"));
+    assert_eq!(super::invented::said(&directory, "m1"), Err(missing));
 }
 
 /// Without its own start, or with another replica in it, the first event of a chain that is stored is damaged.
