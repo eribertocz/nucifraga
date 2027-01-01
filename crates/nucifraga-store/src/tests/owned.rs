@@ -6,11 +6,11 @@ use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::{Hash, Identifier, Json};
 use nucifraga_ports::doubles::FixedClock;
 use nucifraga_ports::{
-    Appended, Batch, Blob, Content, EventNumber, Kept, Known, Owner, PersonalKey, Room, Store,
-    StoreFailure, StreamName,
+    Appended, Batch, Blob, Content, Kept, Known, Owner, PersonalKey, Room, Store, StoreFailure,
+    StreamName,
 };
 
-use super::invented::{Chance, KEY, RESERVE, and_tidied, events, instant, key, known};
+use super::invented::{Chance, KEY, RESERVE, and_tidied, events, instant, key, known, last_of};
 use crate::{Directory, Disk, OpenFailure, Opened, Outside, Settings};
 
 /// Texts that nobody writes in clear.
@@ -81,9 +81,8 @@ pub(super) fn append(
 }
 
 pub(super) fn written(store: &Directory, id: &str, after: i64, owner: &Owner, text: &str) {
-    let number = EventNumber::new(after.checked_add(1).unwrap()).unwrap();
-    let answer = append(store, id, after, owner, text);
-    assert_eq!(answer, Ok(Appended::Written(number)));
+    let answer = append(store, id, after, owner, text).unwrap();
+    assert_eq!(last_of(&answer), after.checked_add(1));
 }
 
 /// The texts of a stream. One whose key was destroyed is nothing.

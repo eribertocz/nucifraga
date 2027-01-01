@@ -4,15 +4,16 @@
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use nucifraga_contracts::Hash;
+use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::{StoredEvent, StoredEventBody};
+use nucifraga_contracts::{Hash, Identifier, hash};
 use nucifraga_ports::{
-    Appended, Batch, Blob, Content, Event, Kept, Known, PersonalKey, Store, StoreFailure,
-    StoredPath, StreamName,
+    Appended, Batch, Begun, Blob, Content, Event, EventNumber, Kept, Known, PersonalKey, Store,
+    StoreFailure, StoredPath, StreamName, Written,
 };
 
 use crate::Directory;
-use crate::batch::{self, Signature};
+use crate::batch::{self, End, Signature};
 use crate::closed::{close_blob, close_event, open_blob, open_event, parts_of_blob};
 use crate::directory::State;
 use crate::keys::DataKey;
@@ -31,16 +32,31 @@ impl Store for Directory {
         events.collect()
     }
 
+    fn first(&self, stream: &StreamName) -> Result<Option<EventNumber>, StoreFailure> {
+        self.first_stored(&mut self.state(), stream)
+    }
+
+    fn streams(&self, kind: StreamKind) -> Result<Vec<StreamName>, StoreFailure> {
+        self.stored_streams(&self.state(), kind)
+    }
+
     fn append(&self, batch: &Batch) -> Result<Appended, StoreFailure> {
         let mut state = self.state();
         let (stream, need) = (&batch.stream, batch.room.into());
         let Some(key) = self.key_in_use(&mut state, &batch.owner)? else {
             return Ok(Appended::KeyDestroyed);
         };
-        let end = self.end_to_write(&mut state, stream)?;
-        if end.last != batch.after {
+        let end = self.look(&mut state, stream)?;
+        if end.as_ref().map_or(Known::Nothing, |end| end.last) != batch.after {
             return Ok(Appended::EndsElsewhere);
         }
+        let of_nothing = |hash| End {
+            last: Known::Nothing,
+            hash,
+        };
+        let Some(end) = end.or_else(|| batch.previous_of_first().map(of_nothing)) else {
+            return Ok(Appended::NotTheStart);
+        };
         let key = self.key_to_write(&mut state, key, need)?;
         let signature = Signature {
             at: self.clock.now(),
@@ -49,8 +65,21 @@ impl Store for Directory {
         let randomness = &*self.files.randomness;
         let close =
             |number, body: &_| close_event(randomness, key.as_ref(), (stream, number), body);
-        let (object, new_end) = batch::write(stream.kind, &end, &batch.events, &signature, close)?;
-        self.append_stored(&mut state, stream, need, (&end, &object, new_end))
+        let made = batch::write(stream.kind, &end, &batch.events, &signature, close)?;
+        let hashes = made.hashes;
+        let written = (&end, &*made.object, made.end);
+        let last = self.append_stored(&mut state, stream, need, written)?;
+        Ok(last.map_or(Appended::EndsElsewhere, |last| {
+            Appended::Written(Written { last, hashes })
+        }))
+    }
+
+    fn begin_after(&self, replica: &Identifier, last: EventNumber) -> Result<Begun, StoreFailure> {
+        self.leave_checkpoint(&mut self.state(), replica, last)
+    }
+
+    fn delete_beginning(&self, replica: &Identifier) -> Result<(), StoreFailure> {
+        self.delete_before_checkpoint(&mut self.state(), &StreamName::audit(replica))
     }
 
     fn delete(&self, stream: &StreamName) -> Result<(), StoreFailure> {
@@ -64,7 +93,7 @@ impl Store for Directory {
             return Ok(Kept::KeyDestroyed);
         };
         // Nobody writes in a stream that is damaged.
-        self.end_to_write(&mut state, blob.stream)?;
+        self.look(&mut state, blob.stream)?;
         let key = self.key_to_write(&mut state, key, need)?;
         let stored = close_blob(&*self.files.randomness, key.as_ref(), blob.content)?;
         let name = self.keep_stored(&mut state, blob.stream, need, &stored)?;
@@ -89,6 +118,10 @@ impl Store for Directory {
         opened(&key, |key| open_blob(key, content)).map(Some)
     }
 
+    fn delete_blob(&self, stream: &StreamName, name: &Hash) -> Result<(), StoreFailure> {
+        self.delete_stored_blob(&mut self.state(), stream, name)
+    }
+
     fn destroy(&self, key: &PersonalKey) -> Result<(), StoreFailure> {
         self.destroy_keys(&mut self.state(), key)
     }
@@ -102,6 +135,7 @@ impl Directory {
         event: StoredEvent,
         keys: &mut Opened,
     ) -> Result<Event, StoreFailure> {
+        let hash = hash(&event);
         let body = match event.body {
             StoredEventBody::Clear(body) => Content::Readable(body),
             StoredEventBody::Encrypted(body) => {
@@ -114,6 +148,7 @@ impl Directory {
         };
         Ok(Event {
             number: event.n,
+            hash,
             at: event.at,
             replica: event.replica,
             schema_version: event.schema_version,

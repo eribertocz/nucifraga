@@ -132,7 +132,7 @@ impl Stored for Directory {
 
     fn keep(&self, stream: &StreamName, room: Room, stored: &[u8]) -> Result<Hash, StoreFailure> {
         let mut state = self.state();
-        self.end_to_write(&mut state, stream)?;
+        self.look(&mut state, stream)?;
         self.keep_stored(&mut state, stream, room.into(), stored)
     }
 
@@ -258,12 +258,20 @@ pub(super) fn append(
     Stored::append(directory, &stream(id), known(after), Room::Common, &events)
 }
 
+/// The number of the last event of a batch that was written.
+pub(super) fn last_of(answer: &Appended) -> Option<i64> {
+    match answer {
+        Appended::Written(written) => Some(written.last.get()),
+        _ => None,
+    }
+}
+
 /// Writes that nothing prevents.
 pub(super) fn written(directory: &Directory, id: &str, after: i64, texts: &[&str]) {
     let answer = append(directory, id, after, texts).unwrap();
     let count = i64::try_from(texts.len()).unwrap();
     let last = after.checked_add(count).unwrap();
-    assert_eq!(answer, Appended::Written(EventNumber::new(last).unwrap()));
+    assert_eq!(last_of(&answer), Some(last));
 }
 
 /// All the events of a stream.

@@ -6,14 +6,12 @@ use nucifraga_contracts::{Hash, Identifier, Word};
 use nucifraga_ports::{EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::{self, BYTES_OF_BATCH, End};
+use crate::beginning::Batches;
 use crate::disk::Thing;
 use crate::files::{Files, found};
 use crate::layout::{self, damaged};
 use crate::refusal::refused;
 use crate::streams::LastBatch;
-
-/// The name of the first batch of any stream.
-const FIRST: &str = "000000000001";
 
 /// Why a stream is not read.
 #[derive(Debug)]
@@ -31,7 +29,7 @@ impl From<StoreFailure> for Unread {
 }
 
 /// That what has this path was read and is wrong, or is missing.
-fn wrong(path: &str) -> Unread {
+pub(crate) fn wrong(path: &str) -> Unread {
     Unread::Wrong(damaged(path))
 }
 
@@ -53,20 +51,24 @@ pub(crate) fn streams(
     Ok(ids.map(|id| StreamName { kind, id }).collect())
 }
 
-/// The events after what is known. They are read by whole batches, until they are as much as the largest one.
+/// The events after what is known, from where the stream begins. They are read by whole batches, until they are as much as the largest one.
 pub(crate) fn events(
     files: &Files,
     stream: &StreamName,
     after: Known,
 ) -> Result<Vec<StoredEvent>, Unread> {
-    let batches = batches(files, stream)?;
-    let known = batches.partition_point(|from| Known::UpTo(*from) <= after);
+    let batches = Batches::of(files, stream)?;
+    let after = after.max(batches.begins_after.map_or(Known::Nothing, Known::UpTo));
+    let known = batches
+        .from
+        .partition_point(|from| Known::UpTo(*from) <= after);
     let mut events = Vec::new();
     let mut end = None;
     let mut bytes: usize = 0;
     // From the batch that holds what is known, to see that the next one follows it.
-    for from in batches.iter().skip(known.saturating_sub(1)) {
+    for from in batches.from.iter().skip(known.saturating_sub(1)) {
         let read = batch(files, stream, *from, end.as_ref())?;
+        batches.check(files, stream, &read.events)?;
         end = Some(read.end);
         let new = read.events.into_iter();
         events.extend(new.filter(|event| Known::UpTo(event.n) > after));
@@ -80,8 +82,8 @@ pub(crate) fn events(
 
 /// The last batch of a stream. Nothing, if it has no events.
 pub(crate) fn end(files: &Files, stream: &StreamName) -> Result<Option<LastBatch>, Unread> {
-    let batches = batches(files, stream)?;
-    let last = batches.last().map(|from| {
+    let batches = Batches::of(files, stream)?;
+    let last = batches.from.last().map(|from| {
         let end = batch(files, stream, *from, None)?.end;
         Ok(LastBatch { from: *from, end })
     });
@@ -117,9 +119,9 @@ pub(crate) fn blob(
     }
 }
 
-struct Read {
-    events: Vec<StoredEvent>,
-    end: End,
+pub(crate) struct Read {
+    pub(crate) events: Vec<StoredEvent>,
+    pub(crate) end: End,
     bytes: usize,
 }
 
@@ -139,26 +141,16 @@ pub(crate) fn batch_of(
     Some((events, end))
 }
 
-/// The numbers of the batches of a stream, in their order. The first one is 1, or something is missing.
-fn batches(files: &Files, stream: &StreamName) -> Result<Vec<EventNumber>, Unread> {
-    let folder = layout::stream(stream);
-    let names = files.names(&folder).map_err(refused(&folder))?;
-    let batches = names
-        .iter()
-        .filter_map(|name| layout::number_of_batch(name));
-    let batches: Vec<EventNumber> = batches.collect();
-    match batches.first() {
-        Some(first) if first.get() != 1 => Err(wrong(&format!("{folder}/{FIRST}"))),
-        _ => Ok(batches),
-    }
-}
-
-fn path_of(stream: &StreamName, from: EventNumber) -> String {
+pub(crate) fn path_of(stream: &StreamName, from: EventNumber) -> String {
     format!("{}/{}", layout::stream(stream), layout::batch(from))
 }
 
 /// A batch, after the end of the one before it.
-fn batch(
+///
+/// # Errors
+///
+/// It is damaged, or the disk refuses it.
+pub(crate) fn batch(
     files: &Files,
     stream: &StreamName,
     from: EventNumber,
@@ -190,7 +182,7 @@ fn before_batch(
 ) -> Option<End> {
     match before {
         Some(end) => Some(end.clone()),
-        None if from.get() == 1 => End::of_nothing(stream).ok(),
+        None if from.get() == 1 => End::before_first(stream, events.first()?),
         None => Some(End {
             last: Known::UpTo(EventNumber::new(from.get().saturating_sub(1)).ok()?),
             hash: events.first()?.previous.clone(),

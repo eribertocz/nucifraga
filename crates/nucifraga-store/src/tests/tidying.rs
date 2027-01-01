@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::thread;
 
-use nucifraga_ports::{Appended, EventNumber, Room, StoreFailure};
+use nucifraga_ports::{Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
 use super::invented::{
@@ -287,10 +287,7 @@ fn sto_4_13_a_tidying_that_is_refused_does_not_hide_a_read_that_was() {
     assert_eq!(append(&directory, "m1", 2, &["c"]), Err(refused));
     // And the other way round.
     disk.put(Fault::Unreadable(".tmp-00"));
-    assert_eq!(
-        append(&directory, "m1", 2, &["c"]),
-        Ok(Appended::Written(EventNumber::new(3).unwrap()))
-    );
+    written(&directory, "m1", 2, &["c"]);
 }
 
 /// Without a reserve to give back, and on a disk that has no more files: what was left is what gives the room.

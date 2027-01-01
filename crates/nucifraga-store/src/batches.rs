@@ -167,7 +167,7 @@ enum Seen {
 /// Where whoever follows a stream is.
 struct Walk<'a> {
     stream: &'a StreamName,
-    /// What the next batch has to follow. After one that is not there or that says nothing, nobody knows it.
+    /// What the next batch has to follow. Before the first one there is nothing, and after one that is not there or that says nothing, nobody knows it.
     end: Option<End>,
     /// The greatest batch that was seen, or was missed.
     last: Option<EventNumber>,
@@ -180,7 +180,7 @@ impl<'a> Walk<'a> {
     fn new(stream: &'a StreamName) -> Self {
         Self {
             stream,
-            end: End::of_nothing(stream).ok(),
+            end: None,
             last: None,
             seen: BTreeSet::new(),
             is_refused: false,
@@ -188,7 +188,11 @@ impl<'a> Walk<'a> {
     }
 
     fn next(&self) -> Option<EventNumber> {
-        self.end.as_ref()?.next().ok()
+        match &self.end {
+            Some(end) => end.next().ok(),
+            None if self.last.is_none() => EventNumber::new(1).ok(),
+            None => None,
+        }
     }
 
     /// The number of the next batch or, if nobody knows it, the first one that it may have.

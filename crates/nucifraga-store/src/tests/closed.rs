@@ -5,11 +5,11 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use nucifraga_contracts::Hash;
-use nucifraga_ports::{Appended, EventNumber, Room, StoreFailure};
+use nucifraga_ports::{Room, StoreFailure};
 
 use super::forgetful::{Fault, ForgetfulDisk};
 use super::invented::{
-    Chance, Scratch, Stored, append, clock, opened, read, said, stream, written,
+    Chance, Scratch, Stored, append, clock, last_of, opened, read, said, stream, written,
 };
 use crate::layout::path;
 use crate::{Directory, Disk, Opened, SystemDisk};
@@ -543,7 +543,7 @@ fn sto_4_13_a_damaged_stream_is_deleted_and_begins_again() {
     assert_eq!(read(&directory, "m1"), Err(damaged(SECOND)));
     assert_eq!(directory.delete(&stream("m1")), Ok(()));
     let answer = append(&directory, "m1", 0, &["a"]).unwrap();
-    assert_eq!(answer, Appended::Written(EventNumber::new(1).unwrap()));
+    assert_eq!(last_of(&answer), Some(1));
 }
 
 #[cfg(unix)]

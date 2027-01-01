@@ -43,3 +43,21 @@ pub(super) fn deleted_with_its_stream(store: &dyn Store) -> Result<(), Broken> {
     }
     Ok(())
 }
+
+pub(super) fn deleted_alone(store: &dyn Store) -> Result<(), Broken> {
+    let store = Tried(store);
+    let stream = "loses-a-blob";
+    store.append(stream, 0, Who::Company, &["a"])?;
+    let gone = store.keep(stream, Who::Company, "b")?;
+    let stays = store.keep(stream, Who::Company, "a")?;
+    let of_another = store.keep("loses-none", Who::Company, "b")?;
+    let promise = "a blob is deleted, and nothing else";
+    for _ in ["the first time", "again"] {
+        store.delete_blob(stream, gone.as_ref())?;
+        equal(&store.blob(stream, gone.as_ref())?, &None, promise)?;
+    }
+    equal(&store.blob(stream, stays.as_ref())?, &readable(), promise)?;
+    let kept = store.blob("loses-none", of_another.as_ref())?;
+    equal(&kept.is_some(), &true, promise)?;
+    equal(&store.said(stream)?.len(), &1, promise)
+}

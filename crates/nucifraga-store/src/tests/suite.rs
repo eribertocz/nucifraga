@@ -4,9 +4,9 @@ use std::sync::Barrier;
 
 use nucifraga_contracts::Code;
 use nucifraga_ports::doubles::suite::{CASES_OF_KEYS, CASES_WITHOUT_KEYS};
-use nucifraga_ports::{Appended, EventNumber, StoreFailure};
+use nucifraga_ports::{Appended, StoreFailure};
 
-use super::invented::{Scratch, Stored, append, open, said, stream, written};
+use super::invented::{Scratch, Stored, append, last_of, open, said, stream, written};
 use crate::OpenFailure;
 
 #[test]
@@ -34,13 +34,12 @@ fn sto_1_2_of_two_writers_of_the_same_event_one_wins() {
         let writers = ["one", "other"].map(|text| threads.spawn(move || write(text)));
         writers.map(|writer| writer.join().unwrap())
     });
-    let eighth = Appended::Written(EventNumber::new(8).unwrap());
     let (winner, loser) = match answers {
         [first, Appended::EndsElsewhere] => (first, "one"),
         [Appended::EndsElsewhere, second] => (second, "other"),
         answers => panic!("{answers:?}"),
     };
-    assert_eq!(winner, eighth);
+    assert_eq!(last_of(&winner), Some(8));
     assert_eq!(said(&directory, "m1").unwrap()[7..], [loser]);
 }
 

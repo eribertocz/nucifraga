@@ -6,6 +6,7 @@ mod backup;
 mod batch;
 mod batches;
 mod begin;
+mod beginning;
 mod change;
 mod cipher;
 mod closed;
