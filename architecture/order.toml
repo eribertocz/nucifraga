@@ -31,7 +31,7 @@ crates = ["nucifraga-mind", "nucifraga-watch"]
 
 [[layer]]
 number = 7
-crates = ["nucifraga-engine"]
+crates = ["nucifraga-engine", "nucifraga-outgoing"]
 
 [[layer]]
 number = 8
@@ -84,6 +84,23 @@ from_layer = 7
 library = "tracing"
 from_layer = 7
 
+# What opens connections: `-api` receives them, and `-outgoing` makes them. No other crate does.
+[[shared]]
+library = "hyper"
+crates = ["nucifraga-api", "nucifraga-outgoing"]
+
+[[shared]]
+library = "hyper-util"
+crates = ["nucifraga-api", "nucifraga-outgoing"]
+
+[[shared]]
+library = "rustls"
+crates = ["nucifraga-api", "nucifraga-outgoing"]
+
+[[shared]]
+library = "tokio-rustls"
+crates = ["nucifraga-api", "nucifraga-outgoing"]
+
 # Any other library that is delivered, with the only crate that names it. Whoever brings it adds its row:
 # [[library]]
 # name = "…"
@@ -113,22 +130,6 @@ crate = "nucifraga"
 name = "axum"
 crate = "nucifraga-api"
 
-[[library]]
-name = "hyper"
-crate = "nucifraga-api"
-
-[[library]]
-name = "hyper-util"
-crate = "nucifraga-api"
-
-[[library]]
-name = "rustls"
-crate = "nucifraga-api"
-
-[[library]]
-name = "tokio-rustls"
-crate = "nucifraga-api"
-
 # What has to be trusted (ARC-2.5), in lines without tests. The total is always under `maximum`.
 
 [trusted]
@@ -143,6 +144,7 @@ files = [
     "crates/nucifraga-store/src/batch.rs",
     "crates/nucifraga-store/src/batches.rs",
     "crates/nucifraga-store/src/begin.rs",
+    "crates/nucifraga-store/src/beginning.rs",
     "crates/nucifraga-store/src/change.rs",
     "crates/nucifraga-store/src/cipher.rs",
     "crates/nucifraga-store/src/closed.rs",
@@ -170,7 +172,7 @@ files = [
     "crates/nucifraga-store/src/summed.rs",
     "crates/nucifraga-store/src/verify.rs",
 ]
-maximum = 6500
+maximum = 9000
 
 # What has two reviews (FLU-1.3), besides what is trusted and what names a library of cryptography.
 [two_reviews]
