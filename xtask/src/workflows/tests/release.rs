@@ -6,6 +6,7 @@ use super::PATH;
 use crate::tests::invented::this_repository;
 
 const RELEASE: &str = ".github/workflows/release.yml";
+const COMPILER: &str = "python3 xtask/downloads.py compiler";
 
 fn workflow(path: &str) -> Node {
     read(&this_repository().read(path).unwrap()).unwrap()
@@ -48,7 +49,13 @@ fn cin_2_1_a_version_is_rehearsed_whole_in_a_change_and_in_the_main_branch() {
     assert!(push.get("branches").unwrap().has("main"));
     assert_eq!(push.get("tags").unwrap().names(), ["v*"]);
     // What prepares a version is one of these, so the rehearsal is of the very commit that receives the tag.
-    for file in ["Cargo.toml", "SECURITY.md", RELEASE] {
+    for file in [
+        "Cargo.toml",
+        "SECURITY.md",
+        RELEASE,
+        "architecture/downloads.toml",
+        "xtask/downloads.py",
+    ] {
         assert!(push.get("paths").unwrap().has(file), "{file}");
     }
     assert_eq!(before(&release, "files"), ["linux", "ready", "systems"]);
@@ -98,9 +105,10 @@ fn del_3_2_every_program_is_tried_and_built_twice_before_it_is_packed() {
 fn cin_2_1_it_publishes_everything_or_nothing() {
     let release = workflow(RELEASE);
     let commands = commands(&release, "publish");
-    assert_eq!(commands.len(), 3, "{commands:#?}");
-    assert!(commands[1].starts_with("skopeo login ghcr.io "));
-    assert_eq!(commands[2], "cargo xtask release send release images");
+    assert_eq!(commands.len(), 4, "{commands:#?}");
+    assert_eq!(commands[..2], [COMPILER, "cargo xtask release"]);
+    assert!(commands[2].starts_with("skopeo login ghcr.io "));
+    assert_eq!(commands[3], "cargo xtask release send release images");
 }
 
 /// The libraries run code when they are built, and whoever sends has two keys that write.
@@ -115,13 +123,14 @@ fn cin_1_2_what_sends_is_built_before_any_key_is_at_hand() {
                 .any(|(_, text)| text.contains("github.token"))
         };
         let runs = |step: &&Node| step.get("run").is_some();
-        let first = steps.iter().find(runs).unwrap();
+        let first: Vec<_> = steps.iter().filter(runs).take(2).collect();
+        let commands = first.iter().filter_map(|step| step.get("run")?.text());
         assert_eq!(
-            first.get("run").and_then(Node::text),
-            Some("cargo xtask release")
+            commands.collect::<Vec<_>>(),
+            [COMPILER, "cargo xtask release"]
         );
         assert!(
-            !has_a_key(&first) && steps.iter().any(|step| has_a_key(&step)),
+            !first.iter().any(has_a_key) && steps.iter().any(|step| has_a_key(&step)),
             "{name}"
         );
         assert!(job(&release, name).get("env").is_none(), "{name}");
@@ -176,23 +185,24 @@ fn del_1_1_the_signer_is_looked_at_before_the_approval() {
     assert!(before(&release, "sign").contains(&"files"));
 }
 
-/// Before signing and after, it is the same file, and its SHA-256 is looked at before it is opened.
+/// Before signing and after, it is the same file of the list, and the same program compares it before opening it (TEC-3.7).
 #[test]
 fn tec_3_6_both_jobs_use_the_same_checker_fixed_by_its_sha_256() {
     let release = workflow(RELEASE);
-    let takes = |name: &str| -> Vec<String> {
-        let commands = commands(&release, name).into_iter();
-        let of_the_checker = commands.filter(|command| command.contains("ornis-0."));
-        of_the_checker.map(str::to_owned).collect()
-    };
-    let files = takes("files");
-    let [downloads, looks, opens] = &files[..] else {
-        panic!("{files:#?}");
-    };
-    assert!(downloads.starts_with("gh release download v0.2.3 --repo eribertocz/ornis "));
-    assert!(looks.starts_with("sha256sum --check --strict <<< "));
-    assert!(opens.starts_with("tar --extract "));
-    assert_eq!(files, takes("signed"));
+    for (name, asked) in [
+        ("files", "ornis-delivery"),
+        ("signed", "compiler ornis-delivery"),
+    ] {
+        let commands = commands(&release, name);
+        let of_the_checker = commands.iter().filter(|one| one.contains("ornis-"));
+        let of_the_checker: Vec<_> = of_the_checker.collect();
+        let brings = format!("python3 xtask/downloads.py {asked}");
+        assert_eq!(*of_the_checker[0], brings, "{name}");
+        // Everything else runs what it brought.
+        for command in &of_the_checker[1..] {
+            assert!(command.starts_with("cargo xtask release "), "{command}");
+        }
+    }
 }
 
 #[test]

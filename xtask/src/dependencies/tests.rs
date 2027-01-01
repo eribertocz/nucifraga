@@ -501,7 +501,11 @@ fn tec_4_3_the_list_is_that_of_the_specification() {
 }
 
 #[test]
-fn the_command_that_installs_it_is_the_one_of_the_ci() {
-    let ci = this_repository().read(".github/workflows/ci.yml").unwrap();
-    assert!(ci.contains(&format!("cargo install --locked cargo-deny@{VERSION}")));
+fn the_version_that_a_person_installs_is_the_one_of_the_ci() {
+    let repository = this_repository();
+    let ci = repository.read(".github/workflows/ci.yml").unwrap();
+    assert!(ci.contains("python3 xtask/downloads.py cargo-deny"));
+    let list = repository.read("architecture/downloads.toml").unwrap();
+    let wanted = format!("name = \"cargo-deny\"\nversion = \"{VERSION}\"\n");
+    assert!(list.contains(&wanted));
 }

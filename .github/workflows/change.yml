@@ -34,6 +34,7 @@ jobs:
             ~/.cargo/registry
             target
           key: tools-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: python3 xtask/downloads.py compiler
       - run: cargo xtask check change
         env:
           CHANGE_NUMBER: ${{ github.event.pull_request.number }}
