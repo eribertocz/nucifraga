@@ -8,7 +8,7 @@ use std::path::Path;
 use nucifraga_contracts::types::audit_checkpoint_1::AuditCheckpoint;
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
-use nucifraga_contracts::{Identifier, List, Shape};
+use nucifraga_contracts::{Hash, Identifier, List, Shape};
 use nucifraga_ports::{Appended, Begun, EventNumber, Known, Room, Store, StoreFailure, StreamName};
 
 use super::forgetful::{Fault, ForgetfulDisk, Left};
@@ -260,11 +260,22 @@ fn sto_1_10_a_beginning_is_deleted_with_the_room_of_the_reserve() {
 /// A checkpoint that is damaged, of another chain, or that names another event.
 #[test]
 fn fmt_4_4_a_checkpoint_that_does_not_agree_is_damage() {
-    let alter: [fn(&str) -> Vec<u8>; 4] = [
+    let alter: [fn(&str) -> Vec<u8>; 5] = [
         |text| text.as_bytes().to_vec(),
         |text| summed(text.replace("\"r1\"", "\"r2\"").as_bytes()),
         |text| summed(text.replace("\"n\":3", "\"n\":2").as_bytes()),
         |text| summed(text.replace("\"hash\":\"", "\"hash\": \"").as_bytes()),
+        // In its form, and with the hash of something else.
+        |text| {
+            let (before, hash) = text.split_once("\"hash\":\"").unwrap();
+            let other = Hash::of_bytes(b"another event");
+            let altered = format!(
+                "{before}\"hash\":\"{}{}",
+                other.as_str(),
+                hash.get(64..).unwrap()
+            );
+            summed(altered.as_bytes())
+        },
     ];
     for alter in alter {
         let scratch = Scratch::new();
