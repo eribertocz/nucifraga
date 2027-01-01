@@ -15,7 +15,7 @@ use crate::batch::End;
 use crate::beginning::Batches;
 use crate::cipher::InstallationKey;
 use crate::deletion::is_gone;
-use crate::files::{Files, Placed, UNFINISHED};
+use crate::files::{Files, Placed};
 use crate::keyring::Keys;
 use crate::layout::{self, GONE, STREAMS};
 use crate::lock::Lock;
@@ -127,7 +127,7 @@ impl Directory {
         Ok(batches.first())
     }
 
-    /// The streams of a kind that have something and are not being deleted, in order. The state is asked for because
+    /// The streams of a kind that have events and are not being deleted, in order. The state is asked for because
     /// nobody writes meanwhile.
     ///
     /// # Errors
@@ -144,7 +144,10 @@ impl Directory {
             let names = self.files.names(&layout::stream(stream));
             names.map_or(true, |names| {
                 let is_gone = names.iter().any(|name| name == GONE);
-                !is_gone && names.iter().any(|name| !name.starts_with(UNFINISHED))
+                !is_gone
+                    && names
+                        .iter()
+                        .any(|name| layout::number_of_batch(name).is_some())
             })
         });
         self.files.is_there().map_err(unavailable)?;

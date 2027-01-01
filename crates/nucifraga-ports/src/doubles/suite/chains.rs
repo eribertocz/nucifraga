@@ -203,6 +203,9 @@ pub(super) fn loses_its_beginning(store: &dyn Store) -> Result<(), Broken> {
     let (replica, mut hashes) = five(store, "shortened")?;
     let stream = StreamName::audit(&replica);
     begins_after(store, &stream, 0, &hashes)?;
+    // Saying a later one before, or an earlier one after, does not change what goes.
+    store.begin_after(&replica, EventNumber::new(4)?)?;
+    begins_after(store, &stream, 0, &hashes)?;
     // All that was written together goes.
     let second = EventNumber::new(2)?;
     for _ in ["the first time", "again"] {
@@ -215,6 +218,15 @@ pub(super) fn loses_its_beginning(store: &dyn Store) -> Result<(), Broken> {
         store.delete_beginning(&replica, second)?;
         begins_after(store, &stream, 2, &hashes)?;
     }
+    let first = EventNumber::new(1)?;
+    let promise = "what is already before the beginning changes nothing";
+    equal(
+        &store.begin_after(&replica, first)?,
+        &Begun::NothingGoes,
+        promise,
+    )?;
+    store.delete_beginning(&replica, first)?;
+    begins_after(store, &stream, 2, &hashes)?;
     // In the middle of it, it is of the store whether a part goes.
     let mut gone = 2;
     if let Begun::After(last) = store.begin_after(&replica, EventNumber::new(4)?)? {

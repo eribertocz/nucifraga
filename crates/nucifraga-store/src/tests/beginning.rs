@@ -219,6 +219,98 @@ fn fmt_4_4_a_beginning_whose_deletion_is_cut_after_each_step_loses_nothing_more(
     }
 }
 
+/// Asks for a step again if the disk refuses one of its calls, and then the power is cut. It gives what is left, and whether
+/// there were so many calls.
+fn refused_and_cut(
+    calls: usize,
+    before: fn(&Directory),
+    step: fn(&Directory) -> Result<(), StoreFailure>,
+) -> (Scratch, ForgetfulDisk, bool) {
+    let scratch = Scratch::new();
+    let disk = ForgetfulDisk::over(scratch.path(), Fault::None);
+    let directory = open_on(scratch.path(), disk.clone()).unwrap();
+    write_chain(&directory);
+    before(&directory);
+    disk.put(Fault::Once(calls, ErrorKind::PermissionDenied));
+    step(&directory).or_else(|_| step(&directory)).unwrap();
+    let has_failed = disk.failed();
+    (scratch, disk, has_failed)
+}
+
+fn say(directory: &Directory) -> Result<(), StoreFailure> {
+    let begun = directory.begin_after(&replica(), number(4))?;
+    assert_eq!(begun, Begun::After(number(4)));
+    Ok(())
+}
+
+/// Whoever asks again after a refusal, and is answered, has it on disk.
+#[test]
+fn fmt_4_4_what_is_said_after_a_call_that_the_disk_refused_is_on_disk() {
+    let checkpoint = format!("{FOLDER}/checkpoint-000000000004");
+    for calls in 0.. {
+        let (scratch, disk, has_failed) = refused_and_cut(calls, |_| {}, say);
+        let found = disk.after_a_cut(Left::Nothing);
+        let left = paths_on(&found, scratch.path());
+        assert!(left.contains(&checkpoint), "{calls} calls");
+        if !has_failed {
+            return;
+        }
+    }
+}
+
+#[test]
+fn fmt_4_4_what_is_deleted_after_a_call_that_the_disk_refused_does_not_come_back() {
+    for calls in 0.. {
+        let (scratch, disk, has_failed) = refused_and_cut(
+            calls,
+            |directory| say(directory).unwrap(),
+            |directory| directory.delete_beginning(&replica(), number(4)),
+        );
+        for left in Left::ALL {
+            let directory = open_on(scratch.path(), disk.after_a_cut(left)).unwrap();
+            let found = numbers(&directory);
+            assert_eq!(found, Ok(vec![5, 6]), "{calls} calls, {left:?}");
+        }
+        if !has_failed {
+            return;
+        }
+    }
+}
+
+/// The deletion believes the number that it is given and the events, and not the name of a checkpoint that nobody read.
+#[test]
+fn fmt_4_4_a_damaged_checkpoint_deletes_nothing_more_nor_damages_the_chain() {
+    for (damaged, is_said) in [(3, true), (3, false), (4, true), (5, false)] {
+        for (content, starts_again) in [
+            ("", false),
+            ("", true),
+            ("rubbish", false),
+            ("rubbish", true),
+        ] {
+            let scratch = Scratch::new();
+            let mut directory = open(scratch.path()).unwrap();
+            write_chain(&directory);
+            if is_said {
+                let begun = directory.begin_after(&replica(), number(damaged)).unwrap();
+                assert_eq!(begun, Begun::After(number(damaged)));
+            }
+            let place = format!("{FOLDER}/checkpoint-00000000000{damaged}");
+            fs::write(scratch.path().join(place), content).unwrap();
+            if starts_again {
+                drop(directory);
+                directory = open(scratch.path()).unwrap();
+            }
+            assert_eq!(directory.first(&chain()), Ok(Some(number(1))));
+            directory.delete_beginning(&replica(), number(3)).unwrap();
+            assert_eq!(
+                numbers(&directory),
+                Ok(vec![4, 5, 6]),
+                "{damaged}: {content}"
+            );
+        }
+    }
+}
+
 /// An expiry that was cut before its seal: everything is still read from the old beginning, also by the next process.
 #[test]
 fn fmt_4_4_a_cut_between_the_checkpoint_and_the_deletion_changes_nothing_that_is_read() {
@@ -362,6 +454,11 @@ fn fmt_3_4_a_stream_that_is_being_deleted_is_not_listed_and_one_that_is_damaged_
     fs::create_dir(missions.join("half")).unwrap();
     fs::write(missions.join("half/.tmp-1"), "").unwrap();
     fs::write(missions.join("no-folder"), "").unwrap();
+    fs::create_dir_all(scratch.path().join(FOLDER)).unwrap();
+    let checkpoint = scratch.path().join(FOLDER).join("checkpoint-000000000003");
+    fs::write(checkpoint, "").unwrap();
+    assert_eq!(directory.streams(StreamKind::Audit), Ok(Vec::new()));
+    assert_eq!(directory.first(&chain()), Ok(None));
     let listed = directory.streams(StreamKind::Mission).unwrap();
     assert_eq!(listed, ["a", "b", "no-folder"].map(stream));
     assert_eq!(directory.streams(StreamKind::Watch), Ok(Vec::new()));
