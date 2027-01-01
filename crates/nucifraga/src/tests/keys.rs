@@ -203,7 +203,7 @@ fn cfg_1_1_an_unknown_key_suggests_the_nearest_one() {
     let misspelled = REQUIRED.replace("[storage]\npath", "[storge]\npath");
     let said = faults(&folder, &misspelled);
     assert!(said.contains(
-        &"the key storge.path does not exist. The nearest one is storage.path. Write that name, or remove the line."
+        &"the key storge.path does not exist. The nearest one is storage.path. Correct the name, or remove the line."
             .to_owned()
     ));
     for (table, line, key, near) in [
@@ -245,7 +245,7 @@ fn cfg_1_1_an_unknown_key_suggests_the_nearest_one() {
         assert_eq!(
             faults(&folder, &with(table, line)),
             [format!(
-                "the key {key} does not exist. {near}Write that name, or remove the line."
+                "the key {key} does not exist. {near}Correct the name, or remove the line."
             )]
         );
     }

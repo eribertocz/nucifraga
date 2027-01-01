@@ -63,7 +63,7 @@ next = "Corrija esa línea. Una clave se escribe nombre = valor, y un texto va e
 [nuc_del_configuration.unknown-key]
 happened = "{file}, línea {line}: la clave {key} no existe."
 not_done = "No se inició ni se cambió nada."
-next = "La más parecida es {near}. Escriba ese nombre, o quite la línea."
+next = "La más parecida es {near}. Corrija el nombre, o quite la línea."
 
 [nuc_del_configuration.missing]
 happened = "{file}, línea {line}: falta la clave {key}."

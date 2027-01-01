@@ -151,11 +151,11 @@ fn del_6_1_an_unknown_key_says_its_line_and_the_nearest_one() {
         [
             [
                 "the key audit.signing_kei does not exist.",
-                "The nearest one is audit.signing_key. Write that name, or remove the line.",
+                "The nearest one is audit.signing_key. Correct the name, or remove the line.",
             ],
             [
                 "la clave audit.signing_kei no existe.",
-                "La más parecida es audit.signing_key. Escriba ese nombre, o quite la línea.",
+                "La más parecida es audit.signing_key. Corrija el nombre, o quite la línea.",
             ],
         ],
     );
@@ -174,11 +174,11 @@ fn del_6_1_an_old_form_gives_the_same_ordinary_error() {
         [
             [
                 "the key server.listen_ports does not exist.",
-                "The nearest one is server.listen_port. Write that name, or remove the line.",
+                "The nearest one is server.listen_port. Correct the name, or remove the line.",
             ],
             [
                 "la clave server.listen_ports no existe.",
-                "La más parecida es server.listen_port. Escriba ese nombre, o quite la línea.",
+                "La más parecida es server.listen_port. Corrija el nombre, o quite la línea.",
             ],
         ],
     );

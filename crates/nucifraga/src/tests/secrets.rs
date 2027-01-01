@@ -228,7 +228,7 @@ fn cfg_1_1_a_secret_says_only_its_file() {
     let more = key("{ file = \"/etc/nucifraga/storage.key\", value = \"a\" }");
     assert_eq!(
         faults(&folder, &more),
-        ["the key storage.key.value does not exist. Write that name, or remove the line."]
+        ["the key storage.key.value does not exist. Correct the name, or remove the line."]
     );
 }
 

@@ -63,7 +63,7 @@ next = "Correct that line. A key is written name = value, and a text goes betwee
 [nuc_del_configuration.unknown-key]
 happened = "{file}, line {line}: the key {key} does not exist."
 not_done = "Nothing was started or changed."
-next = "The nearest one is {near}. Write that name, or remove the line."
+next = "The nearest one is {near}. Correct the name, or remove the line."
 
 [nuc_del_configuration.missing]
 happened = "{file}, line {line}: the key {key} is missing."
