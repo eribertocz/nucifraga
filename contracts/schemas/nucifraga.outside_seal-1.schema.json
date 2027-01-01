@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A file of the outside copy",
+  "description": "FMT-4.5.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "seal",
+    "list",
+    "lines",
+    "left",
+    "authority",
+    "removals"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.outside_seal"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "seal": {
+      "description": "The stored event of the seal (`nucifraga.stored_event`), as it is in the storage. Its body is `nucifraga.seal`, and whoever reads it checks it with that schema.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "contract_version",
+        "n",
+        "kind",
+        "schema_version",
+        "at",
+        "replica",
+        "body",
+        "previous"
+      ],
+      "properties": {
+        "contract": {
+          "const": "nucifraga.stored_event"
+        },
+        "contract_version": {
+          "type": "string",
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "maxLength": 40
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "kind": {
+          "const": "seals"
+        },
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+          "maxLength": 200
+        },
+        "replica": {
+          "type": "string",
+          "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+          "maxLength": 200
+        },
+        "body": {
+          "type": "object",
+          "not": {
+            "required": [
+              "key",
+              "data"
+            ]
+          }
+        },
+        "previous": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 200
+        }
+      }
+    },
+    "list": {
+      "description": "whole: `lines` is the whole list of heads. changes: only what changed since the file of the seal before. none: the storage no longer has that list, and `lines` and `left` are empty.",
+      "enum": [
+        "whole",
+        "changes",
+        "none"
+      ]
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 1000000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id",
+          "first",
+          "n",
+          "hash"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "proposal",
+              "mandate",
+              "uses",
+              "audit"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+            "maxLength": 200
+          },
+          "first": {
+            "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "left": {
+      "description": "Those that left the list since the file before.",
+      "type": "array",
+      "maxItems": 1000000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id",
+          "first",
+          "n",
+          "hash",
+          "why"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "proposal",
+              "mandate",
+              "uses",
+              "audit"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+            "maxLength": 200
+          },
+          "first": {
+            "description": "The first event that there is: 1, unless its beginning expired (FMT-4.4).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          },
+          "why": {
+            "enum": [
+              "expired",
+              "forgotten",
+              "taken"
+            ]
+          }
+        }
+      }
+    },
+    "authority": {
+      "description": "The stored events of `authority` since the file before.",
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract",
+          "contract_version",
+          "n",
+          "kind",
+          "schema_version",
+          "at",
+          "replica",
+          "body",
+          "previous"
+        ],
+        "properties": {
+          "contract": {
+            "const": "nucifraga.stored_event"
+          },
+          "contract_version": {
+            "type": "string",
+            "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "maxLength": 40
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "kind": {
+            "const": "authority"
+          },
+          "schema_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+            "maxLength": 200
+          },
+          "replica": {
+            "type": "string",
+            "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "object",
+            "not": {
+              "required": [
+                "key",
+                "data"
+              ]
+            }
+          },
+          "previous": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "removals": {
+      "description": "Those of `removals`.",
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract",
+          "contract_version",
+          "n",
+          "kind",
+          "schema_version",
+          "at",
+          "replica",
+          "body",
+          "previous"
+        ],
+        "properties": {
+          "contract": {
+            "const": "nucifraga.stored_event"
+          },
+          "contract_version": {
+            "type": "string",
+            "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "maxLength": 40
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "kind": {
+            "const": "removals"
+          },
+          "schema_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+            "maxLength": 200
+          },
+          "replica": {
+            "type": "string",
+            "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "object",
+            "not": {
+              "required": [
+                "key",
+                "data"
+              ]
+            }
+          },
+          "previous": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  }
+}

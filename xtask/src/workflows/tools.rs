@@ -20,24 +20,20 @@ const ACTIONS: [&str; 4] = [
     "actions/upload-artifact",
 ];
 
-/// What begins a line. The machines of the CI have them, except what is in [`PACKAGES`].
-const COMMANDS: [&str; 11] = [
+/// What begins a line. The machines of the CI have them, except what is in [`PACKAGES`]. What is downloaded comes only by its
+/// program, which compares it (TEC-3.7).
+const COMMANDS: [&str; 8] = [
     "cargo xtask release",
     "cp ",
-    "gh release download ",
     "git config ",
     "mkdir ",
     "plutil ",
-    "rustup target add ",
-    "sha256sum ",
+    "python3 xtask/downloads.py ",
     "skopeo ",
     "sudo apt-get ",
-    "tar ",
 ];
 
 const PACKAGES: [&str; 2] = ["musl-tools", "skopeo"];
-
-const SHA_256_LENGTH: usize = 64;
 
 pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -55,10 +51,6 @@ pub(super) fn check(workflow: &Workflow<'_>) -> Vec<Finding> {
             for line in text("run").lines() {
                 found.extend(command(line.trim()));
             }
-        }
-        if downloads_without_comparing(steps(job)) {
-            let reason = "what it downloads is not compared at once with its SHA-256";
-            found.push(reason.to_owned());
         }
         let found = found.into_iter();
         findings.extend(found.map(|reason| workflow.finding(RULE, name, reason)));
@@ -81,20 +73,4 @@ fn command(line: &str) -> Vec<String> {
     others
         .map(|package| format!("the package `{package}` is not one of the release"))
         .collect()
-}
-
-/// The step after a download has to compare it, with the SHA-256 written there.
-fn downloads_without_comparing(steps: &[Node]) -> bool {
-    let run = |step: Option<&Node>| {
-        let text = step.and_then(|step| step.get("run")?.text());
-        text.unwrap_or_default().to_owned()
-    };
-    steps.iter().enumerate().any(|(at, step)| {
-        let next = run(steps.get(at.saturating_add(1)));
-        let digest = next
-            .split(|one: char| !one.is_ascii_hexdigit())
-            .any(|word| word.len() == SHA_256_LENGTH);
-        let compares = next.starts_with("sha256sum --check --strict ") && digest;
-        run(Some(step)).contains("gh release download ") && !compares
-    })
 }

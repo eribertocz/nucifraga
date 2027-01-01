@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The index of the list of heads",
+  "description": "FMT-4.3. `parts` is in the order of `part`, and has none that is empty.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "parts"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.heads_index"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "parts": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "part",
+          "hash",
+          "blob"
+        ],
+        "properties": {
+          "part": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}$",
+            "maxLength": 2
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          },
+          "blob": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  }
+}

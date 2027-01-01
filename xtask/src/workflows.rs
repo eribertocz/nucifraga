@@ -1,5 +1,6 @@
-//! The workflows of the CI and the robot of the updates (CIN-1.2, FLU-1.7, TST-2.2, TEC-4.4).
+//! The workflows of the CI and the robot of the updates (CIN-1.2, FLU-1.7, TST-2.2, TEC-3.7, TEC-4.4).
 
+mod downloads;
 mod robot;
 mod runners;
 mod safety;
@@ -9,6 +10,7 @@ mod yaml;
 use crate::finding::Finding;
 use crate::repository::Page;
 
+pub(crate) use downloads::check_downloads;
 pub(crate) use robot::check_robot;
 #[cfg(test)]
 use safety::names_secrets;

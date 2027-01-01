@@ -1,0 +1,16 @@
+{
+  "contract": "nucifraga.heads_index",
+  "contract_version": "1.0.0",
+  "parts": [
+    {
+      "part": "05",
+      "hash": "9d588c479fc8009d5e930ba80ab0604c9e6a6af70394b83ecdbd3ba3d1cc461a",
+      "blob": "fa00063aaad4b143c68e430e2d8ced2eb21273b5ce422c80c09cb89e43abf8f9"
+    },
+    {
+      "part": "77",
+      "hash": "17a44f85cae7bb53fe202dac3230d1b7e99365b1f1316d33ca983c6c7a917810",
+      "blob": "01c7f69101c4950e9a54e943801cf3aefebec9433046b4ed3aa39a1e7b7a1319"
+    }
+  ]
+}

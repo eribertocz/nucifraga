@@ -1,0 +1,14 @@
+{
+  "contract": "nucifraga.heads",
+  "contract_version": "1.0.0",
+  "part": "05",
+  "lines": [
+    {
+      "kind": "mission",
+      "id": "c1",
+      "first": 1,
+      "n": 2,
+      "hash": "9bf3c526a2599ddc0aad294bef3654d15817f000803401889c4738f68fb4c566"
+    }
+  ]
+}

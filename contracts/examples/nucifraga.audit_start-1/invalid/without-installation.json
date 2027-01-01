@@ -1,0 +1,6 @@
+{
+  "contract": "nucifraga.audit_start",
+  "contract_version": "1.0.0",
+  "replica": "r1",
+  "seal": null
+}

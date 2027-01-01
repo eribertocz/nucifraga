@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The start of a chain",
+  "description": "FMT-4.1. It is the body of the first event of the chain, and its hash is the `previous` of that event.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "installation",
+    "replica",
+    "seal"
+  ],
+  "properties": {
+    "contract": {
+      "const": "nucifraga.audit_start"
+    },
+    "contract_version": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "installation": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "maxLength": 200
+    },
+    "replica": {
+      "type": "string",
+      "pattern": "^(?!(con|prn|aux|nul|(com|lpt)[0-9])$)[a-z0-9_-]{1,64}$",
+      "maxLength": 200
+    },
+    "seal": {
+      "description": "That of the last seal known (FMT-2.6). null: there was none.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 200
+        }
+      ]
+    }
+  }
+}

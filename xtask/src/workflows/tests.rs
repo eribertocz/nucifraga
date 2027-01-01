@@ -430,11 +430,13 @@ fn flu_3_1_the_job_that_decides_waits_for_every_other_one() {
     );
 }
 
-/// What each machine runs, in whichever of its jobs: dividing one leaves nothing out and repeats nothing. The two that take
+/// What each machine runs, in whichever of its jobs: dividing one leaves nothing out and repeats nothing but bringing the
+/// compiler, once in each job (TEC-3.7). The two that take
 /// more than their time have `power` in a job apart, and macOS Intel the tests of the storage in another one.
 #[test]
 fn cin_1_6_every_machine_runs_each_of_its_checks() {
-    const DENY: &str = "cargo install --locked cargo-deny@0.22.3";
+    const COMPILER: &str = "python3 xtask/downloads.py compiler";
+    const DENY: &str = "python3 xtask/downloads.py cargo-deny";
     const PLATFORM: &str = "cargo xtask check lints tests libraries storage";
     const INTEL: [&str; 2] = [
         "cargo xtask check lints tests libraries",
@@ -460,7 +462,7 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
         };
         for step in job.get("steps").unwrap().items() {
             let command = step.get("run").and_then(Node::text).unwrap_or_default();
-            if !command.starts_with("cargo ") {
+            if !command.starts_with("cargo ") && !command.starts_with("python3 ") {
                 continue;
             }
             for system in &systems {
@@ -493,6 +495,7 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
             (
                 "ubuntu-24.04",
                 with_power(&[
+                    COMPILER,
                     DENY,
                     "cargo xtask check lints versions advisories",
                     "cargo xtask check tests storage libraries",
@@ -500,10 +503,19 @@ fn cin_1_6_every_machine_runs_each_of_its_checks() {
                     TRAVEL,
                 ])
             ),
-            ("ubuntu-24.04-arm", with_power(&[DENY, PLATFORM, TRAVEL])),
-            ("macos-15", with_power(&[PLATFORM, TRAVEL])),
-            ("macos-15-intel", with_power(&[INTEL[0], INTEL[1], TRAVEL])),
-            ("windows-2025", with_power(&[PLATFORM, TRAVEL])),
+            (
+                "ubuntu-24.04-arm",
+                with_power(&[COMPILER, DENY, PLATFORM, TRAVEL])
+            ),
+            ("macos-15", with_power(&[COMPILER, PLATFORM, TRAVEL])),
+            (
+                "macos-15-intel",
+                with_power(&[COMPILER, COMPILER, COMPILER, INTEL[0], INTEL[1], TRAVEL])
+            ),
+            (
+                "windows-2025",
+                with_power(&[COMPILER, COMPILER, PLATFORM, TRAVEL])
+            ),
         ])
     );
 }

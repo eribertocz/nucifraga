@@ -1,0 +1,18 @@
+{
+  "contract": "nucifraga.restore",
+  "contract_version": "1.0.0",
+  "order": "first",
+  "record": {
+    "replica": "c26",
+    "n": 2,
+    "hash": "1337543eb403be4abf5efd8f7e1c47df1f93cb99deb3087637012d41bfc06180"
+  },
+  "backup": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+  "backup_at": "2027-01-01T00:09:00.000Z",
+  "outside": {
+    "number": 7,
+    "hash": "17c0f4142ce32047d25ff929c9754f1f58f1036a9763b37e92c36a9ee4e2db95",
+    "at": "2027-01-01T00:25:00.000Z"
+  },
+  "place": "read"
+}

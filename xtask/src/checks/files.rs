@@ -31,6 +31,7 @@ pub(super) fn repository(context: &Context) -> Result<Answer, Problem> {
     findings.extend(pages::check_catalogs(&pages));
     findings.extend(code::check_manifests(&pages));
     findings.extend(workflows::check_workflows(&pages));
+    findings.extend(workflows::check_downloads(&pages));
     findings.extend(workflows::check_robot(&pages));
     findings.extend(check_contracts(repository)?);
     findings.extend(shape(repository, &pages, &sources, &members)?);
