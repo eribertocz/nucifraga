@@ -240,7 +240,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | not_done | Nothing was checked. | No se comprobó nada. |
 | | next | Give the data and the outside copy of the same installation. If they are, keep both as they are: that file was changed. | Indique los datos y la copia externa de la misma instalación. Si lo son, déjelos como están: ese archivo fue cambiado. |
 | `NUC_STO_UNAVAILABLE`, verifying | happened | This cannot be read: {path}. | No se puede leer: {path}. |
-| | not_done | The record was not verified. That is not a sign that it was altered. | No se verificó el registro. Eso no es señal de que lo alteraran. |
+| | not_done | The record was not verified, so it is not known whether it was altered. | No se verificó el registro, así que no se sabe si lo alteraron. |
 | | next | Check that the disk is connected and that this account may read that folder and everything inside it, and try again. | Compruebe que el disco está conectado y que esta cuenta puede leer esa carpeta y todo lo que tiene dentro, e inténtelo de nuevo. |
 | `NUC_AUD_BROKEN`, altered | happened | The record was altered or is damaged here: {path}. | El registro fue alterado o está dañado aquí: {path}. |
 | | not_done | What comes after that place in the same part was not checked. | No se comprobó lo que sigue a ese lugar en la misma parte. |

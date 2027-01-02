@@ -96,10 +96,15 @@ def verify(s, *accepted, storage=True, outside=True):
     """FMT-4.11. It gives the first thing broken of each part, and what is always told."""
     say = lambda form, path, why, **facts: {'form': form, 'about': path, **facts, 'why': why}   # the text of NUC_AUD_BROKEN, its path and its facts
     told = []; faults = []; files = s.out if outside else {}; stored = s.seals if storage else []
-    everything = {}
-    for b in [f['seal']['body'] for f in files.values()] + [e['body'] for e in stored]:        # of two with one hash, the one whose signature is right
-        if H(b) not in everything or not mine(everything[H(b)]): everything[H(b)] = b
-    trust = believed(everything, set(accepted)); trusted = lambda b: H(b) in trust and mine(b)  # and each one is looked at with its own signature
+    copies = [f['seal']['body'] for f in files.values()] + [e['body'] for e in stored]; everything = {H(b): b for b in copies}
+    worth = {}
+    def right(b):                                                           # its own key, and the one that it changes, if the seal before is there
+        k = H(b), json.dumps(b['signatures']); up = everything.get(b['seal_before'])
+        if k not in worth: worth[k] = mine(b), bool(b['key_before'] and up and good(b, up['key']['x']))
+        return worth[k]
+    for b in copies:                                                        # of two with one hash, the one whose signatures are right
+        if right(b) > right(everything[H(b)]): everything[H(b)] = b
+    trust = believed(everything, set(accepted)); trusted = lambda b: H(b) in trust and right(b)[0] and right(b) == right(everything[H(b)])  # each copy by its own signatures
     def alone(b, path):                                                     # what a seal says by itself, and of the one before it
         r = b['restore']; o = r and r['outside']; up = everything.get(b['seal_before'])
         if b['installation'] != INSTALLATION: return say('altered', path, 'of another')
@@ -155,6 +160,7 @@ def verify(s, *accepted, storage=True, outside=True):
         if any(len({key(l) for l in f[w]}) < len(f[w]) for w in ('lines', 'left')): return 'a line twice'
         if f['list'] == 'none': return 'its list' if f['lines'] or f['left'] else None
         if f['list'] == 'changes' and was is None: return None if up in wrong else 'the one before is not there'
+        if f['left'] and not up: return 'its list'                          # before the first one there was nothing that could leave
         now = {} if f['list'] == 'whole' else dict(was)
         for l in f['left']:
             if was is not None and was.get(key(l)) != {a: l[a] for a in ('kind', 'id', 'first', 'n', 'hash')}: return 'its list'
@@ -162,9 +168,9 @@ def verify(s, *accepted, storage=True, outside=True):
         for l in f['lines']: now[key(l)] = l
         if set(was or {}) - set(now) - {key(l) for l in f['left']} or heads(now.values())[0] != b['heads']: return 'its list'
         lists[H(b)] = now
-    wrong = {}                                                             # by the hash of its seal, what is wrong in its list
+    wrong = {}; here = {}                                                  # the seals with a file whose list is wrong; and by file, what is wrong
     for k in sorted(files):
-        if w := rebuilt(files[k]): wrong[H(files[k]['seal']['body'])] = w
+        if w := rebuilt(files[k]): here[k] = w; wrong[H(files[k]['seal']['body'])] = w
         elif H(files[k]['seal']['body']) not in lists and files[k]['list'] == 'changes': wrong[H(files[k]['seal']['body'])] = None
     def one(k, f):
         b = f['seal']['body']; at = f'outside {k[0]}'; path = f'outside/{k[0]:012}-{k[1]}.json'; h = H(b); up = b['seal_before']; r = b['restore']
@@ -172,11 +178,11 @@ def verify(s, *accepted, storage=True, outside=True):
         if h not in trust and h in fine: return None                         # not joined yet: it is told, and believed when it is joined
         if not storage and alone(b, path): return alone(b, path)
         if not trusted(b): return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
-        if storage and any(H(e['body']) == h and mine(e['body']) and H(e) != H(f['seal']) for e in stored): return say('altered', path, 'another')
+        if storage and any(H(e['body']) == h and trusted(e['body']) and H(e) != H(f['seal']) for e in stored): return say('altered', path, 'another')
         if r and r['outside'] and r['outside']['hash'] not in there: return say('altered', path, 'the one that it names is not there')
         if r and r['order'] == 'joined' and up not in there: return say('altered', path, 'the one before is not there')
         if up not in there: told.append(f'{at}: the outside copy begins here')
-        if wrong.get(h): return say('altered', path, wrong[h])
+        if k in here: return say('altered', path, here[k])
     there = {H(f['seal']['body']) for f in files.values()}
     fine = set()
     if files:
@@ -370,7 +376,13 @@ def main():
         a = c(s); f = a.out[(k[0], bad)] = c(a.out[k]); f['seal']['replica'] = bad; zero(f['seal']['body']); exactly(f'a seal outside twice, one with a false signature: {bad}', a, ('key', path(bad)), storage=False)
     a = c(s); a.seals[-1] = c(a.seals[-1]); zero(a.seals[-1]['body']); exactly('a false signature in the storage, and the same seal good outside', a, ('key', 'streams/seals/_/000000000005'))
     a = c(s); f = a.out[at(a, 5)]; f['lines'].insert(0, {**f['lines'][0], 'n': 99999}); exactly('a false line before the true one', a, ('altered', f"outside/{5:012}-{at(s, 5)[1]}.json"))
-    a = c(s); f = a.out[at(a, 5)]; f['authority'] = [c(a.seals[0])]; exactly('an event of authority that the seal does not name', a, ('altered', f"outside/{5:012}-{at(s, 5)[1]}.json"))
+    a = c(s); f = a.out[at(a, 5)]; f['authority'] = [{**c(a.seals[0]), 'kind': 'authority'}]; exactly('an event of authority that the seal does not name', a, ('altered', f"outside/{5:012}-{at(s, 5)[1]}.json"))
+    # and its second pass: the old signature of a change, by copy; and what is wrong in an outside file, by file
+    b = c(changed); k = next(k for k in sorted(b.out) if b.out[k]['seal']['body']['key_before']); old = lambda d: next(z for z in d['signatures'] if z['kid'] == d['key_before']['kid']).update(value=b64(bytes(64))); path = lambda r: f'outside/{k[0]:012}-{r}.json'
+    a = c(b); f = a.out[(k[0], 'aa')] = c(a.out[k]); f['seal']['replica'] = 'aa'; old(f['seal']['body']); exactly('a change of key outside twice, one with the old signature false', a, ('key', path('aa')), storage=False)
+    a = c(b); i = next(i for i, e in enumerate(a.seals) if e['body']['key_before']); del a.seals[i + 1:]; a.out = {z: f for z, f in a.out.items() if z[0] <= k[0]}; a.seals[i] = c(a.seals[i]); old(a.seals[i]['body']); exactly('the old signature false in the storage, and good outside', a, ('key', f'streams/seals/_/{i + 1:012}'))
+    k = at(s, 3); a = c(s); f = a.out[(k[0], 'aa')] = c(a.out[k]); f['seal']['replica'] = 'aa'; f['authority'] = [{**c(a.seals[0]), 'kind': 'authority'}]; exactly('the same seal outside twice, one with events that it does not name', a, ('altered', path('aa')), storage=False)
+    k = at(s, 1); a = c(s); f = a.out[k]; assert not f['seal']['body']['seal_before']; f['list'] = 'whole'; f['left'] = [{'kind': 'audit', 'id': 'r9', 'first': 1, 'n': 7, 'hash': sha(b'never'), 'why': 'expired'}]; exactly('the first one says that a chain left, and there was none before', a, ('altered', path(k[1])))
     random_histories(int(sys.argv[sys.argv.index('--random') + 1]) if '--random' in sys.argv else 300, int(sys.argv[-1]) if '--random' in sys.argv else 1)
     print(shown, 'cases')
     if '--examples' in sys.argv:
