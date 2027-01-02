@@ -304,8 +304,8 @@ fn fmt_3_1_a_chain_with_a_strange_name_is_said_with_everything_seen() {
     let bytes = case.storage.1.read("streams/audit/r1/000000000001");
     case.storage
         .1
-        .write("streams/audit/Á\u{200b} /000000000001", &bytes);
-    let path = "streams/audit/ÁU+200BU+0020/000000000001";
+        .write("streams/audit/ Á\u{200b}/000000000001", &bytes);
+    let path = "streams/audit/U+0020ÁU+200B/000000000001";
     assert_eq!(faults(&case), one("altered", path));
 }
 
