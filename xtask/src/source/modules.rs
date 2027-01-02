@@ -7,8 +7,8 @@ use super::lexer::{Kind, closing, is_sign};
 use super::{Source, Token};
 use crate::finding::Finding;
 
-/// The folders with crates inside, and the tool with another inside, the longest first.
-const CRATES: [&str; 3] = ["crates/", "xtask/nucifraga-libraries/", "xtask/"];
+/// The folders with crates inside, the separate verifier, and the tool with another inside, the longest first.
+const CRATES: [&str; 4] = ["crates/", "verify/", "xtask/nucifraga-libraries/", "xtask/"];
 
 /// How a file is brought: by the product or by tests alone, and by a `mod` that may be left out or not.
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]

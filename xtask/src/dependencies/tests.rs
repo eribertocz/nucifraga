@@ -421,8 +421,13 @@ fn eng_2_2_the_notices_are_those_of_what_is_delivered() {
     let invented = Invented::new(&[
         (
             "Cargo.toml",
-            "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\", \"tools/*\"]\n",
+            "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\", \"tools/*\", \"verify\"]\n",
         ),
+        (
+            "verify/Cargo.toml",
+            "[package]\nname = \"nucifraga-verify\"\nversion = \"0.1.0\"\n[dependencies]\nmemchr = \"*\"",
+        ),
+        ("verify/src/lib.rs", ""),
         (
             "crates/a/Cargo.toml",
             "[package]\nname = \"a\"\nversion = \"0.1.0\"\n[dependencies]\nitoa = \"*\"\n[dev-dependencies]\nserde_json = \"*\"",
@@ -454,7 +459,9 @@ fn eng_2_2_the_notices_are_those_of_what_is_delivered() {
     assert!(check_notices(repository).unwrap().is_none());
     let notices = repository.read("NOTICES").unwrap();
     assert!(
-        notices.contains("\n- itoa ") && !notices.contains("serde"),
+        notices.contains("\n- itoa ")
+            && notices.contains("\n- memchr ")
+            && !notices.contains("serde"),
         "{notices}"
     );
 }

@@ -9,9 +9,13 @@ const RULE: &str = "CIN-1.4";
 
 pub(super) type Texts = BTreeMap<String, String>;
 
+/// Where the programs that are delivered have theirs.
+const PLACES: [&str; 2] = ["crates/", "verify/"];
+
 pub(crate) fn check_catalogs(pages: &[Page]) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for page in pages.iter().filter(|page| page.path.starts_with("crates/")) {
+    let delivered = |page: &&Page| PLACES.iter().any(|place| page.path.starts_with(place));
+    for page in pages.iter().filter(delivered) {
         let Some(other) = other_language(&page.path) else {
             continue;
         };

@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::order::Order;
+use super::verifier;
 use crate::finding::Finding;
 use crate::problem::Problem;
 use crate::process;
@@ -63,11 +64,12 @@ impl Member {
         format!("{}/Cargo.toml", self.folder())
     }
 
-    /// Its only place: `crates/<name>`, or that of its tool.
+    /// Its only place: `crates/<name>`, or that of its tool or of the separate verifier.
     fn folder(&self) -> String {
         match self.name.as_str() {
             "xtask" => "xtask".to_owned(),
             "nucifraga-libraries" => "xtask/nucifraga-libraries".to_owned(),
+            verifier::NAME => verifier::FOLDER.to_owned(),
             name => format!("crates/{name}"),
         }
     }
@@ -86,10 +88,10 @@ pub(crate) fn read_members(repository: &Repository) -> Result<Vec<Member>, Probl
 }
 
 pub(crate) fn check_crates(order: &Order, members: &[Member], root: &Path) -> Vec<Finding> {
-    let mut findings = Vec::new();
+    let mut findings = verifier::check(members);
     for member in members {
         findings.extend(misplaced(member, root));
-        if member.is_tool() {
+        if member.is_tool() || member.name == verifier::NAME {
             continue;
         }
         let Some(layer) = order.layer_of(&member.name) else {

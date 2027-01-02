@@ -265,6 +265,7 @@ fn tst_2_1_each_layer_has_its_minimum() {
         ("crates/nucifraga-store/src/a.rs", 85, "nucifraga-store"),
         (marked, 95, marked),
         ("xtask/src/a.rs", 85, "xtask"),
+        ("verify/src/a.rs", 85, "verify"),
     ] {
         let sources = [source(path, "struct A;")];
         let check = |run| {

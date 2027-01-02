@@ -10,11 +10,45 @@ use page::{Said, Since};
 
 const RULE: &str = "TXT-1.4";
 const PAGE: &str = "spec/reference/texts.md";
-/// Of each language, in the order of the last cells of each row.
-const CATALOGS: [&str; 2] = [
-    "crates/nucifraga/src/texts/en.toml",
-    "crates/nucifraga/src/texts/es.toml",
+/// The catalogs of a program.
+struct Program {
+    /// Of each language, in the order of the last cells of each row.
+    catalogs: [&'static str; 2],
+    /// How the keys of the texts that it has to have begin. It may have others of the page.
+    has: &'static str,
+}
+
+const PROGRAMS: [Program; 2] = [
+    Program {
+        catalogs: [
+            "crates/nucifraga/src/texts/en.toml",
+            "crates/nucifraga/src/texts/es.toml",
+        ],
+        has: "",
+    },
+    // The separate verifier says what the verification says, and the errors that it can give.
+    Program {
+        catalogs: ["verify/src/texts/en.json", "verify/src/texts/es.json"],
+        has: "audit.",
+    },
 ];
+
+/// A catalog beside the page.
+struct Side {
+    path: &'static str,
+    has: &'static str,
+    said: Said,
+    written: Texts,
+}
+
+impl Side {
+    /// The texts of the page that the catalog has, or has to have.
+    fn asked(&self) -> impl Iterator<Item = (&String, &Vec<(Since, String)>)> {
+        self.said
+            .iter()
+            .filter(|(key, _)| key.starts_with(self.has) || self.written.contains_key(*key))
+    }
+}
 
 /// The texts that only one side has, or that each has in its own way. They change first in the specification, also to
 /// be taken away, so they stop only a change that touches the catalogs (FLU-3.3). What the program does not have yet, or
@@ -24,14 +58,18 @@ pub(crate) fn compare_texts(
     repository: &Repository,
     files: &[String],
 ) -> Result<Vec<Difference>, Problem> {
-    let touches = files.iter().any(|file| CATALOGS.contains(&file.as_str()));
+    let of_programs = || PROGRAMS.iter().flat_map(|program| program.catalogs);
+    let touches = files
+        .iter()
+        .any(|file| of_programs().any(|catalog| catalog == file));
     let mut differences = Vec::new();
-    for (path, said, written) in both_sides(repository)? {
+    for side in both_sides(repository)? {
+        let (path, written) = (side.path, &side.written);
         let mut tell = |reason: String, touched: bool| {
             let finding = Finding::new(RULE, path, reason);
             differences.push(Difference { finding, touched });
         };
-        for (key, texts) in &said {
+        for (key, texts) in side.asked() {
             let place = place(texts, written.get(key));
             match (place, texts.last()) {
                 (Place::Absent, _) => {
@@ -49,7 +87,7 @@ pub(crate) fn compare_texts(
                 (Place::At(_), _) => {}
             }
         }
-        for key in written.keys().filter(|key| !said.contains_key(*key)) {
+        for key in written.keys().filter(|key| !side.said.contains_key(*key)) {
             tell(format!("it has `{key}`, and {PAGE} does not"), touches);
         }
     }
@@ -65,16 +103,17 @@ pub(crate) fn missing_texts(
     let released = Since::of_version(version)
         .ok_or_else(|| Problem::new(version, "it is not a version, as `0.2.0`"))?;
     let mut findings = Vec::new();
-    for (path, said, written) in both_sides(repository)? {
-        for (key, texts) in &said {
+    for side in both_sides(repository)? {
+        for (key, texts) in side.asked() {
             let of_release = texts.iter().rfind(|(since, _)| *since <= released);
             let Some((wanted, _)) = of_release else {
                 continue;
             };
-            let is_there = matches!(place(texts, written.get(key)), Place::At(at) if at >= *wanted);
+            let is_there =
+                matches!(place(texts, side.written.get(key)), Place::At(at) if at >= *wanted);
             if !is_there {
                 let reason = format!("`{key}` is not there as {PAGE} says for {released}");
-                findings.push(Finding::new(RULE, path, reason));
+                findings.push(Finding::new(RULE, side.path, reason));
             }
         }
     }
@@ -101,20 +140,29 @@ fn place(texts: &[(Since, String)], written: Option<&String>) -> Place {
 }
 
 /// Each catalog with its texts in the specification and in the program. One that is not there has none.
-fn both_sides(repository: &Repository) -> Result<Vec<(&'static str, Said, Texts)>, Problem> {
-    let said = page::read(&repository.read(PAGE)?)?;
+fn both_sides(repository: &Repository) -> Result<Vec<Side>, Problem> {
+    let page = repository.read(PAGE)?;
     let mut sides = Vec::new();
-    for (path, said) in CATALOGS.into_iter().zip(said) {
-        let written = if repository.exists(path) {
-            let page = Page {
-                path: path.to_owned(),
-                content: repository.read(path)?,
-            };
-            read(&page).map_err(|reason| Problem::new(path, reason))?
-        } else {
-            Texts::new()
-        };
-        sides.push((path, said, written));
+    for program in PROGRAMS {
+        for (path, said) in program.catalogs.into_iter().zip(page::read(&page)?) {
+            sides.push(Side {
+                path,
+                has: program.has,
+                said,
+                written: written(repository, path)?,
+            });
+        }
     }
     Ok(sides)
+}
+
+fn written(repository: &Repository, path: &str) -> Result<Texts, Problem> {
+    if !repository.exists(path) {
+        return Ok(Texts::new());
+    }
+    let page = Page {
+        path: path.to_owned(),
+        content: repository.read(path)?,
+    };
+    read(&page).map_err(|reason| Problem::new(path, reason))
 }

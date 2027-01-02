@@ -257,6 +257,7 @@ fn flu_1_7_a_change_of_only_text_builds_nothing() {
     for page in [
         "crates/nucifraga-mind/src/prompt.md",
         "xtask/a.md",
+        "verify/src/a.md",
         "pieces/a/README.md",
     ] {
         assert!(!only_text(&files(&[page])), "{page}");

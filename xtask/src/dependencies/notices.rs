@@ -138,6 +138,12 @@ pub(crate) fn delivered(
     Ok(delivered)
 }
 
+/// Whether what this crate builds is delivered: those of the service, and the separate verifier.
+fn is_delivered(manifest: &str) -> bool {
+    let manifest = manifest.replace('\\', "/");
+    manifest.contains("/crates/") || manifest.ends_with("/verify/Cargo.toml")
+}
+
 /// What the crates of the product bring, without what is only for tests or for building.
 fn brought(metadata: &Metadata) -> BTreeSet<&str> {
     let nodes: BTreeMap<&str, &Node> = metadata
@@ -149,9 +155,7 @@ fn brought(metadata: &Metadata) -> BTreeSet<&str> {
     let mut waiting: Vec<&str> = metadata
         .packages
         .iter()
-        .filter(|one| {
-            one.source.is_none() && one.manifest_path.replace('\\', "/").contains("/crates/")
-        })
+        .filter(|one| one.source.is_none() && is_delivered(&one.manifest_path))
         .map(|package| package.id.as_str())
         .collect();
     let mut seen = BTreeSet::new();

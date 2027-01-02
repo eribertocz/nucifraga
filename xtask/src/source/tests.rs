@@ -113,6 +113,9 @@ fn eng_1_8_a_file_that_nobody_builds_is_refused() {
         page("crates/a/src/lib.rs", "mod b;"),
         page("crates/a/src/b.rs", ""),
         page("crates/a/src/c.rs", ""),
+        page("verify/src/main.rs", "mod b;"),
+        page("verify/src/b.rs", ""),
+        page("verify/tests/program.rs", ""),
     ];
     assert_one(
         &check_reached(&sources(&pages, &[])),

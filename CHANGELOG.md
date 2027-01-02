@@ -4,6 +4,10 @@ Written for whoever uses Nucifraga. Versions follow [semantic versioning](https:
 
 ## Unreleased
 
+- **`nucifraga-verify`, a program apart that verifies the record without Nucifraga.** `nucifraga-verify --key <kid> [--storage
+  <folder>] [--outside <folder>] [--language <es|en>] [--json]` looks at the data or a backup, at the outside copy, or at both, and
+  names the first thing broken of each part. It needs no secret and no configuration, connects to nothing and writes nothing. It
+  shares no code with the service.
 - Every error of the configuration file says the file, the line and what to write: `/etc/nucifraga/nucifraga.toml, line 12: the value
   of server.listen_port is not valid.` Before, only one of a file that is not TOML said its line.
 - **What was replaced, and how it is written now.** The sentences of `NUC_DEL_CONFIGURATION`, but that of a file that cannot be read,

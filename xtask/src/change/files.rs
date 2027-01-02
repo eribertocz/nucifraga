@@ -71,7 +71,7 @@ pub(crate) fn check_files(files: &[String], issue: &Issue) -> Vec<Finding> {
 }
 
 /// The folders whose files are of the program, whatever their form: a page in them may be a prompt.
-const OF_THE_PROGRAM: [&str; 4] = ["contracts/", "crates/", "pieces/", "xtask/"];
+const OF_THE_PROGRAM: [&str; 5] = ["contracts/", "crates/", "pieces/", "verify/", "xtask/"];
 
 /// What is only read by persons and by the checks of the specification, although it is not a page.
 const ALSO_TEXT: [&str; 2] = ["LICENSE", "coverage/assignment.json"];
