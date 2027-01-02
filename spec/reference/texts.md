@@ -236,6 +236,12 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_CONFIGURATION`, place of another | happened | {file}, line {line}: the outside place of {key} belongs to another installation. | {file}, línea {line}: el lugar externo de {key} es de otra instalación. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
 | | next | Give a place of its own for this installation. If you restored a copy apart, give it another one, or none. | Indique un lugar propio para esta instalación. Si restauró una copia aparte, dele otro, o ninguno. |
+| `NUC_STO_DAMAGED`, of another installation | happened | The outside copy is of another installation: {path}. | La copia externa es de otra instalación: {path}. |
+| | not_done | Nothing was checked. | No se comprobó nada. |
+| | next | Give the data and the outside copy of the same installation. If they are, keep both as they are: that file was changed. | Indique los datos y la copia externa de la misma instalación. Si lo son, déjelos como están: ese archivo fue cambiado. |
+| `NUC_STO_UNAVAILABLE`, verifying | happened | This cannot be read: {path}. | No se puede leer: {path}. |
+| | not_done | The record was not verified. That is not a sign that it was altered. | No se verificó el registro. Eso no es señal de que lo alteraran. |
+| | next | Check that the disk is connected and that this account may read that folder and everything inside it, and try again. | Compruebe que el disco está conectado y que esta cuenta puede leer esa carpeta y todo lo que tiene dentro, e inténtelo de nuevo. |
 | `NUC_AUD_BROKEN`, altered | happened | The record was altered or is damaged here: {path}. | El registro fue alterado o está dañado aquí: {path}. |
 | | not_done | What comes after that place in the same part was not checked. | No se comprobó lo que sigue a ese lugar en la misma parte. |
 | | next | Keep the data and the outside copy as they are, and tell whoever is responsible for them. The guide says what to do. | Deje los datos y la copia externa como están, y avise a quien responde por ellos. La guía dice qué hacer. |
@@ -371,6 +377,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `audit.unsealed` | Records too new to have a seal yet: {count}. | Registros demasiado nuevos para tener sello: {count}. |
 | `audit.key-changed` | In seal {number}, of {date}, the key changed to {kid}, signed by both. | En el sello {number}, del {date}, la clave cambió a {kid}, firmado por las dos. |
 | `audit.key-replaced` | In seal {number}, of {date}, the key changed to {kid}, and the old one did not sign it. | En el sello {number}, del {date}, la clave cambió a {kid}, y la anterior no lo firmó. |
+| `audit.key-unknown` | In seal {number}, of {date}, the key changed to {kid}. Whether the old one signed it cannot be known, because the seal before is not there. | En el sello {number}, del {date}, la clave cambió a {kid}. No se puede saber si la anterior lo firmó, porque falta el sello de antes. |
 | `audit.restored` | In seal {number}, of {date}, a backup was restored. The outside copy had up to seal {outside}. | En el sello {number}, del {date}, se restauró una copia de seguridad. La copia externa llegaba hasta el sello {outside}. |
 | `audit.restored-unknown` | In seal {number}, of {date}, a backup was restored, and it is not known what there was outside. | En el sello {number}, del {date}, se restauró una copia de seguridad, y no se sabe qué había fuera. |
 | `audit.joined` | In seal {number}, of {date}, the outside place answered again after a restore. | En el sello {number}, del {date}, el lugar externo volvió a responder después de una restauración. |
