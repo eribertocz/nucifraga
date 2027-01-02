@@ -75,20 +75,6 @@ fn aud_2_5_a_folder_of_a_backup_serves_as_a_storage() {
     assert_eq!(case.report().0, before.0);
 }
 
-#[cfg(unix)]
-#[test]
-fn sto_1_4_no_link_is_followed_inside_the_storage() {
-    let case = history();
-    let path = case.storage.1.path.join(CHAIN).join("000000000003");
-    let other = case.storage.1.path.join("moved");
-    std::fs::rename(&path, &other).unwrap();
-    std::os::unix::fs::symlink(&other, &path).unwrap();
-    assert_eq!(
-        faults(&case),
-        one("altered", &format!("{CHAIN}/000000000003"))
-    );
-}
-
 #[test]
 fn thr_7_6_it_writes_nothing_and_a_folder_without_permission_of_writing_serves() {
     let case = history();
