@@ -84,11 +84,11 @@ impl Look<'_> {
             None => notes.push(Note::new(Said::StorageOnly, &[])),
         }
         notes.extend(of_records(&records));
-        let last = stream.last().map(|seal| seal.at.clone());
         let whole = Whole {
             from: records.first,
-            until: last.or(records.last),
-            records: records.count,
+            until: stream.last().map(|seal| seal.at.clone()),
+            // Those that no seal covers are told apart.
+            records: records.count.saturating_sub(records.unsealed),
             seals: stored.len(),
         };
         whole.end(faults, notes)
@@ -115,7 +115,7 @@ impl Look<'_> {
     }
 }
 
-/// What `audit.ok` says.
+/// What `audit.ok` says. Without any seal, nothing is proved and it is not said.
 struct Whole {
     from: Option<String>,
     until: Option<String>,
@@ -126,11 +126,13 @@ struct Whole {
 impl Whole {
     /// With how it ended, and the notes in the order of TXT-3.
     fn end(self, faults: Vec<Fault>, mut notes: Vec<Note>) -> Outcome {
-        notes.push(match (self.from, self.until) {
+        let unsealed = notes.iter().any(|note| note.said == Said::Unsealed);
+        notes.extend(match (self.from, self.until) {
             _ if !faults.is_empty() => {
-                Note::new(Said::Failed, &[("count", faults.len().to_string())])
+                let count = faults.len().to_string();
+                Some(Note::new(Said::Failed, &[("count", count)]))
             }
-            (Some(from), Some(until)) => Note::new(
+            (Some(from), Some(until)) => Some(Note::new(
                 Said::Ok,
                 &[
                     ("date", date(&from)),
@@ -138,45 +140,56 @@ impl Whole {
                     ("count", self.records.to_string()),
                     ("seals", self.seals.to_string()),
                 ],
-            ),
-            _ => Note::new(Said::None, &[]),
+            )),
+            // There are records, and no seal proves them yet.
+            _ if unsealed => None,
+            _ => Some(Note::new(Said::None, &[])),
         });
         notes.sort_by_key(|note| note.said);
         Outcome { faults, notes }
     }
 }
 
-/// The changes of key and the restores that a seal says. One that is not believed says nothing.
+/// The change of key and the restore that a seal says. One that is not believed says nothing.
 fn said_by(seal: &Seal, seals: &Seals) -> Vec<Note> {
-    let mut notes = Vec::new();
     if !seals.believes(seal) {
-        return notes;
+        return Vec::new();
     }
-    let mut tell = |said: Said, more: Option<(&'static str, String)>| {
-        let mut values = vec![
-            ("number", seal.number.to_string()),
-            ("date", date(&seal.at)),
-        ];
-        values.extend(more);
-        notes.push(Note { said, values });
-    };
-    if seal.kid_before.is_some() {
+    let change = seal.kid_before.is_some().then(|| {
         let said = if seals.is_change_by_both(seal) {
             Said::KeyChanged
         } else {
             Said::KeyReplaced
         };
-        tell(said, Some(("kid", seal.kid.clone())));
-    }
-    if seal.has_order(RestoreOrder::Joined) {
-        tell(Said::Joined, None);
-    } else if seal.has_order(RestoreOrder::Restored) {
-        match seal.outside() {
-            Some(end) => tell(Said::Restored, Some(("outside", end.number.to_string()))),
-            None => tell(Said::RestoredUnknown, None),
+        of_seal(said, seal, Some(("kid", seal.kid.clone())))
+    });
+    change.into_iter().chain(restore_of(seal)).collect()
+}
+
+/// The restore of a seal. One that nobody made is a fault, and no note.
+pub(crate) fn restore_of(seal: &Seal) -> Option<Note> {
+    let restore = seal.restore.as_ref()?;
+    // If the place answered and had no end, it was empty.
+    let empty = restore.saw_everything.then_some(0);
+    let outside = restore.outside.as_ref().map(|end| end.number).or(empty);
+    match (restore.order, outside) {
+        (RestoreOrder::Nobody, _) => None,
+        (RestoreOrder::Joined, _) => Some(of_seal(Said::Joined, seal, None)),
+        (RestoreOrder::Restored, Some(outside)) => {
+            let outside = ("outside", outside.to_string());
+            Some(of_seal(Said::Restored, seal, Some(outside)))
         }
+        (RestoreOrder::Restored, None) => Some(of_seal(Said::RestoredUnknown, seal, None)),
     }
-    notes
+}
+
+fn of_seal(said: Said, seal: &Seal, more: Option<(&'static str, String)>) -> Note {
+    let mut values = vec![
+        ("number", seal.number.to_string()),
+        ("date", date(&seal.at)),
+    ];
+    values.extend(more);
+    Note { said, values }
 }
 
 fn of_records(records: &Records) -> Vec<Note> {

@@ -9,9 +9,10 @@ use crate::release::sheet::fixed;
 use crate::tests::invented::this_repository;
 
 /// What the program is built from.
-const PLACES: [&str; 5] = [
+const PLACES: [&str; 6] = [
     "crates/",
     "contracts/",
+    "verify/",
     "xtask/",
     "Cargo.",
     "rust-toolchain.toml",

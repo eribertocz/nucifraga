@@ -26,9 +26,8 @@ pub(crate) struct Records {
     /// How many there are, and how many of them no seal covers yet.
     pub(crate) count: u64,
     pub(crate) unsealed: u64,
-    /// The instants of the first one and of the last one.
+    /// The instant of the first one.
     pub(crate) first: Option<String>,
-    pub(crate) last: Option<String>,
     /// Whether the beginning of some chain is no longer there.
     pub(crate) expired: bool,
 }
@@ -144,7 +143,6 @@ impl Records {
             .into_iter()
             .flatten()
             .min();
-        self.last = self.last.take().max(Some(told.last));
     }
 }
 

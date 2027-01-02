@@ -24,7 +24,6 @@ pub(super) struct Told {
     pub(super) count: u64,
     pub(super) unsealed: u64,
     pub(super) first: String,
-    pub(super) last: String,
     pub(super) expired: bool,
 }
 
@@ -67,12 +66,6 @@ impl Chain<'_> {
             first: instants
                 .iter()
                 .min()
-                .copied()
-                .unwrap_or_default()
-                .to_owned(),
-            last: instants
-                .iter()
-                .max()
                 .copied()
                 .unwrap_or_default()
                 .to_owned(),

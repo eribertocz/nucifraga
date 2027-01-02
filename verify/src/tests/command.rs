@@ -262,6 +262,45 @@ fn fmt_4_11_where_there_is_no_record_it_says_so_and_it_is_no_fault() {
 }
 
 #[test]
+fn fmt_4_11_records_without_any_seal_are_told_and_nothing_says_that_they_are_whole() {
+    let case = Cases::named("only the storage");
+    std::fs::remove_dir_all(case.storage.1.path.join("streams/seals")).unwrap();
+    let report = case.report();
+    assert_eq!(report.exit(), 0);
+    let notes = report.notes();
+    assert!(notes.len() == 2 && notes[0].starts_with("The outside copy was not looked at"));
+    assert_eq!(notes[1], "Records too new to have a seal yet: 9.");
+}
+
+/// A place that answered and was empty: the last seal of a storage whose backup was restored there.
+#[test]
+fn fmt_4_8_a_restore_says_what_there_was_outside_if_it_is_known() {
+    use crate::verification::restore_of;
+    let schemas = crate::schema::Schemas::read().unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let example = root.join("contracts/examples/nucifraga.seal-1/valid/restored.json");
+    let example: Value = serde_json::from_slice(&std::fs::read(example).unwrap()).unwrap();
+    for (place, wanted) in [
+        ("read", "audit.restored"),
+        ("some", "audit.restored-unknown"),
+        ("silent", "audit.restored-unknown"),
+        ("none", "audit.restored-unknown"),
+    ] {
+        let mut document = example.clone();
+        document["restore"]["outside"] = Value::Null;
+        document["restore"]["place"] = place.into();
+        let seal = crate::record::Seal::read(&document, &schemas).unwrap();
+        let note = restore_of(&seal).unwrap();
+        assert_eq!(note.said.key(), wanted, "{place}");
+        let outside = note.values.iter().find(|(name, _)| *name == "outside");
+        assert_eq!(
+            outside.is_some_and(|(_, number)| number == "0"),
+            place == "read"
+        );
+    }
+}
+
+#[test]
 fn fmt_4_5_an_outside_place_that_was_emptied_has_no_seal_yet() {
     let case = Cases::named("only the storage");
     let empty = Folder::new();
