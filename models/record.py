@@ -73,11 +73,11 @@ class Nucifraga:
 
 def links(b):                                                             # the seals that a seal names, and so signs
     r = b['restore'] or {}; return [h for h in (b['seal_before'], (r.get('outside') or {}).get('hash')) if h]
+mine = lambda b: thumb(b['key']['x']) == b['key']['kid'] and good(b, b['key']['x'])
 def believed(seals, accepted):
     """FMT-4.11, 1. `seals` by hash. Forwards from what was accepted, and backwards from what is believed; never forwards again from
     what is only believed backwards: a key that was replaced signs nothing new. What a seal with `restore` names, it answers for."""
     both = lambda b: b['key_before'] and good(b, b['key']['x']) and any(e['kid'] == b['key_before']['kid'] for e in b['signatures'])
-    mine = lambda b: thumb(b['key']['x']) == b['key']['kid'] and good(b, b['key']['x'])
     def passes(b, up):                                                    # from the seal `up` to `b`, that names it, or the other way
         if b['key']['kid'] == up['key']['kid']: return True
         return both(b) and b['key_before']['kid'] == up['key']['kid'] and good(b, up['key']['x'])
@@ -96,11 +96,14 @@ def verify(s, *accepted, storage=True, outside=True):
     """FMT-4.11. It gives the first thing broken of each part, and what is always told."""
     say = lambda form, path, why, **facts: {'form': form, 'about': path, **facts, 'why': why}   # the text of NUC_AUD_BROKEN, its path and its facts
     told = []; faults = []; files = s.out if outside else {}; stored = s.seals if storage else []
-    everything = {H(e['body']): e['body'] for e in [f['seal'] for f in files.values()] + stored}; trust = believed(everything, set(accepted))
+    everything = {}
+    for b in [f['seal']['body'] for f in files.values()] + [e['body'] for e in stored]:        # of two with one hash, the one whose signature is right
+        if H(b) not in everything or not mine(everything[H(b)]): everything[H(b)] = b
+    trust = believed(everything, set(accepted)); trusted = lambda b: H(b) in trust and mine(b)  # and each one is looked at with its own signature
     def alone(b, path):                                                     # what a seal says by itself, and of the one before it
         r = b['restore']; o = r and r['outside']; up = everything.get(b['seal_before'])
         if b['installation'] != INSTALLATION: return say('altered', path, 'of another')
-        if H(b) not in trust: return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
+        if not trusted(b): return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
         if r and r['order'] == 'none': return say('cut', path, 'cut', number=up['number'] if up else 0, outside=o['number'])
         if up and (b['key_before']['kid'] if b['key_before'] else b['key']['kid']) != up['key']['kid']: return say('altered', path, 'a change of key that it does not say')
         if (up or not b['seal_before']) and b['number'] != max(up['number'] if up else 0, o['number'] if o else 0) + 1: return say('altered', path, 'its number')
@@ -110,7 +113,7 @@ def verify(s, *accepted, storage=True, outside=True):
         if e['n'] != i + 1 and all(f['n'] != i + 1 for f in stored): bad = say('missing', path, 'its place')
         elif e['n'] != i + 1 or e['previous'] != previous: bad = say('altered', path, 'its place')
         elif b['seal_before'] != (H(before) if before else None): bad = say('altered', path, 'does not follow')
-        elif r and r['order'] == 'joined' and H(b) in trust and r['outside']['at'] > since: bad = say('cut', path, 'it joins what came after the restore', number=before['number'] if before else 0, outside=r['outside']['number'])
+        elif r and r['order'] == 'joined' and trusted(b) and r['outside']['at'] > since: bad = say('cut', path, 'it joins what came after the restore', number=before['number'] if before else 0, outside=r['outside']['number'])
         else: bad = alone(b, path)
         if r and r['order'] != 'joined': since = b['at']
         if bad: seals_bad.append(bad)
@@ -132,7 +135,8 @@ def verify(s, *accepted, storage=True, outside=True):
         c = s.chains.get(r); last = None; place = lambda n: f'streams/audit/{r}/{n:012}'
         if not c: return say('missing', f'streams/audit/{r}', 'is not there')
         n = c[0]['n']; prev = c[0]['previous']; end = ends.get(r); start = c[0]['body']
-        if (end or whole) and n > (end['first'] if end else 1): return say('missing', place(end['first'] if end else 1), 'its beginning')
+        first = end['first'] if end else 1
+        if (end or whole) and n > first: return say('altered' if any(e['n'] == first for e in c) else 'missing', place(first), 'its beginning')
         if n == 1 and (prev != H(start) or (start.get('replica'), start.get('installation')) != (r, INSTALLATION)): return say('altered', place(n), 'its beginning')
         for e in c:
             if e['n'] > n and all(f['n'] != n for f in c): return say('missing', place(n), 'its place')
@@ -147,6 +151,8 @@ def verify(s, *accepted, storage=True, outside=True):
     def rebuilt(f):
         """What is wrong in the list of a file, whatever its seal is worth. With the one before there and its list wrong, that one says it."""
         b = f['seal']['body']; up = b['seal_before']; was = lists.get(up); key = lambda l: (l['kind'], l['id'])
+        if (f['authority'] and not b['authority']) or (f['removals'] and not b['removals']): return 'events that its seal does not name'
+        if any(len({key(l) for l in f[w]}) < len(f[w]) for w in ('lines', 'left')): return 'a line twice'
         if f['list'] == 'none': return 'its list' if f['lines'] or f['left'] else None
         if f['list'] == 'changes' and was is None: return None if up in wrong else 'the one before is not there'
         now = {} if f['list'] == 'whole' else dict(was)
@@ -165,8 +171,8 @@ def verify(s, *accepted, storage=True, outside=True):
         if (b['number'], f['seal']['replica']) != k: return say('altered', path, 'its name')
         if h not in trust and h in fine: return None                         # not joined yet: it is told, and believed when it is joined
         if not storage and alone(b, path): return alone(b, path)
-        if h not in trust: return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
-        if storage and any(H(e['body']) == h and H(e) != H(f['seal']) for e in stored): return say('altered', path, 'another')
+        if not trusted(b): return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
+        if storage and any(H(e['body']) == h and mine(e['body']) and H(e) != H(f['seal']) for e in stored): return say('altered', path, 'another')
         if r and r['outside'] and r['outside']['hash'] not in there: return say('altered', path, 'the one that it names is not there')
         if r and r['order'] == 'joined' and up not in there: return say('altered', path, 'the one before is not there')
         if up not in there: told.append(f'{at}: the outside copy begins here')
@@ -357,6 +363,14 @@ def main():
     a = c(s); a.chains['zz'] = c(a.chains['r1'][:3]); exactly('a chain copied with another name', a, ('altered', 'streams/audit/zz/000000000001'))
     a = c(s); b = a.seals[-1]['body']; b['seal_before'] = sha(b'false'); a.seals[-1]['body'] = sign({k: v for k, v in b.items() if k != 'signatures'}, key(3)); exactly('a seal with two things broken: the first is said', a, ('altered', 'streams/seals/_/000000000005'), outside=False)
     a = c(s); b = c(s); a.start('ra'); a.seal(); b.start('rb'); b.act('damage.found', code='NUC_AUD_BROKEN', path='format'); b.seal(); a.out.update(b.out); exactly('two ends of the same length, only from outside', a, ('cut', 'outside/000000000006-ra.json'), storage=False)
+    # what the reviews of the first program that verifies found
+    a = c(s); q = a.chains['r1']; q[0], q[1] = q[1], q[0]; exactly('the first two exchanged', a, ('altered', 'streams/audit/r1/000000000001'))
+    zero = lambda b: b['signatures'][0].update(value=b64(bytes(64))); k = at(s, 3); path = lambda r: f'outside/{k[0]:012}-{r}.json'
+    for bad in ('aa', 'zz'):
+        a = c(s); f = a.out[(k[0], bad)] = c(a.out[k]); f['seal']['replica'] = bad; zero(f['seal']['body']); exactly(f'a seal outside twice, one with a false signature: {bad}', a, ('key', path(bad)), storage=False)
+    a = c(s); a.seals[-1] = c(a.seals[-1]); zero(a.seals[-1]['body']); exactly('a false signature in the storage, and the same seal good outside', a, ('key', 'streams/seals/_/000000000005'))
+    a = c(s); f = a.out[at(a, 5)]; f['lines'].insert(0, {**f['lines'][0], 'n': 99999}); exactly('a false line before the true one', a, ('altered', f"outside/{5:012}-{at(s, 5)[1]}.json"))
+    a = c(s); f = a.out[at(a, 5)]; f['authority'] = [c(a.seals[0])]; exactly('an event of authority that the seal does not name', a, ('altered', f"outside/{5:012}-{at(s, 5)[1]}.json"))
     random_histories(int(sys.argv[sys.argv.index('--random') + 1]) if '--random' in sys.argv else 300, int(sys.argv[-1]) if '--random' in sys.argv else 1)
     print(shown, 'cases')
     if '--examples' in sys.argv:
