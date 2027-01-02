@@ -37,7 +37,7 @@ next = "Averigüe quién volvió a poner esos datos. Si fue ornis, al deshacer u
 
 [nuc_aud_broken.key]
 happened = "El sello {number} está firmado con una clave que usted no aceptó: {kid}."
-not_done = "Desde ahí no se comprobó nada."
+not_done = "Lo que solo está firmado con ella no prueba nada."
 next = "Si esa clave es suya, y sabe por qué cambió, repítalo agregando --key con ella. Si no, trate el registro como alterado."
 
 [nuc_aud_broken.two-copies]

@@ -37,7 +37,7 @@ next = "Find out who put back the data. If it was ornis, undoing an upgrade, its
 
 [nuc_aud_broken.key]
 happened = "Seal {number} is signed with a key that you did not accept: {kid}."
-not_done = "From there on nothing was checked."
+not_done = "What is signed only with it proves nothing."
 next = "If that key is yours, and you know why it changed, repeat it adding --key with it. If not, treat the record as altered."
 
 [nuc_aud_broken.two-copies]
