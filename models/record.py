@@ -1,6 +1,7 @@
 """FMT-4 and AUD-2 whole: chains, seals, heads, key changes, restores, expiry and the outside copy, with real hashes and
 signatures, and a verifier that follows FMT-4.11. Every honest history has to verify, and every attack has to be found.
-`python3 models/record.py --examples` writes again the valid examples of the contracts, with invented data."""
+`python3 models/record.py --examples` writes again the valid examples of the contracts, with invented data, and
+`models/record-cases.json`: each case as the files of its storage and of its outside place, with what has to be found."""
 import copy, hashlib, json, sys, base64
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey as Private, Ed25519PublicKey as Public
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -80,9 +81,10 @@ def believed(seals, accepted):
     def passes(b, up):                                                    # from the seal `up` to `b`, that names it, or the other way
         if b['key']['kid'] == up['key']['kid']: return True
         return both(b) and b['key_before']['kid'] == up['key']['kid'] and good(b, up['key']['x'])
-    front = set()
-    for h, b in sorted(seals.items(), key=lambda i: i[1]['number']):
-        if mine(b) and (b['key']['kid'] in accepted or any(u in front and passes(b, seals[u]) for u in links(b))): front.add(h)
+    front = set(); more = True
+    while more:
+        new = {h for h, b in seals.items() if h not in front and mine(b) and (b['key']['kid'] in accepted or any(u in front and passes(b, seals[u]) for u in links(b)))}
+        front |= new; more = bool(new)
     back = set(front); todo = list(front)
     while todo:
         b = seals[todo.pop()]
@@ -92,75 +94,87 @@ def believed(seals, accepted):
 
 def verify(s, *accepted, storage=True, outside=True):
     """FMT-4.11. It gives the first thing broken of each part, and what is always told."""
+    say = lambda form, path, why, **facts: {'form': form, 'about': path, **facts, 'why': why}   # the text of NUC_AUD_BROKEN, its path and its facts
     told = []; faults = []; files = s.out if outside else {}; stored = s.seals if storage else []
     everything = {H(e['body']): e['body'] for e in [f['seal'] for f in files.values()] + stored}; trust = believed(everything, set(accepted))
-    def alone(b, at):                                                      # what a seal says by itself, and of the one before it
+    def alone(b, path):                                                     # what a seal says by itself, and of the one before it
         r = b['restore']; o = r and r['outside']; up = everything.get(b['seal_before'])
-        if b['installation'] != INSTALLATION: return f'{at}: of another'
-        if H(b) not in trust: return f'{at}: a key that nobody accepted'
-        if r and r['order'] == 'none': return f'{at}: cut'
-        if up and (b['key_before']['kid'] if b['key_before'] else b['key']['kid']) != up['key']['kid']: return f'{at}: a change of key that it does not say'
-        if (up or not b['seal_before']) and b['number'] != max(up['number'] if up else 0, o['number'] if o else 0) + 1: return f'{at}: its number'
+        if b['installation'] != INSTALLATION: return say('altered', path, 'of another')
+        if H(b) not in trust: return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
+        if r and r['order'] == 'none': return say('cut', path, 'cut', number=up['number'] if up else 0, outside=o['number'])
+        if up and (b['key_before']['kid'] if b['key_before'] else b['key']['kid']) != up['key']['kid']: return say('altered', path, 'a change of key that it does not say')
+        if (up or not b['seal_before']) and b['number'] != max(up['number'] if up else 0, o['number'] if o else 0) + 1: return say('altered', path, 'its number')
     previous = H(doc('stream_start', kind='seals', id='_')); before = None; seals_bad = []; since = ''
     for i, e in enumerate(stored):                                         # 2: the seals, in order
-        b = e['body']; at = f"seal {b['number']}"; r = b['restore']; bad = alone(b, at)
-        if e['n'] != i + 1 or e['previous'] != previous: bad = f'{at}: its place'
-        elif b['seal_before'] != (H(before) if before else None): bad = f'{at}: does not follow'
-        elif r and r['order'] == 'joined' and r['outside']['at'] > since: bad = f'{at}: it joins what came after the restore'
+        b = e['body']; at = f"seal {b['number']}"; r = b['restore']; path = f'streams/seals/_/{i + 1:012}'
+        if e['n'] != i + 1 and all(f['n'] != i + 1 for f in stored): bad = say('missing', path, 'its place')
+        elif e['n'] != i + 1 or e['previous'] != previous: bad = say('altered', path, 'its place')
+        elif b['seal_before'] != (H(before) if before else None): bad = say('altered', path, 'does not follow')
+        elif r and r['order'] == 'joined' and H(b) in trust and r['outside']['at'] > since: bad = say('cut', path, 'it joins what came after the restore', number=before['number'] if before else 0, outside=r['outside']['number'])
+        else: bad = alone(b, path)
         if r and r['order'] != 'joined': since = b['at']
         if bad: seals_bad.append(bad)
         if b['key_before']: told.append(f"{at}: change of key{'' if len(b['signatures']) == 2 else ', which the old one did not sign'}")
         if r: told.append(f"{at}: {r['order']}")
         previous = H(e); before = b
-    faults += seals_bad[:1]; ends = {}; ended = set()
+    faults += seals_bad[:1]; ends = {}; ended = set(); whole = not before
     if storage and before and H(before) in trust:                          # 3: the heads of the last one
-        i = s.blobs.get(before['heads_blob']); lines = []
-        if not i or H(i) != before['heads']: faults.append('heads')
+        i = s.blobs.get(before['heads_blob']); lines = []; heads_bad = []
+        if not i or H(i) != before['heads']: heads_bad.append(say('altered' if i else 'missing', 'blobs/seals/_/' + before['heads_blob'], 'the index of the heads'))
         else:
             for p in i['parts']:
                 h = s.blobs.get(p['blob'])
-                if not h or H(h) != p['hash']: faults.append(f"heads {p['part']}"); break
-                lines += h['lines']
+                if not h or H(h) != p['hash']: heads_bad.append(say('altered' if h else 'missing', 'blobs/seals/_/' + p['blob'], 'a part of the heads'))
+                else: lines += h['lines']
+        faults += heads_bad[:1]; whole = not heads_bad
         ended = {l['id'] for l in lines}; ends = {l['id']: l for l in lines} | {c['replica']: {**c, 'id': c['replica']} for c in before['chains']}
     def chain(r):                                                          # 4: one chain
-        c = s.chains.get(r); p = s.points.get(r); last = None
-        if not c: return f'chain {r}: is not there'
-        n = c[0]['n']; prev = c[0]['previous']; end = ends.get(r)
-        if n > (end['first'] if end else 1) or n == 1 and prev != H(c[0]['body']) or p and p['n'] + 1 == n and p['hash'] != prev: return f'chain {r}: its beginning'
+        c = s.chains.get(r); last = None; place = lambda n: f'streams/audit/{r}/{n:012}'
+        if not c: return say('missing', f'streams/audit/{r}', 'is not there')
+        n = c[0]['n']; prev = c[0]['previous']; end = ends.get(r); start = c[0]['body']
+        if (end or whole) and n > (end['first'] if end else 1): return say('missing', place(end['first'] if end else 1), 'its beginning')
+        if n == 1 and (prev != H(start) or (start.get('replica'), start.get('installation')) != (r, INSTALLATION)): return say('altered', place(n), 'its beginning')
         for e in c:
-            if e['n'] != n or e['previous'] != prev or last == 'service.stopped': return f'chain {r}: {n}'
+            if e['n'] > n and all(f['n'] != n for f in c): return say('missing', place(n), 'its place')
+            if e['n'] != n or e['previous'] != prev or (e['kind'], e['replica']) != ('audit', r) or last == 'service.stopped': return say('altered', place(n), 'its place')
             prev = H(e); n += 1; last = e['body'].get('act')
-            if end and e['n'] == end['n'] and prev != end['hash']: return f"chain {r}: {e['n']}"
-        if end and n <= end['n']: return f'chain {r}: {n}'
-        if r in ended and n - 1 > end['n']: return f"chain {r}: {end['n'] + 1}"
-        if not end or n - 1 > end['n']: told.append(f'chain {r}: not sealed yet')
+            if end and e['n'] == end['n'] and prev != end['hash']: return say('altered', place(e['n']), 'not what the seal says')
+        if end and n <= end['n']: return say('missing', place(n), 'its end')
+        if r in ended and n - 1 > end['n']: return say('altered', place(end['n'] + 1), 'it had ended')
+        if not end and whole or end and n - 1 > end['n']: told.append(f'chain {r}: not sealed yet')
     if storage: faults += [f for f in map(chain, sorted(set(s.chains) | set(ends))) if f]
     lists = {}; bad = {}                                                   # 5: the outside place, by number and branch
-    def one(k, f):
-        b = f['seal']['body']; at = f'outside {k[0]}'; h = H(b); up = b['seal_before']; r = b['restore']; was = lists.get(up)
-        if (b['number'], f['seal']['replica']) != k: return f'{at}: its name'
-        if h not in trust and h in fine: return None                         # not joined yet: it is told, and believed when it is joined
-        if not storage and alone(b, at): return alone(b, at)
-        if h not in trust: return f'{at}: a key that nobody accepted'
-        if storage and any(H(e['body']) == h and H(e) != H(f['seal']) for e in stored): return f'{at}: another'
-        if r and r['outside'] and r['outside']['hash'] not in there: return f'{at}: the one that it names is not there'
-        if r and r['order'] == 'joined' and up not in there: return f'{at}: the one before is not there'
-        if up not in there: told.append(f'{at}: the outside copy begins here')
-        if f['list'] == 'none': return f'{at}: its list' if f['lines'] or f['left'] else None
-        if f['list'] == 'changes' and was is None: return f'{at}: the one before is not there'
+    def rebuilt(f):
+        """What is wrong in the list of a file, whatever its seal is worth. With the one before there and its list wrong, that one says it."""
+        b = f['seal']['body']; up = b['seal_before']; was = lists.get(up); key = lambda l: (l['kind'], l['id'])
+        if f['list'] == 'none': return 'its list' if f['lines'] or f['left'] else None
+        if f['list'] == 'changes' and was is None: return None if up in wrong else 'the one before is not there'
         now = {} if f['list'] == 'whole' else dict(was)
         for l in f['left']:
-            if was is not None and was.get((l['kind'], l['id'])) != {a: l[a] for a in ('kind', 'id', 'first', 'n', 'hash')}: return f'{at}: its list'
-            now.pop((l['kind'], l['id']), None)
-        for l in f['lines']: now[l['kind'], l['id']] = l
-        gone = set(was or {}) - set(now) - {(l['kind'], l['id']) for l in f['left']}
-        if gone: return f'{at}: its list'
-        if heads(now.values())[0] != b['heads']: return f'{at}: its list'
-        lists[h] = now
+            if was is not None and was.get(key(l)) != {a: l[a] for a in ('kind', 'id', 'first', 'n', 'hash')}: return 'its list'
+            now.pop(key(l), None)
+        for l in f['lines']: now[key(l)] = l
+        if set(was or {}) - set(now) - {key(l) for l in f['left']} or heads(now.values())[0] != b['heads']: return 'its list'
+        lists[H(b)] = now
+    wrong = {}                                                             # by the hash of its seal, what is wrong in its list
+    for k in sorted(files):
+        if w := rebuilt(files[k]): wrong[H(files[k]['seal']['body'])] = w
+        elif H(files[k]['seal']['body']) not in lists and files[k]['list'] == 'changes': wrong[H(files[k]['seal']['body'])] = None
+    def one(k, f):
+        b = f['seal']['body']; at = f'outside {k[0]}'; path = f'outside/{k[0]:012}-{k[1]}.json'; h = H(b); up = b['seal_before']; r = b['restore']
+        if (b['number'], f['seal']['replica']) != k: return say('altered', path, 'its name')
+        if h not in trust and h in fine: return None                         # not joined yet: it is told, and believed when it is joined
+        if not storage and alone(b, path): return alone(b, path)
+        if h not in trust: return say('key', path, 'a key that nobody accepted', number=b['number'], kid=b['key']['kid'])
+        if storage and any(H(e['body']) == h and H(e) != H(f['seal']) for e in stored): return say('altered', path, 'another')
+        if r and r['outside'] and r['outside']['hash'] not in there: return say('altered', path, 'the one that it names is not there')
+        if r and r['order'] == 'joined' and up not in there: return say('altered', path, 'the one before is not there')
+        if up not in there: told.append(f'{at}: the outside copy begins here')
+        if wrong.get(h): return say('altered', path, wrong[h])
     there = {H(f['seal']['body']) for f in files.values()}
     fine = set()
     if files:
-        named = {h for b in everything.values() for h in links(b)}
+        names = {H(f['seal']['body']): k for k, f in files.items()}; named = {h for b in everything.values() for h in links(b)}
         def reached(start):
             seen = set(start); todo = list(start)
             while todo:
@@ -173,9 +187,11 @@ def verify(s, *accepted, storage=True, outside=True):
             return {h for h in lost if b and b['restore']['place'] != 'read' and everything[h]['at'] <= b['at'] and H(b) not in reached([h])}
         if storage: lost = there - reached([H(e['body']) for e in stored]); fine = explained(before, lost)
         else:                                                              # any of the ends may be the one in use
-            tries = [(t, there - reached([t])) for t in there - named]; tries = [(explained(everything[t], l), l) for t, l in tries]; fine, lost = min(tries, key=lambda t: (len(t[1] - t[0]), len(t[1])))
+            tries = []                                                     # the fewest that it does not reach; of two equal, the last by name
+            for t in sorted(there - named, key=lambda h: names[h], reverse=True): l = there - reached([t]); tries.append((explained(everything[t], l), l, everything[t]))
+            fine, lost, before = min(tries, key=lambda t: (len(t[1] - t[0]), len(t[1])))
         if fine: told.append(f'outside: {len(fine)} not joined yet')
-        if lost - fine: b = min((everything[h] for h in lost - fine), key=lambda b: b['number']); bad.setdefault('', f"outside {b['number']}: only outside")
+        if lost - fine: k = min(k for k in files if H(files[k]['seal']['body']) in lost - fine); bad.setdefault('', say('cut', f'outside/{k[0]:012}-{k[1]}.json', 'only outside', number=before['number'] if before else 0, outside=max(everything[h]['number'] for h in there)))
         if storage and before and H(before) not in there: told.append(f'outside: it does not have the last seal')
     for k in sorted(files):
         if found := one(k, files[k]): bad.setdefault(k[1], found)
@@ -233,12 +249,35 @@ def random_histories(many, seed=1):
             every = [kid(key(i)) for i in range(1, 5)]; s.seals = s.seals[:d.randint(1, len(s.seals) - 1)]; assert verify(s, *every)[0], ('cut', said)
             s.start(f'r{s.minute}'); s.seal(); join(s); assert verify(s, *every)[0], ('cut, and the service went on', said)
 
+def files(s):
+    """What there is in each place (FMT-3.1, FMT-4.5). Batches of two events, named by the place that they have."""
+    proved = lambda text: sha(text.encode()) + '\n' + text; one = proved(INSTALLATION + '\n')
+    storage = {'format': 'nucifraga 2\n', 'installation': one}
+    for folder, events in [('audit/' + r, c) for r, c in s.chains.items()] + [('seals/_', s.seals)]:
+        numbers = [e['n'] for e in events]; batches = []                       # one that jumps begins a batch, and one exchanged is in the place of another
+        for i, e in enumerate(events):
+            if batches and len(batches[-1][1]) < 2 and (numbers != sorted(numbers) or e['n'] == numbers[i - 1] + 1): batches[-1][1].append(e)
+            else: batches.append((numbers[0] + i if numbers != sorted(numbers) else e['n'], [e]))
+        for n, b in batches: storage[f'streams/{folder}/{n:012}'] = proved(canon(b).decode())
+    for r, p in s.points.items():
+        if r in s.chains: storage[f"streams/audit/{r}/checkpoint-{p['n']:012}"] = proved(canon(p).decode())
+    for name, d in s.blobs.items(): storage[f'blobs/seals/_/{name}'] = '\n' + canon(d).decode()
+    return storage, {'installation': one, **{f'{n:012}-{r}.json': canon(f).decode() for (n, r), f in s.out.items()}} if s.out else {}
+def write_cases(cases):
+    """The contents apart, each one once: the cases share most of them."""
+    contents = {}; put = lambda d: {p: contents.setdefault(t, len(contents)) for p, t in sorted(d.items())}; all = []
+    for name, s, keys, k, found, told in cases:
+        storage, outside = files(s)
+        all.append({'name': name, 'keys': list(keys), 'looks_at': [w for w in ('storage', 'outside') if k.get(w, True)], 'found': [{a: v for a, v in f.items() if a != 'why'} for f in found], 'told': told, 'storage': put(storage), 'outside': put(outside)})
+    with open('models/record-cases.json', 'w') as f:
+        f.write('{"cases": [\n' + ',\n'.join(json.dumps(c) for c in all) + '\n],\n"contents": [\n' + ',\n'.join(json.dumps(t) for t in contents) + '\n]}\n')
+
 def main():
-    k1, k2 = kid(key(1)), kid(key(2)); s = history(); shown = 0
+    k1, k2 = kid(key(1)), kid(key(2)); s = history(); shown = 0; cases = []
     def expect(name, s, found, *keys, **k):
         nonlocal shown
-        got, told = verify(s, *(keys or (k1,)), **k); shown += 1; got = '; '.join(got)
-        assert bool(got) == found, (name, got, told); print(f"{'found' if found else 'good '} {name}: {got or told}")
+        got, told = verify(s, *(keys or (k1,)), **k); shown += 1; 
+        assert bool(got) == found, (name, got, told); cases.append((name, copy.deepcopy(s), keys or (k1,), k, got, told)); print(f"{'found' if found else 'good '} {name}: {'; '.join(f"{g['form']} {g['about']} ({g['why']})" for g in got) or told}")
     expect('history', s, False); expect('only what is outside', s, False, storage=False); expect('only the storage', s, False, outside=False)
     a = copy.deepcopy(s); a.key, a.old = key(2), key(1); a.start('r3'); a.seal(); a.act('damage.found', code='NUC_AUD_BROKEN', path='format'); a.seal(); changed = a; expect('key changed, signed by both', a, False); expect('the same, from outside', a, False, storage=False)
     a = copy.deepcopy(s); a.key = key(2); a.start('r3'); a.seal(); expect('key changed without the old one', a, True); expect('the same, accepting both', a, False, k1, k2); lost = a
@@ -267,7 +306,7 @@ def main():
     a = copy.deepcopy(s); a.seals.pop(); expect('the last seal cut, outside is there', a, True); expect('the same, without looking outside', a, False, outside=False)
     a = copy.deepcopy(s); a.seals.pop(2); expect('a seal in the middle deleted', a, True)
     a = copy.deepcopy(s); a.key = key(3); f = Nucifraga(key(3)); f.start('r1'); f.seal(); expect('everything made again with another key', f, True)
-    a = copy.deepcopy(s); a.out[at(a, 3)]['seal']['at'] = '2027-01-09T00:00:00.000Z'; expect('a file outside altered', a, True)
+    a = copy.deepcopy(s); a.out[at(a, 3)] = copy.deepcopy(a.out[at(a, 3)]); a.out[at(a, 3)]['seal']['at'] = '2027-01-09T00:00:00.000Z'; expect('a file outside altered', a, True)
     a = copy.deepcopy(s); a.out[at(a, 5)]['lines'] = []; expect('a line of the list outside taken away', a, True)
     a = copy.deepcopy(s); del a.out[at(a, 1)]; expect('the first file outside deleted, only from outside', a, True, storage=False)
     a = copy.deepcopy(s); del a.out[at(a, 3)]; expect('a file outside deleted in the middle', a, True)
@@ -307,9 +346,21 @@ def main():
     a = copy.deepcopy(s); a.out = {}; a.act('damage.found', code='NUC_AUD_BROKEN', path='format'); a.seal(); expect('the place was emptied', a, False)
     b = Nucifraga(key(1)); b.start('r1'); b.seal(); old1 = copy.deepcopy(b); b = restored(b, old1, place='none'); b.start('r7'); b.seal(); b = restored(b, copy.deepcopy(b), place='none', order='undo'); join(b); expect('restored twice without a place, which is given later', b, False)
     a = copy.deepcopy(b); a.seals = a.seals[:2]; expect('the same, cut until its first restore', a, True); a.start('r8'); a.seal(); join(a); expect('the same, and the service went on', a, True)
+    c = copy.deepcopy; paths = lambda s, *keys, **k: [(f['form'], f['about']) for f in verify(s, *(keys or (k1,)), **k)[0]]
+    def exactly(name, s, *found, keys=(), **k): expect(name, s, bool(found), *keys, **k); assert paths(s, *keys, **k) == list(found), (name, paths(s, *keys, **k))
+    a = c(s); del a.chains['r1'][2:4]; exactly('two records in the middle deleted', a, ('missing', 'streams/audit/r1/000000000003'))
+    parts = {p['part']: p['blob'] for p in s.blobs[s.seals[-1]['body']['heads_blob']]['parts']}; of = {l['id']: parts[n] for n, b in parts.items() for l in s.blobs[b]['lines']}
+    a = c(s); del a.blobs[of['c1']]; exactly('a part of the heads deleted', a, ('missing', 'blobs/seals/_/' + of['c1'])); del a.chains['r1']; exactly('the same, and a chain that another part names', a, ('missing', 'blobs/seals/_/' + of['c1']), ('missing', 'streams/audit/r1'))
+    a = c(e); index = a.seals[-1]['body']['heads_blob']; del a.blobs[index]; exactly('the index deleted, with a beginning that expired', a, ('missing', 'blobs/seals/_/' + index))
+    a = c(e); a.points['r1']['hash'] = sha(b'false'); exactly('a false checkpoint, which proves nothing', a)
+    a = c(e); a.key = key(3); a.start('r9'); a.seal(); n = a.seals[-1]['n']; exactly('the last seal with a strange key, with a beginning that expired', a, ('key', f'streams/seals/_/{n:012}'), ('key', f"outside/{a.seals[-1]['body']['number']:012}-r9.json"))
+    a = c(s); a.chains['zz'] = c(a.chains['r1'][:3]); exactly('a chain copied with another name', a, ('altered', 'streams/audit/zz/000000000001'))
+    a = c(s); b = a.seals[-1]['body']; b['seal_before'] = sha(b'false'); a.seals[-1]['body'] = sign({k: v for k, v in b.items() if k != 'signatures'}, key(3)); exactly('a seal with two things broken: the first is said', a, ('altered', 'streams/seals/_/000000000005'), outside=False)
+    a = c(s); b = c(s); a.start('ra'); a.seal(); b.start('rb'); b.act('damage.found', code='NUC_AUD_BROKEN', path='format'); b.seal(); a.out.update(b.out); exactly('two ends of the same length, only from outside', a, ('cut', 'outside/000000000006-ra.json'), storage=False)
     random_histories(int(sys.argv[sys.argv.index('--random') + 1]) if '--random' in sys.argv else 300, int(sys.argv[-1]) if '--random' in sys.argv else 1)
     print(shown, 'cases')
     if '--examples' in sys.argv:
+        write_cases(cases)
         seal = s.seals[-1]['body']; i = s.blobs[seal['heads_blob']]
         found = {'seal': seal, 'heads_index': i, 'heads': s.blobs[i['parts'][0]['blob']], 'outside_seal': s.out[at(s, 5)], 'audit_start': s.chains['r1'][0]['body'], 'audit_record': s.chains['r1'][3]['body'],
                  'audit_checkpoint': e.points['r1'], 'restore': r.seals[-2]['body']['restore'], 'work': doc('work', state='ended', found=['streams/audit/r0/000000000001']),
