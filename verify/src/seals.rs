@@ -6,27 +6,93 @@ use std::rc::Rc;
 
 use crate::fault::{Fault, Form};
 use crate::hash::Hash;
-use crate::record::{Order, Seal};
+use crate::record::{Order, Seal, Signatures};
 
 pub(crate) struct Seals {
-    all: BTreeMap<Hash, Rc<Seal>>,
+    all: BTreeMap<Hash, Copies>,
     believed: BTreeSet<Hash>,
 }
 
+/// The copies of one seal: the same hash, and perhaps not the same signatures.
+struct Copies {
+    /// The one whose signatures are right, which counts for the others.
+    best: Rc<Seal>,
+    right: Right,
+    others: BTreeMap<Signatures, Right>,
+}
+
+/// Whether its own key signed a copy, and whether the key that it changes did too.
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+struct Right {
+    own: bool,
+    before: bool,
+}
+
+/// Who signed a change of key.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Change {
+    Both,
+    /// The old key did not sign it.
+    OnlyNew,
+    /// It has a signature of the old key, and the seal before, which has that key, is not there to try it.
+    Unknown,
+}
+
 impl Seals {
-    /// `accepted` has the `kid` of each key accepted from outside (AUD-2.5). Of two with the same hash, the last one stays.
+    /// `accepted` has the `kid` of each key accepted from outside (AUD-2.5).
     pub(crate) fn new(seals: impl Iterator<Item = Rc<Seal>>, accepted: &[String]) -> Self {
-        let all: BTreeMap<Hash, Rc<Seal>> = seals.map(|seal| (seal.hash, seal)).collect();
+        let mut copies: BTreeMap<Hash, BTreeMap<Signatures, Rc<Seal>>> = BTreeMap::new();
+        for seal in seals {
+            let same = copies.entry(seal.hash).or_default();
+            same.insert(seal.signatures.clone(), seal);
+        }
+        let any = |hash: Hash| copies.get(&hash)?.values().next();
+        let all = copies.iter().filter_map(|(hash, same)| {
+            let others: BTreeMap<Signatures, Right> = same
+                .iter()
+                .map(|(signatures, seal)| {
+                    // The key is in what the hash covers, so any copy of the one before has it.
+                    let before = seal.before.and_then(any);
+                    let right = Right {
+                        own: seal.is_signed(),
+                        before: before.is_some_and(|before| seal.changes_key_of(before)),
+                    };
+                    (signatures.clone(), right)
+                })
+                .collect();
+            let (signatures, right) = others.iter().max_by_key(|(_, right)| **right)?;
+            let best = Rc::clone(same.get(signatures)?);
+            let right = *right;
+            Some((
+                *hash,
+                Copies {
+                    best,
+                    right,
+                    others,
+                },
+            ))
+        });
+        let all: BTreeMap<Hash, Copies> = all.collect();
         let believed = believed(&all, accepted);
         Self { all, believed }
     }
 
     pub(crate) fn get(&self, hash: Hash) -> Option<&Rc<Seal>> {
-        self.all.get(&hash)
+        self.all.get(&hash).map(|copies| &copies.best)
     }
 
+    /// Whether the seal is believed, and this copy of it is as right as the one that counts.
     pub(crate) fn believes(&self, seal: &Seal) -> bool {
-        self.believed.contains(&seal.hash)
+        self.knows(seal.hash)
+            && self.all.get(&seal.hash).is_some_and(|copies| {
+                let right = copies.others.get(&seal.signatures);
+                right == Some(&copies.right)
+            })
+    }
+
+    /// Whether the seal is believed, whatever each of its copies is worth.
+    pub(crate) fn knows(&self, hash: Hash) -> bool {
+        self.believed.contains(&hash)
     }
 
     /// The seal before this one, if it is anywhere.
@@ -34,9 +100,14 @@ impl Seals {
         self.get(seal.before?)
     }
 
+    /// Each one once.
+    fn seals(&self) -> impl Iterator<Item = &Seal> {
+        self.all.values().map(|copies| copies.best.as_ref())
+    }
+
     /// Those that some other one names.
     pub(crate) fn named(&self) -> BTreeSet<Hash> {
-        self.all.values().flat_map(|seal| seal.names()).collect()
+        self.seals().flat_map(|seal| seal.names()).collect()
     }
 
     /// These, those that they name, and those that these reach.
@@ -56,7 +127,7 @@ impl Seals {
     /// This one and those that reach it.
     pub(crate) fn reaching(&self, hash: Hash) -> BTreeSet<Hash> {
         let mut who_names: BTreeMap<Hash, Vec<Hash>> = BTreeMap::new();
-        for seal in self.all.values() {
+        for seal in self.seals() {
             for named in seal.names() {
                 who_names.entry(named).or_default().push(seal.hash);
             }
@@ -94,11 +165,13 @@ impl Seals {
         (hides_change || knows_before && !follows).then(|| Fault::altered(path))
     }
 
-    /// Whether both keys signed a change of key. If the seal before is nowhere, its signature cannot be tried, and it counts
-    /// as one that did not sign.
-    pub(crate) fn is_change_by_both(&self, seal: &Seal) -> bool {
-        self.before(seal)
-            .is_some_and(|before| seal.changes_key_of(before))
+    /// Who signed the change of key that a seal says.
+    pub(crate) fn change(&self, seal: &Seal) -> Change {
+        match self.before(seal) {
+            Some(before) if seal.changes_key_of(before) => Change::Both,
+            None if seal.has_signature_of_before() => Change::Unknown,
+            Some(_) | None => Change::OnlyNew,
+        }
     }
 }
 
@@ -110,11 +183,11 @@ pub(crate) fn key_of(seal: &Seal, path: &str) -> Fault {
 
 /// Forwards from the accepted keys, and backwards from what is believed. What is believed only backwards believes nothing
 /// forwards: a key that was replaced signs nothing new.
-fn believed(all: &BTreeMap<Hash, Rc<Seal>>, accepted: &[String]) -> BTreeSet<Hash> {
+fn believed(all: &BTreeMap<Hash, Copies>, accepted: &[String]) -> BTreeSet<Hash> {
     let signed: BTreeMap<Hash, &Seal> = all
         .iter()
-        .filter(|(_, seal)| seal.is_signed())
-        .map(|(hash, seal)| (*hash, seal.as_ref()))
+        .filter(|(_, copies)| copies.right.own)
+        .map(|(hash, copies)| (*hash, copies.best.as_ref()))
         .collect();
     let mut who_names: BTreeMap<Hash, Vec<&Seal>> = BTreeMap::new();
     for seal in signed.values() {

@@ -3,13 +3,13 @@
 use std::path::Path;
 
 use crate::arguments::Order;
-use crate::disk::Found;
+use crate::disk::{Found, Refused};
 use crate::fault::{Fault, Note, Said, date};
 use crate::installation::{self, Stop};
 use crate::outside::{self, Looked, Outside};
 use crate::record::{Order as RestoreOrder, Seal};
 use crate::schema::Schemas;
-use crate::seals::Seals;
+use crate::seals::{Change, Seals};
 use crate::storage::{Records, SealStream, Sealed, check_chains};
 
 /// What was found, and what is told.
@@ -43,31 +43,36 @@ pub(crate) fn verify(order: &Order, schemas: &Schemas) -> Result<Outcome, Stop> 
             .map(|outside| look.at_outside(&outside.unwrap_or_default()));
     };
     installation::check_format(storage)?;
-    let Found::Whole(installation) = installation::read(storage) else {
+    let Found::Whole(installation) = installation::read(storage)? else {
         return Err(Stop::Damaged("installation"));
     };
     let outside = outside.transpose()?;
     if let Some(outside) = &outside {
         outside.check_installation(&installation)?;
     }
-    let first = look.at_storage(storage, &installation, outside.as_ref());
-    if first.faults.is_empty() {
-        return Ok(first);
+    let look = || look.at_storage(storage, &installation, outside.as_ref());
+    match look() {
+        Ok(first) if first.faults.is_empty() => Ok(first),
+        // The service may have packed or deleted something between its seal and its chains: what is wrong is looked at
+        // again with the seal that is now the last, before saying it.
+        Ok(_) | Err(_) => Ok(look()?),
     }
-    // The service may have packed or deleted something between its seal and its chains: what is wrong is looked at again
-    // with the seal that is now the last, before saying it.
-    Ok(look.at_storage(storage, &installation, outside.as_ref()))
 }
 
 impl Look<'_> {
-    fn at_storage(&self, storage: &Path, installation: &str, outside: Option<&Outside>) -> Outcome {
-        let stream = SealStream::read(storage, self.schemas);
+    fn at_storage(
+        &self,
+        storage: &Path,
+        installation: &str,
+        outside: Option<&Outside>,
+    ) -> Result<Outcome, Refused> {
+        let stream = SealStream::read(storage, self.schemas)?;
         let copied = outside.into_iter().flat_map(Outside::seals);
         let stored = stream.seals().map(|one| &one.seal);
         let seals = Seals::new(copied.chain(stored).cloned(), self.keys);
         let mut faults: Vec<Fault> = stream.fault(&seals, installation).into_iter().collect();
         let (of_chains, records) =
-            check_chains(storage, stream.last(), &seals, installation, self.schemas);
+            check_chains(storage, stream.last(), &seals, installation, self.schemas)?;
         faults.extend(of_chains);
 
         let stored: Vec<&Sealed> = stream.seals().collect();
@@ -91,7 +96,7 @@ impl Look<'_> {
             records: records.count.saturating_sub(records.unsealed),
             seals: stored.len(),
         };
-        whole.end(faults, notes)
+        Ok(whole.end(faults, notes))
     }
 
     fn at_outside(&self, outside: &Outside) -> Outcome {
@@ -151,15 +156,15 @@ impl Whole {
 }
 
 /// The change of key and the restore that a seal says. One that is not believed says nothing.
-fn said_by(seal: &Seal, seals: &Seals) -> Vec<Note> {
+pub(crate) fn said_by(seal: &Seal, seals: &Seals) -> Vec<Note> {
     if !seals.believes(seal) {
         return Vec::new();
     }
     let change = seal.kid_before.is_some().then(|| {
-        let said = if seals.is_change_by_both(seal) {
-            Said::KeyChanged
-        } else {
-            Said::KeyReplaced
+        let said = match seals.change(seal) {
+            Change::Both => Said::KeyChanged,
+            Change::OnlyNew => Said::KeyReplaced,
+            Change::Unknown => Said::KeyUnknown,
         };
         of_seal(said, seal, Some(("kid", seal.kid.clone())))
     });

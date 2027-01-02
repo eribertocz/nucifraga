@@ -1,5 +1,6 @@
 mod cases;
 mod command;
+mod edges;
 mod forms;
 mod objects;
 mod places;

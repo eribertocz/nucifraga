@@ -98,8 +98,8 @@ impl Lists {
     }
 }
 
-/// The list with what the file brings and takes away. Nothing, if a line that left is not the one that there was, or if one
-/// is missing without saying it.
+/// The list with what the file brings and takes away. Nothing, if one is there twice, if a line that left is not
+/// the one that there was, or if one is missing without saying it.
 fn changed(mut lines: Lines, was: Option<&Rebuilt>, copy: &Copy) -> Option<Rebuilt> {
     let mut left = BTreeSet::new();
     for line in &copy.left {
@@ -108,9 +108,15 @@ fn changed(mut lines: Lines, was: Option<&Rebuilt>, copy: &Copy) -> Option<Rebui
             return None;
         }
         lines.remove(&key);
-        left.insert(key);
+        if !left.insert(key) {
+            return None;
+        }
     }
+    let mut brought = BTreeSet::new();
     for line in &copy.lines {
+        if !brought.insert(key(line)) {
+            return None;
+        }
         lines.insert(key(line), line.clone());
     }
     let mut before = was.into_iter().flat_map(|was| was.lines.keys());

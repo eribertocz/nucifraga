@@ -30,21 +30,26 @@ impl Ends {
     pub(super) fn of_outside(seals: &Seals, there: &BTreeSet<Hash>, outside: &Outside) -> Self {
         let named = seals.named();
         let ends = outside.seals().filter(|seal| !named.contains(&seal.hash));
-        let tries = ends.map(|end| {
+        let mut best: Option<Self> = None;
+        for end in ends {
             let reached = seals.reached([end.hash].into_iter());
-            Self::with(seals, there, &reached, Some(Rc::clone(end)))
-        });
-        // Of several that are equal, this takes the first one.
-        let tries: Vec<Self> = tries.collect();
-        let best = tries
-            .into_iter()
-            .rev()
-            .min_by_key(|one| (one.cut.len(), one.unjoined.len()));
+            let one = Self::with(seals, there, &reached, Some(Rc::clone(end)));
+            // They come by the name of their file, so of two that are equal the later one is taken. Only the best one is
+            // kept: whoever writes in the place may put as many ends there as they want.
+            if best.as_ref().is_none_or(|best| one.left() <= best.left()) {
+                best = Some(one);
+            }
+        }
         best.unwrap_or(Self {
             last: None,
             cut: BTreeSet::new(),
             unjoined: BTreeSet::new(),
         })
+    }
+
+    /// How many it leaves cut, and how many not joined.
+    fn left(&self) -> (usize, usize) {
+        (self.cut.len(), self.unjoined.len())
     }
 
     fn with(

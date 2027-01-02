@@ -5,7 +5,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::canonical;
-use crate::disk::{self, Found};
+use crate::disk::{self, Found, Refused};
 use crate::record::{Event, number};
 use crate::schema::{Schemas, is_month, is_number};
 
@@ -51,25 +51,35 @@ struct Object<'a> {
     from: Option<u64>,
 }
 
-/// Every event of the stream that is in a folder, in the order of its packs and its batches. `path` is how that folder
-/// is said, inside the storage.
-pub(crate) fn read(folder: &Path, path: &str, schemas: &Schemas) -> Vec<Item> {
+/// Every event of the stream that is in a folder of the storage, in the order of its packs and its batches. `path` is how
+/// that folder is said.
+pub(crate) fn read(
+    storage: &Path,
+    folder: &Path,
+    path: &str,
+    schemas: &Schemas,
+) -> Result<Vec<Item>, Refused> {
     for _ in 0..TIMES {
-        match once(folder, path, schemas) {
+        match once(storage, folder, path, schemas)? {
             Found::Nothing => {}
             Found::Unreadable => break,
-            Found::Whole(items) => return items,
+            Found::Whole(items) => return Ok(items),
         }
     }
     let path = path.to_owned();
-    vec![Item::Damaged { path, from: None }]
+    Ok(vec![Item::Damaged { path, from: None }])
 }
 
 /// Nothing, if an object left while it was being read.
-fn once(folder: &Path, path: &str, schemas: &Schemas) -> Found<Vec<Item>> {
-    let names = match disk::names(folder) {
-        Found::Nothing => return Found::Whole(Vec::new()),
-        Found::Unreadable => return Found::Unreadable,
+fn once(
+    storage: &Path,
+    folder: &Path,
+    path: &str,
+    schemas: &Schemas,
+) -> Result<Found<Vec<Item>>, Refused> {
+    let names = match disk::names(storage, folder)? {
+        Found::Nothing => return Ok(Found::Whole(Vec::new())),
+        Found::Unreadable => return Ok(Found::Unreadable),
         Found::Whole(names) => names,
     };
     let names: Vec<&str> = names.iter().filter_map(|name| name.to_str()).collect();
@@ -86,8 +96,9 @@ fn once(folder: &Path, path: &str, schemas: &Schemas) -> Found<Vec<Item>> {
         if object.from.is_some_and(|from| from <= packed) {
             continue;
         }
-        match disk::file(&folder.join(object.name)).and_then(|bytes| events(&bytes, &object)) {
-            Found::Nothing => return Found::Nothing,
+        let found = disk::file(storage, &folder.join(object.name))?;
+        match found.and_then(|bytes| events(&bytes, &object)) {
+            Found::Nothing => return Ok(Found::Nothing),
             Found::Unreadable => items.push(Item::Damaged {
                 path: format!("{path}/{}", object.name),
                 from: object.from,
@@ -106,7 +117,7 @@ fn once(folder: &Path, path: &str, schemas: &Schemas) -> Found<Vec<Item>> {
             }
         }
     }
-    Found::Whole(items)
+    Ok(Found::Whole(items))
 }
 
 /// `pack-<yyyymm>`.

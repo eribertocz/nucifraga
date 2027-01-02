@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::disk::{self, Found};
+use crate::disk::{self, Found, Refused};
 use crate::schema::is_uuid;
 
 /// The greatest layout that this program reads.
@@ -14,11 +14,19 @@ pub(crate) enum Stop {
     Damaged(&'static str),
     /// A newer version wrote the storage.
     Newer,
+    /// The disk did not let this be read, so nothing can be said of the record.
+    Refused(String),
+}
+
+impl From<Refused> for Stop {
+    fn from(Refused(path): Refused) -> Self {
+        Self::Refused(path)
+    }
 }
 
 /// Looks whether this program reads the layout of a storage or of a backup.
 pub(crate) fn check_format(storage: &Path) -> Result<(), Stop> {
-    let number = disk::file(&storage.join("format")).and_then(|bytes| {
+    let number = disk::file(storage, Path::new("format"))?.and_then(|bytes| {
         let text = String::from_utf8(bytes).ok()?;
         let digits = text.strip_prefix("nucifraga ")?.strip_suffix('\n')?;
         let written = digits.bytes().all(|one| one.is_ascii_digit()) && !digits.starts_with('0');
@@ -33,10 +41,11 @@ pub(crate) fn check_format(storage: &Path) -> Result<(), Stop> {
 }
 
 /// The identifier that the file `installation` of a folder has.
-pub(crate) fn read(folder: &Path) -> Found<String> {
-    disk::file(&folder.join("installation")).and_then(|bytes| {
+pub(crate) fn read(folder: &Path) -> Result<Found<String>, Refused> {
+    let found = disk::file(folder, Path::new("installation"))?;
+    Ok(found.and_then(|bytes| {
         let text = std::str::from_utf8(disk::proved(&bytes)?).ok()?;
         let identifier = text.strip_suffix('\n')?;
         is_uuid(identifier).then(|| identifier.to_owned())
-    })
+    }))
 }

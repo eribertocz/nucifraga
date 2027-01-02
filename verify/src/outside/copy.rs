@@ -28,6 +28,9 @@ pub(super) struct Copy {
     pub(super) list: List,
     pub(super) lines: Vec<Line>,
     pub(super) left: Vec<Line>,
+    /// Whether it brings events of `authority`, and of `removals`.
+    authority: bool,
+    removals: bool,
 }
 
 impl Copy {
@@ -42,6 +45,7 @@ impl Copy {
             let lines = document.get(name).and_then(Value::as_array)?;
             lines.iter().map(Line::read).collect()
         };
+        let is_empty = |name: &str| Some(document.get(name)?.as_array()?.is_empty());
         Some(Self {
             seal: Rc::new(Seal::read(&event.body, schemas)?),
             event: event.hash,
@@ -53,6 +57,13 @@ impl Copy {
             },
             lines: lines("lines")?,
             left: lines("left")?,
+            authority: !is_empty("authority")?,
+            removals: !is_empty("removals")?,
         })
+    }
+
+    /// Whether it brings events of a stream that its seal says that does not exist.
+    pub(super) fn brings_more(&self) -> bool {
+        self.authority && !self.seal.has_authority || self.removals && !self.seal.has_removals
     }
 }

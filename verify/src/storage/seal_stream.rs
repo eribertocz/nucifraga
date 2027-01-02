@@ -6,6 +6,7 @@ use std::rc::Rc;
 use serde_json::json;
 
 use super::place;
+use crate::disk::Refused;
 use crate::fault::{Fault, Form};
 use crate::hash::Hash;
 use crate::record::{Order, Seal};
@@ -37,8 +38,8 @@ enum Place {
 }
 
 impl SealStream {
-    pub(crate) fn read(storage: &Path, schemas: &Schemas) -> Self {
-        let items = stream::read(&storage.join(PATH), PATH, schemas).into_iter();
+    pub(crate) fn read(storage: &Path, schemas: &Schemas) -> Result<Self, Refused> {
+        let items = stream::read(storage, Path::new(PATH), PATH, schemas)?.into_iter();
         let places = items.map(|item| match item {
             Item::Damaged { path, .. } => Place::Damaged(path),
             Item::Stored(stored) => {
@@ -55,9 +56,9 @@ impl SealStream {
                 Place::Event(stored.n, sealed)
             }
         });
-        Self {
+        Ok(Self {
             places: places.collect(),
-        }
+        })
     }
 
     /// Every seal that can be read, in order.

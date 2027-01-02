@@ -14,6 +14,9 @@ use crate::words::{Language, Words, inside};
 /// How many findings, and how many notes, a report admits (TXT-1.1).
 const MOST: usize = 1000;
 
+/// The case of `NUC_STO_UNAVAILABLE` that is said.
+const REFUSED: &str = ".verifying";
+
 /// What is written on the screen, and the code of exit (OPS-1.1).
 pub(crate) struct Answer {
     pub(crate) exit: u8,
@@ -78,6 +81,16 @@ impl Report {
                 };
                 let failed = Note::new(Said::Failed, &[("count", "1".to_owned())]);
                 (5, vec![damaged], vec![failed])
+            }
+            Err(Stop::Refused(path)) => {
+                let path = inside(&path);
+                let refused = Finding {
+                    code: "NUC_STO_UNAVAILABLE",
+                    case: REFUSED,
+                    about: path.clone(),
+                    values: vec![("path", path)],
+                };
+                (4, vec![refused], Vec::new())
             }
             Err(Stop::Newer) => {
                 let newer = Finding {
@@ -208,6 +221,7 @@ impl Finding {
             "class": match self.code {
                 "NUC_DEL_COMMAND" => "invalid",
                 "NUC_DEL_STATE_NEWER" => "conflict",
+                "NUC_STO_UNAVAILABLE" => "unavailable",
                 _ => "internal",
             },
             "about": self.about,

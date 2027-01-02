@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 
-use crate::disk::{self, Found};
+use crate::disk::{self, Found, Refused};
 use crate::fault::Fault;
 use crate::hash::Hash;
 use crate::record::{Line, Seal};
@@ -47,25 +47,26 @@ pub(crate) fn check_chains(
     seals: &Seals,
     installation: &str,
     schemas: &Schemas,
-) -> (Vec<Fault>, Records) {
+) -> Result<(Vec<Fault>, Records), Refused> {
     let mut faults = Vec::new();
-    let (ends, fault) = Ends::of_last(storage, last, seals, schemas);
+    let (ends, fault) = Ends::of_last(storage, last, seals, schemas)?;
     faults.extend(fault);
     let mut records = Records::default();
-    let folders = match folders(storage, &ends) {
-        Ok(folders) => folders,
-        Err(fault) => {
-            faults.push(fault);
-            return (faults, records);
-        }
+    let Some(folders) = folders(storage, &ends)? else {
+        faults.push(Fault::altered(CHAINS));
+        return Ok((faults, records));
     };
     let named = ends.chains.keys().cloned();
     let names: BTreeSet<String> = folders.keys().cloned().chain(named).collect();
     for name in names {
         let path = format!("{CHAINS}/{name}");
-        let items = folders
-            .get(&name)
-            .map(|folder| crate::stream::read(&storage.join(CHAINS).join(folder), &path, schemas));
+        let items = match folders.get(&name) {
+            Some(folder) => {
+                let folder = Path::new(CHAINS).join(folder);
+                crate::stream::read(storage, &folder, &path, schemas)?
+            }
+            None => Vec::new(),
+        };
         let chain = Chain {
             name: &name,
             path: &path,
@@ -74,35 +75,36 @@ pub(crate) fn check_chains(
             whole: ends.whole,
             schemas,
         };
-        match chain.check(&items.unwrap_or_default()) {
+        match chain.check(&items) {
             Ok(Some(told)) => records.add(told),
             Ok(None) => {}
             Err(fault) => faults.push(fault),
         }
     }
-    (faults, records)
+    Ok((faults, records))
 }
 
-/// The folder of each chain, by the name with which it is said. One that is being deleted (FMT-3.4) is not there for
-/// anybody, unless the last seal names it.
-fn folders(storage: &Path, ends: &Ends) -> Result<BTreeMap<String, std::ffi::OsString>, Fault> {
-    let folder = storage.join(CHAINS);
-    let names = match disk::names(&folder) {
+/// The folder of each chain, by the name with which it is said, also if what there is in its place is no folder. One that
+/// is being deleted (FMT-3.4) is not there for anybody, unless the last seal names it. Nothing, if they cannot be listed.
+fn folders(
+    storage: &Path,
+    ends: &Ends,
+) -> Result<Option<BTreeMap<String, std::ffi::OsString>>, Refused> {
+    let names = match disk::names(storage, Path::new(CHAINS))? {
         Found::Nothing => Vec::new(),
-        Found::Unreadable => return Err(Fault::altered(CHAINS)),
+        Found::Unreadable => return Ok(None),
         Found::Whole(names) => names,
     };
     let mut folders = BTreeMap::new();
     for name in names {
-        let inside = folder.join(&name);
         let said = file_name(&name);
-        let leaves = !matches!(disk::file(&inside.join("gone")), Found::Nothing);
-        let named = ends.chains.contains_key(&said);
-        if inside.is_dir() && (named || !leaves) {
+        let gone = Path::new(CHAINS).join(&name).join("gone");
+        let leaves = matches!(disk::file(storage, &gone)?, Found::Whole(_));
+        if ends.chains.contains_key(&said) || !leaves {
             folders.insert(said, name);
         }
     }
-    Ok(folders)
+    Ok(Some(folders))
 }
 
 impl Ends {
@@ -112,14 +114,14 @@ impl Ends {
         last: Option<&Rc<Seal>>,
         seals: &Seals,
         schemas: &Schemas,
-    ) -> (Self, Option<Fault>) {
-        match last {
+    ) -> Result<(Self, Option<Fault>), Refused> {
+        Ok(match last {
             Some(last) if seals.believes(last) => {
-                let (lines, fault) = heads::read(storage, last, schemas);
+                let (lines, fault) = heads::read(storage, last, schemas)?;
                 (Self::new(lines, &last.living, fault.is_none()), fault)
             }
             last => (Self::new(Vec::new(), &[], last.is_none()), None),
-        }
+        })
     }
 
     fn new(lines: Vec<Line>, living: &[Line], whole: bool) -> Self {

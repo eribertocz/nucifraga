@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 
-use crate::disk::{self, Found};
+use crate::disk::{self, Found, Refused};
 use crate::fault::{Fault, Form, Note, Said, date};
 use crate::hash::Hash;
 use crate::installation::{self, Stop};
@@ -44,12 +44,13 @@ struct File {
 impl Outside {
     /// It fails if its `installation` is damaged, or is not there and there are files of seals.
     pub(crate) fn read(folder: &Path, schemas: &Schemas) -> Result<Self, Stop> {
-        let installation = match installation::read(folder) {
+        let installation = match installation::read(folder).map_err(of_place)? {
             Found::Whole(installation) => Some(installation),
             Found::Nothing => None,
             Found::Unreadable => return Err(Stop::Damaged(INSTALLATION)),
         };
-        let Found::Whole(names) = disk::names(folder) else {
+        let names = disk::names(folder, Path::new("")).map_err(of_place)?;
+        let Found::Whole(names) = names else {
             return Err(Stop::Damaged(INSTALLATION));
         };
         let mut files = Vec::new();
@@ -58,7 +59,7 @@ impl Outside {
             let Some((number, replica)) = of_seal(&said) else {
                 continue;
             };
-            let found = disk::file(&folder.join(&name));
+            let found = disk::file(folder, Path::new(&name)).map_err(of_place)?;
             files.push(File {
                 number,
                 replica: replica.to_owned(),
@@ -96,6 +97,11 @@ impl Outside {
     pub(crate) fn seals(&self) -> impl Iterator<Item = &Rc<Seal>> {
         self.copies().map(|(_, copy)| &copy.seal)
     }
+}
+
+/// Its path is said as those of the faults.
+fn of_place(Refused(path): Refused) -> Stop {
+    Stop::Refused(format!("outside/{path}"))
 }
 
 /// `<number>-<replica>.json`, with the number in 12 digits (FMT-4.5).
@@ -209,7 +215,12 @@ impl Judge<'_> {
         let is_there = |hash: Option<Hash>| hash.is_some_and(|hash| self.there.contains(&hash));
         let names_nothing = seal.outside().is_some_and(|end| !is_there(Some(end.hash)));
         let joins_nothing = seal.has_order(Order::Joined) && !is_there(seal.before);
-        if another || names_nothing || joins_nothing || self.lists.accuses(seal) {
+        if another
+            || names_nothing
+            || joins_nothing
+            || copy.brings_more()
+            || self.lists.accuses(seal)
+        {
             return altered();
         }
         None
@@ -217,7 +228,7 @@ impl Judge<'_> {
 
     /// It is not joined yet: it is told, and it is believed when it is joined.
     fn is_unjoined(&self, seal: &Seal) -> bool {
-        self.unjoined.contains(&seal.hash) && !self.seals.believes(seal)
+        self.unjoined.contains(&seal.hash) && !self.seals.knows(seal.hash)
     }
 
     fn notes(&self, outside: &Outside, last: Option<&Seal>) -> Vec<Note> {

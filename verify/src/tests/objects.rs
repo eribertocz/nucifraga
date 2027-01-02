@@ -11,13 +11,13 @@ pub(super) fn proved(content: &[u8]) -> Vec<u8> {
     [format!("{}\n", Hash::of_bytes(content)).as_bytes(), content].concat()
 }
 
-fn events(folder: &Folder, path: &str) -> Vec<Value> {
+pub(super) fn events(folder: &Folder, path: &str) -> Vec<Value> {
     let bytes = folder.read(path);
     let list: Value = serde_json::from_slice(&bytes[65..]).unwrap();
     list.as_array().unwrap().clone()
 }
 
-fn write(folder: &Folder, path: &str, events: &[Value]) {
+pub(super) fn write(folder: &Folder, path: &str, events: &[Value]) {
     let list = Value::Array(events.to_vec());
     folder.write(path, &proved(&canonical::write(&list)));
 }

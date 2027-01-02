@@ -96,6 +96,9 @@ pub(crate) struct End {
     pub(crate) at: String,
 }
 
+/// Each `kid` with its signature.
+pub(crate) type Signatures = Vec<(String, String)>;
+
 /// A seal whose form is right (FMT-4.3). Two are the same if they have the same hash, which leaves out who signed them.
 pub(crate) struct Seal {
     pub(crate) hash: Hash,
@@ -113,9 +116,11 @@ pub(crate) struct Seal {
     key: String,
     /// The `kid` of the key that signed the seal before, if this one changes it.
     pub(crate) kid_before: Option<String>,
+    /// Whether it names the end of `authority`, and that of some month of `removals`.
+    pub(crate) has_authority: bool,
+    pub(crate) has_removals: bool,
     pub(crate) restore: Option<Restore>,
-    /// Each `kid` with its signature.
-    signatures: Vec<(String, String)>,
+    pub(crate) signatures: Signatures,
 }
 
 impl Seal {
@@ -143,6 +148,8 @@ impl Seal {
             kid_before: document
                 .get("key_before")
                 .and_then(|before| text(before, "kid")),
+            has_authority: document.get("authority")?.is_object(),
+            has_removals: !document.get("removals")?.as_array()?.is_empty(),
             restore: document.get("restore").and_then(Restore::read),
             signatures: signatures
                 .map(|one| Some((text(one, "kid")?, text(one, "value")?)))
@@ -167,6 +174,12 @@ impl Seal {
         self.kid_before.as_ref() == Some(&other.kid)
             && self.is_signed_by(&self.key)
             && self.is_signed_by(&other.key)
+    }
+
+    /// Whether it brings a signature of the key that it changes, right or not.
+    pub(crate) fn has_signature_of_before(&self) -> bool {
+        let before = self.kid_before.as_ref();
+        before.is_some_and(|before| self.signatures.iter().any(|(kid, _)| kid == before))
     }
 
     /// The seals that it names, and so answers for.
