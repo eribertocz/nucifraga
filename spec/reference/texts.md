@@ -236,6 +236,9 @@ The key is that of the code in lower case and, if it has several cases, the case
 | `NUC_DEL_CONFIGURATION`, place of another | happened | {file}, line {line}: the outside place of {key} belongs to another installation. | {file}, línea {line}: el lugar externo de {key} es de otra instalación. |
 | | not_done | Nothing was started or changed. | No se inició ni se cambió nada. |
 | | next | Give a place of its own for this installation. If you restored a copy apart, give it another one, or none. | Indique un lugar propio para esta instalación. Si restauró una copia aparte, dele otro, o ninguno. |
+| `NUC_STO_DAMAGED`, of another installation | happened | The outside copy is of another installation: {path}. | La copia externa es de otra instalación: {path}. |
+| | not_done | Nothing was checked. | No se comprobó nada. |
+| | next | Give the data and the outside copy of the same installation. If they are, keep both as they are: that file was changed. | Indique los datos y la copia externa de la misma instalación. Si lo son, déjelos como están: ese archivo fue cambiado. |
 | `NUC_AUD_BROKEN`, altered | happened | The record was altered or is damaged here: {path}. | El registro fue alterado o está dañado aquí: {path}. |
 | | not_done | What comes after that place in the same part was not checked. | No se comprobó lo que sigue a ese lugar en la misma parte. |
 | | next | Keep the data and the outside copy as they are, and tell whoever is responsible for them. The guide says what to do. | Deje los datos y la copia externa como están, y avise a quien responde por ellos. La guía dice qué hacer. |
