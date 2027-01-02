@@ -137,6 +137,8 @@ fn cin_1_4_a_text_that_is_not_in_both_catalogs_is_refused() {
 
     let empty = |language: &str| page(&format!("crates/a/{language}.json"), "{\"a\": \" \"}");
     assert_eq!(check_catalogs(&[empty("en"), empty("es")]).len(), 2);
+    let verifier = page("verify/src/texts/es.json", "{\"a\": \"Uno\"}");
+    assert_one(&check_catalogs(&[verifier]), &["verify/", "`a`"]);
     let broken = page("crates/a/en.json", "{");
     assert_one(&check_catalogs(&[broken]), &["crates/a/en.json"]);
 }
@@ -182,6 +184,53 @@ fn txt_1_4_a_text_with_another_key_is_missing_there_and_is_too_many_here() {
             && differences[1].contains("it has `check.other`"),
         "{differences:?}"
     );
+}
+
+/// It has those of the verification, and of the others those that it can give.
+#[test]
+fn txt_1_4_a_text_of_the_separate_verifier_is_that_of_the_page() {
+    const VERIFIER: [&str; 2] = ["verify/src/texts/en.json", "verify/src/texts/es.json"];
+    let page = TEXTS.1.replace(
+        "| `check.ok` |",
+        "| `audit.ok` | Seven. | Siete. |\n| `check.ok` |",
+    );
+    let program = [ENGLISH, SPANISH]
+        .map(|(path, texts)| (path, texts.to_owned() + "[audit]\nok = \"Seven.\"\n"));
+    let against = |english: &str, spanish: &str| {
+        let invented = Invented::new(&[(TEXTS.0, &page)]);
+        for (path, texts) in &program {
+            let texts = texts.replace(
+                "Seven.",
+                if path.ends_with("es.toml") {
+                    "Siete."
+                } else {
+                    "Seven."
+                },
+            );
+            invented.write(&[(path, &texts)]);
+        }
+        invented.write(&[(VERIFIER[0], english), (VERIFIER[1], spanish)]);
+        let files = [VERIFIER[0].to_owned()];
+        let differences = compare_texts(&invented.repository, &files).unwrap();
+        let differences = differences.into_iter();
+        let told = differences.map(|one| (one.finding.to_string(), one.touched));
+        told.collect::<Vec<_>>()
+    };
+    let good = [
+        "{\"audit.ok\": \"Seven.\", \"nuc_b.happened\": \"Three.\"}",
+        "{\"audit.ok\": \"Siete.\", \"nuc_b.happened\": \"Tres.\"}",
+    ];
+    assert_eq!(against(good[0], good[1]), []);
+    for (from, to, words, stops) in [
+        ("Seven.", "Eight.", "`audit.ok` is not", true),
+        ("Three.", "Four.", "`nuc_b.happened` is not", true),
+        ("audit.ok", "nuc_b.next", "`audit.ok`", false),
+    ] {
+        let told = against(&good[0].replace(from, to), good[1]);
+        let found = told.iter().find(|(told, _)| told.contains(words));
+        let (told, stopped) = found.unwrap();
+        assert!(told.starts_with(VERIFIER[0]) && *stopped == stops, "{told}");
+    }
 }
 
 /// Passed over, a text would be compared with nothing.

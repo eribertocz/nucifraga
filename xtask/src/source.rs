@@ -10,6 +10,7 @@ pub(crate) use functions::Function;
 pub(crate) use lexer::{Kind, Token};
 pub(crate) use modules::check_reached;
 
+use crate::architecture::{VERIFIER, VERIFIER_FOLDER};
 use crate::repository::Page;
 
 /// A file of code, read once.
@@ -33,9 +34,13 @@ impl Source {
         }
     }
 
-    /// The crate that owns the file, by its folder in `crates/`.
+    /// The crate that owns the file, by its folder in `crates/`, or the separate verifier.
     pub(crate) fn owner(&self) -> Option<&str> {
-        self.path.strip_prefix("crates/")?.split('/').next()
+        match self.path.split_once('/')? {
+            ("crates", inside) => inside.split('/').next(),
+            (VERIFIER_FOLDER, _) => Some(VERIFIER),
+            _ => None,
+        }
     }
 
     /// Each `#[…]` and `#![…]`, whole.
