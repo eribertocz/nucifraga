@@ -7,6 +7,7 @@
   "audit.joined": "In seal {number}, of {date}, the outside place answered again after a restore.",
   "audit.key-changed": "In seal {number}, of {date}, the key changed to {kid}, signed by both.",
   "audit.key-replaced": "In seal {number}, of {date}, the key changed to {kid}, and the old one did not sign it.",
+  "audit.key-unknown": "In seal {number}, of {date}, the key changed to {kid}. Whether the old one signed it cannot be known, because the seal before is not there.",
   "audit.no-list": "Seals outside whose list is not there, because the place was away too long: {count}. Their signature was checked.",
   "audit.none": "There is no record here yet.",
   "audit.not-joined": "There are seals outside that the record does not have yet: it was restored without seeing the outside place. The next seal joins them: {count}.",
@@ -45,5 +46,11 @@
   "nuc_del_state_newer.not_done": "Nothing was touched.",
   "nuc_sto_damaged.item.happened": "This is damaged or missing: {path}.",
   "nuc_sto_damaged.item.next": "Keep the folder as it is, and restore the last backup that verifies.",
-  "nuc_sto_damaged.item.not_done": "It was not used and nothing else was touched."
+  "nuc_sto_damaged.item.not_done": "It was not used and nothing else was touched.",
+  "nuc_sto_damaged.of-another-installation.happened": "The outside copy is of another installation: {path}.",
+  "nuc_sto_damaged.of-another-installation.next": "Give the data and the outside copy of the same installation. If they are, keep both as they are: that file was changed.",
+  "nuc_sto_damaged.of-another-installation.not_done": "Nothing was checked.",
+  "nuc_sto_unavailable.verifying.happened": "This cannot be read: {path}.",
+  "nuc_sto_unavailable.verifying.next": "Check that the disk is connected and that this account may read that folder and everything inside it, and try again.",
+  "nuc_sto_unavailable.verifying.not_done": "The record was not verified. That is not a sign that it was altered."
 }

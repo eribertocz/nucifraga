@@ -114,7 +114,7 @@ impl Look<'_> {
             from: outside.seals().map(|seal| seal.at.clone()).min(),
             until: last.map(|last| last.at.clone()),
             records,
-            seals: outside.seals().count(),
+            seals: seals.count(),
         };
         whole.end(faults, notes)
     }
@@ -151,6 +151,8 @@ impl Whole {
             _ => Some(Note::new(Said::None, &[])),
         });
         notes.sort_by_key(|note| note.said);
+        // Two copies of one seal say the same.
+        notes.dedup();
         Outcome { faults, notes }
     }
 }

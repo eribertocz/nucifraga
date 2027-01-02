@@ -12,6 +12,8 @@ const LAYOUT: u64 = 2;
 pub(crate) enum Stop {
     /// This file is damaged or missing.
     Damaged(&'static str),
+    /// The outside place is of another installation than the storage. With the path of its file.
+    Another(&'static str),
     /// A newer version wrote the storage.
     Newer,
     /// The disk did not let this be read, so nothing can be said of the record.

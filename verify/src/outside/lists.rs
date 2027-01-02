@@ -22,7 +22,10 @@ struct Rebuilt {
 
 pub(super) struct Lists {
     rebuilt: BTreeMap<Hash, Rc<Rebuilt>>,
-    wrong: BTreeMap<Hash, Wrong>,
+    /// The seals with a file whose list could not be rebuilt.
+    wrong: BTreeSet<Hash>,
+    /// The paths of the files that are accused of it: another copy of the same seal may be good.
+    accused: BTreeSet<String>,
 }
 
 /// Why the list of a seal is not known.
@@ -38,25 +41,29 @@ impl Lists {
     pub(super) fn read(outside: &Outside) -> Self {
         let mut lists = Self {
             rebuilt: BTreeMap::new(),
-            wrong: BTreeMap::new(),
+            wrong: BTreeSet::new(),
+            accused: BTreeSet::new(),
         };
-        for (_, copy) in outside.copies() {
+        for (file, copy) in outside.copies() {
             match lists.rebuild(copy) {
                 Ok(Some(list)) => {
                     lists.rebuilt.insert(copy.seal.hash, list);
                 }
                 Ok(None) => {}
                 Err(wrong) => {
-                    lists.wrong.insert(copy.seal.hash, wrong);
+                    lists.wrong.insert(copy.seal.hash);
+                    if wrong == Wrong::Here {
+                        lists.accused.insert(file.path.clone());
+                    }
                 }
             }
         }
         lists
     }
 
-    /// Whether something is wrong in the list of this seal, and no file before has said it.
-    pub(super) fn accuses(&self, seal: &Seal) -> bool {
-        self.wrong.get(&seal.hash) == Some(&Wrong::Here)
+    /// Whether something is wrong in the list of this file, and no file before has said it.
+    pub(super) fn accuses(&self, path: &str) -> bool {
+        self.accused.contains(path)
     }
 
     /// The records of the chains that a seal names, those of its list and those of its living replicas.
@@ -79,7 +86,7 @@ impl Lists {
             (List::None, _) if unchanged => return Ok(None),
             (List::None, _) => return Err(Wrong::Here),
             (List::Changes, None) => {
-                let said = before.is_some_and(|before| self.wrong.contains_key(&before));
+                let said = before.is_some_and(|before| self.wrong.contains(&before));
                 return Err(if said { Wrong::Before } else { Wrong::Here });
             }
             (List::Changes, Some(was)) if unchanged => Rc::clone(was),

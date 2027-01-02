@@ -72,16 +72,8 @@ impl Report {
                 let findings = outcome.faults.into_iter().map(Finding::of_record);
                 (exit, findings.collect(), outcome.notes)
             }
-            Err(Stop::Damaged(path)) => {
-                let damaged = Finding {
-                    code: "NUC_STO_DAMAGED",
-                    case: ".item",
-                    about: path.to_owned(),
-                    values: vec![("path", path.to_owned())],
-                };
-                let failed = Note::new(Said::Failed, &[("count", "1".to_owned())]);
-                (5, vec![damaged], vec![failed])
-            }
+            Err(Stop::Damaged(path)) => Self::of_file(path, ".item"),
+            Err(Stop::Another(path)) => Self::of_file(path, ".of-another-installation"),
             Err(Stop::Refused(path)) => {
                 let path = inside(&path);
                 let refused = Finding {
@@ -107,6 +99,18 @@ impl Report {
             findings,
             notes,
         }
+    }
+
+    /// What a file that says what a folder is has wrong, which counts as one.
+    fn of_file(path: &str, case: &'static str) -> (u8, Vec<Finding>, Vec<Note>) {
+        let damaged = Finding {
+            code: "NUC_STO_DAMAGED",
+            case,
+            about: path.to_owned(),
+            values: vec![("path", path.to_owned())],
+        };
+        let failed = Note::new(Said::Failed, &[("count", "1".to_owned())]);
+        (5, vec![damaged], vec![failed])
     }
 
     fn of_misuse(misuse: Misuse, words: &Words) -> Self {

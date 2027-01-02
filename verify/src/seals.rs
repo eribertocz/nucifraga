@@ -81,12 +81,12 @@ impl Seals {
         self.all.get(&hash).map(|copies| &copies.best)
     }
 
-    /// Whether the seal is believed, and this copy of it is as right as the one that counts.
+    /// Whether the seal is believed, and this copy of it has the signature of its key.
     pub(crate) fn believes(&self, seal: &Seal) -> bool {
         self.knows(seal.hash)
             && self.all.get(&seal.hash).is_some_and(|copies| {
                 let right = copies.others.get(&seal.signatures);
-                right == Some(&copies.right)
+                right.is_some_and(|right| right.own)
             })
     }
 
@@ -98,6 +98,11 @@ impl Seals {
     /// The seal before this one, if it is anywhere.
     pub(crate) fn before(&self, seal: &Seal) -> Option<&Rc<Seal>> {
         self.get(seal.before?)
+    }
+
+    /// How many there are. Two copies are one seal.
+    pub(crate) fn count(&self) -> usize {
+        self.all.len()
     }
 
     /// Each one once.
@@ -165,8 +170,9 @@ impl Seals {
         (hides_change || knows_before && !follows).then(|| Fault::altered(path))
     }
 
-    /// Who signed the change of key that a seal says.
+    /// Who signed the change of key that a seal says, by the copy that counts.
     pub(crate) fn change(&self, seal: &Seal) -> Change {
+        let seal = self.get(seal.hash).map_or(seal, Rc::as_ref);
         match self.before(seal) {
             Some(before) if seal.changes_key_of(before) => Change::Both,
             None if seal.has_signature_of_before() => Change::Unknown,

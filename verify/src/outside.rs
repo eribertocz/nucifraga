@@ -83,7 +83,7 @@ impl Outside {
     /// It fails if the two folders are of two installations.
     pub(crate) fn check_installation(&self, of_storage: &str) -> Result<(), Stop> {
         match &self.installation {
-            Some(installation) if installation != of_storage => Err(Stop::Damaged(INSTALLATION)),
+            Some(installation) if installation != of_storage => Err(Stop::Another(INSTALLATION)),
             _ => Ok(()),
         }
     }
@@ -219,7 +219,7 @@ impl Judge<'_> {
             || names_nothing
             || joins_nothing
             || copy.brings_more()
-            || self.lists.accuses(seal)
+            || self.lists.accuses(&file.path)
         {
             return altered();
         }

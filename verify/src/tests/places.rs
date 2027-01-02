@@ -54,6 +54,10 @@ fn fmt_4_9_an_outside_place_of_another_installation_or_without_its_file_is_never
     let other = proved(b"00000000-7d1e-4b6a-9c35-0e2f4a6b8c1d\n");
     case.outside.1.write("installation", &other);
     assert_eq!(faults(&case), path);
+    let message = &case.report().findings()[0].2;
+    assert!(
+        message.starts_with("The outside copy is of another installation: outside/installation.")
+    );
     case.outside.1.damage("installation", 1);
     assert_eq!(faults(&case), path);
     // Alone, each seal says that it is of another.

@@ -221,6 +221,8 @@ fn txt_1_4_each_text_that_it_says_is_in_both_languages() {
         "nuc_del_command.file",
         "nuc_del_state_newer",
         "nuc_sto_damaged.item",
+        "nuc_sto_damaged.of-another-installation",
+        "nuc_sto_unavailable.verifying",
     ];
     let parts = ["happened", "not_done", "next"];
     let errors = errors
@@ -235,6 +237,7 @@ fn txt_1_4_each_text_that_it_says_is_in_both_languages() {
         Said::Unsealed,
         Said::KeyChanged,
         Said::KeyReplaced,
+        Said::KeyUnknown,
         Said::Restored,
         Said::RestoredUnknown,
         Said::Joined,

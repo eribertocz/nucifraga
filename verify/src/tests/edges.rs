@@ -49,6 +49,29 @@ fn fmt_4_11_each_copy_of_a_seal_is_believed_by_its_own_signature() {
     }
 }
 
+/// It is as good as the other: its own key signed it. What the other one proves of the old key stays proved.
+#[test]
+fn fmt_4_11_a_copy_without_the_signature_of_the_old_key_is_believed_too() {
+    let case = Cases::named("key changed, signed by both");
+    let name = |replica: &str| format!("000000000006-{replica}.json");
+    copy(&case, &name("r3"), &name("zz"), |one| {
+        one["seal"]["replica"] = json!("zz");
+        let signatures = one["seal"]["body"]["signatures"].as_array_mut().unwrap();
+        signatures.truncate(1);
+    });
+    let arguments = ["--key", &case.keys[0], "--json", "--outside"].map(std::ffi::OsString::from);
+    let mut arguments = arguments.to_vec();
+    arguments.push(case.outside.1.path.clone().into());
+    let report = super::shared::Report::of(&crate::program::answer(&arguments, None).unwrap());
+    assert_eq!(report.faults(), []);
+    let notes = report.notes();
+    assert!(notes[0].ends_with(" 7 seals."), "{notes:?}");
+    assert!(
+        notes.len() == 3 && notes[2].ends_with("signed by both."),
+        "{notes:?}"
+    );
+}
+
 #[test]
 fn fmt_4_11_a_false_signature_in_the_storage_does_not_accuse_the_file_outside() {
     let case = history();
@@ -57,6 +80,13 @@ fn fmt_4_11_a_false_signature_in_the_storage_does_not_accuse_the_file_outside() 
     all[0]["body"]["signatures"][0]["value"] = json!("A".repeat(86));
     super::objects::write(&case.storage.1, path, &all);
     assert_eq!(faults(&case), one("key", path));
+    // What that seal says is proved by the copy outside, so the chains are still compared with it.
+    let chain = "streams/audit/c1/000000000001";
+    let mut events = super::objects::events(&case.storage.1, chain);
+    events.pop();
+    super::objects::write(&case.storage.1, chain, &events);
+    let cut = ("missing", "streams/audit/c1/000000000002".to_owned());
+    assert_eq!(faults(&case), [("key", path.to_owned()), cut]);
 }
 
 #[test]
@@ -122,6 +152,21 @@ fn fmt_4_5_a_file_outside_says_each_thing_once_and_nothing_that_its_seal_denies(
                 "{at}"
             );
         }
+    }
+}
+
+/// The one that the list of the good copy rebuilds is not accused either.
+#[test]
+fn fmt_4_11_a_copy_with_a_wrong_list_accuses_neither_the_good_one_nor_the_next() {
+    for other in ["aa", "zz"] {
+        let case = Cases::named("only what is outside");
+        let path = format!("000000000004-{other}.json");
+        copy(&case, "000000000004-r2.json", &path, |one| {
+            one["seal"]["replica"] = json!(other);
+            one["lines"] = json!([]);
+        });
+        let found = faults(&case);
+        assert_eq!(found, one("altered", &format!("outside/{path}")));
     }
 }
 

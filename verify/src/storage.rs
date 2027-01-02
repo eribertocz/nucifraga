@@ -108,7 +108,8 @@ fn folders(
 }
 
 impl Ends {
-    /// With the first thing broken of the heads (the third part). A seal that is not believed says nothing.
+    /// With the first thing broken of the heads (the third part). A seal that is not believed says nothing. One that is
+    /// believed by another copy does, although its signature is false here: the hash is of what it says.
     fn of_last(
         storage: &Path,
         last: Option<&Rc<Seal>>,
@@ -116,7 +117,7 @@ impl Ends {
         schemas: &Schemas,
     ) -> Result<(Self, Option<Fault>), Refused> {
         Ok(match last {
-            Some(last) if seals.believes(last) => {
+            Some(last) if seals.knows(last.hash) => {
                 let (lines, fault) = heads::read(storage, last, schemas)?;
                 (Self::new(lines, &last.living, fault.is_none()), fault)
             }

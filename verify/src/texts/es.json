@@ -7,6 +7,7 @@
   "audit.joined": "En el sello {number}, del {date}, el lugar externo volvió a responder después de una restauración.",
   "audit.key-changed": "En el sello {number}, del {date}, la clave cambió a {kid}, firmado por las dos.",
   "audit.key-replaced": "En el sello {number}, del {date}, la clave cambió a {kid}, y la anterior no lo firmó.",
+  "audit.key-unknown": "En el sello {number}, del {date}, la clave cambió a {kid}. No se puede saber si la anterior lo firmó, porque falta el sello de antes.",
   "audit.no-list": "Sellos externos sin su lista, porque el lugar faltó demasiado tiempo: {count}. Se comprobó su firma.",
   "audit.none": "Aquí todavía no hay registro.",
   "audit.not-joined": "Hay sellos externos que el registro todavía no tiene: se restauró sin ver el lugar externo. El próximo sello los une: {count}.",
@@ -45,5 +46,11 @@
   "nuc_del_state_newer.not_done": "No se tocó nada.",
   "nuc_sto_damaged.item.happened": "Esto está dañado o falta: {path}.",
   "nuc_sto_damaged.item.next": "Deje la carpeta como está, y restaure la última copia de seguridad que pase la verificación.",
-  "nuc_sto_damaged.item.not_done": "No se usó y no se tocó nada más."
+  "nuc_sto_damaged.item.not_done": "No se usó y no se tocó nada más.",
+  "nuc_sto_damaged.of-another-installation.happened": "La copia externa es de otra instalación: {path}.",
+  "nuc_sto_damaged.of-another-installation.next": "Indique los datos y la copia externa de la misma instalación. Si lo son, déjelos como están: ese archivo fue cambiado.",
+  "nuc_sto_damaged.of-another-installation.not_done": "No se comprobó nada.",
+  "nuc_sto_unavailable.verifying.happened": "No se puede leer: {path}.",
+  "nuc_sto_unavailable.verifying.next": "Compruebe que el disco está conectado y que esta cuenta puede leer esa carpeta y todo lo que tiene dentro, e inténtelo de nuevo.",
+  "nuc_sto_unavailable.verifying.not_done": "No se verificó el registro. Eso no es señal de que lo alteraran."
 }
