@@ -308,3 +308,24 @@ fn fmt_3_1_a_chain_with_a_strange_name_is_said_with_everything_seen() {
     let path = "streams/audit/ÁU+200BU+0020/000000000001";
     assert_eq!(faults(&case), one("altered", path));
 }
+
+#[test]
+fn fmt_4_1_a_chain_begins_by_naming_itself_and_its_installation() {
+    let path = format!("{CHAIN}/000000000001");
+    let other = "00000000-7d1e-4b6a-9c35-0e2f4a6b8c1d";
+    for (name, value) in [("replica", "r2"), ("installation", other)] {
+        let case = history();
+        let mut all = events(&case.storage.1, &path);
+        all[0]["body"][name] = json!(value);
+        // Its `previous` is right, so only what it names is wrong.
+        let start = Hash::of_document(&all[0]["body"]).unwrap();
+        all[0]["previous"] = json!(start.to_string());
+        write(&case.storage.1, &path, &all);
+        assert_eq!(faults(&case), one("altered", &path), "{name}");
+    }
+    let case = history();
+    let mut all = events(&case.storage.1, &path);
+    all[0]["previous"] = json!("0".repeat(64));
+    write(&case.storage.1, &path, &all);
+    assert_eq!(faults(&case), one("altered", &path));
+}

@@ -1,5 +1,6 @@
 //! The program as it is run.
 
+use std::path::Path;
 use std::process::Command;
 
 #[test]
@@ -30,4 +31,27 @@ fn ops_1_1_the_program_ends_with_its_code_and_writes_its_answer() {
     let (code, text) = run(&["--key", kid, "--storage", folder.to_str().unwrap()]);
     assert!(code == Some(5) && text.starts_with("NUC_STO_DAMAGED"));
     std::fs::remove_dir(&folder).unwrap();
+}
+
+/// It is one file that needs no other. That it is among the files of a version is proved where they are made.
+#[test]
+fn del_1_2_the_program_runs_alone_in_a_folder_without_anything_else() {
+    let name = format!("nucifraga-verify-alone-{}", std::process::id());
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    let alone = folder.join(format!("alone{}", std::env::consts::EXE_SUFFIX));
+    std::fs::hard_link(env!("CARGO_BIN_EXE_nucifraga-verify"), &alone).unwrap();
+    let mut program = Command::new(&alone);
+    let ended = program
+        .current_dir(&folder)
+        .args(["--language", "en"])
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(ended.status.code(), Some(2));
+    assert!(
+        ended
+            .stdout
+            .starts_with(b"NUC_DEL_COMMAND This command needs one folder")
+    );
 }
