@@ -37,6 +37,8 @@ pub(crate) const SOCKET: &str = "socket";
 pub(crate) const OF_THE_SYSTEM: &str = "lost+found";
 /// Signs of life of each replica.
 pub(crate) const MARKS: &str = "marks";
+/// In the folder of a chain of `audit`, before the number of the last event that it lost: where it begins (FMT-4.4).
+const CHECKPOINT: &str = "checkpoint-";
 /// In the folder of a stream: it is being deleted.
 pub(crate) const GONE: &str = "gone";
 
@@ -138,6 +140,16 @@ pub(crate) fn batch(from: EventNumber) -> String {
 pub(crate) fn number_of_batch(name: &str) -> Option<EventNumber> {
     let number = EventNumber::new(name.parse().ok()?).ok()?;
     (batch(number) == name).then_some(number)
+}
+
+/// The name of a checkpoint of `audit`, by the number of the last event that the chain lost.
+pub(crate) fn checkpoint(last: EventNumber) -> String {
+    format!("{CHECKPOINT}{}", batch(last))
+}
+
+/// The number of a checkpoint, if this is the name of one.
+pub(crate) fn number_of_checkpoint(name: &str) -> Option<EventNumber> {
+    number_of_batch(name.strip_prefix(CHECKPOINT)?)
 }
 
 /// That what has this path is damaged, or is missing.

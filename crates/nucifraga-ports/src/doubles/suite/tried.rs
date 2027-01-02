@@ -49,9 +49,12 @@ impl Tried<'_> {
             events: events(said)?,
         };
         Ok(match self.0.append(&batch)? {
-            Appended::Written(number) => Answer::Written(number.get()),
+            Appended::Written(written) => Answer::Written(written.last.get()),
             Appended::EndsElsewhere => Answer::EndsElsewhere,
             Appended::KeyDestroyed => Answer::KeyDestroyed,
+            Appended::NotTheStart => {
+                return Err(Broken::Promise("only a chain of audit has a start"));
+            }
         })
     }
 
@@ -111,6 +114,12 @@ impl Tried<'_> {
         content.map(|content| read(&content, text)).transpose()
     }
 
+    pub(super) fn delete_blob(&self, stream: &str, blob: Option<&Hash>) -> Result<(), Broken> {
+        let stream = name(stream)?;
+        let deleted = blob.map(|blob| self.0.delete_blob(&stream, blob));
+        Ok(deleted.transpose().map(Option::unwrap_or_default)?)
+    }
+
     pub(super) fn delete(&self, stream: &str) -> Result<(), Broken> {
         Ok(self.0.delete(&name(stream)?)?)
     }
@@ -120,14 +129,14 @@ impl Tried<'_> {
     }
 }
 
-fn name(id: &str) -> Result<StreamName, Refusal> {
+pub(super) fn name(id: &str) -> Result<StreamName, Refusal> {
     Identifier::ours(id).map(|id| StreamName {
         kind: StreamKind::Conversation,
         id,
     })
 }
 
-fn known(number: i64) -> Result<Known, Refusal> {
+pub(super) fn known(number: i64) -> Result<Known, Refusal> {
     match number {
         0 => Ok(Known::Nothing),
         number => EventNumber::new(number).map(Known::UpTo),
@@ -151,7 +160,7 @@ fn key(person: &str, thing: Option<&str>) -> Result<PersonalKey, Refusal> {
 const SAID: &str = "said";
 
 /// Each one is `{"said": "<text>"}`.
-fn events(said: &[&str]) -> Result<List<NewEvent, 1, 500>, Refusal> {
+pub(super) fn events(said: &[&str]) -> Result<List<NewEvent, 1, 500>, Refusal> {
     let schema_version = Whole::new(1)?;
     let event = |text: &&str| {
         let member = (SAID.to_owned(), Json::Text((*text).to_owned()));

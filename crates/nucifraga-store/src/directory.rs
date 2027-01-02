@@ -6,16 +6,18 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEvent;
 use nucifraga_contracts::{Hash, Identifier};
-use nucifraga_ports::{Appended, Clock, Known, StoreFailure, StreamName};
+use nucifraga_ports::{Clock, EventNumber, Known, StoreFailure, StreamName};
 
 use crate::batch::End;
+use crate::beginning::Batches;
 use crate::cipher::InstallationKey;
 use crate::deletion::is_gone;
 use crate::files::{Files, Placed};
 use crate::keyring::Keys;
-use crate::layout;
+use crate::layout::{self, GONE, STREAMS};
 use crate::lock::Lock;
 use crate::reading;
 use crate::refusal::{at, is_full, refused, unavailable};
@@ -107,7 +109,54 @@ impl Directory {
         })
     }
 
-    /// Writes the object of a batch where a stream ends, and says where it ends then.
+    /// The number of the first event that is read of a stream.
+    ///
+    /// # Errors
+    ///
+    /// The storage cannot be read, or the stream is damaged.
+    pub(crate) fn first_stored(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+    ) -> Result<Option<EventNumber>, StoreFailure> {
+        if self.look(state, stream)?.is_none() {
+            return Ok(None);
+        }
+        let batches = Batches::of(&self.files, stream);
+        let batches = batches.map_err(|unread| state.streams.unread(stream, unread))?;
+        Ok(batches.first())
+    }
+
+    /// The streams of a kind that have events and are not being deleted, in order. The state is asked for because
+    /// nobody writes meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// The storage cannot be read.
+    pub(crate) fn stored_streams(
+        &self,
+        _: &State,
+        kind: StreamKind,
+    ) -> Result<Vec<StreamName>, StoreFailure> {
+        let mut streams = reading::streams(&self.files, STREAMS, kind)?;
+        // What the disk refuses of one is told to whoever reads it.
+        streams.retain(|stream| {
+            let names = self.files.names(&layout::stream(stream));
+            names.map_or(true, |names| {
+                let is_gone = names.iter().any(|name| name == GONE);
+                !is_gone
+                    && names
+                        .iter()
+                        .any(|name| layout::number_of_batch(name).is_some())
+            })
+        });
+        self.files.is_there().map_err(unavailable)?;
+        streams.sort();
+        Ok(streams)
+    }
+
+    /// Writes the object of a batch where a stream ends, and gives the number of its last event. Nothing, if the stream
+    /// ends elsewhere.
     ///
     /// # Errors
     ///
@@ -118,7 +167,7 @@ impl Directory {
         stream: &StreamName,
         need: Need,
         (after, object, end): (&End, &[u8], End),
-    ) -> Result<Appended, StoreFailure> {
+    ) -> Result<Option<EventNumber>, StoreFailure> {
         state.streams.forget(stream);
         let folder = layout::stream(stream);
         let from = after.next().map_err(|_| StoreFailure::TooLarge)?;
@@ -131,11 +180,11 @@ impl Directory {
             self.files.place(&folder, &name, object)
         })?;
         let (Placed::New, Known::UpTo(last)) = (placed, end.last) else {
-            return Ok(Appended::EndsElsewhere);
+            return Ok(None);
         };
         let batch = LastBatch { from, end };
         state.streams.remember(stream, Some(batch));
-        Ok(Appended::Written(last))
+        Ok(Some(last))
     }
 
     /// Keeps a blob of a stream, as it is stored, and gives its name. Keeping the same bytes again changes nothing.
@@ -195,7 +244,11 @@ impl Directory {
     /// # Errors
     ///
     /// The storage cannot be read, or the stream is damaged, or the disk still refuses something of it.
-    fn look(&self, state: &mut State, stream: &StreamName) -> Result<Option<End>, StoreFailure> {
+    pub(crate) fn look(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+    ) -> Result<Option<End>, StoreFailure> {
         self.files.is_there().map_err(unavailable)?;
         if let Some(damage) = state.streams.damage(stream) {
             return Err(damage);
@@ -250,22 +303,6 @@ impl Directory {
         }
         let end = reading::end(&self.files, stream);
         end.map_err(|unread| state.streams.unread(stream, unread))
-    }
-
-    /// What whoever writes in a stream has to follow.
-    ///
-    /// # Errors
-    ///
-    /// Those of `look`.
-    pub(crate) fn end_to_write(
-        &self,
-        state: &mut State,
-        stream: &StreamName,
-    ) -> Result<End, StoreFailure> {
-        match self.look(state, stream)? {
-            Some(end) => Ok(end),
-            None => End::of_nothing(stream).map_err(|_| StoreFailure::Unavailable),
-        }
     }
 
     /// Writes what has this path, with the room that this need has.

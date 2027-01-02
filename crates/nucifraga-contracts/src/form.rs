@@ -236,3 +236,44 @@ impl Form for BackupPath {
             || (ObjectPath::admits(text) && !text.starts_with("streams/feed/"))
     }
 }
+
+/// The path of any file of the storage that a record or a check may name.
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+pub struct StoragePath;
+
+impl Form for StoragePath {
+    fn admits(text: &str) -> bool {
+        matches!(text, "format" | "installation") || ObjectPath::admits(text)
+    }
+}
+
+/// So many bytes, in base64url (FMT-1.4).
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Bytes<const COUNT: usize>;
+
+impl<const COUNT: usize> Form for Bytes<COUNT> {
+    fn admits(text: &str) -> bool {
+        text.len() == COUNT.saturating_mul(4).div_ceil(3) && Base64url::admits(text)
+    }
+}
+
+/// Two lower case hexadecimal digits.
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+pub struct TwoDigits;
+
+impl Form for TwoDigits {
+    fn admits(text: &str) -> bool {
+        digits(text, 2)
+    }
+}
+
+/// A month, `YYYYMM`.
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Month;
+
+impl Form for Month {
+    fn admits(text: &str) -> bool {
+        let month = text.get(4..).unwrap_or_default();
+        text.len() == 6 && all(text, |one| one.is_ascii_digit()) && ("01"..="12").contains(&month)
+    }
+}

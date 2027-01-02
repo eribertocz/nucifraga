@@ -55,6 +55,97 @@ impl Word for Class {
 
 /// A list of words that several contracts have.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum HeadKind {
+    /// `proposal`.
+    Proposal,
+    /// `mandate`.
+    Mandate,
+    /// `uses`.
+    Uses,
+    /// `audit`.
+    Audit,
+}
+
+impl Word for HeadKind {
+    const ALL: &'static [Self] = &[Self::Proposal, Self::Mandate, Self::Uses, Self::Audit];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Proposal => "proposal",
+            Self::Mandate => "mandate",
+            Self::Uses => "uses",
+            Self::Audit => "audit",
+        }
+    }
+}
+
+/// A list of words that several contracts have.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum RestoreOrder {
+    /// `first`.
+    First,
+    /// `again`.
+    Again,
+    /// `undo`.
+    Undo,
+    /// `apart`.
+    Apart,
+    /// `joined`.
+    Joined,
+    /// `none`.
+    None,
+}
+
+impl Word for RestoreOrder {
+    const ALL: &'static [Self] = &[
+        Self::First,
+        Self::Again,
+        Self::Undo,
+        Self::Apart,
+        Self::Joined,
+        Self::None,
+    ];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::First => "first",
+            Self::Again => "again",
+            Self::Undo => "undo",
+            Self::Apart => "apart",
+            Self::Joined => "joined",
+            Self::None => "none",
+        }
+    }
+}
+
+/// A list of words that several contracts have.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum RestorePlace {
+    /// `read`.
+    Read,
+    /// `some`.
+    Some,
+    /// `silent`.
+    Silent,
+    /// `none`.
+    None,
+}
+
+impl Word for RestorePlace {
+    const ALL: &'static [Self] = &[Self::Read, Self::Some, Self::Silent, Self::None];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Some => "some",
+            Self::Silent => "silent",
+            Self::None => "none",
+        }
+    }
+}
+
+/// A list of words that several contracts have.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum StreamKind {
     /// `person`.
     Person,

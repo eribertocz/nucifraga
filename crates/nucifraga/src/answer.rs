@@ -105,9 +105,13 @@ impl Fault {
     fn exit(&self) -> u8 {
         match self.code {
             Code::DelCommand | Code::DelCommandLater => 2,
-            Code::DelConfiguration | Code::StoKey => 3,
-            Code::StoLocked | Code::StoUnavailable | Code::DelStateNewer => 4,
-            Code::StoDamaged => 5,
+            Code::DelConfiguration | Code::StoKey | Code::StoNotConditional => 3,
+            Code::AudCannotRecord
+            | Code::DelStateNewer
+            | Code::StoLocked
+            | Code::StoUnavailable => 4,
+            Code::AudBroken | Code::StoDamaged => 5,
+            Code::AudNoOutsideCopy => 6,
             Code::ApiInternal
             | Code::ApiRoute
             | Code::DelListen

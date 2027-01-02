@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use nucifraga_contracts::types::audit_record_1::AuditRecordAct;
 use nucifraga_contracts::{Code, Word};
 
 use super::specification::{page, quoted, repository, rows, section};
@@ -185,6 +186,74 @@ fn err_1_2_every_code_has_the_class_of_the_list() {
         .map(|class| class.word())
         .collect();
     assert_eq!(quoted(classes), words);
+}
+
+/// What the rule says that the record of each act carries: its members, and those that are there only if something.
+fn carried(row: &[&str], above: Option<&BTreeSet<String>>) -> BTreeSet<String> {
+    const MEMBERS: [&str; 11] = [
+        "version",
+        "configuration",
+        "key",
+        "key_before",
+        "backup",
+        "backup_at",
+        "path",
+        "number",
+        "hash",
+        "since",
+        "order",
+    ];
+    if row[3] == "The same" {
+        return above.unwrap().clone();
+    }
+    let said = quoted(row[3]).into_iter();
+    // The values of `order` go between the same signs.
+    let members = said.filter(|name| MEMBERS.contains(name));
+    members
+        .map(|name| {
+            let is_sometimes = row[3].contains(&format!("`{name}`, if "));
+            format!("{name}{}", if is_sometimes { "?" } else { "" })
+        })
+        .collect()
+}
+
+#[test]
+fn aud_1_5_the_acts_are_those_of_the_rule_and_of_the_schema_with_what_each_one_carries() {
+    let audit = page("spec/behavior/audit.md");
+    let table = section(&audit, "| Act | When | Result | `about` |", "\n\n");
+    let table: String = table
+        .lines()
+        .map(|line| line.trim_start().to_owned() + "\n")
+        .collect();
+    let mut said: Vec<(&str, BTreeSet<String>)> = Vec::new();
+    for row in rows(&table) {
+        let of_row = carried(&row, said.last().map(|(_, above)| above));
+        said.extend(quoted(row[0]).into_iter().map(|act| (act, of_row.clone())));
+    }
+    let of_code = AuditRecordAct::ALL.iter().map(|act| {
+        let carries = act.carries();
+        let always = carries.always.iter().map(|name| (*name).to_owned());
+        let sometimes = carries.sometimes.map(|name| format!("{name}?"));
+        (act.word(), always.chain(sometimes).collect())
+    });
+    let of_code: Vec<(&str, BTreeSet<String>)> = of_code.collect();
+    assert_eq!(of_code, said);
+
+    let schema = page("contracts/schemas/nucifraga.audit_record-1.schema.json");
+    let acts = section(&schema, "\"act\": {", "]");
+    let acts: Vec<&str> = acts.split('"').skip(3).step_by(2).collect();
+    let of_code: Vec<&str> = AuditRecordAct::ALL.iter().map(|act| act.word()).collect();
+    assert_eq!(acts, of_code);
+    // Each member of `about` is of some act, and each act has only those.
+    let about = section(&schema, "\"about\": {", "\u{0}");
+    let about = about.lines().filter_map(|line| {
+        let name = line.strip_prefix("        \"")?.strip_suffix("\": {")?;
+        Some(name.to_owned())
+    });
+    let about: BTreeSet<String> = about.collect();
+    let members = said.iter().flat_map(|(_, members)| members);
+    let members = members.map(|name| name.trim_end_matches('?').to_owned());
+    assert_eq!(about, members.collect());
 }
 
 /// The texts of the code that look like a sentence: three words, or two that begin with a capital letter or end with a

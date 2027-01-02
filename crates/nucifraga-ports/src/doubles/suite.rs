@@ -1,6 +1,7 @@
 //! What any store has to fulfil (STO-1.1, ARC-3.6). Whoever writes one runs both lists over an empty one.
 
 mod blobs;
+mod chains;
 mod events;
 mod keys;
 mod tried;
@@ -13,7 +14,7 @@ use crate::{Store, StoreFailure};
 pub type Case = fn(&dyn Store) -> Result<(), Broken>;
 
 /// Those of streams and blobs, each one with what it looks at. They ask nothing of the keys.
-pub const CASES_WITHOUT_KEYS: [(&str, Case); 5] = [
+pub const CASES_WITHOUT_KEYS: [(&str, Case); 12] = [
     (
         "a stream is written only at its end",
         events::only_at_the_end,
@@ -27,6 +28,25 @@ pub const CASES_WITHOUT_KEYS: [(&str, Case); 5] = [
     (
         "a stream is deleted with its blobs",
         blobs::deleted_with_its_stream,
+    ),
+    ("a blob is deleted alone", blobs::deleted_alone),
+    ("each event has its hash", chains::hashes),
+    (
+        "a chain of the record begins with its start",
+        chains::begins_with_its_start,
+    ),
+    (
+        "nothing else begins a chain of the record",
+        chains::only_its_start,
+    ),
+    ("the streams of a kind are listed", chains::listed),
+    (
+        "a chain of the record loses its beginning",
+        chains::loses_its_beginning,
+    ),
+    (
+        "a chain of the record is never left without events",
+        chains::keeps_an_event,
     ),
 ];
 

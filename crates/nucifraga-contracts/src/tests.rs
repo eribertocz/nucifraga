@@ -5,6 +5,7 @@ mod forms;
 mod hash;
 mod limits;
 mod quick;
+mod records;
 mod schemas;
 mod separate_reader;
 mod vectors;

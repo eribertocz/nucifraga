@@ -269,6 +269,7 @@ fn write_at_the_end(store: &Directory) -> Told {
             Ok(Appended::EndsElsewhere) => {}
             Ok(Appended::Written(_)) => return Told::Written,
             Ok(Appended::KeyDestroyed) => return Told::Over,
+            Ok(Appended::NotTheStart) => panic!("it is no chain of the record"),
             Err(_) => return Told::Nothing,
         }
     }

@@ -25,6 +25,9 @@ fn values() -> Vec<(&'static str, Value)> {
         ("later", short("0.11")),
         ("line", short("7")),
         ("count", short("12")),
+        ("number", short("812")),
+        ("outside", short("815")),
+        ("kid", short("UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4")),
         ("address", short("127.0.0.1")),
         ("port", short("47403")),
         ("request", short("d3b07384-d9a0-4c9b-8f3e-2a1b6c5d4e3f")),
@@ -123,6 +126,10 @@ fn ops_1_1_the_code_of_the_first_error_decides_the_exit() {
     assert_eq!(exit(Code::StoUnavailable), 4);
     assert_eq!(exit(Code::DelStateNewer), 4);
     assert_eq!(exit(Code::StoDamaged), 5);
+    assert_eq!(exit(Code::StoNotConditional), 3);
+    assert_eq!(exit(Code::AudCannotRecord), 4);
+    assert_eq!(exit(Code::AudBroken), 5);
+    assert_eq!(exit(Code::AudNoOutsideCopy), 6);
     for other in [
         Code::ApiInternal,
         Code::ApiRoute,

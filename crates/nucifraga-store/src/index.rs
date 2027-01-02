@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use nucifraga_contracts::types::backup_1::{Backup, BackupFile};
+use nucifraga_contracts::types::backup_1::{Backup, BackupFile, BackupLayout};
 use nucifraga_contracts::{DistinctList, Json, List, Shape, Text, UtcInstant, form};
 use nucifraga_ports::StreamName;
 
@@ -85,6 +85,7 @@ impl Contents<'_> {
             damaged,
             files,
             installation,
+            layout: BackupLayout::Nucifraga1,
             left_out,
             made_by,
             seal: None,

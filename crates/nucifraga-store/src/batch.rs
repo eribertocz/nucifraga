@@ -4,7 +4,6 @@ use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::{
     StoredEvent, StoredEventBody, StoredEventBodyClear,
 };
-use nucifraga_contracts::types::stream_start_1::StreamStart;
 use nucifraga_contracts::{Hash, Identifier, List, Refusal, Shape, Text, UtcInstant, hash};
 use nucifraga_ports::{EventNumber, Known, NewEvent, StoreFailure, StreamName};
 
@@ -31,20 +30,15 @@ pub(crate) struct End {
 }
 
 impl End {
-    /// That of a stream without events.
-    ///
-    /// # Errors
-    ///
-    /// None: the version of the contract is one.
-    pub(crate) fn of_nothing(stream: &StreamName) -> Result<Self, Refusal> {
-        let start = StreamStart {
-            contract_version: Text::ours("1.0.0")?,
-            id: stream.id.clone(),
-            kind: stream.kind,
+    /// That of a stream without events, before this one. Nothing, if it cannot be the first one (FMT-4.1).
+    pub(crate) fn before_first(stream: &StreamName, first: &StoredEvent) -> Option<Self> {
+        let body = match &first.body {
+            StoredEventBody::Clear(body) => Some(body),
+            StoredEventBody::Encrypted(_) => None,
         };
-        Ok(Self {
+        Some(Self {
             last: Known::Nothing,
-            hash: hash(&start),
+            hash: stream.previous_of_first(body)?,
         })
     }
 
@@ -69,7 +63,16 @@ impl End {
     }
 }
 
-/// The object of a batch that follows this end, and where the stream ends with it. `close` gives the body of the event with
+/// A batch as it is stored.
+pub(crate) struct Made {
+    pub(crate) object: Vec<u8>,
+    /// Where the stream ends with it.
+    pub(crate) end: End,
+    /// The hash of each of its events.
+    pub(crate) hashes: Vec<Hash>,
+}
+
+/// The batch that follows this end. `close` gives the body of the event with
 /// a number as it is stored.
 ///
 /// # Errors
@@ -81,9 +84,9 @@ pub(crate) fn write(
     events: &Events<NewEvent>,
     signature: &Signature,
     close: impl Fn(EventNumber, &StoredEventBodyClear) -> Result<StoredEventBody, StoreFailure>,
-) -> Result<(Vec<u8>, End), StoreFailure> {
+) -> Result<Made, StoreFailure> {
     let mut end = after.clone();
-    let mut stored = Vec::new();
+    let (mut stored, mut hashes) = (Vec::new(), Vec::new());
     for NewEvent {
         schema_version,
         body,
@@ -101,13 +104,18 @@ pub(crate) fn write(
             schema_version: *schema_version,
         };
         end = End::of_event(&event);
+        hashes.push(end.hash.clone());
         stored.push(event);
     }
     let object = summed(&list(&stored).ok_or(StoreFailure::TooLarge)?);
     if object.len() > BYTES_OF_BATCH {
         return Err(StoreFailure::TooLarge);
     }
-    Ok((object, end))
+    Ok(Made {
+        object,
+        end,
+        hashes,
+    })
 }
 
 /// The events of the object of a batch, if it is one that `write` gives.

@@ -2,12 +2,12 @@ mod broken;
 
 use nucifraga_contracts::types::shared::StreamKind;
 use nucifraga_contracts::types::stored_event_1::StoredEventBodyClear;
-use nucifraga_contracts::{Code, Identifier, List, Refusal, Shape, UtcInstant, Whole};
+use nucifraga_contracts::{Code, Hash, Identifier, List, Refusal, Shape, UtcInstant, Whole};
 
 use crate::doubles::{CountedRandomness, FixedClock, MemoryStore, suite};
 use crate::{
-    Batch, Blob, Clock, Content, Event, EventNumber, Known, NewEvent, NoRandomness, Owner,
-    PersonalKey, Randomness, Room, Store, StoreFailure, StoredPath, StreamName,
+    Appended, Batch, Blob, Clock, Content, Event, EventNumber, Known, NewEvent, NoRandomness,
+    Owner, PersonalKey, Randomness, Room, Store, StoreFailure, StoredPath, StreamName,
 };
 
 fn instant(text: &str) -> UtcInstant {
@@ -153,6 +153,7 @@ fn eng_1_13_no_port_prints_what_it_carries() {
     let body = Content::Readable(batch.events.items()[0].body.clone());
     let event = Event {
         number: EventNumber::new(1).unwrap(),
+        hash: Hash::of_bytes(b""),
         at: instant("2026-12-23T10:00:00.000Z"),
         replica: Identifier::ours("r1").unwrap(),
         schema_version: Whole::new(1).unwrap(),
@@ -170,5 +171,43 @@ fn eng_1_13_no_port_prints_what_it_carries() {
     // The last ones are the bytes of `4242`, as a list prints them.
     for held in ["salary", "4242", "ana", "letter", "52, 50"] {
         assert!(!printed.contains(held), "{printed}");
+    }
+}
+
+/// Calculated apart, as `models/record.py` does, with the clock and the replica of these tests.
+#[test]
+fn fmt_4_1_the_first_event_of_a_chain_has_the_hash_of_the_example() {
+    for (seal, expected) in [
+        (
+            "null".to_owned(),
+            "2041ceb63efc6ba1853424106e15816003e2997d52f1a8acf280f8ecb672dbd2",
+        ),
+        (
+            format!("\"{}\"", "ab".repeat(32)),
+            "01246c4ae97bcb51cc6774cd782049186b351f0591b30e9444df43aa7f330d9f",
+        ),
+    ] {
+        let start = format!(
+            r#"{{"contract": "nucifraga.audit_start", "contract_version": "1.0.0", "installation": "3f0c8a52-7d1e-4b6a-9c35-0e2f4a6b8c1d", "replica": "r1", "seal": {seal}}}"#
+        );
+        let store = store();
+        let stream = StreamName::audit(&Identifier::ours("r1").unwrap());
+        let event = NewEvent {
+            schema_version: Whole::new(1).unwrap(),
+            body: StoredEventBodyClear::read(start.as_bytes()).unwrap(),
+        };
+        let batch = Batch {
+            stream: stream.clone(),
+            after: Known::Nothing,
+            owner: Owner::Nobody,
+            room: Room::Common,
+            events: List::new(vec![event]).unwrap(),
+        };
+        let Ok(Appended::Written(written)) = Store::append(&store, &batch) else {
+            panic!("it is not written")
+        };
+        assert_eq!(written.hashes[0].as_str(), expected);
+        let read = Store::read(&store, &stream, Known::Nothing).unwrap();
+        assert_eq!(read[0].hash, written.hashes[0]);
     }
 }

@@ -3,6 +3,7 @@
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
+use nucifraga_contracts::Hash;
 use nucifraga_ports::{StoreFailure, StreamName};
 
 use crate::Directory;
@@ -61,7 +62,40 @@ impl Directory {
     ) -> Result<(), StoreFailure> {
         state.streams.forget_all(stream);
         state.streams.no_longer_reading(stream);
-        let delete = || self.delete_what_it_held(stream);
+        self.upkeep(state, || self.delete_what_it_held(stream))
+    }
+
+    /// Deletes one blob of a stream, also if it is damaged.
+    ///
+    /// # Errors
+    ///
+    /// The storage cannot be written.
+    pub(crate) fn delete_stored_blob(
+        &self,
+        state: &mut State,
+        stream: &StreamName,
+        name: &Hash,
+    ) -> Result<(), StoreFailure> {
+        let blobs = layout::blobs(stream);
+        self.upkeep(state, || {
+            self.remove(&blobs, |one| one == name.as_str())?;
+            let has_others = self.files.has_folder(&blobs).map_err(at(&blobs))?;
+            // Also if it was not there: a deletion that failed may have left it so without flushing.
+            let flushed = if has_others {
+                self.files.disk.flush_folder(&self.files.at(&blobs))
+            } else {
+                self.files.settle_missing(&blobs)
+            };
+            flushed.map_err(at(&blobs))
+        })
+    }
+
+    /// Takes something away, with the room that it needs.
+    pub(crate) fn upkeep(
+        &self,
+        state: &mut State,
+        delete: impl Fn() -> Result<(), Refused>,
+    ) -> Result<(), StoreFailure> {
         let now = self.clock.now();
         let deleted = state.reserve.write(&self.files, &now, Need::Upkeep, delete);
         deleted.map_err(|refused| refused.told())
