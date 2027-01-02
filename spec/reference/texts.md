@@ -246,7 +246,7 @@ The key is that of the code in lower case and, if it has several cases, the case
 | | not_done | What was done between the two is only in the outside copy. | Lo que se hizo entre los dos solo está en la copia externa. |
 | | next | Find out who put back the data. If it was ornis, undoing an upgrade, its note is in the outside place. | Averigüe quién volvió a poner esos datos. Si fue ornis, al deshacer una actualización, su nota está en el lugar externo. |
 | `NUC_AUD_BROKEN`, key | happened | Seal {number} is signed with a key that you did not accept: {kid}. | El sello {number} está firmado con una clave que usted no aceptó: {kid}. |
-| | not_done | From there on nothing was checked. | Desde ahí no se comprobó nada. |
+| | not_done | What is signed only with it proves nothing. | Lo que solo está firmado con ella no prueba nada. |
 | | next | If that key is yours, and you know why it changed, repeat it adding --key with it. If not, treat the record as altered. | Si esa clave es suya, y sabe por qué cambió, repítalo agregando --key con ella. Si no, trate el registro como alterado. |
 | `NUC_AUD_BROKEN`, two copies | happened | Another Nucifraga with these same data is writing in the same outside place: {path}. | Otro Nucifraga con estos mismos datos escribe en el mismo lugar externo: {path}. |
 | | not_done | Nothing more is sealed, copied or deleted by its age. What is done is still recorded. | No se sella, copia ni borra nada más por antigüedad. Lo que se hace se sigue registrando. |
