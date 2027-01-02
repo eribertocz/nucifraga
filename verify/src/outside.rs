@@ -124,7 +124,7 @@ pub(crate) struct Looked {
 /// What the files are looked at with.
 struct Judge<'a> {
     seals: &'a Seals,
-    /// The hash of the event of each seal of the storage. Nothing, without the storage.
+    /// The hash of the event of each seal of the storage whose signature is right there. Nothing, without the storage.
     stored: Option<BTreeMap<Hash, Hash>>,
     installation: &'a str,
     there: BTreeSet<Hash>,
@@ -148,7 +148,7 @@ pub(crate) fn check(
     let judge = Judge {
         seals,
         stored: stored.map(|stored| {
-            let stored = stored.iter();
+            let stored = stored.iter().filter(|one| seals.believes(&one.seal));
             stored.map(|one| (one.seal.hash, one.event)).collect()
         }),
         installation,

@@ -50,18 +50,13 @@ fn fmt_4_11_each_copy_of_a_seal_is_believed_by_its_own_signature() {
 }
 
 #[test]
-fn fmt_4_11_a_false_signature_in_the_storage_is_not_a_fault_of_the_key_outside() {
+fn fmt_4_11_a_false_signature_in_the_storage_does_not_accuse_the_file_outside() {
     let case = history();
     let path = "streams/seals/_/000000000005";
     let mut all = super::objects::events(&case.storage.1, path);
     all[0]["body"]["signatures"][0]["value"] = json!("A".repeat(86));
     super::objects::write(&case.storage.1, path, &all);
-    let found = faults(&case);
-    assert_eq!(found[0], ("key", path.to_owned()));
-    assert!(
-        found[1..].iter().all(|(form, _)| *form != "key"),
-        "{found:?}"
-    );
+    assert_eq!(faults(&case), one("key", path));
 }
 
 #[test]
